@@ -35,7 +35,8 @@ pub enum Tj {
     Aplicar,
     /// Resposta da busca feita fora da janela: (aba, rodada de edição) de quando começou.
     Achados((usize, u64), Vec<Achado>),
-    Aplicado(Result<Vec<u8>, String>, bool),
+    /// Os bytes da cópia, se tinha assinatura e o nome do documento de onde saiu.
+    Aplicado(Result<Vec<u8>, String>, bool, Option<String>),
 }
 
 pub fn id_busca() -> &'static str { "tarja-busca" }
@@ -133,18 +134,18 @@ impl App {
                 let mut copia = a.pdf.clone();
                 let (rotulo, metadados) = (self.tarjas.rotulo.clone(), self.tarjas.metadados);
                 self.status = "Tarjando…".into();
-                self.nome_da_saida = self.nome_documento();
+                let nome = self.nome_documento();
                 return Task::perform(async move {
                     tokio::task::spawn_blocking(move || copia.tarjar(&marcas, &rotulo, &featherpdf_io::apagar_pixels_jpeg).and_then(|_| {
                         if metadados { copia.limpar_metadados(); }
                         // Com senha, a cópia tarjada sai com a mesma senha.
                         copia.bytes_para_gravar()
                     })).await.unwrap_or_else(|e| Err(format!("Falha ao tarjar: {e}")))
-                }, move |r| Msg::Tarja(Tj::Aplicado(r, assinado)));
+                }, move |r| Msg::Tarja(Tj::Aplicado(r, assinado, nome.clone())));
             }
-            Tj::Aplicado(r, assinado) => {
+            Tj::Aplicado(r, assinado, nome) => {
                 let ok = r.is_ok();
-                let tarefa = self.update_protecao(Pr::Pronto(r, None, "tarjado"));
+                let tarefa = self.update_protecao(Pr::Pronto(r, None, "tarjado", nome));
                 if ok && assinado { self.status = "A cópia tarjada é regravada inteira: as assinaturas do PDF não valem nela.".into(); }
                 return tarefa;
             }

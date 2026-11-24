@@ -75,8 +75,11 @@ pub enum Pr {
     Confirmar,
     /// Bytes prontos e para onde vão (`None`: perguntar onde salvar).
     /// O terceiro campo vai no nome da cópia ("— comprimido.pdf").
-    Pronto(Result<Vec<u8>, String>, Option<PathBuf>, &'static str),
-    Destino(Option<PathBuf>),
+    /// Resultado, arquivo a trocar (None: pergunta onde salvar a cópia), rótulo e o nome do documento de
+    /// onde saiu (a aba da frente pode ser outra quando fica pronto).
+    Pronto(Result<Vec<u8>, String>, Option<PathBuf>, &'static str, Option<String>),
+    /// Onde salvar e os bytes da cópia: andam juntos, duas cópias prontas ao mesmo tempo não se trocam.
+    Destino(Option<(PathBuf, Vec<u8>)>),
     Fechar,
     /// O PDF veio com senha: a cópia salva sai sem ela.
     TirarSenha,
@@ -203,9 +206,10 @@ impl App {
                             return Task::none();
                         }
                         let tarefa = comprimir(a.pdf.clone(), c.opcoes(c.nivel));
+                        let nome = self.nome_documento();
                         if let Some(Janela::Comprimir(c)) = &mut self.protecao { c.desde = Some(std::time::Instant::now()); }
                         self.status = "Comprimindo…".into();
-                        return tarefa.map(move |r| Msg::Prot(Pr::Pronto(r, destino.clone(), "comprimido")));
+                        return tarefa.map(move |r| Msg::Prot(Pr::Pronto(r, destino.clone(), "comprimido", nome.clone())));
                     }
                     Janela::Senha(s) => {
                         if s.cifrando { return Task::none(); }
@@ -213,25 +217,23 @@ impl App {
                         let pdf = a.pdf.clone();
                         if let Some(Janela::Senha(s)) = &mut self.protecao { s.cifrando = true; }
                         self.status = "Protegendo…".into();
-                        self.nome_da_saida = self.nome_documento();
+                        let nome = self.nome_documento();
                         return Task::perform(async move {
                             tokio::task::spawn_blocking(move || pdf.protegido(&p)).await
                                 .unwrap_or_else(|e| Err(format!("Falha ao proteger: {e}")))
-                        }, |r| Msg::Prot(Pr::Pronto(r, None, "protegido")));
+                        }, move |r| Msg::Prot(Pr::Pronto(r, None, "protegido", nome)));
                     }
                 }
             }
             // Cancelou no meio: o resultado da compressão chega depois e é descartado.
             // O nome guardado é do documento desta operação: não pode virar a sugestão da próxima (de outra aba).
-            Pr::Pronto(_, _, "comprimido") if !matches!(self.protecao, Some(Janela::Comprimir(_))) => { self.nome_da_saida = None; self.status = "Compressão cancelada.".into() }
-            Pr::Pronto(_, _, "protegido") if !matches!(self.protecao, Some(Janela::Senha(_))) => { self.nome_da_saida = None; self.status = "Proteção cancelada.".into() }
-            Pr::Pronto(Err(e), _, _) => {
-                self.nome_da_saida = None;
-                if let Some(Janela::Comprimir(c)) = &mut self.protecao { c.desde = None; }
-                if let Some(Janela::Senha(s)) = &mut self.protecao { s.cifrando = false; }
+            Pr::Pronto(_, _, "comprimido", _) if !matches!(self.protecao, Some(Janela::Comprimir(_))) => self.status = "Compressão cancelada.".into(),
+            Pr::Pronto(_, _, "protegido", _) if !matches!(self.protecao, Some(Janela::Senha(_))) => self.status = "Proteção cancelada.".into(),
+            Pr::Pronto(Err(e), _, rotulo, _) => {
+                self.parou(rotulo);
                 self.status = e;
             }
-            Pr::Pronto(Ok(bytes), Some(destino), _) => {
+            Pr::Pronto(Ok(bytes), Some(destino), _, _) => {
                 self.status = match featherpdf_io::gravar_pdf(&destino, &bytes) {
                     Ok(()) => {
                         self.protecao = None;
@@ -250,19 +252,16 @@ impl App {
                     }
                 };
             }
-            Pr::Pronto(Ok(bytes), None, rotulo) => {
-                if let Some(Janela::Comprimir(c)) = &mut self.protecao { c.desde = None; }
-                if let Some(Janela::Senha(s)) = &mut self.protecao { s.cifrando = false; }
-                let origem = self.nome_da_saida.take().or_else(|| self.nome_documento());
+            Pr::Pronto(Ok(bytes), None, rotulo, origem) => {
+                self.parou(rotulo);
                 let nome = sufixo(&origem.unwrap_or_else(|| "documento.pdf".into()), rotulo);
-                self.saida_pendente = Some(bytes);
                 return Task::perform(async move {
                     rfd::AsyncFileDialog::new().add_filter("PDF", &["pdf"]).set_file_name(nome).save_file().await
-                        .map(|h| h.path().to_path_buf())
+                        .map(|h| (h.path().to_path_buf(), bytes))
                 }, |d| Msg::Prot(Pr::Destino(d)));
             }
-            Pr::Destino(None) => self.saida_pendente = None,
-            Pr::Destino(Some(destino)) => if let Some(bytes) = self.saida_pendente.take() {
+            Pr::Destino(None) => {}
+            Pr::Destino(Some((destino, bytes))) => {
                 match featherpdf_io::gravar_pdf(&destino, &bytes) {
                     Ok(()) => {
                         let antes = match &self.protecao { Some(Janela::Comprimir(c)) => format!("{} → ", tamanho(c.total)), _ => String::new() };
@@ -274,6 +273,15 @@ impl App {
             },
         }
         Task::none()
+    }
+
+    /// Fim da operação `rotulo`: só destrava a janela que a pediu (a tarja pronta não mexe numa compressão rodando).
+    fn parou(&mut self, rotulo: &str) {
+        match (&mut self.protecao, rotulo) {
+            (Some(Janela::Comprimir(c)), "comprimido") => c.desde = None,
+            (Some(Janela::Senha(s)), "protegido") => s.cifrando = false,
+            _ => {}
+        }
     }
 
     pub fn com_protecao<'a>(&'a self, base: Element<'a, Msg>) -> Element<'a, Msg> {

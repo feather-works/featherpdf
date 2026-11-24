@@ -143,7 +143,7 @@ impl App {
                     Ok((bytes, titular)) => {
                         self.assinatura = None;
                         if self.painel == Some(Painel::Assinar) { self.painel = None; }
-                        let tarefa = self.update_protecao(Pr::Pronto(Ok(bytes), None, "assinado"));
+                        let tarefa = self.update_protecao(Pr::Pronto(Ok(bytes), None, "assinado", self.nome_documento()));
                         self.status = format!("Assinado por {titular}. Escolha onde salvar a cópia.");
                         return tarefa;
                     }

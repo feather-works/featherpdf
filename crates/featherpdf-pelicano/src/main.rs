@@ -473,9 +473,6 @@ pub struct App {
     pub paginas_copiadas: Option<DocumentoPdf>,
     pub exportar: exportar::Exportar,
     pub validacao: Option<Result<Vec<featherpdf_core::assinatura::AssinaturaLida>, String>>,
-    pub saida_pendente: Option<Vec<u8>>,
-    /// O nome do documento de onde a cópia em fundo (tarja, proteção) saiu: a aba da frente pode ser outra quando ela fica pronta.
-    pub nome_da_saida: Option<String>,
     /// O último arquivo (ou pasta) gravado por uma ferramenta: o cartão "Salvo" no canto da janela.
     pub salvo: Option<(String, PathBuf)>,
     pub tarjas: tarja::Tarjas,
@@ -617,8 +614,6 @@ impl App {
             paginas_copiadas: None,
             exportar: exportar::Exportar::default(),
             validacao: None,
-            saida_pendente: None,
-            nome_da_saida: None,
             salvo: None,
             tarjas: tarja::Tarjas::default(),
             comentarios: comentar::Comentarios::default(),
@@ -891,8 +886,12 @@ impl App {
     fn editar(&mut self, f: impl FnOnce(&mut DocumentoPdf) -> Result<String, String>) -> Task<Msg> {
         let Some(a) = &mut self.aberto else { return Task::none() };
         let antes = a.pdf.clone();
+        let origem = a.pdf.origem().map(PathBuf::from);
         match f(&mut a.pdf) {
             Ok(aviso) => {
+                // Quem troca o documento inteiro (cópia feita em fundo) traz o arquivo de quando copiou:
+                // depois de um "Salvar como" no meio, o Ctrl+S gravaria por cima do original.
+                if let Some(o) = origem { a.pdf.gravado_em(o); }
                 self.ultima_edicao_ok = true;
                 self.objetos.clear();
                 self.selecao_texto = None;
@@ -2305,6 +2304,13 @@ mod testes {
         let quando = (app.id_aberto().unwrap(), app.scripts.rodada);
         let _ = app.update(Msg::EditadoFora(quando, Ok((Box::new(copia), "anexado".into()))));
         assert_eq!((app.historico.len(), app.aberto.as_ref().unwrap().pdf.anexos().len()), (passos + 1, 1));
+        // A cópia feita antes de um "Salvar como" não traz de volta o arquivo antigo.
+        let mut copia = app.aberto.as_ref().unwrap().pdf.clone();
+        copia.gravado_em(PathBuf::from("/tmp/antigo.pdf"));
+        app.aberto.as_mut().unwrap().pdf.gravado_em(PathBuf::from("/tmp/novo.pdf"));
+        let quando = (app.id_aberto().unwrap(), app.scripts.rodada);
+        let _ = app.update(Msg::EditadoFora(quando, Ok((Box::new(copia), "anexado".into()))));
+        assert_eq!(app.aberto.as_ref().unwrap().pdf.origem(), Some(std::path::Path::new("/tmp/novo.pdf")));
     }
 
     #[test]

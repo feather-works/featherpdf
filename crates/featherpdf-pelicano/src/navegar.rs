@@ -412,7 +412,8 @@ fn abrir_site(url: &str) -> Result<(), String> {
 /// O domínio do endereço (`https://a.b.com/x` → `a.b.com`); `mailto:` fica inteiro, sem a consulta.
 fn dominio(url: &str) -> &str {
     let Some((_, sem_esquema)) = url.split_once("://") else { return url.split('?').next().unwrap_or(url) };
-    let fim = sem_esquema.find(['/', '?', '#']).unwrap_or(sem_esquema.len());
+    // O navegador lê `\` como `/` em http(s): `https://golpe.net\@banco.com` vai para golpe.net.
+    let fim = sem_esquema.find(['/', '?', '#', '\\']).unwrap_or(sem_esquema.len());
     let host = &sem_esquema[..fim];
     // `https://banco.com@golpe.net` vai para golpe.net: o que vem antes do @ é usuário.
     host.rsplit_once('@').map_or(host, |(_, h)| h)
@@ -435,6 +436,7 @@ mod testes_site {
         use super::dominio as d;
         assert_eq!(d("https://banco.com.br/login?x=1"), "banco.com.br");
         assert_eq!(d("https://banco.com@golpe.net/x"), "golpe.net");
+        assert_eq!(d("https://golpe.net\\@banco.com.br"), "golpe.net");
         assert_eq!(d("mailto:a@b.com?subject=oi"), "mailto:a@b.com");
     }
 

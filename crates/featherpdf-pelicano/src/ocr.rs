@@ -355,7 +355,10 @@ impl App {
                 };
                 if feito.n == 0 { return Task::none(); }
                 let Some(a) = &mut self.aberto else { return Task::none() };
+                // O OCR leva minutos: um "Salvar como" no meio mudou o arquivo, que fica o de agora.
+                let origem = a.pdf.origem().map(std::path::PathBuf::from);
                 let antes = std::mem::replace(&mut a.pdf, feito.pdf);
+                if let Some(o) = origem { a.pdf.gravado_em(o); }
                 self.guardar_desfazer(antes);
                 self.ocr.aplicado = true;
                 let fundo = if feito.clareadas > 0 { format!(" Fundo limpo em {} imagem(ns).", feito.clareadas) } else { String::new() };
