@@ -626,6 +626,15 @@ mod testes {
     }
 
     #[test]
+    fn tarja_acha_texto_com_fonte_do_gs_sem_tf() {
+        let mut pdf = pdf_com("BT /GF gs 72 700 Td (CPF 123.456.789-09) Tj ET");
+        let achados = pdf.achar_para_tarja("", &[Padrao::Cpf]);
+        assert_eq!(achados.len(), 1);
+        pdf.tarjar(&[(1, achados[0].caixa)], "", &|_, _| None).unwrap();
+        assert!(!pdf.texto_pagina(1).unwrap().contains("123"));
+    }
+
+    #[test]
     fn tarja_apaga_so_as_letras_debaixo() {
         let mut pdf = pdf_com("BT /F1 12 Tf 72 700 Td (CPF 123.456.789-09 fim) Tj ET");
         let achados = pdf.achar_para_tarja("", &[Padrao::Cpf]);

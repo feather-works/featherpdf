@@ -199,9 +199,9 @@ Ficou para depois:
 - Fica como está (decisão de 19/11): o "salvar antes de fechar" grava na thread da janela. A aba ou a janela
   fecha logo depois, então a espera é só antes de fechar; levar para outra thread mexeria no fechamento de
   várias abas, onde um erro perde arquivo.
-- Tarja de texto desenhado sem `Tf` (fonte vinda de `gs` com /Font) não é achada.
-- Link de site abre o navegador num clique (há a opção de desligar); pensar em confirmar o domínio.
-- `instancia.txt` velho depois de travar: apagar ao sair.
+- ✅ (24/11) Tarja de texto desenhado sem `Tf` (fonte vinda de `gs` com /Font): `fontes_de_gs` em `objetos.rs`; teste `tarja_acha_texto_com_fonte_do_gs_sem_tf`.
+- ✅ (24/11) Link de site: o primeiro clique mostra o domínio na barra (`https://banco.com@golpe.net` → golpe.net), o segundo abre.
+- ✅ (24/11) `instancia.txt` velho depois de travar: a instância seguinte apaga quando ninguém escuta na porta.
 
 ## Audit de 04/11/2026
 

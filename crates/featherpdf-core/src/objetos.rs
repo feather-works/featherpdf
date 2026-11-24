@@ -466,6 +466,26 @@ impl DocumentoPdf {
         (fontes, xobjetos)
     }
 
+    /// ExtGState da página que trazem fonte (`/Font [ref tamanho]`), pelo nome usado no `gs`.
+    fn fontes_de_gs(&self, id: ObjectId) -> HashMap<Vec<u8>, (ObjectId, f32)> {
+        let doc = &self.documento;
+        let Ok((direto, herdados)) = doc.get_page_resources(id) else { return HashMap::new() };
+        let mut dicts: Vec<&Dictionary> = direto.into_iter().collect();
+        dicts.extend(herdados.iter().filter_map(|r| doc.get_dictionary(*r).ok()));
+        let mut achadas = HashMap::new();
+        for d in dicts {
+            let Ok(gs) = d.get(b"ExtGState").and_then(|o| doc.dereference(o)).and_then(|(_, o)| o.as_dict()) else { continue };
+            for (nome, v) in gs.iter() {
+                let Ok(estado) = doc.dereference(v).and_then(|(_, o)| o.as_dict()) else { continue };
+                let Ok(f) = estado.get(b"Font").and_then(|o| doc.dereference(o)).and_then(|(_, o)| o.as_array()) else { continue };
+                if let (Some(Ok(r)), Some(t)) = (f.first().map(Object::as_reference), f.get(1).map(numero)) {
+                    achadas.entry(nome.clone()).or_insert((r, t));
+                }
+            }
+        }
+        achadas
+    }
+
     pub(crate) fn analisar(&self, pagina: u32) -> Result<Analise, String> { self.analisar_com(pagina, false) }
 
     pub(crate) fn analisar_com(&self, pagina: u32, com_letras: bool) -> Result<Analise, String> {
@@ -474,7 +494,8 @@ impl DocumentoPdf {
             .map_err(|e| format!("Não foi possível ler o conteúdo da página: {e}"))?;
         let ops = normalizar(Content::decode(&bytes)
             .map_err(|e| format!("O conteúdo da página tem um trecho que não sei ler: {e}"))?.operations);
-        let (dicts_fontes, xobjetos) = self.recursos(id);
+        let (mut dicts_fontes, xobjetos) = self.recursos(id);
+        let fontes_gs = self.fontes_de_gs(id);
         let copias: HashMap<Vec<u8>, Dictionary> = dicts_fontes.iter()
             .filter_map(|(n, d)| copia_para_codificar(d).map(|c| (n.clone(), c))).collect();
         let mut fontes: HashMap<Vec<u8>, Fonte> = HashMap::new();
@@ -529,16 +550,14 @@ impl DocumentoPdf {
                 "Tf" => {
                     e.fonte = a.first().and_then(|o| o.as_name().ok()).map(<[u8]>::to_vec).unwrap_or_default();
                     e.tamanho = n(1);
-                    if !fontes.contains_key(&e.fonte) {
-                        // Fonte que falta nos recursos: o leitor desenha com uma substituta. Sem medida,
-                        // o texto sumiria da busca e escaparia da tarja; vai com a largura média.
-                        let f = match dicts_fontes.get(&e.fonte) {
-                            Some(d) => Fonte::ler(&self.documento, d, copias.get(&e.fonte).unwrap_or(d)),
-                            None => Fonte { codificacao: None, dois_bytes: false, larguras: HashMap::new(), padrao: 500.0, nome: "?".into() },
-                        };
-                        fontes.insert(e.fonte.clone(), f);
-                    }
                 }
+                // Fonte vinda do estado gráfico (/Font [ref tamanho] no ExtGState): sem isso o texto
+                // não tinha medida e escapava da busca e da tarja. Nome inventado: editar recusa.
+                "gs" => if let Some((r, t)) = a.first().and_then(|o| o.as_name().ok()).and_then(|g| fontes_gs.get(g)) {
+                    e.fonte = format!("#gs{}_{}", r.0, r.1).into_bytes();
+                    e.tamanho = *t;
+                    if let Ok(d) = self.documento.get_dictionary(*r) { dicts_fontes.entry(e.fonte.clone()).or_insert(d); }
+                },
                 "w" => e.traco = n(0),
                 "m" | "l" | "c" | "v" | "y" | "re" | "h" if !no_bloco => {
                     let c = caminho.get_or_insert((i, None));
@@ -591,6 +610,15 @@ impl DocumentoPdf {
                 "TL" => e.tl = n(0),
                 "Ts" => e.subida = n(0),
                 "Tj" | "TJ" if no_bloco => {
+                    if !fontes.contains_key(&e.fonte) {
+                        // Fonte que falta nos recursos: o leitor desenha com uma substituta. Sem medida,
+                        // o texto sumiria da busca e escaparia da tarja; vai com a largura média.
+                        let f = match dicts_fontes.get(&e.fonte) {
+                            Some(d) => Fonte::ler(&self.documento, d, copias.get(&e.fonte).unwrap_or(d)),
+                            None => Fonte { codificacao: None, dois_bytes: false, larguras: HashMap::new(), padrao: 500.0, nome: "?".into() },
+                        };
+                        fontes.insert(e.fonte.clone(), f);
+                    }
                     let Some(fonte) = fontes.get(&e.fonte) else { continue };
                     let l = linha.get_or_insert_with(|| (Lugar {
                         insercao: i, fim: i, escritas: Vec::new(), matriz: mult(tlm, e.ctm), fonte: e.fonte.clone(),
@@ -902,7 +930,9 @@ pub(crate) mod testes {
         let pagina = doc.add_object(dictionary! {
             "Type" => "Page", "Parent" => paginas, "MediaBox" => vec![0.into(), 0.into(), 595.into(), 842.into()],
             "Contents" => c,
-            "Resources" => dictionary! { "Font" => dictionary! { "F1" => fonte }, "XObject" => dictionary! { "Im1" => imagem } },
+            "Resources" => dictionary! { "Font" => dictionary! { "F1" => fonte }, "XObject" => dictionary! { "Im1" => imagem },
+                // Fonte pelo estado gráfico (`/GF gs`), sem Tf.
+                "ExtGState" => dictionary! { "GF" => dictionary! { "Font" => vec![fonte.into(), 12.into()] } } },
         });
         doc.objects.insert(paginas, Object::Dictionary(dictionary! {
             "Type" => "Pages", "Kids" => vec![pagina.into()], "Count" => 1,

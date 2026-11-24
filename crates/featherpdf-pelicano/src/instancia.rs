@@ -37,7 +37,13 @@ pub fn mandar_para_aberta(caminho: &Path) -> bool {
         BufReader::new(c).read_line(&mut resposta)?;
         Ok(resposta.trim() == "ok")
     };
-    enviar().unwrap_or(false)
+    match enviar() {
+        Ok(recebeu) => recebeu,
+        // Ninguém escuta na porta: sobra de uma instância que travou. Apaga para a senha não ficar no
+        // disco; a `escutar` desta instância grava o novo logo depois.
+        Err(e) if e.kind() == std::io::ErrorKind::ConnectionRefused => { if let Some(a) = arquivo() { let _ = std::fs::remove_file(a); } false }
+        Err(_) => false,
+    }
 }
 
 /// Passa a escutar os pedidos das próximas instâncias (falhar aqui só desliga o recurso).

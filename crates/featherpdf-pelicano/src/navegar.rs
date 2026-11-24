@@ -74,6 +74,8 @@ pub struct Navegacao {
     /// Links da página já lidos: (página, versão do documento, links). O painel desenha a cada
     /// movimento do mouse, e ler percorria a árvore de páginas inteira.
     links_lidos: std::cell::RefCell<Option<(u32, u64, std::rc::Rc<Vec<featherpdf_core::LinkPdf>>)>>,
+    /// Site clicado uma vez: só abre no segundo clique, depois de o domínio aparecer na barra.
+    site_pedido: Option<String>,
 }
 
 /// Como o destino aparece no campo: o endereço ou o número da página.
@@ -209,7 +211,12 @@ impl App {
             Nv::Destino(_, _, None) => {}
             Nv::Destino(doc, _, Some(_)) if Some(doc) != self.id_aberto() => self.status = "O documento mudou: o anexo não foi salvo.".into(),
             Nv::Site(url) if !self.config.abrir_sites => self.status = format!("Link para {url} (abrir sites está desligado nas Configurações)."),
-            Nv::Site(url) => self.status = match abrir_site(&url) {
+            // O texto do link pode dizer um site e apontar outro: o primeiro clique mostra o domínio.
+            Nv::Site(url) if self.navegacao.site_pedido.as_deref() != Some(url.as_str()) => {
+                self.status = format!("Abrir {} no navegador? Clique no link de novo para abrir.", dominio(&url));
+                self.navegacao.site_pedido = Some(url);
+            }
+            Nv::Site(url) => self.status = match { self.navegacao.site_pedido = None; abrir_site(&url) } {
                 Ok(()) => format!("Abrindo {url} no navegador."),
                 Err(e) => format!("Não consegui abrir {url}: {e}"),
             },
@@ -402,6 +409,15 @@ fn abrir_site(url: &str) -> Result<(), String> {
     comando.spawn().map(|_| ()).map_err(|e| e.to_string())
 }
 
+/// O domínio do endereço (`https://a.b.com/x` → `a.b.com`); `mailto:` fica inteiro, sem a consulta.
+fn dominio(url: &str) -> &str {
+    let Some((_, sem_esquema)) = url.split_once("://") else { return url.split('?').next().unwrap_or(url) };
+    let fim = sem_esquema.find(['/', '?', '#']).unwrap_or(sem_esquema.len());
+    let host = &sem_esquema[..fim];
+    // `https://banco.com@golpe.net` vai para golpe.net: o que vem antes do @ é usuário.
+    host.rsplit_once('@').map_or(host, |(_, h)| h)
+}
+
 /// `mailto:` só com assunto e texto: `?attach=/home/…/.ssh/id_rsa` (de um PDF de fora) anexaria um
 /// arquivo seu no rascunho dos programas de e-mail que aceitam `attach`. Outro endereço passa igual.
 fn so_assunto_e_texto(url: &str) -> String {
@@ -414,6 +430,14 @@ fn so_assunto_e_texto(url: &str) -> String {
 
 #[cfg(test)]
 mod testes_site {
+    #[test]
+    fn dominio_mostra_para_onde_vai() {
+        use super::dominio as d;
+        assert_eq!(d("https://banco.com.br/login?x=1"), "banco.com.br");
+        assert_eq!(d("https://banco.com@golpe.net/x"), "golpe.net");
+        assert_eq!(d("mailto:a@b.com?subject=oi"), "mailto:a@b.com");
+    }
+
     #[test]
     fn mailto_sem_anexo() {
         use super::so_assunto_e_texto as f;
