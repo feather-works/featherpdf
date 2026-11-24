@@ -1,5 +1,20 @@
 # Pendências do FeatherPDF
 
+## Auditoria de 24/11/2026 (ponytail-audit, rumo à 1.0)
+
+Três auditores (assinatura e senha; PDF/A, OCR, io e leitura de página; interface desde 14/11). Corrigido no mesmo dia:
+- Edição em fundo ou OCR que termina depois de um "Salvar como" não volta o documento para o arquivo antigo (`App::editar` repõe a origem).
+- Cópia tarjada/protegida/comprimida leva os próprios bytes e nome até o diálogo (`Pr::Pronto`/`Pr::Destino`): duas prontas ao mesmo tempo não se trocam.
+- Link de site: `\` conta como separador no domínio mostrado.
+- Assinatura íntegra fica âmbar ("quem assinou não foi verificado"), nunca verde; recusa assinar PDF só com restrições (cifrado com senha vazia) e certificado DocMDP nível 1; /ByteRange e /Contents achados pelo marcador do próprio /Sig; nome de campo livre; conferir PDF com senha avisa em vez de "sem assinaturas".
+- Conteúdo de página lido com `decode_strict` onde é regravado ou conferido (objetos, sanitizar, PDF/A): um token estranho não apaga mais o resto da página; a busca da tarja lista as páginas que não leu e o fluxo em lote para nelas.
+- Texto fora de BT…ET entra na busca e na tarja. A tarja tira o texto achado dos marcadores e do título/assunto/palavras-chave. Remoção na tarja em uma passada (era quadrática).
+- PDF/A: ciclo de /Next não derruba mais o app; CMYK em Form XObject, Indexed e página ilegível impedem; /Annots por referência; vídeo/som/3D impedem; ação encadeada em /Next sai.
+- "Tirar páginas em branco" do lote mantém página com degradê, anotação ou campo. Sanitizar tira camada oculta via OCMD. TIFF com teto de pixels. Trocar fonte só reaproveita fonte que o app embutiu inteira.
+- Recuperação: documento sendo salvo mantém a cópia até dar certo; um tique por vez; pasta sem trava, `.tmp` pela metade e cópia que não abre não acumulam nem somem. Teste da gravação que falha.
+
+Fica como está: `instancia::parar` é chamado ao fechar a janela e depois do `run` (o segundo não acha nada; inofensivo).
+
 ## Recuperação automática (23/11/2026, para a 0.1.10)
 
 De 60 em 60 s, com alguma aba alterada (`Msg::Recuperar`), cada documento com `modificado()` é clonado e gravado em
