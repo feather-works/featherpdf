@@ -23,7 +23,7 @@ apaga as cópias de quem não está mais alterado; salvar (`Msg::Salvo`) e fecha
 janela de propósito apaga a pasta. Na abertura, `recolher()` traz cada cópia como documento sem arquivo, nome
 "<nome> (recuperado).pdf", e apaga o arquivo (a cópia nova sai no minuto seguinte). Limites (`shortcut:`): PDF com
 senha fica sem cópia; copia mesmo sem mudança no último minuto. Teste `copia_volta_com_o_nome_e_some_quando_o_documento_sai`.
-Sem conferir: uma queda de verdade com o app aberto.
+Conferido em 24/11 com o app de verdade: `.txt` aberto (documento não salvo), cópia em 1 min, `kill -9`, reabrir sem argumento → volta "queda (recuperado)"; no tique seguinte a cópia nova existe e a pasta da execução que caiu some.
 Revisto no mesmo dia (auditoria): cada execução tem a sua pasta (`recuperacao/<pid>-<ms>/`) presa por `File::try_lock`;
 na abertura só se lê a pasta com a trava solta (duas janelas do app não pegam nem apagam as cópias uma da outra); a
 pasta lida fica até as cópias novas existirem (uma segunda queda no primeiro minuto não perde nada); depois de cada
