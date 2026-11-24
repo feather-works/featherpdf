@@ -60,7 +60,7 @@ pub fn executar_fluxo(mut pdf: DocumentoPdf, blocos: &[Bloco]) -> Result<(Vec<u8
         let todas: Vec<u32> = (1..=pdf.total_paginas()).collect();
         relato.push(match b {
             Bloco::TirarBrancas => {
-                let brancas: Vec<u32> = todas.iter().copied().filter(|&p| pdf.objetos(p).is_ok_and(|o| o.is_empty())).collect();
+                let brancas: Vec<u32> = todas.iter().copied().filter(|&p| pdf.pagina_em_branco(p)).collect();
                 if !brancas.is_empty() && brancas.len() < todas.len() { pdf.excluir_paginas(&brancas)?; }
                 format!("{} página(s) em branco tiradas", if brancas.len() < todas.len() { brancas.len() } else { 0 })
             }
@@ -120,6 +120,8 @@ pub fn executar_fluxo(mut pdf: DocumentoPdf, blocos: &[Bloco]) -> Result<(Vec<u8
                         let (achados, ilegiveis) = pdf.achar_para_tarja("", &padroes);
                         // Sem ler a página não dá para dizer que ela está limpa: o lote para em vez de seguir calado.
                         if let Some(p) = ilegiveis.first() { return Err(format!("Página {p}: conteúdo que não sei ler; tarje este PDF à mão.")); }
+                        let textos: Vec<String> = achados.iter().map(|a| a.texto.clone()).collect();
+                        pdf.tarjar_titulos(&textos);
                         achados.into_iter().map(|a| (a.pagina, a.caixa)).collect()
                     };
                 if !marcas.is_empty() { pdf.tarjar(&marcas, "", &crate::apagar_pixels_jpeg)?; }

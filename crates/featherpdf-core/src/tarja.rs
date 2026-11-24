@@ -303,9 +303,10 @@ impl DocumentoPdf {
                 }, vec![0])));
                 self.trocar_xobjeto(id, &nome, Some(p));
             }
-            remover.sort_unstable_by(|a, b| b.cmp(a));
-            remover.dedup();
-            for i in remover { a.ops.remove(i); }
+            // Uma passada só: `remove` um a um era quadrático (planta de CAD com 200 mil operações levava minutos).
+            let remover: std::collections::HashSet<usize> = remover.into_iter().collect();
+            let mut i = 0;
+            a.ops.retain(|_| { i += 1; !remover.contains(&(i - 1)) });
             for nome in sem_uso {
                 // O mesmo nome desenhado fora da caixa continua valendo.
                 if !a.ops.iter().any(|op| op.operator == "Do" && nome_em(op).as_ref() == Some(&nome)) { self.trocar_xobjeto(id, &nome, None); }
@@ -442,6 +443,25 @@ impl DocumentoPdf {
     }
 
     /// Tira título, autor, programa e datas (Info e XMP, também das imagens e páginas), o EXIF das fotos e os anexos.
+    /// Tira os `textos` tarjados dos títulos dos marcadores e do título, assunto e palavras-chave do
+    /// documento: sem isso "Contrato – CPF 123…" seguia no painel de marcadores de qualquer leitor.
+    /// Devolve quantos títulos mudaram.
+    pub fn tarjar_titulos(&mut self, textos: &[String]) -> usize {
+        let textos: Vec<&String> = textos.iter().filter(|t| !t.trim().is_empty()).collect();
+        if textos.is_empty() { return 0; }
+        let mut n = 0;
+        for o in self.documento.objects.values_mut() {
+            let Ok(d) = o.as_dict_mut() else { continue };
+            for k in [&b"Title"[..], b"Subject", b"Keywords"] {
+                let Some(antes) = d.get(k).ok().and_then(|t| lopdf::decode_text_string(t).ok()) else { continue };
+                let depois = textos.iter().fold(antes.clone(), |t, x| t.replace(x.as_str(), &"█".repeat(x.chars().count())));
+                if depois != antes { d.set(k, lopdf::text_string(&depois)); n += 1; }
+            }
+        }
+        if n > 0 { self.modificado = true; }
+        n
+    }
+
     pub fn limpar_metadados(&mut self) {
         // O mesmo do Limpar e sanitizar: sem isso o XMP e o EXIF das fotos (autor, GPS) ficavam no PDF tarjado.
         self.tirar_metadados();
@@ -639,6 +659,15 @@ mod testes {
         assert!(achados.is_empty() && ilegiveis == [1]);
         assert!(torto.tarjar(&[(1, [0.0, 0.0, 600.0, 800.0])], "", &|_, _| None).is_err());
         assert!(torto.editar_texto(1, 0, "B").is_err());
+    }
+
+    #[test]
+    fn tarjar_titulos_tira_o_texto_do_marcador() {
+        let mut pdf = pdf_com("BT /F1 12 Tf 72 700 Td (oi) Tj ET");
+        let m = pdf.documento.add_object(dictionary! { "Title" => lopdf::text_string("Contrato – CPF 123.456.789-09") });
+        assert_eq!(pdf.tarjar_titulos(&["123.456.789-09".into()]), 1);
+        let t = lopdf::decode_text_string(pdf.documento.get_dictionary(m).unwrap().get(b"Title").unwrap()).unwrap();
+        assert!(t.starts_with("Contrato – CPF █") && !t.contains("123"), "{t}");
     }
 
     #[test]

@@ -268,10 +268,18 @@ pub fn paginas_tiff(bytes: &[u8]) -> Result<Vec<(u32, u32, Vec<u8>)>, String> {
     let erro = |e: tiff::TiffError| format!("Não consegui ler o TIFF: {e}");
     let mut d = Decoder::new(std::io::Cursor::new(bytes)).map_err(erro)?;
     let mut paginas = Vec::new();
+    // Tetos em pixels antes de decodificar: um fax G4 de 60000×30000 passa pelo limite do decodificador
+    // (1 bit por pixel) e viraria 5 GB em RGB; o arquivo todo fica na memória até virar PDF.
+    const MAX_PIXELS_PAGINA: usize = 150_000_000;
+    const MAX_PIXELS_TOTAL: usize = 600_000_000;
+    let mut total = 0usize;
     loop {
         let (l, a) = d.dimensions().map_err(erro)?;
         let cor = d.colortype().map_err(erro)?;
         let n = l as usize * a as usize;
+        total += n;
+        if n > MAX_PIXELS_PAGINA { return Err(format!("Página do TIFF grande demais ({l}×{a} pixels).")); }
+        if total > MAX_PIXELS_TOTAL { return Err("TIFF grande demais para converter de uma vez: divida em arquivos menores.".into()); }
         // 16 bits por amostra: fica o byte alto.
         let amostras: Vec<u8> = match d.read_image().map_err(erro)? {
             DecodingResult::U8(v) => v,

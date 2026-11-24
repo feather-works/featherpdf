@@ -713,6 +713,14 @@ impl DocumentoPdf {
         Ok(Analise { ops, objetos, lugares, letras, segmentos })
     }
 
+    /// A página não desenha nada nem tem anotação ou campo (degradê, carimbo e formulário contam).
+    /// Página que não dá para ler não conta como branca.
+    pub fn pagina_em_branco(&self, pagina: u32) -> bool {
+        let Ok(a) = self.analisar(pagina) else { return false };
+        let anotacoes = self.id_pagina(pagina).map_or(1, |id| self.lista_anotacoes(id).len());
+        a.objetos.is_empty() && anotacoes == 0 && !a.ops.iter().any(|o| pinta(&o.operator))
+    }
+
     /// Linhas de texto, imagens e grupos da página, na ordem em que são desenhados.
     pub fn objetos(&self, pagina: u32) -> Result<Vec<ObjetoPdf>, String> {
         Ok(self.analisar(pagina)?.objetos)
@@ -905,6 +913,17 @@ pub(crate) mod testes {
     use lopdf::dictionary;
 
     /// Página com duas linhas em Helvetica e uma imagem 2×2.
+    #[test]
+    fn pagina_so_com_degrade_ou_anotacao_nao_e_branca() {
+        assert!(pdf_com("").pagina_em_branco(1));
+        assert!(!pdf_com("/Sh0 sh").pagina_em_branco(1));
+        assert!(!pdf_com("BT ET ] (x) Tj").pagina_em_branco(1));
+        let mut pdf = pdf_com("");
+        let id = pdf.id_pagina(1).unwrap();
+        pdf.documento.get_dictionary_mut(id).unwrap().set("Annots", vec![Object::Dictionary(dictionary! { "Subtype" => "Widget" })]);
+        assert!(!pdf.pagina_em_branco(1));
+    }
+
     fn pdf_com_texto() -> DocumentoPdf {
         pdf_com("BT /F1 12 Tf 100 700 Td (Ola mundo) Tj 0 -20 Td [(Segunda) -250 (li)] TJ 57 0 Td (nha) Tj ET\n\
                  q 50 0 0 40 300 500 cm /Im1 Do Q")

@@ -100,6 +100,8 @@ impl DocumentoPdf {
             let ok = d.get(b"Type").and_then(Object::as_name).ok()? == b"Font"
                 && d.get(b"Subtype").and_then(Object::as_name).ok()? == b"TrueType"
                 && d.get(b"BaseFont").and_then(Object::as_name).ok()? == nome_ps.as_bytes()
+                // Só a que o próprio app embutiu inteira: uma do PDF com o mesmo nome pode ser subconjunto.
+                && d.has(b"FeatherInteira")
                 && d.get(b"Encoding").and_then(Object::as_name).ok()? == b"WinAnsiEncoding"
                 && d.get(b"FontDescriptor").ok().and_then(|x| doc.dereference(x).ok()).and_then(|(_, x)| x.as_dict().ok())?.has(b"FontFile2");
             ok.then_some(*id)
@@ -125,6 +127,7 @@ impl DocumentoPdf {
             None => {
                 let id = self.documento.add_object(dictionary! { "Type" => "Font", "Subtype" => "TrueType", "BaseFont" => "FP" });
                 self.embutir_fonte(id, f)?;
+                if let Ok(d) = self.documento.get_dictionary_mut(id) { d.set("FeatherInteira", true); }
                 id
             }
         };

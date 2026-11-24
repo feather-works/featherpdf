@@ -132,6 +132,8 @@ impl App {
             Tj::Aplicar => {
                 let Some(a) = &self.aberto else { return Task::none() };
                 let marcas: Vec<(u32, [f32; 4])> = self.tarjas.marcas.iter().filter(|m| m.ativa).map(|m| (m.pagina, m.caixa)).collect();
+                // O texto achado (não a área marcada à mão) sai também dos marcadores e do título.
+                let textos: Vec<String> = self.tarjas.marcas.iter().filter(|m| m.ativa && m.origem != "área").map(|m| m.texto.clone()).collect();
                 if marcas.is_empty() { return Task::none(); }
                 let assinado = crate::assinar::tem_assinatura(&a.pdf);
                 // A tarja vai numa cópia: o documento aberto continua como estava.
@@ -141,6 +143,7 @@ impl App {
                 let nome = self.nome_documento();
                 return Task::perform(async move {
                     tokio::task::spawn_blocking(move || copia.tarjar(&marcas, &rotulo, &featherpdf_io::apagar_pixels_jpeg).and_then(|_| {
+                        copia.tarjar_titulos(&textos);
                         if metadados { copia.limpar_metadados(); }
                         // Com senha, a cópia tarjada sai com a mesma senha.
                         copia.bytes_para_gravar()

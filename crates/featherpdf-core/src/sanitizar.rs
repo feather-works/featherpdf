@@ -332,6 +332,21 @@ impl DocumentoPdf {
         usadas
     }
 
+    /// A camada oculta por trás de `r`: a própria, ou a de um OCMD (InDesign, AutoCAD) que fica
+    /// oculto, isto é, com a regra padrão AnyOn e todas as camadas dele ocultas.
+    fn camada_oculta(&self, r: ObjectId, ocultas: &HashSet<ObjectId>) -> Option<ObjectId> {
+        if ocultas.contains(&r) { return Some(r); }
+        let d = self.documento.get_dictionary(r).ok()?;
+        if d.get(b"Type").and_then(Object::as_name).ok()? != b"OCMD" { return None; }
+        if d.get(b"P").and_then(Object::as_name).is_ok_and(|p| p != b"AnyOn") || d.has(b"VE") { return None; }
+        let grupos: Vec<ObjectId> = match d.get(b"OCGs").ok()? {
+            Object::Reference(g) => vec![*g],
+            Object::Array(v) => v.iter().filter_map(|g| g.as_reference().ok()).collect(),
+            _ => return None,
+        };
+        (!grupos.is_empty() && grupos.iter().all(|g| ocultas.contains(g))).then(|| grupos[0])
+    }
+
     /// Camadas desligadas na configuração padrão: o conteúdo marcado com elas sai das
     /// páginas (BDC /OC … EMC) e a camada sai da lista. Devolve (camadas, trechos).
     fn tirar_camadas_ocultas(&mut self, ids: &[ObjectId]) -> Result<(usize, usize), String> {
@@ -343,7 +358,7 @@ impl DocumentoPdf {
             let nomes: std::collections::HashMap<Vec<u8>, ObjectId> = self.documento.get_dictionary(id).ok()
                 .and_then(|p| p.get(b"Resources").ok()).and_then(|r| self.dicionario(r))
                 .and_then(|r| r.get(b"Properties").ok()).and_then(|p| self.dicionario(p))
-                .map(|p| p.iter().filter_map(|(k, v)| Some((k.clone(), v.as_reference().ok().filter(|r| ocultas.contains(r))?))).collect())
+                .map(|p| p.iter().filter_map(|(k, v)| Some((k.clone(), self.camada_oculta(v.as_reference().ok()?, &ocultas)?))).collect())
                 .unwrap_or_default();
             if nomes.is_empty() { continue; }
             let Ok(conteudo) = self.documento.get_page_content_with_limit(id, crate::TETO_FLUXO).and_then(|c| lopdf::content::Content::decode_strict(&c)) else {
@@ -497,6 +512,21 @@ mod testes {
         assert_eq!(com.documento.get_dictionary(escondida).unwrap().get(b"F").unwrap().as_i64().unwrap(), 2);
         assert_eq!(pdf.comentarios_na_impressao(false).unwrap(), 2);
         assert_eq!(pdf.lista_anotacoes(id), vec![Object::Reference(link)], "o link fica");
+    }
+
+    #[test]
+    fn camada_oculta_por_ocmd_sai_da_pagina() {
+        let mut pdf = pdf_com("/OC /MC0 BDC BT /F1 12 Tf 72 600 Td (Segredo) Tj ET EMC BT /F1 12 Tf 72 500 Td (Fica) Tj ET");
+        let g = pdf.documento.add_object(dictionary! { "Type" => "OCG", "Name" => Object::string_literal("R") });
+        let md = pdf.documento.add_object(dictionary! { "Type" => "OCMD", "OCGs" => vec![Object::Reference(g)] });
+        pdf.documento.catalog_mut().unwrap().set("OCProperties", dictionary! {
+            "OCGs" => vec![Object::Reference(g)], "D" => dictionary! { "OFF" => vec![Object::Reference(g)] } });
+        let id = pdf.id_pagina(1).unwrap();
+        pdf.documento.get_dictionary_mut(id).unwrap().get_mut(b"Resources").unwrap().as_dict_mut().unwrap()
+            .set("Properties", dictionary! { "MC0" => Object::Reference(md) });
+        pdf.sanitizar(OpcoesLimpeza::default()).unwrap();
+        let texto = pdf.texto_pagina(1).unwrap();
+        assert!(!texto.contains("Segredo") && texto.contains("Fica"), "{texto}");
     }
 
     #[test]
