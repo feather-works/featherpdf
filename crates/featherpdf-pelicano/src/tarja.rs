@@ -34,7 +34,7 @@ pub enum Tj {
     Metadados(bool),
     Aplicar,
     /// Resposta da busca feita fora da janela: (aba, rodada de edição) de quando começou.
-    Achados((usize, u64), Vec<Achado>),
+    Achados((usize, u64), (Vec<Achado>, Vec<u32>)),
     /// Os bytes da cópia, se tinha assinatura e o nome do documento de onde saiu.
     Aplicado(Result<Vec<u8>, String>, bool, Option<String>),
 }
@@ -86,7 +86,7 @@ impl App {
         }, move |achados| Msg::Tarja(Tj::Achados(quando, achados)))
     }
 
-    fn achados(&mut self, achados: Vec<Achado>) {
+    fn achados(&mut self, (achados, ilegiveis): (Vec<Achado>, Vec<u32>)) {
         let total = achados.len();
         let novas = self.marcar(achados.into_iter().map(|x| Marca {
             pagina: x.pagina, caixa: x.caixa, texto: x.texto,
@@ -96,6 +96,10 @@ impl App {
             0 => "Nada encontrado para tarjar.".into(),
             _ => format!("{total} encontrado(s), {novas} marcado(s) agora."),
         };
+        if !ilegiveis.is_empty() {
+            let lista: Vec<String> = ilegiveis.iter().map(u32::to_string).collect();
+            self.status = format!("{} Página(s) {} com conteúdo que não sei ler: não foram procuradas, marque a área à mão.", self.status, lista.join(", "));
+        }
     }
 
     pub fn update_tarja(&mut self, m: Tj) -> Task<Msg> {

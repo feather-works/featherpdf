@@ -492,7 +492,7 @@ impl DocumentoPdf {
         let id = self.id_pagina(pagina)?;
         let bytes = self.documento.get_page_content_with_limit(id, MAX_CONTEUDO)
             .map_err(|e| format!("Não foi possível ler o conteúdo da página: {e}"))?;
-        let ops = normalizar(Content::decode(&bytes)
+        let ops = normalizar(Content::decode_strict(&bytes)
             .map_err(|e| format!("O conteúdo da página tem um trecho que não sei ler: {e}"))?.operations);
         let (mut dicts_fontes, xobjetos) = self.recursos(id);
         let fontes_gs = self.fontes_de_gs(id);
@@ -609,7 +609,8 @@ impl DocumentoPdf {
                 "Tz" => e.th = n(0) / 100.0,
                 "TL" => e.tl = n(0),
                 "Ts" => e.subida = n(0),
-                "Tj" | "TJ" if no_bloco => {
+                // Também fora de BT…ET: o leitor desenha assim mesmo, e o texto escaparia da busca e da tarja.
+                "Tj" | "TJ" => {
                     if !fontes.contains_key(&e.fonte) {
                         // Fonte que falta nos recursos: o leitor desenha com uma substituta. Sem medida,
                         // o texto sumiria da busca e escaparia da tarja; vai com a largura média.

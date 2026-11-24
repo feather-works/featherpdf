@@ -116,7 +116,12 @@ pub fn executar_fluxo(mut pdf: DocumentoPdf, blocos: &[Bloco]) -> Result<(Vec<u8
             Bloco::TarjarPadroes(quais) => {
                 let padroes: Vec<Padrao> = Padrao::TODOS.into_iter().zip(*quais).filter(|(_, q)| *q).map(|(p, _)| p).collect();
                 let marcas: Vec<(u32, [f32; 4])> = if padroes.is_empty() { vec![] }
-                    else { pdf.achar_para_tarja("", &padroes).into_iter().map(|a| (a.pagina, a.caixa)).collect() };
+                    else {
+                        let (achados, ilegiveis) = pdf.achar_para_tarja("", &padroes);
+                        // Sem ler a página não dá para dizer que ela está limpa: o lote para em vez de seguir calado.
+                        if let Some(p) = ilegiveis.first() { return Err(format!("Página {p}: conteúdo que não sei ler; tarje este PDF à mão.")); }
+                        achados.into_iter().map(|a| (a.pagina, a.caixa)).collect()
+                    };
                 if !marcas.is_empty() { pdf.tarjar(&marcas, "", &crate::apagar_pixels_jpeg)?; }
                 format!("{} trecho(s) tarjados", marcas.len())
             }

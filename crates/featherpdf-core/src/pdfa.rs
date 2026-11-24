@@ -44,7 +44,7 @@ fn fontes_visiveis(doc: &Document) -> (HashSet<ObjectId>, HashSet<ObjectId>) {
     let (mut visiveis, mut vistas) = (HashSet::new(), HashSet::new());
     for pagina in doc.get_pages().into_values() {
         let fontes = fontes_da_pagina(doc, pagina);
-        let Ok(c) = lopdf::content::Content::decode(&doc.get_page_content_with_limit(pagina, crate::TETO_FLUXO).unwrap_or_default()) else { continue };
+        let Ok(c) = lopdf::content::Content::decode_strict(&doc.get_page_content_with_limit(pagina, crate::TETO_FLUXO).unwrap_or_default()) else { continue };
         let (mut fonte, mut modo, mut pilha) = (None::<ObjectId>, 0i64, Vec::new());
         for op in &c.operations {
             match op.operator.as_str() {
@@ -91,27 +91,49 @@ fn embutida(doc: &Document, fonte: &Dictionary) -> bool {
 
 /// Algum ponto do arquivo pinta com CMYK do dispositivo (o perfil de saída que entra é RGB).
 fn usa_cmyk(doc: &Document) -> bool {
-    let em_espaco = |o: &Object| matches!(o, Object::Name(n) if n == b"DeviceCMYK");
+    // Também `[/Indexed /DeviceCMYK …]` e afins: o nome dentro de um vetor.
+    let em_espaco = |o: &Object| match o {
+        Object::Name(n) => n == b"DeviceCMYK",
+        Object::Array(a) => a.iter().any(|x| matches!(x, Object::Name(n) if n == b"DeviceCMYK")),
+        _ => false,
+    };
+    let pinta_cmyk = |bytes: &[u8]| lopdf::content::Content::decode_strict(bytes)
+        .map_or(true, |c| c.operations.iter().any(|op| op.operator == "k" || op.operator == "K"));
     let nos_objetos = doc.objects.values().any(|o| {
         let d = match o { Object::Stream(s) => &s.dict, Object::Dictionary(d) => d, _ => return false };
-        d.get(b"ColorSpace").is_ok_and(em_espaco)
+        d.get(b"ColorSpace").is_ok_and(em_espaco) || d.get(b"CS").is_ok_and(em_espaco)
             || d.get(b"ColorSpace").and_then(Object::as_dict).is_ok_and(|cs| cs.iter().any(|(_, v)| em_espaco(v)))
+            // Form XObject (logotipo) pinta como uma página.
+            || matches!(o, Object::Stream(s) if nome(d, b"Subtype") == Some(b"Form")
+                && pinta_cmyk(&s.decompressed_content_with_limit(crate::TETO_FLUXO).unwrap_or_else(|_| s.content.clone())))
     });
     nos_objetos || doc.get_pages().into_values().any(|p| {
-        lopdf::content::Content::decode(&doc.get_page_content_with_limit(p, crate::TETO_FLUXO).unwrap_or_default())
-            .is_ok_and(|c| c.operations.iter().any(|op| op.operator == "k" || op.operator == "K"))
+        // Página que não dá para ler conta como CMYK: não se promete PDF/A sem olhar.
+        pinta_cmyk(&doc.get_page_content_with_limit(p, crate::TETO_FLUXO).unwrap_or_default())
     })
 }
 
 fn anotacoes(doc: &Document) -> Vec<ObjectId> {
-    doc.get_pages().into_values().filter_map(|p| doc.get_dictionary(p).ok()?.get(b"Annots").ok()?.as_array().ok().cloned())
+    // `/Annots 12 0 R` (lista por referência) também.
+    doc.get_pages().into_values().filter_map(|p| doc.dereference(doc.get_dictionary(p).ok()?.get(b"Annots").ok()?).ok()?.1.as_array().ok().cloned())
         .flatten().filter_map(|a| a.as_reference().ok()).collect()
 }
 
 /// Ação (ou cadeia /Next) proibida no PDF/A.
 fn acao_proibida(doc: &Document, o: &Object) -> bool {
-    let Some(d) = dicionario(doc, o) else { return false };
-    nome(d, b"S").is_some_and(|s| ACOES_PROIBIDAS.contains(&s)) || d.get(b"Next").is_ok_and(|n| acao_proibida(doc, n))
+    // Laço com teto: `/Next` em ciclo (10 → 11 → 10) estourava a pilha e derrubava o app.
+    let mut fila = vec![o];
+    for _ in 0..1000 {
+        let Some(o) = fila.pop() else { return false };
+        let Some(d) = dicionario(doc, o) else { continue };
+        if nome(d, b"S").is_some_and(|s| ACOES_PROIBIDAS.contains(&s)) { return true; }
+        match d.get(b"Next") {
+            Ok(Object::Array(v)) => fila.extend(v.iter()),
+            Ok(n) => fila.push(n),
+            Err(_) => {}
+        }
+    }
+    true
 }
 
 /// "D:20261019143000-03'00'" → "2026-10-19T14:30:00-03:00" (o par que o Info e o XMP precisam ter igual).
@@ -188,6 +210,11 @@ impl DocumentoPdf {
         let bandeiras = anotacoes(doc).iter().any(|a| doc.get_dictionary(*a).is_ok_and(|d| {
             nome(d, b"Subtype") != Some(b"Popup") && d.get(b"F").and_then(Object::as_i64).map_or(true, |f| f & 4 == 0 || f & 0b100011 != 0)
         }));
+        let midia = anotacoes(doc).iter().filter(|a| doc.get_dictionary(**a).is_ok_and(|d|
+            matches!(nome(d, b"Subtype"), Some(b"Screen" | b"Movie" | b"Sound" | b"3D" | b"RichMedia")))).count();
+        item("Sem vídeo, som nem 3D", if midia > 0 { Situacao::Impede } else { Situacao::Ok },
+            if midia > 0 { format!("{midia} anotação(ões) de mídia (vídeo, som ou 3D): o PDF/A não aceita.") } else { String::new() });
+
         item("Anotações imprimíveis", if bandeiras { Situacao::Corrige } else { Situacao::Ok }, if bandeiras { "Marca \u{201c}imprimir\u{201d} nelas.".into() } else { String::new() });
 
         let versao = doc.version.as_str() > "1.7";
@@ -220,7 +247,8 @@ impl DocumentoPdf {
         for o in doc.objects.values_mut() {
             let d = match o { Object::Dictionary(d) => d, Object::Stream(s) => &mut s.dict, _ => continue };
             d.remove(b"AA");
-            for k in [&b"A"[..], b"OpenAction"] {
+            // `Next`: um GoTo pode encadear um JavaScript.
+            for k in [&b"A"[..], b"OpenAction", b"Next"] {
                 let ruim = match d.get(k) {
                     Ok(Object::Reference(id)) => proibidas.contains(id),
                     Ok(Object::Dictionary(a)) => nome(a, b"S").is_some_and(|s| ACOES_PROIBIDAS.contains(&s)),
@@ -344,5 +372,24 @@ mod testes {
         assert!(texto.contains("<pdfaid:part>2</pdfaid:part>") && texto.contains("GTS_PDFA1"));
         let lido = DocumentoPdf::de_bytes(&bytes, None).unwrap();
         assert!(lido.documento.trailer.has(b"ID") && lido.documento.version.as_str() <= "1.7");
+    }
+
+    #[test]
+    fn ciclo_de_acoes_cmyk_no_xobjeto_e_midia_por_referencia_impedem() {
+        let mut pdf = crate::testes::pdf_teste();
+        let doc = &mut pdf.documento;
+        let (a, b) = (doc.new_object_id(), doc.new_object_id());
+        doc.objects.insert(a, Object::Dictionary(dictionary! { "S" => "GoTo", "Next" => b }));
+        doc.objects.insert(b, Object::Dictionary(dictionary! { "S" => "GoTo", "Next" => a }));
+        let raiz = doc.trailer.get(b"Root").unwrap().as_reference().unwrap();
+        doc.get_dictionary_mut(raiz).unwrap().set("OpenAction", a);
+        doc.add_object(lopdf::Stream::new(dictionary! { "Type" => "XObject", "Subtype" => "Form" }, b"0 0 0 1 k 0 0 10 10 re f".to_vec()));
+        let tela = doc.add_object(dictionary! { "Type" => "Annot", "Subtype" => "Screen", "Rect" => vec![0.into(), 0.into(), 9.into(), 9.into()], "AP" => dictionary! {}, "F" => 4 });
+        let lista = doc.add_object(vec![Object::Reference(tela)]);
+        let id = pdf.id_pagina(1).unwrap();
+        pdf.documento.get_dictionary_mut(id).unwrap().set("Annots", lista);
+        let i = pdf.verificar_pdfa();
+        let impede = |r: &str| i.iter().any(|x| x.regra == r && x.situacao == Situacao::Impede);
+        assert!(impede("Cores com perfil") && impede("Sem vídeo, som nem 3D"), "{i:?}");
     }
 }

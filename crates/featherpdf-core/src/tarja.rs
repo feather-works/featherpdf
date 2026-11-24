@@ -167,11 +167,12 @@ fn retangulo(o: &Object) -> Option<[f32; 4]> {
 }
 
 impl DocumentoPdf {
-    /// Trechos com `busca` (sem diferenciar maiúscula) e com os `padroes`, em todas as páginas.
-    pub fn achar_para_tarja(&self, busca: &str, padroes: &[Padrao]) -> Vec<Achado> {
-        let mut achados = Vec::new();
+    /// Trechos com `busca` (sem diferenciar maiúscula) e com os `padroes`, em todas as páginas, e as
+    /// páginas cujo conteúdo não deu para ler (o que estiver nelas não foi procurado).
+    pub fn achar_para_tarja(&self, busca: &str, padroes: &[Padrao]) -> (Vec<Achado>, Vec<u32>) {
+        let (mut achados, mut ilegiveis) = (Vec::new(), Vec::new());
         for pagina in 1..=self.total_paginas() {
-            let Ok(a) = self.analisar_com(pagina, true) else { continue };
+            let Ok(a) = self.analisar_com(pagina, true) else { ilegiveis.push(pagina); continue };
             for lugar in a.lugares.iter().filter(|l| !l.escritas.is_empty()) {
                 // A linha letra a letra, com a caixa de cada uma (o espaço do recuo não tem caixa).
                 let (mut t, mut caixas): (Vec<char>, Vec<Option<[f32; 4]>>) = (Vec::new(), Vec::new());
@@ -202,7 +203,7 @@ impl DocumentoPdf {
             let t: Vec<char> = c.valor.chars().collect();
             for (i, f, tipo) in trechos(&t, busca, padroes) { achados.push(Achado { pagina: c.pagina, texto: t[i..f].iter().collect(), caixa: c.caixa, tipo }); }
         }
-        achados
+        (achados, ilegiveis)
     }
 
     /// Aplica as tarjas (página, caixa): some com as letras que a caixa cobre
@@ -499,7 +500,7 @@ mod testes {
         assert!(!no_arquivo(&pdf.serializar().unwrap(), b"MASKSECRE"));
 
         let mut pdf = pdf_com("/Span <</ActualText (123.456.789-09) /Alt (123.456.789-09)>> BDC BT /F1 12 Tf 72 700 Td (123.456.789-09) Tj ET EMC");
-        let achados = pdf.achar_para_tarja("", &[Padrao::Cpf]);
+        let achados = pdf.achar_para_tarja("", &[Padrao::Cpf]).0;
         pdf.tarjar(&[(1, achados[0].caixa)], "", &|_, _| None).unwrap();
         assert!(!no_arquivo(&pdf.serializar().unwrap(), b"123.456.789-09"));
     }
@@ -556,7 +557,7 @@ mod testes {
         let campo = pdf.campos().into_iter().find(|c| c.nome == "Senha").unwrap();
         pdf.preencher(&campo, "SEGREDO123").unwrap();
         // "Achar" vê o valor do campo (não está no conteúdo da página), com a caixa do campo.
-        let achados = pdf.achar_para_tarja("segredo", &[]);
+        let achados = pdf.achar_para_tarja("segredo", &[]).0;
         assert_eq!(achados.len(), 1);
         assert_eq!((achados[0].pagina, achados[0].caixa), (1, [100.0, 400.0, 250.0, 420.0]));
         // O mesmo valor na cópia em XML (formulário XFA do LiveCycle).
@@ -626,9 +627,24 @@ mod testes {
     }
 
     #[test]
+    fn tarja_acha_texto_fora_de_bt_e_recusa_pagina_que_nao_le() {
+        let mut pdf = pdf_com("q 1 0 0 1 72 700 cm /F1 12 Tf (123.456.789-09) Tj Q");
+        let achados = pdf.achar_para_tarja("", &[Padrao::Cpf]).0;
+        assert_eq!(achados.len(), 1);
+        pdf.tarjar(&[(1, achados[0].caixa)], "", &|_, _| None).unwrap();
+        assert!(!crate::objetos::testes::no_arquivo(&pdf.serializar().unwrap(), b"456"));
+        // Um "]" solto no meio: sem a leitura estrita o resto da página sumia ao regravar.
+        let mut torto = pdf_com("BT /F1 12 Tf 72 700 Td (A) Tj ET ] BT /F1 12 Tf 72 680 Td (123.456.789-09) Tj ET");
+        let (achados, ilegiveis) = torto.achar_para_tarja("", &[Padrao::Cpf]);
+        assert!(achados.is_empty() && ilegiveis == [1]);
+        assert!(torto.tarjar(&[(1, [0.0, 0.0, 600.0, 800.0])], "", &|_, _| None).is_err());
+        assert!(torto.editar_texto(1, 0, "B").is_err());
+    }
+
+    #[test]
     fn tarja_acha_texto_com_fonte_do_gs_sem_tf() {
         let mut pdf = pdf_com("BT /GF gs 72 700 Td (CPF 123.456.789-09) Tj ET");
-        let achados = pdf.achar_para_tarja("", &[Padrao::Cpf]);
+        let achados = pdf.achar_para_tarja("", &[Padrao::Cpf]).0;
         assert_eq!(achados.len(), 1);
         pdf.tarjar(&[(1, achados[0].caixa)], "", &|_, _| None).unwrap();
         assert!(!pdf.texto_pagina(1).unwrap().contains("123"));
@@ -637,7 +653,7 @@ mod testes {
     #[test]
     fn tarja_apaga_so_as_letras_debaixo() {
         let mut pdf = pdf_com("BT /F1 12 Tf 72 700 Td (CPF 123.456.789-09 fim) Tj ET");
-        let achados = pdf.achar_para_tarja("", &[Padrao::Cpf]);
+        let achados = pdf.achar_para_tarja("", &[Padrao::Cpf]).0;
         assert_eq!(achados.len(), 1);
         assert_eq!(achados[0].texto, "123.456.789-09");
         pdf.tarjar(&[(1, achados[0].caixa)], "", &|_, _| None).unwrap();
@@ -658,7 +674,7 @@ mod testes {
     #[test]
     fn tarja_tira_letra_coberta_pela_metade() {
         let mut pdf = pdf_com("BT /F1 12 Tf 72 700 Td (CPF 123.456.789-09) Tj ET");
-        let nove = pdf.achar_para_tarja("09", &[])[0].caixa;
+        let nove = pdf.achar_para_tarja("09", &[]).0[0].caixa;
         // Cobre o "0" e só 45% do "9": o 9 fica meio escondido no preto, então sai do arquivo.
         let meio = nove[0] + (nove[2] - nove[0]) * (0.5 + 0.45 * 0.5);
         pdf.tarjar(&[(1, [nove[0], nove[1], meio, nove[3]])], "", &|_, _| None).unwrap();
