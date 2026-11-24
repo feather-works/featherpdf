@@ -7,14 +7,14 @@
 
 ## Resumo
 
-Total: **649** itens. ✅ feito: **318** · 🟡 parcial: **70** · ❌ falta: **261**.
+Total: **649** itens. ✅ feito: **319** · 🟡 parcial: **70** · ❌ falta: **260**.
 
 Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherPDF não tem nada que dependa de internet ou de IA: saíram da lista os serviços da Adobe (nuvem, compartilhamento, Acrobat Sign remoto, AI Assistant), as seções Compartilhamento e Inteligência artificial e os itens que pedem rede (PDF de página da internet, enviar formulário, procurar atualizações). O OCR local com o modelo latino embutido continua; os modelos baixados de outras línguas saíram. Contagem refeita a partir das linhas de cada seção.
 
 | Seção | Itens | ✅ feito | 🟡 parcial | ❌ falta |
 |---|---|---|---|---|
 | 1. Visualização e leitura de PDF | 35 | 27 | 6 | 2 |
-| 2. Edição de texto | 24 | 11 | 4 | 9 |
+| 2. Edição de texto | 24 | 12 | 4 | 8 |
 | 3. Edição de imagens | 18 | 12 | 2 | 4 |
 | 4. Organização de páginas | 27 | 25 | 1 | 1 |
 | 5. Criação de PDF | 21 | 7 | 4 | 10 |
@@ -56,7 +56,7 @@ Critério: uso diário de PDF, sem os itens exóticos (3D, geoespacial, PDF/X, P
 6. ~~TIFF → PDF (seção 6)~~: ✅ em 08/11 (G4/fax, LZW, JPEG, CMYK, várias páginas).
 
 **Lote 3: edição de texto e imagem**
-7. Modificar fonte (seção 2): ❌. Tamanho, cor e espaço do texto existente já mudam; a fonte e o negrito não.
+7. Modificar fonte (seção 2): ✅ (24/11). Editar ▸ Texto: lista de fontes do sistema (TrueType, embutida), Negrito e Itálico na linha escolhida.
 8. Rotacionar imagens (seção 3): ✅ (11/11). Painel Imagem ▸ Girar.
 9. Extrair imagens do PDF (seção 3): ✅ (10/11). Exportar ▸ Imagens ▸ Fotos do PDF.
 
@@ -135,7 +135,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Recortar texto. | ❌ falta | não há no código |
 | Mover blocos de texto. | ✅ feito | arrastar objeto (edicao.rs Obj::Arrastou) |
 | Redimensionar blocos de texto. | ❌ falta | não há no código |
-| Modificar fonte. | ❌ falta | não há no código |
+| Modificar fonte. | ✅ feito | core `fontes.rs` `trocar_fonte_texto`; io `fontes.rs`; gui `tela.rs` faixa Editar ▸ Texto |
 | Modificar tamanho da fonte. | ✅ feito | Tipografia no texto existente (core tipografia.rs `estilizar_texto`) |
 | Modificar cor da fonte. | ✅ feito | EstiloTexto.cor no texto existente |
 | Aplicar negrito. | 🟡 parcial | negrito só no texto novo (Ins::Negrito) |

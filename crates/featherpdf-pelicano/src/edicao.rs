@@ -48,6 +48,8 @@ pub enum Obj {
     Ordem(bool),
     /// Tamanho, cor e espaçamento dos textos escolhidos.
     Tipografia(featherpdf_core::EstiloTexto),
+    /// Fonte dos textos escolhidos: família (None = a de cada linha), alternar negrito, alternar itálico.
+    Fonte(Option<String>, bool, bool),
     /// Setas: deslocamento em milímetros na tela (x para a direita, y para baixo).
     Seta(f32, f32),
 }
@@ -542,6 +544,18 @@ impl App {
                 self.status.clear();
             }
             Obj::Tipografia(e) => return self.tipografia_escolhidos(e),
+            Obj::Fonte(familia, negrito, italico) => {
+                if !self.tem_texto_escolhido() { return Task::none(); }
+                let Some((pagina, escolhidos)) = self.escolhidos.clone() else { return Task::none() };
+                let indices: Vec<usize> = escolhidos.iter().copied().collect();
+                let tarefa = self.editar(move |pdf| {
+                    let n = featherpdf_io::trocar_fonte_texto(pdf, pagina, &indices, familia.as_deref(), negrito, italico)?;
+                    Ok(format!("{n} texto(s) com a fonte nova (embutida). Ctrl+Z desfaz."))
+                });
+                self.escolhidos = Some((pagina, escolhidos));
+                self.ler_objetos_sempre(&[pagina]);
+                return tarefa;
+            }
             Obj::Ordem(frente) => {
                 let Some((pagina, s)) = self.escolhidos.take() else { return Task::none() };
                 let lista: Vec<usize> = s.into_iter().collect();

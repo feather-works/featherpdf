@@ -320,7 +320,7 @@ palavras; sem entrelinha/alinhamento), Grade e réguas, Substituir com refluxo, 
 verdade (linha no meio/fim, coluna no fim), Fluxos em blocos (sem OCR/tabela/assinar no
 fluxo), Scripts (feather-macros), Equações em LaTeX (só digitar → desenho).
 
-Faltam: **Mesa infinita**. (**Resumir e traduzir com IA (MCP)** saiu em 10/11: decisão do usuário, nada de internet nem IA no FeatherPDF.) Depois, atualizar o
+~~Mesa infinita~~: tirada da lista em 24/11 (decisão do usuário; fica fora da 1.0). (**Resumir e traduzir com IA (MCP)** saiu em 10/11: decisão do usuário, nada de internet nem IA no FeatherPDF.) Depois, atualizar o
 artifact de status.
 
 ## Resumo dos comentários em PDF (19/11)

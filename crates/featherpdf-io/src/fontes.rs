@@ -35,22 +35,11 @@ fn candidatas(familia: &str) -> Vec<String> {
 /// Embute cada fonte de fora que achar. Devolve (original, a que entrou) de cada uma e as que
 /// não acharam nenhuma.
 pub fn embutir_fontes_do_sistema(pdf: &mut DocumentoPdf) -> Result<(Vec<(String, String)>, Vec<String>), String> {
-    // Varre as fontes do sistema uma vez só: o fluxo em lote chama isto a cada PDF.
-    static FONTES: std::sync::OnceLock<fontdb::Database> = std::sync::OnceLock::new();
-    let db = FONTES.get_or_init(|| { let mut db = fontdb::Database::new(); db.load_system_fonts(); db });
+    let db = banco();
     let (mut feitas, mut faltaram) = (Vec::new(), Vec::new());
     for (id, base) in pdf.fontes_sem_embutir() {
         let (familia, negrito, italico) = ler_nome(&base);
-        let nova = candidatas(&familia).iter().find_map(|f| {
-            let consulta = fontdb::Query {
-                families: &[fontdb::Family::Name(f)],
-                weight: if negrito { fontdb::Weight::BOLD } else { fontdb::Weight::NORMAL },
-                style: if italico { fontdb::Style::Italic } else { fontdb::Style::Normal },
-                stretch: fontdb::Stretch::Normal,
-            };
-            let face = db.query(&consulta)?;
-            db.with_face_data(face, |dados, indice| medir(dados, indice)).flatten()
-        });
+        let nova = candidatas(&familia).iter().find_map(|f| achar(db, f, negrito, italico));
         match nova {
             Some(f) => {
                 feitas.push((base, f.nome_ps.clone()));
@@ -60,6 +49,54 @@ pub fn embutir_fontes_do_sistema(pdf: &mut DocumentoPdf) -> Result<(Vec<(String,
         }
     }
     Ok((feitas, faltaram))
+}
+
+/// Varre as fontes do sistema uma vez só: o fluxo em lote e a troca de fonte chamam a cada vez.
+fn banco() -> &'static fontdb::Database {
+    static FONTES: std::sync::OnceLock<fontdb::Database> = std::sync::OnceLock::new();
+    FONTES.get_or_init(|| { let mut db = fontdb::Database::new(); db.load_system_fonts(); db })
+}
+
+fn achar(db: &fontdb::Database, familia: &str, negrito: bool, italico: bool) -> Option<FonteNova> {
+    let consulta = fontdb::Query {
+        families: &[fontdb::Family::Name(familia)],
+        weight: if negrito { fontdb::Weight::BOLD } else { fontdb::Weight::NORMAL },
+        style: if italico { fontdb::Style::Italic } else { fontdb::Style::Normal },
+        stretch: fontdb::Stretch::Normal,
+    };
+    let face = db.query(&consulta)?;
+    db.with_face_data(face, |dados, indice| medir(dados, indice)).flatten()
+}
+
+/// Famílias do sistema que dá para embutir (TrueType de arquivo próprio), em ordem.
+pub fn familias_do_sistema() -> &'static [String] {
+    static FAMILIAS: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+    FAMILIAS.get_or_init(|| {
+    let mut v: Vec<String> = banco().faces()
+        .filter(|f| f.index == 0 && matches!(&f.source, fontdb::Source::File(c) if c.extension().is_some_and(|e| e.eq_ignore_ascii_case("ttf"))))
+        .filter_map(|f| f.families.first().map(|(n, _)| n.clone())).collect();
+    v.sort_by_key(|n| n.to_lowercase());
+    v.dedup();
+    v
+    })
+}
+
+/// Troca a fonte das linhas de texto `objetos` da página. Sem `familia`, cada linha fica na família
+/// que já tinha; `alternar_negrito`/`alternar_italico` invertem o que cada linha tem. Devolve quantas mudaram.
+pub fn trocar_fonte_texto(pdf: &mut DocumentoPdf, pagina: u32, objetos: &[usize], familia: Option<&str>, alternar_negrito: bool, alternar_italico: bool) -> Result<usize, String> {
+    let lista = pdf.objetos(pagina)?;
+    let mut n = 0;
+    for &i in objetos {
+        let Some(featherpdf_core::TipoObjeto::Texto { fonte, .. }) = lista.get(i).map(|o| &o.tipo) else { continue };
+        let (antes, b, it) = ler_nome(fonte);
+        let (negrito, italico) = (b != alternar_negrito, it != alternar_italico);
+        let fam = familia.map_or(antes, str::to_string);
+        let nova = candidatas(&fam).iter().find_map(|f| achar(banco(), f, negrito, italico))
+            .ok_or_else(|| format!("Não achei a fonte {fam} (TrueType) neste computador."))?;
+        pdf.trocar_fonte_texto(pagina, i, nova)?;
+        n += 1;
+    }
+    Ok(n)
 }
 
 /// Lê o programa e as medidas. Só TrueType de verdade (contorno `glyf`, arquivo de uma fonte só):
@@ -98,6 +135,20 @@ mod testes {
         assert_eq!(ler_nome("TimesNewRomanPS-BoldMT"), ("Times New Roman".into(), true, false));
         assert_eq!(ler_nome("Helvetica"), ("Helvetica".into(), false, false));
         assert_eq!(ler_nome("Courier-Oblique"), ("Courier".into(), false, true));
+    }
+
+    #[test]
+    fn negrito_troca_a_fonte_da_linha_pela_do_sistema() {
+        let mut pdf = crate::criar_a4().unwrap();
+        pdf.inserir_texto(1, 72.0, 700.0, "Texto comum", 12.0, false, [0.0; 3]).unwrap();
+        if super::familias_do_sistema().is_empty() { eprintln!("sem fontes TrueType neste sistema"); return; }
+        let i = pdf.objetos(1).unwrap().iter().position(|o| matches!(o.tipo, featherpdf_core::TipoObjeto::Texto { .. })).unwrap();
+        match super::trocar_fonte_texto(&mut pdf, 1, &[i], None, true, false) {
+            Ok(n) => assert_eq!(n, 1),
+            Err(e) => { eprintln!("sem Helvetica parecida em negrito: {e}"); return; }
+        }
+        let fonte = pdf.objetos(1).unwrap().into_iter().find_map(|o| match o.tipo { featherpdf_core::TipoObjeto::Texto { fonte, texto, .. } => Some((fonte, texto)), _ => None }).unwrap();
+        assert!(fonte.0.contains("Bold") && fonte.1 == "Texto comum", "{fonte:?}");
     }
 
     #[test]

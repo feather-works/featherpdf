@@ -79,7 +79,7 @@ mod fluxo;
 mod fontes;
 mod pptx;
 pub use fluxo::{executar_fluxo, Bloco, NIVEIS_COMPRESSAO, PAGINAS_GIRAR, TAMANHOS_PAGINA};
-pub use fontes::embutir_fontes_do_sistema;
+pub use fontes::{embutir_fontes_do_sistema, familias_do_sistema, trocar_fonte_texto};
 pub use pptx::gravar_pptx;
 
 /// Teto para gravar: um PDF juntado passa fácil dos 128 MiB que limitam a leitura.

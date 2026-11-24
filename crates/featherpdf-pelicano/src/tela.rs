@@ -452,6 +452,11 @@ fn faixa_editar(app: &App) -> Vec<Element<'_, Msg>> {
     let tipografia = |nome, rotulo, e: featherpdf_core::EstiloTexto| pequeno(nome, None, rotulo, app.tem_texto_escolhido().then_some(Msg::Obj(crate::edicao::Obj::Tipografia(e))), false);
     let estilo = |escala: Option<f32>, letras: Option<f32>| featherpdf_core::EstiloTexto { escala, letras, ..Default::default() };
     let encaixe = |rotulo: &'static str, i: usize| checkbox(rotulo, app.ins.encaixe[i]).on_toggle(move |_| Msg::Ins(Ins::Encaixe(i))).size(14).text_size(12.5);
+    // Escolher a família troca a fonte do texto escolhido (embutida no PDF); a lista fica vazia sem texto escolhido.
+    // A lista já é estática: o `pick_list` direto, sem a cópia por quadro do `suspensa`.
+    let fonte = pick_list(featherpdf_io::familias_do_sistema(), None::<String>, |f: String| Msg::Obj(crate::edicao::Obj::Fonte(Some(f), false, false)))
+        .placeholder("Fonte…").text_size(12).padding([1, 6]).width(140);
+    let fonte: Element<'_, Msg> = if app.tem_texto_escolhido() { fonte.into() } else { tooltip(fonte, "Escolha um texto com Selecionar", TooltipPosition::Bottom).into() };
     let rotulos: Vec<&'static str> = crate::edicao::PASSOS_GRADE.iter().map(|p| p.0).collect();
     let passo = crate::edicao::PASSOS_GRADE.iter().find(|p| (p.1 - app.ins.passo_grade).abs() < 0.01).map(|p| p.0);
     let grade = suspensa(rotulos.clone(), passo, move |r| Msg::Ins(Ins::PassoGrade(rotulos.iter().position(|x| *x == r).unwrap_or(1))))
@@ -484,6 +489,11 @@ fn faixa_editar(app: &App) -> Vec<Element<'_, Msg>> {
         grupo(row![
             column![tipografia("font-increase", "Letra maior", estilo(Some(1.1), None)), tipografia("font-decrease", "Letra menor", estilo(Some(1.0 / 1.1), None))],
             column![tipografia("text-wrap", "Mais espaço", estilo(None, Some(0.5))), tipografia("line-height", "Menos espaço", estilo(None, Some(-0.3)))],
+            column![
+                fonte,
+                pequeno("bold", None, "Negrito", app.tem_texto_escolhido().then_some(Msg::Obj(crate::edicao::Obj::Fonte(None, true, false))), false),
+                pequeno("italic", None, "Itálico", app.tem_texto_escolhido().then_some(Msg::Obj(crate::edicao::Obj::Fonte(None, false, true))), false),
+            ],
         ].spacing(4), "Texto"),
         grupo(column![
             row![app.botao_alinhar("objeto_alinhar_esquerda", "Alinhar à esquerda", Ins::Alinhar(Alinhar::Esquerda)),

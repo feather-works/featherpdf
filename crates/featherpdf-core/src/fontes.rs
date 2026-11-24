@@ -90,6 +90,58 @@ impl DocumentoPdf {
     }
 }
 
+impl DocumentoPdf {
+    /// Fonte TrueType WinAnsi já embutida com o nome PostScript `nome_ps` (trocar a fonte de outra
+    /// linha para a mesma não embute o programa de novo).
+    fn fonte_embutida(&self, nome_ps: &str) -> Option<ObjectId> {
+        let doc = &self.documento;
+        doc.objects.iter().find_map(|(id, o)| {
+            let d = o.as_dict().ok()?;
+            let ok = d.get(b"Type").and_then(Object::as_name).ok()? == b"Font"
+                && d.get(b"Subtype").and_then(Object::as_name).ok()? == b"TrueType"
+                && d.get(b"BaseFont").and_then(Object::as_name).ok()? == nome_ps.as_bytes()
+                && d.get(b"Encoding").and_then(Object::as_name).ok()? == b"WinAnsiEncoding"
+                && d.get(b"FontDescriptor").ok().and_then(|x| doc.dereference(x).ok()).and_then(|(_, x)| x.as_dict().ok())?.has(b"FontFile2");
+            ok.then_some(*id)
+        })
+    }
+
+    /// Troca a fonte da linha de texto `objeto` da página por `f` (embutida): o mesmo texto, no
+    /// mesmo tamanho e lugar. A linha pode ficar mais larga ou estreita (não refaz o parágrafo).
+    pub fn trocar_fonte_texto(&mut self, pagina: u32, objeto: usize, f: FonteNova) -> Result<(), String> {
+        let analise = self.analisar(pagina)?;
+        let (texto, tamanho) = match analise.objetos.get(objeto).map(|o| &o.tipo) {
+            Some(crate::TipoObjeto::Texto { texto, tamanho, .. }) => (texto.clone(), *tamanho),
+            _ => return Err("Esse objeto não é texto.".into()),
+        };
+        let lugar = &analise.lugares[objeto];
+        // A fonte de antes volta depois da linha: precisa de nome nos recursos (não a do `gs`).
+        if lugar.fonte.starts_with(b"#gs") { return Err("Esta linha usa a fonte do estado gráfico; não dá para trocar.".into()); }
+        if let Some(c) = texto.chars().find(|&c| crate::inserir::win_ansi(c).is_none()) {
+            return Err(format!("A fonte nova só leva letras do português e do inglês; “{c}” não entra."));
+        }
+        let id = match self.fonte_embutida(&f.nome_ps) {
+            Some(id) => id,
+            None => {
+                let id = self.documento.add_object(dictionary! { "Type" => "Font", "Subtype" => "TrueType", "BaseFont" => "FP" });
+                self.embutir_fonte(id, f)?;
+                id
+            }
+        };
+        let (mut ops, antiga, escritas) = (analise.ops, lugar.fonte.clone(), lugar.escritas.clone());
+        let nome = format!("FPf{}", id.0);
+        self.por_recurso(self.id_pagina(pagina)?, "Font", &nome, id)?;
+        let bytes: Vec<u8> = texto.chars().filter_map(crate::inserir::win_ansi).collect();
+        let primeira = escritas[0];
+        for &i in escritas[1..].iter().rev() { ops.remove(i); }
+        // Fonte nova só nesta escrita; a de antes volta logo depois para o resto do bloco.
+        ops[primeira] = lopdf::content::Operation::new("Tf", vec![Object::Name(nome.into_bytes()), tamanho.into()]);
+        ops.insert(primeira + 1, lopdf::content::Operation::new("Tj", vec![Object::String(bytes, lopdf::StringFormat::Literal)]));
+        ops.insert(primeira + 2, lopdf::content::Operation::new("Tf", vec![Object::Name(antiga), tamanho.into()]));
+        self.gravar_conteudo(pagina, &ops)
+    }
+}
+
 /// O caractere de um código WinAnsi (para medir a largura no programa da fonte).
 pub fn caractere_win_ansi(codigo: u8) -> Option<char> { crate::inserir::de_win_ansi(codigo) }
 
@@ -114,6 +166,19 @@ mod testes {
         let d = relido.documento.get_dictionary(fonte).unwrap();
         assert_eq!(d.get(b"Widths").unwrap().as_array().unwrap().len(), 224);
         assert_eq!(caractere_win_ansi(0x80), Some('€'));
+    }
+
+    #[test]
+    fn trocar_fonte_da_linha_embute_uma_vez_e_mantem_o_texto() {
+        let mut pdf = crate::objetos::testes::pdf_com("BT /F1 12 Tf 72 700 Td (Ola) Tj 0 -20 Td (mundo) Tj ET");
+        let nova = || FonteNova { nome_ps: "LiberationSerif-Bold".into(), programa: vec![0, 1, 0, 0], larguras: vec![600.0; 224],
+            ascent: 891.0, descent: -216.0, cap: 662.0, caixa: [0.0, -216.0, 1000.0, 891.0], italico: 0.0, fixa: false, serifa: true };
+        pdf.trocar_fonte_texto(1, 0, nova()).unwrap();
+        pdf.trocar_fonte_texto(1, 1, nova()).unwrap();
+        let textos: Vec<_> = pdf.objetos(1).unwrap().into_iter().filter_map(|o| match o.tipo {
+            crate::TipoObjeto::Texto { texto, fonte, .. } => Some((texto, fonte)), _ => None }).collect();
+        assert_eq!(textos, [("Ola".into(), "LiberationSerif-Bold".into()), ("mundo".into(), "LiberationSerif-Bold".into())]);
+        assert_eq!(pdf.documento.objects.values().filter(|o| o.as_dict().is_ok_and(|d| d.has(b"FontFile2"))).count(), 1);
     }
 
     #[test]

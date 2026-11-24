@@ -103,7 +103,7 @@ pub(crate) struct Lugar {
     /// Matriz da linha (texto: Tlm × CTM) ou CTM (imagem) no começo do objeto.
     pub(crate) matriz: Matriz,
     /// Nome do recurso da fonte na primeira escrita.
-    fonte: Vec<u8>,
+    pub(crate) fonte: Vec<u8>,
 }
 
 /// Larguras e codificação de uma fonte, para medir e escrever texto.
