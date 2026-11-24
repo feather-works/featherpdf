@@ -361,7 +361,7 @@ impl DocumentoPdf {
                 .map(|p| p.iter().filter_map(|(k, v)| Some((k.clone(), self.camada_oculta(v.as_reference().ok()?, &ocultas)?))).collect())
                 .unwrap_or_default();
             if nomes.is_empty() { continue; }
-            let Ok(conteudo) = self.documento.get_page_content_with_limit(id, crate::TETO_FLUXO).and_then(|c| lopdf::content::Content::decode_strict(&c)) else {
+            let Ok(conteudo) = self.documento.get_page_content_with_limit(id, crate::TETO_FLUXO).and_then(|c| crate::objetos::decodificar(&c)) else {
                 // Conteúdo que não deu para ler continua com a camada: ela fica na lista, oculta.
                 presas.extend(nomes.values());
                 continue;

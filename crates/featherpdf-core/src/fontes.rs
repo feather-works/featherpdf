@@ -117,6 +117,14 @@ impl DocumentoPdf {
             _ => return Err("Esse objeto não é texto.".into()),
         };
         let lugar = &analise.lugares[objeto];
+        // Negrito ou expoente no meio da linha (/F2 12 Tf, 4 Ts) sumiria: a linha inteira vai numa fonte só.
+        let (de, ate) = (lugar.escritas[0], *lugar.escritas.last().unwrap_or(&lugar.escritas[0]));
+        let tamanho_tf = |o: &lopdf::content::Operation| o.operands.get(1).map(crate::objetos::numero);
+        let antes = analise.ops[..de].iter().rev().find(|o| o.operator == "Tf").and_then(tamanho_tf);
+        if analise.ops[de..=ate].iter().any(|o| o.operator == "Ts" || (o.operator == "Tf"
+            && (o.operands.first().and_then(|n| n.as_name().ok()) != Some(lugar.fonte.as_slice()) || tamanho_tf(o) != antes))) {
+            return Err("Esta linha mistura estilos (negrito, tamanho ou expoente no meio): escolha um trecho de um estilo só.".into());
+        }
         // A fonte de antes volta depois da linha: precisa de nome nos recursos (não a do `gs`).
         if lugar.fonte.starts_with(b"#gs") { return Err("Esta linha usa a fonte do estado gráfico; não dá para trocar.".into()); }
         if let Some(c) = texto.chars().find(|&c| crate::inserir::win_ansi(c).is_none()) {
@@ -182,6 +190,14 @@ mod testes {
             crate::TipoObjeto::Texto { texto, fonte, .. } => Some((texto, fonte)), _ => None }).collect();
         assert_eq!(textos, [("Ola".into(), "LiberationSerif-Bold".into()), ("mundo".into(), "LiberationSerif-Bold".into())]);
         assert_eq!(pdf.documento.objects.values().filter(|o| o.as_dict().is_ok_and(|d| d.has(b"FontFile2"))).count(), 1);
+    }
+
+    #[test]
+    fn linha_com_negrito_no_meio_recusa() {
+        let mut pdf = crate::objetos::testes::pdf_com("BT /F1 12 Tf 72 700 Td (Nome: ) Tj /F1 7 Tf 4 Ts (1) Tj ET");
+        let nova = FonteNova { nome_ps: "X".into(), programa: vec![0, 1, 0, 0], larguras: vec![600.0; 224],
+            ascent: 891.0, descent: -216.0, cap: 662.0, caixa: [0.0, -216.0, 1000.0, 891.0], italico: 0.0, fixa: false, serifa: true };
+        assert!(pdf.trocar_fonte_texto(1, 0, nova).unwrap_err().contains("mistura"));
     }
 
     #[test]

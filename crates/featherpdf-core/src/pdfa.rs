@@ -44,7 +44,7 @@ fn fontes_visiveis(doc: &Document) -> (HashSet<ObjectId>, HashSet<ObjectId>) {
     let (mut visiveis, mut vistas) = (HashSet::new(), HashSet::new());
     for pagina in doc.get_pages().into_values() {
         let fontes = fontes_da_pagina(doc, pagina);
-        let Ok(c) = lopdf::content::Content::decode_strict(&doc.get_page_content_with_limit(pagina, crate::TETO_FLUXO).unwrap_or_default()) else { continue };
+        let Ok(c) = crate::objetos::decodificar(&doc.get_page_content_with_limit(pagina, crate::TETO_FLUXO).unwrap_or_default()) else { continue };
         let (mut fonte, mut modo, mut pilha) = (None::<ObjectId>, 0i64, Vec::new());
         for op in &c.operations {
             match op.operator.as_str() {
@@ -97,7 +97,7 @@ fn usa_cmyk(doc: &Document) -> bool {
         Object::Array(a) => a.iter().any(|x| matches!(x, Object::Name(n) if n == b"DeviceCMYK")),
         _ => false,
     };
-    let pinta_cmyk = |bytes: &[u8]| lopdf::content::Content::decode_strict(bytes)
+    let pinta_cmyk = |bytes: &[u8]| crate::objetos::decodificar(bytes)
         .map_or(true, |c| c.operations.iter().any(|op| op.operator == "k" || op.operator == "K"));
     let nos_objetos = doc.objects.values().any(|o| {
         let d = match o { Object::Stream(s) => &s.dict, Object::Dictionary(d) => d, _ => return false };
@@ -243,19 +243,27 @@ impl DocumentoPdf {
         }
         crate::otimizar::tirar_anexos(doc);
         // Scripts, ações automáticas e ações proibidas.
-        let proibidas: Vec<ObjectId> = doc.objects.iter().filter(|(_, o)| o.as_dict().is_ok_and(|d| nome(d, b"S").is_some_and(|s| ACOES_PROIBIDAS.contains(&s)))).map(|(id, _)| *id).collect();
+        // Ação que é ou encadeia (por /Next, também dentro do /A de um link) uma proibida. A própria
+        // proibida (ou um vetor /Next) sai inteira; uma permitida (URI, GoTo) fica e perde só o /Next.
+        let mut ruins: Vec<(ObjectId, &'static [u8], bool)> = Vec::new();
+        for (id, o) in &doc.objects {
+            let Ok(d) = o.as_dict() else { continue };
+            for k in [&b"A"[..], b"OpenAction", b"Next"] {
+                let Ok(v) = d.get(k) else { continue };
+                if !acao_proibida(doc, v) { continue; }
+                let propria = matches!(v, Object::Array(_)) || dicionario(doc, v).and_then(|a| nome(a, b"S")).is_some_and(|s| ACOES_PROIBIDAS.contains(&s));
+                ruins.push((*id, k, propria));
+            }
+        }
         for o in doc.objects.values_mut() {
             let d = match o { Object::Dictionary(d) => d, Object::Stream(s) => &mut s.dict, _ => continue };
             d.remove(b"AA");
-            // `Next`: um GoTo pode encadear um JavaScript.
-            for k in [&b"A"[..], b"OpenAction", b"Next"] {
-                let ruim = match d.get(k) {
-                    Ok(Object::Reference(id)) => proibidas.contains(id),
-                    Ok(Object::Dictionary(a)) => nome(a, b"S").is_some_and(|s| ACOES_PROIBIDAS.contains(&s)),
-                    _ => false,
-                };
-                if ruim { d.remove(k); }
-            }
+        }
+        for (id, k, propria) in ruins {
+            let Ok(d) = doc.get_object_mut(id).and_then(Object::as_dict_mut) else { continue };
+            if propria { d.remove(k); continue; }
+            // Embutida: o /Next dela sai aqui. Por referência: o objeto da ação tem o próprio /Next na lista.
+            if let Ok(Object::Dictionary(a)) = d.get_mut(k) { a.remove(b"Next"); }
         }
         if let Some(Ok(id)) = doc.catalog().ok().and_then(|c| c.get(b"Names").ok()).map(|n| n.as_reference()) {
             if let Ok(n) = doc.get_dictionary_mut(id) { n.remove(b"JavaScript"); }
@@ -372,6 +380,18 @@ mod testes {
         assert!(texto.contains("<pdfaid:part>2</pdfaid:part>") && texto.contains("GTS_PDFA1"));
         let lido = DocumentoPdf::de_bytes(&bytes, None).unwrap();
         assert!(lido.documento.trailer.has(b"ID") && lido.documento.version.as_str() <= "1.7");
+    }
+
+    #[test]
+    fn link_com_javascript_encadeado_perde_o_script_e_fica_com_o_endereco() {
+        let mut pdf = crate::testes::pdf_teste();
+        com_texto(&mut pdf, 3);
+        let js = pdf.documento.add_object(dictionary! { "S" => "JavaScript", "JS" => Object::string_literal("app.alert(1)") });
+        let link = pdf.documento.add_object(dictionary! { "Type" => "Annot", "Subtype" => "Link",
+            "A" => dictionary! { "S" => "URI", "URI" => Object::string_literal("https://a.b"), "Next" => js } });
+        pdf.converter_pdfa(b"icc").unwrap();
+        let a = pdf.documento.get_dictionary(link).unwrap().get(b"A").unwrap().as_dict().unwrap();
+        assert!(a.has(b"URI") && !a.has(b"Next"), "{a:?}");
     }
 
     #[test]

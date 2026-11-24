@@ -54,7 +54,15 @@ pub(crate) fn unir(a: Option<[f32; 4]>, b: [f32; 4]) -> [f32; 4] {
     match a { Some(a) => [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])], None => b }
 }
 
-fn numero(o: &Object) -> f32 { o.as_float().unwrap_or(0.0) }
+/// Conteúdo de página sem aceitar trecho que não entende (o leitor leniente parava ali e o resto
+/// sumia ao regravar). O fim com NUL, form feed ou Ctrl-Z (preenchimento de alguns geradores) é cortado antes.
+/// shortcut: NUL/form feed no meio do fluxo (fora de string) ainda recusa a página; tratar se aparecer.
+pub(crate) fn decodificar(bytes: &[u8]) -> lopdf::Result<Content<Vec<Operation>>> {
+    let fim = bytes.iter().rposition(|b| !matches!(b, 0 | 0x0c | 0x1a | b' ' | b'\t' | b'\r' | b'\n')).map_or(0, |i| i + 1);
+    Content::decode_strict(&bytes[..fim])
+}
+
+pub(crate) fn numero(o: &Object) -> f32 { o.as_float().unwrap_or(0.0) }
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum TipoObjeto {
@@ -492,7 +500,7 @@ impl DocumentoPdf {
         let id = self.id_pagina(pagina)?;
         let bytes = self.documento.get_page_content_with_limit(id, MAX_CONTEUDO)
             .map_err(|e| format!("Não foi possível ler o conteúdo da página: {e}"))?;
-        let ops = normalizar(Content::decode_strict(&bytes)
+        let ops = normalizar(decodificar(&bytes)
             .map_err(|e| format!("O conteúdo da página tem um trecho que não sei ler: {e}"))?.operations);
         let (mut dicts_fontes, xobjetos) = self.recursos(id);
         let fontes_gs = self.fontes_de_gs(id);
@@ -913,6 +921,11 @@ pub(crate) mod testes {
     use lopdf::dictionary;
 
     /// Página com duas linhas em Helvetica e uma imagem 2×2.
+    #[test]
+    fn conteudo_com_nul_no_fim_continua_legivel() {
+        assert_eq!(pdf_com("BT /F1 12 Tf 72 700 Td (oi) Tj ET\0\0\x1a\x0c").objetos(1).unwrap().len(), 1);
+    }
+
     #[test]
     fn pagina_so_com_degrade_ou_anotacao_nao_e_branca() {
         assert!(pdf_com("").pagina_em_branco(1));

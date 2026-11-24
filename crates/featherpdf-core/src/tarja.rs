@@ -458,7 +458,11 @@ impl DocumentoPdf {
                 if depois != antes { d.set(k, lopdf::text_string(&depois)); n += 1; }
             }
         }
-        if n > 0 { self.modificado = true; }
+        if n > 0 {
+            // O XMP do catálogo repete o título (dc:title) e é o que o navegador mostra: sai junto.
+            if let Ok(c) = self.documento.catalog_mut() { c.remove(b"Metadata"); }
+            self.modificado = true;
+        }
         n
     }
 

@@ -86,7 +86,11 @@ pub fn familias_do_sistema() -> &'static [String] {
 pub fn trocar_fonte_texto(pdf: &mut DocumentoPdf, pagina: u32, objetos: &[usize], familia: Option<&str>, alternar_negrito: bool, alternar_italico: bool) -> Result<usize, String> {
     let lista = pdf.objetos(pagina)?;
     let mut n = 0;
-    for &i in objetos {
+    // Do último para o primeiro: duas peças da mesma linha com a fonte nova viram um objeto só, e os
+    // índices depois delas andariam (a linha seguinte mudaria no lugar da escolhida).
+    let mut objetos = objetos.to_vec();
+    objetos.sort_unstable();
+    for &i in objetos.iter().rev() {
         let Some(featherpdf_core::TipoObjeto::Texto { fonte, .. }) = lista.get(i).map(|o| &o.tipo) else { continue };
         let (antes, b, it) = ler_nome(fonte);
         let (negrito, italico) = (b != alternar_negrito, it != alternar_italico);

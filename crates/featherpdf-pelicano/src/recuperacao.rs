@@ -149,32 +149,32 @@ pub fn apagar_tudo() {
 
 /// As cópias das execuções que caíram, como documentos sem arquivo. As pastas ficam até as cópias
 /// novas existirem ([`gravar`]): uma segunda queda logo depois ainda as encontra.
-pub fn recolher() -> Vec<DocumentoPdf> {
-    let Some(b) = base() else { return Vec::new() };
-    let (docs, pastas) = recolher_de(&b);
+/// Também quantas cópias não abriram (corrompidas numa queda de luz): saem com a pasta, com aviso.
+pub fn recolher() -> (Vec<DocumentoPdf>, usize) {
+    let Some(b) = base() else { return (Vec::new(), 0) };
+    let (docs, pastas, perdidas) = recolher_de(&b);
     RECOLHIDAS.lock().unwrap_or_else(|e| e.into_inner()).extend(pastas);
-    docs
+    (docs, perdidas)
 }
 
 /// Os documentos das pastas soltas de `base` e essas pastas. A de outra janela aberta (trava presa) fica.
-pub(crate) fn recolher_de(base: &Path) -> (Vec<DocumentoPdf>, Vec<(PathBuf, File)>) {
+pub(crate) fn recolher_de(base: &Path) -> (Vec<DocumentoPdf>, Vec<(PathBuf, File)>, usize) {
     let mut pastas: Vec<PathBuf> = std::fs::read_dir(base).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect();
     pastas.sort();
-    let (mut docs, mut lidas) = (Vec::new(), Vec::new());
+    let (mut docs, mut lidas, mut perdidas) = (Vec::new(), Vec::new(), 0);
     for pasta in pastas {
         // Sem criar a trava: a pasta que ainda não tem uma é de uma janela que está nascendo agora.
         let Ok(trava) = std::fs::OpenOptions::new().write(true).open(pasta.join(TRAVA)) else { continue };
         if trava.try_lock().is_err() { continue; } // outra janela do app está viva
         let mut arquivos: Vec<PathBuf> = std::fs::read_dir(&pasta).into_iter().flatten().flatten().map(|e| e.path()).collect();
         arquivos.sort();
-        // Uma cópia que não abre deixa a pasta no disco (não entra nas recolhidas, que somem no tique).
-        let mut perdeu = false;
+
         for caminho in arquivos {
             let nome = caminho.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             if nome == TRAVA || nome.ends_with(".tmp") { continue; }
             let Some(mut pdf) = std::fs::read(&caminho).ok().and_then(|b| DocumentoPdf::de_bytes(&b, None).ok()) else {
                 crate::monitor::anotar(format!("[recuperação] não abriu {}", caminho.display()));
-                perdeu = true;
+                perdidas += 1;
                 continue;
             };
             let original = nome.split_once('-').map_or(nome.as_str(), |(_, resto)| resto);
@@ -182,9 +182,10 @@ pub(crate) fn recolher_de(base: &Path) -> (Vec<DocumentoPdf>, Vec<(PathBuf, File
             pdf.sugerir_nome(format!("{sem_extensao} (recuperado).pdf"));
             docs.push(pdf);
         }
-        if !perdeu { lidas.push((pasta, trava)); }
+        // A pasta vai para as recolhidas mesmo com uma cópia ruim: senão as boas voltariam a cada abertura.
+        lidas.push((pasta, trava));
     }
-    (docs, lidas)
+    (docs, lidas, perdidas)
 }
 
 #[cfg(test)]
@@ -212,7 +213,7 @@ mod testes {
         gravar_em(&viva, vec![]).unwrap();
         assert!(!viva.join("7-relatorio.pdf").exists() && viva.join(TRAVA).exists());
         gravar_em(&viva, vec![(7, pdf_de_teste())]).unwrap();
-        let (docs, pastas) = recolher_de(&base);
+        let (docs, pastas, _) = recolher_de(&base);
         assert_eq!(docs.len(), 1, "a pasta da outra janela viva não é recuperada");
         assert_eq!(docs[0].nome_sugerido(), Some("relatorio (recuperado).pdf"));
         assert!(docs[0].modificado() && docs[0].origem().is_none(), "volta como não salvo");

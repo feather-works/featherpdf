@@ -25,7 +25,13 @@ use x509_cert::Certificate;
 /// Bytes reservados para o CMS. A cadeia ICP-Brasil (3–4 certificados) cabe com folga.
 const RESERVA: usize = 16 * 1024;
 /// Marcador do /ByteRange antes de saber as posições (10 dígitos de largura).
-const MARCA: i64 = 9_999_999_999;
+/// Reserva do /ByteRange: 10 dígitos sorteados a cada assinatura (um PDF de fora não adivinha o
+/// marcador para fazer os números caírem numa página).
+fn marca() -> Result<i64, String> {
+    let mut b = [0u8; 8];
+    getrandom::fill(&mut b).map_err(|e| format!("Sem fonte de números aleatórios: {e}"))?;
+    Ok(1_000_000_000 + (u64::from_le_bytes(b) % 9_000_000_000) as i64)
+}
 
 const OID_DATA: Oid = Oid::new_unwrap("1.2.840.113549.1.7.1");
 const OID_SIGNED_DATA: Oid = Oid::new_unwrap("1.2.840.113549.1.7.2");
@@ -121,11 +127,12 @@ pub fn assinar(base: &[u8], cert: &Certificado, op: &OpcoesAssinatura) -> Result
     let agora = DateTime::from_unix_duration(SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default())
         .map_err(|e| e.to_string())?;
     let titular = cert.titular();
+    let marca = marca()?;
     let mut sig = dictionary! {
         "Type" => "Sig",
         "Filter" => "Adobe.PPKLite",
         "SubFilter" => "ETSI.CAdES.detached",
-        "ByteRange" => vec![0.into(), MARCA.into(), MARCA.into(), MARCA.into()],
+        "ByteRange" => vec![0.into(), marca.into(), marca.into(), marca.into()],
         "Contents" => Object::String(vec![0; RESERVA], StringFormat::Hexadecimal),
         "M" => Object::string_literal(format!("D:{:04}{:02}{:02}{:02}{:02}{:02}+00'00'",
             agora.year(), agora.month(), agora.day(), agora.hour(), agora.minutes(), agora.seconds())),
@@ -175,7 +182,7 @@ pub fn assinar(base: &[u8], cert: &Certificado, op: &OpcoesAssinatura) -> Result
     *vazio.last_mut().unwrap() = b'>';
     // Pelo marcador do próprio /Sig: um "/ByteRange" ou um "<000…>" escrito numa página (que vai antes,
     // por ter id menor) não pode receber os números nem a assinatura.
-    let abre = achar(format!("[0 {MARCA} {MARCA} {MARCA}]").as_bytes(), base.len()).ok_or("/ByteRange não encontrado.")?;
+    let abre = achar(format!("[0 {marca} {marca} {marca}]").as_bytes(), base.len()).ok_or("/ByteRange não encontrado.")?;
     let inicio = achar(&vazio, abre).ok_or("Espaço da assinatura não encontrado.")?;
     let fim = inicio + vazio.len();
     let fecha = achar(b"]", abre).ok_or("/ByteRange malformado.")?;
@@ -365,7 +372,7 @@ pub fn verificar_assinaturas(bytes: &[u8]) -> Result<Vec<AssinaturaLida>, String
     let doc = Document::load_mem(bytes).map_err(|e| format!("Não foi possível ler o PDF: {e}"))?;
     // Com senha o lopdf não lê os objetos (ou "decifra" o /Contents, que não é cifrado): diria "sem assinatura".
     if doc.is_encrypted() || doc.was_encrypted() {
-        return Err("PDF com senha: tire a senha (Proteger ▸ Senha) e salve uma cópia para conferir as assinaturas.".into());
+        return Err("Não consigo conferir as assinaturas de um PDF com senha ou restrições (tirar a senha regrava o arquivo e as assinaturas deixam de valer).".into());
     }
     let mut nomes = std::collections::HashMap::new();
     for o in doc.objects.values() {

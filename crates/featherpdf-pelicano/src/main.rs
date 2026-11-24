@@ -651,7 +651,9 @@ impl App {
             tarefas.push(Task::done(Msg::AbrirCaminho(caminho)));
         }
         // O app caiu da última vez: os documentos não salvos voltam, cada um na sua aba.
-        for pdf in recuperacao::recolher() {
+        let (recuperados, perdidas) = recuperacao::recolher();
+        if perdidas > 0 { app.status = format!("{perdidas} cópia(s) de recuperação estavam corrompidas e não abriram."); }
+        for pdf in recuperados {
             if let Ok(vis) = pdf.serializar().and_then(Visualizador::novo) {
                 tarefas.push(Task::done(Msg::Aberto(Ok((pdf, vis)))));
             }
@@ -1601,7 +1603,8 @@ impl App {
                 match r {
                     Ok(()) => {
                         if let Some(p) = self.documento_mut(id) { p.gravado_em(destino.clone()); }
-                        recuperacao::apagar(id);
+                        // Editado durante a gravação: a cópia fica até o próximo tique trazer a nova.
+                        if !self.documento_mut(id).is_some_and(|p| p.modificado()) { recuperacao::apagar(id); }
                         if !self.algum_alterado_alem(None) { recuperacao::apagar_recolhidas(); }
                         self.recentes.registrar(&destino, total);
                         self.status = if assinado { format!("Salvo em {}. As assinaturas que o PDF tinha não valem nesta versão alterada.", destino.display()) }
