@@ -22,16 +22,14 @@ static RECOLHIDAS: Mutex<Vec<(PathBuf, File)>> = Mutex::new(Vec::new());
 /// A janela está fechando: uma gravação em fundo que termine depois apaga a pasta em vez de deixá-la.
 static FECHANDO: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// Apaga as pastas recolhidas (solta a trava antes: no Windows o arquivo aberto não se apaga).
-fn apagar_recolhidas() {
+/// Apaga as pastas recolhidas (solta a trava antes: no Windows o arquivo aberto não se apaga). Também
+/// quando nenhum documento segue alterado (todos salvos ou fechados): o que veio da queda já não volta.
+pub fn apagar_recolhidas() {
     for (p, trava) in std::mem::take(&mut *RECOLHIDAS.lock().unwrap_or_else(|e| e.into_inner())) {
         drop(trava);
         let _ = std::fs::remove_dir_all(p);
     }
 }
-
-/// Nenhum documento segue alterado (todos salvos ou fechados): o que veio da queda já não volta.
-pub fn esquecer_recolhidas() { apagar_recolhidas(); }
 
 // Testes não podem tocar na pasta real do usuário.
 fn base() -> Option<PathBuf> {
@@ -45,15 +43,21 @@ fn minha_pasta(base: &Path) -> Result<PathBuf, String> {
     let agora = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis());
     let pasta = base.join(format!("{}-{agora}", std::process::id()));
     std::fs::create_dir_all(&pasta).map_err(|e| e.to_string())?;
-    // A cópia leva o conteúdo do PDF: as pastas são só do usuário, como a dos temporários.
-    #[cfg(unix)] {
-        use std::os::unix::fs::PermissionsExt;
-        for p in [base, pasta.as_path()] { std::fs::set_permissions(p, std::fs::Permissions::from_mode(0o700)).map_err(|e| e.to_string())?; }
+    let preparar = || -> Result<File, String> {
+        // A cópia leva o conteúdo do PDF: as pastas são só do usuário, como a dos temporários.
+        #[cfg(unix)] {
+            use std::os::unix::fs::PermissionsExt;
+            for p in [base, pasta.as_path()] { std::fs::set_permissions(p, std::fs::Permissions::from_mode(0o700)).map_err(|e| e.to_string())?; }
+        }
+        let trava = File::create(pasta.join(TRAVA)).map_err(|e| e.to_string())?;
+        trava.try_lock().map_err(|e| e.to_string())?;
+        Ok(trava)
+    };
+    match preparar() {
+        Ok(trava) => { *minha = Some((pasta.clone(), trava)); Ok(pasta) }
+        // Sem trava (NFS): a pasta sai, senão cada tique deixaria uma nova.
+        Err(e) => { let _ = std::fs::remove_dir_all(&pasta); Err(e) }
     }
-    let trava = File::create(pasta.join(TRAVA)).map_err(|e| e.to_string())?;
-    trava.try_lock().map_err(|e| e.to_string())?;
-    *minha = Some((pasta.clone(), trava));
-    Ok(pasta)
 }
 
 /// O nome que o documento mostra (arquivo de origem ou o sugerido), para a cópia e a volta.
@@ -96,8 +100,10 @@ pub(crate) fn gravar_em(pasta: &Path, docs: Vec<(u64, DocumentoPdf)>) -> Result<
         // Um documento que falha não deixa os outros sem cópia.
         let feito = pdf.bytes_para_gravar().and_then(|bytes| {
             let temporario = pasta.join(format!(".{nome}.tmp"));
-            std::fs::write(&temporario, bytes).map_err(|e| e.to_string())?;
-            std::fs::rename(&temporario, pasta.join(&nome)).map_err(|e| e.to_string())
+            let r = std::fs::write(&temporario, bytes).and_then(|()| std::fs::rename(&temporario, pasta.join(&nome)));
+            // Disco cheio: o .tmp pela metade (centenas de MB) não fica até a janela fechar.
+            if r.is_err() { let _ = std::fs::remove_file(&temporario); }
+            r.map_err(|e| e.to_string())
         });
         match feito {
             Ok(()) => { manter.insert(nome); }
@@ -161,17 +167,22 @@ pub(crate) fn recolher_de(base: &Path) -> (Vec<DocumentoPdf>, Vec<(PathBuf, File
         if trava.try_lock().is_err() { continue; } // outra janela do app está viva
         let mut arquivos: Vec<PathBuf> = std::fs::read_dir(&pasta).into_iter().flatten().flatten().map(|e| e.path()).collect();
         arquivos.sort();
+        // Uma cópia que não abre deixa a pasta no disco (não entra nas recolhidas, que somem no tique).
+        let mut perdeu = false;
         for caminho in arquivos {
             let nome = caminho.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             if nome == TRAVA || nome.ends_with(".tmp") { continue; }
-            let Ok(bytes) = std::fs::read(&caminho) else { continue };
-            let Ok(mut pdf) = DocumentoPdf::de_bytes(&bytes, None) else { continue };
+            let Some(mut pdf) = std::fs::read(&caminho).ok().and_then(|b| DocumentoPdf::de_bytes(&b, None).ok()) else {
+                crate::monitor::anotar(format!("[recuperação] não abriu {}", caminho.display()));
+                perdeu = true;
+                continue;
+            };
             let original = nome.split_once('-').map_or(nome.as_str(), |(_, resto)| resto);
             let sem_extensao = original.strip_suffix(".pdf").or_else(|| original.strip_suffix(".PDF")).unwrap_or(original);
             pdf.sugerir_nome(format!("{sem_extensao} (recuperado).pdf"));
             docs.push(pdf);
         }
-        lidas.push((pasta, trava));
+        if !perdeu { lidas.push((pasta, trava)); }
     }
     (docs, lidas)
 }
@@ -211,5 +222,28 @@ mod testes {
         assert!(caiu.join("3-relatorio.pdf").exists(), "lida, a cópia fica até a nova existir");
         drop(trava_viva);
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn copia_que_falha_mantem_a_anterior_e_podar_tira_so_os_salvos() {
+        use std::os::unix::fs::PermissionsExt;
+        let pasta = std::env::temp_dir().join(format!("featherpdf-recuperacao-falha-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&pasta);
+        std::fs::create_dir_all(&pasta).unwrap();
+        gravar_em(&pasta, vec![(1, pdf_de_teste()), (2, pdf_de_teste())]).unwrap();
+        let antes: Vec<_> = std::fs::read_dir(&pasta).unwrap().flatten().map(|e| e.file_name()).collect();
+        assert_eq!(antes.len(), 2);
+        // Pasta só leitura: a cópia nova falha e a do minuto anterior fica.
+        std::fs::set_permissions(&pasta, std::fs::Permissions::from_mode(0o500)).unwrap();
+        let r = gravar_em(&pasta, vec![(1, pdf_de_teste())]);
+        std::fs::set_permissions(&pasta, std::fs::Permissions::from_mode(0o700)).unwrap();
+        if r.is_ok() { eprintln!("rodando como root: a pasta só leitura não barra"); } else {
+            assert!(pasta.join("1-relatorio.pdf").exists());
+        }
+        // O 2 foi salvo: some; o 1 segue alterado e fica.
+        podar_em(&pasta, |n| n.starts_with("1-"));
+        assert!(pasta.join("1-relatorio.pdf").exists() && !pasta.join("2-relatorio.pdf").exists());
+        let _ = std::fs::remove_dir_all(&pasta);
     }
 }

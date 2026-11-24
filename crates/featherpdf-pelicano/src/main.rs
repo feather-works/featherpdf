@@ -388,6 +388,8 @@ pub struct App {
     fechar_depois_de_salvar: Option<u64>,
     /// Documento gravando em segundo plano: a aba dele e a janela não fecham até terminar.
     salvando: Option<u64>,
+    /// A cópia de recuperação está sendo gravada em fundo.
+    recuperando: bool,
     /// Salvar sem sair da thread da janela (antes de fechar: a aba fecha logo depois).
     salvar_ja: bool,
     /// Conta os desenhadores pedidos em segundo plano: só o último vale.
@@ -550,6 +552,7 @@ impl App {
             fechar_depois_de_salvar: None,
             vez_da_vista: 0,
             salvando: None,
+            recuperando: false,
             salvar_ja: false,
             depois_de_abrir: None,
             pagina: 1,
@@ -806,9 +809,15 @@ impl App {
     /// Fecha a aba `i`; com alterações não salvas, pergunta antes (`com_pergunta_fechar`).
     /// Há documento alterado por salvar, sem contar `fora` (o que está sendo fechado sem salvar).
     fn algum_alterado_alem(&self, fora: Option<u64>) -> bool {
-        let frente = self.aberto.iter().map(|a| (a.id, a.pdf.modificado()));
-        frente.chain(self.guias.iter().flatten().map(|g| (g.aberto.id, g.aberto.pdf.modificado())))
-            .any(|(id, m)| m && Some(id) != fora)
+        self.alterados().any(|(id, _)| Some(id) != fora)
+    }
+
+    /// Documentos com algo por salvar, de todas as abas. O que está sendo salvo conta: a gravação pode
+    /// falhar (pendrive tirado), e a cópia de recuperação não pode sumir antes de dar certo.
+    fn alterados(&self) -> impl Iterator<Item = (u64, &DocumentoPdf)> {
+        let frente = self.aberto.iter().map(|a| (a.id, &a.pdf));
+        frente.chain(self.guias.iter().flatten().map(|g| (g.aberto.id, &g.aberto.pdf)))
+            .filter(|(id, p)| p.modificado() || self.salvando == Some(*id))
     }
 
     fn fechar_aba(&mut self, i: usize) -> Task<Msg> {
@@ -821,7 +830,7 @@ impl App {
         }
         self.fechar_pendente = None;
         if let Some(id) = id { recuperacao::apagar(id); }
-        if !self.algum_alterado_alem(id) { recuperacao::esquecer_recolhidas(); }
+        if !self.algum_alterado_alem(id) { recuperacao::apagar_recolhidas(); }
         if self.guias.len() == 1 {
             // Última aba: volta para a página inicial.
             self.lembrar_pagina();
@@ -1487,15 +1496,15 @@ impl App {
             Msg::Aberto(Err(e)) => { self.depois_de_abrir = None; self.status = e; }
             Msg::Recuperar => {
                 // shortcut: copia mesmo sem mudança desde o último minuto (clonar + serializar); medir se pesar em PDF enorme.
-                let frente = self.aberto.iter().map(|a| (a.id, &a.pdf));
-                let docs: Vec<(u64, DocumentoPdf)> = frente.chain(self.guias.iter().flatten().map(|g| (g.aberto.id, &g.aberto.pdf)))
-                    .filter(|(_, p)| p.modificado()).map(|(id, p)| (id, p.clone())).collect();
+                // Uma gravação por vez: duas escreveriam no mesmo .tmp (disco lento, PDF enorme).
+                if self.recuperando { return Task::none(); }
+                let docs: Vec<(u64, DocumentoPdf)> = self.alterados().map(|(id, p)| (id, p.clone())).collect();
+                self.recuperando = true;
                 return Task::perform(async move { let _ = tokio::task::spawn_blocking(move || recuperacao::gravar(docs)).await; }, |_| Msg::RecuperacaoGravada);
             }
             Msg::RecuperacaoGravada => {
-                let frente = self.aberto.iter().map(|a| (a.id, a.pdf.modificado()));
-                let alterados: Vec<u64> = frente.chain(self.guias.iter().flatten().map(|g| (g.aberto.id, g.aberto.pdf.modificado())))
-                    .filter(|(_, m)| *m).map(|(id, _)| id).collect();
+                self.recuperando = false;
+                let alterados: Vec<u64> = self.alterados().map(|(id, _)| id).collect();
                 recuperacao::podar(&alterados);
             }
             Msg::Salvar => { self.menu = false; return self.salvar(false); }
@@ -1593,7 +1602,7 @@ impl App {
                     Ok(()) => {
                         if let Some(p) = self.documento_mut(id) { p.gravado_em(destino.clone()); }
                         recuperacao::apagar(id);
-                        if !self.algum_alterado_alem(None) { recuperacao::esquecer_recolhidas(); }
+                        if !self.algum_alterado_alem(None) { recuperacao::apagar_recolhidas(); }
                         self.recentes.registrar(&destino, total);
                         self.status = if assinado { format!("Salvo em {}. As assinaturas que o PDF tinha não valem nesta versão alterada.", destino.display()) }
                             else { format!("Salvo em {}", destino.display()) };
