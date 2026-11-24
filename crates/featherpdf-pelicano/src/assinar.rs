@@ -290,7 +290,8 @@ fn cartao(a: &AssinaturaLida) -> Element<'_, Msg> {
         (None, true, false) => ("A assinatura não confere com o certificado".to_string(), tema::COR_ERRO()),
         // Mudança depois da assinatura (atualização incremental) pode trocar o que aparece na tela: não fica verde.
         (None, true, true) if !a.cobre_tudo => ("Há mudanças depois desta assinatura: o trecho assinado não mudou, o resto do arquivo sim".to_string(), AMBAR),
-        (None, true, true) => ("Assinatura íntegra: o trecho assinado não mudou".to_string(), if a.autoassinado { AMBAR } else { VERDE }),
+        // Nunca verde: sem conferir a cadeia até uma certificadora, uma "AC" de mentira com o nome certo passaria.
+        (None, true, true) => ("Conteúdo íntegro; quem assinou não foi verificado".to_string(), AMBAR),
     };
     let mut detalhes = vec![];
     if !a.emissor.is_empty() { detalhes.push(format!("emitido por {}", a.emissor)); }

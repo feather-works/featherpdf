@@ -99,16 +99,22 @@ pub struct OpcoesAssinatura {
 /// `base` intacto + a atualização incremental com a assinatura.
 pub fn assinar(base: &[u8], cert: &Certificado, op: &OpcoesAssinatura) -> Result<Vec<u8>, String> {
     let anterior = Document::load_mem(base).map_err(|e| format!("Não foi possível ler o PDF: {e}"))?;
-    if anterior.trailer.get(b"Encrypt").is_ok() {
-        return Err("Tire a senha do PDF antes de assinar.".into());
+    // Senha de abrir vazia (só restrições): o lopdf abre sozinho e cifraria o espaço da assinatura.
+    if anterior.trailer.get(b"Encrypt").is_ok() || anterior.was_encrypted() {
+        return Err("Tire a senha ou as restrições do PDF (Proteger ▸ Senha) antes de assinar.".into());
+    }
+    if certificado_sem_mudancas(&anterior) {
+        return Err("Documento certificado sem permissão para novas assinaturas: assinar quebraria a certificação.".into());
     }
     let paginas = anterior.get_pages();
     let num = op.visivel.unwrap_or(1);
     let pagina = *paginas.get(&num).ok_or_else(|| format!("Página {num} inexistente."))?;
     let catalogo = anterior.trailer.get(b"Root").and_then(Object::as_reference)
         .map_err(|_| "PDF sem catálogo (/Root).".to_string())?;
-    let campos_antes = anterior.objects.values()
-        .filter(|o| o.as_dict().is_ok_and(|d| d.get(b"FT").and_then(Object::as_name).is_ok_and(|n| n == b"Sig"))).count();
+    // Nome livre: dois campos com o mesmo nome os leitores tratam como um só.
+    let nomes: std::collections::HashSet<String> = anterior.objects.values().filter_map(|o| o.as_dict().ok())
+        .filter_map(|d| d.get(b"T").ok().and_then(|t| lopdf::decode_text_string(t).ok())).collect();
+    let nome_campo = (1..).map(|n| format!("Assinatura{n}")).find(|n| !nomes.contains(n)).unwrap_or_default();
     let caixa = op.visivel.map(|_| op.caixa.unwrap_or_else(|| caixa_visivel(&anterior, pagina)));
     let mut inc = IncrementalDocument::create_from(base.to_vec(), anterior);
 
@@ -133,7 +139,7 @@ pub fn assinar(base: &[u8], cert: &Certificado, op: &OpcoesAssinatura) -> Result
 
     let mut campo = dictionary! {
         "Type" => "Annot", "Subtype" => "Widget", "FT" => "Sig",
-        "T" => text_string(&format!("Assinatura{}", campos_antes + 1)),
+        "T" => text_string(&nome_campo),
         "V" => sig_id, "F" => 132, "P" => pagina,
         "Rect" => caixa.map_or(vec![0.into(); 4], |c| c.iter().map(|v| Object::Real(*v)).collect()),
     };
@@ -167,10 +173,11 @@ pub fn assinar(base: &[u8], cert: &Certificado, op: &OpcoesAssinatura) -> Result
     let mut vazio = vec![b'0'; RESERVA * 2 + 2];
     vazio[0] = b'<';
     *vazio.last_mut().unwrap() = b'>';
-    let inicio = achar(&vazio, base.len()).ok_or("Espaço da assinatura não encontrado.")?;
+    // Pelo marcador do próprio /Sig: um "/ByteRange" ou um "<000…>" escrito numa página (que vai antes,
+    // por ter id menor) não pode receber os números nem a assinatura.
+    let abre = achar(format!("[0 {MARCA} {MARCA} {MARCA}]").as_bytes(), base.len()).ok_or("/ByteRange não encontrado.")?;
+    let inicio = achar(&vazio, abre).ok_or("Espaço da assinatura não encontrado.")?;
     let fim = inicio + vazio.len();
-    let chave_br = achar(b"/ByteRange", base.len()).ok_or("/ByteRange não encontrado.")?;
-    let abre = achar(b"[", chave_br).ok_or("/ByteRange malformado.")?;
     let fecha = achar(b"]", abre).ok_or("/ByteRange malformado.")?;
     let faixa = format!("0 {inicio} {fim} {}", saida.len() - fim);
     let largura = fecha - abre - 1;
@@ -334,6 +341,20 @@ pub struct AssinaturaLida {
     pub problema: Option<String>,
 }
 
+/// Catálogo com /Perms /DocMDP de nível 1: o certificador não permite mudança nenhuma.
+fn certificado_sem_mudancas(doc: &Document) -> bool {
+    fn dict<'a>(doc: &'a Document, o: &'a Object) -> Option<&'a Dictionary> { doc.dereference(o).ok().and_then(|(_, o)| o.as_dict().ok()) }
+    let dict = |o| dict(doc, o);
+    let nivel = || -> Option<i64> {
+        let catalogo = dict(doc.trailer.get(b"Root").ok()?)?;
+        let sig = dict(dict(catalogo.get(b"Perms").ok()?)?.get(b"DocMDP").ok()?)?;
+        let referencias = doc.dereference(sig.get(b"Reference").ok()?).ok()?.1.as_array().ok()?;
+        let params = dict(dict(referencias.first()?)?.get(b"TransformParams").ok()?)?;
+        Some(params.get(b"P").and_then(Object::as_i64).unwrap_or(2))
+    };
+    nivel() == Some(1)
+}
+
 impl AssinaturaLida {
     pub fn valida(&self) -> bool { self.integra && self.confere && self.problema.is_none() }
 }
@@ -342,6 +363,10 @@ impl AssinaturaLida {
 /// Não valida a cadeia até uma raiz confiável nem revogação.
 pub fn verificar_assinaturas(bytes: &[u8]) -> Result<Vec<AssinaturaLida>, String> {
     let doc = Document::load_mem(bytes).map_err(|e| format!("Não foi possível ler o PDF: {e}"))?;
+    // Com senha o lopdf não lê os objetos (ou "decifra" o /Contents, que não é cifrado): diria "sem assinatura".
+    if doc.is_encrypted() || doc.was_encrypted() {
+        return Err("PDF com senha: tire a senha (Proteger ▸ Senha) e salve uma cópia para conferir as assinaturas.".into());
+    }
     let mut nomes = std::collections::HashMap::new();
     for o in doc.objects.values() {
         if let Ok(d) = o.as_dict() {
@@ -538,6 +563,28 @@ mod testes {
         // Aninhamento sem fim e comprimento que estoura o índice: erro, sem pânico.
         assert!(ber_para_der(&[0x30, 0x80].repeat(100_000)).is_err());
         assert!(ber_para_der(&[0x30, 0x88, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x04, 0x00]).is_err());
+    }
+
+    #[test]
+    fn pagina_com_byterange_falso_nao_recebe_a_assinatura_e_docmdp_recusa() {
+        let cert = ler_certificado(P12, "teste").unwrap();
+        let mut pdf = crate::testes::pdf_teste();
+        let id = pdf.id_pagina(1).unwrap();
+        let pagina = pdf.documento.get_dictionary_mut(id).unwrap();
+        pagina.set("Foo", Object::string_literal("/ByteRange"));
+        pagina.set("Bar", Object::String(vec![0; RESERVA], StringFormat::Hexadecimal));
+        pagina.set("T", Object::string_literal("Assinatura1"));
+        let assinado = assinar(&pdf.serializar().unwrap(), &cert, &OpcoesAssinatura { visivel: Some(1), ..Default::default() }).unwrap();
+        let a = &verificar_assinaturas(&assinado).unwrap()[0];
+        assert!(a.valida() && a.cobre_tudo, "{a:?}");
+        assert_eq!(a.campo, "Assinatura2", "nome livre");
+
+        let mut certificado = crate::testes::pdf_teste();
+        let params = certificado.documento.add_object(dictionary! { "P" => 1 });
+        let sig = certificado.documento.add_object(dictionary! { "Reference" => vec![Object::Dictionary(dictionary! { "TransformParams" => params })] });
+        let raiz = certificado.documento.trailer.get(b"Root").unwrap().as_reference().unwrap();
+        certificado.documento.get_dictionary_mut(raiz).unwrap().set("Perms", dictionary! { "DocMDP" => sig });
+        assert!(assinar(&certificado.serializar().unwrap(), &cert, &OpcoesAssinatura::default()).unwrap_err().contains("certificado"));
     }
 
     #[test]
