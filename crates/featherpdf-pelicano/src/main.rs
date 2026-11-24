@@ -651,13 +651,15 @@ impl App {
             tarefas.push(Task::done(Msg::AbrirCaminho(caminho)));
         }
         // O app caiu da última vez: os documentos não salvos voltam, cada um na sua aba.
-        let (recuperados, perdidas) = recuperacao::recolher();
-        if perdidas > 0 { app.status = format!("{perdidas} cópia(s) de recuperação estavam corrompidas e não abriram."); }
+        let (recuperados, mut perdidas) = recuperacao::recolher();
         for pdf in recuperados {
-            if let Ok(vis) = pdf.serializar().and_then(Visualizador::novo) {
-                tarefas.push(Task::done(Msg::Aberto(Ok((pdf, vis)))));
+            match pdf.serializar().and_then(Visualizador::novo) {
+                Ok(vis) => tarefas.push(Task::done(Msg::Aberto(Ok((pdf, vis))))),
+                Err(_) => perdidas += 1,
             }
         }
+        // Depois das abas: abrir cada uma troca o texto da barra.
+        if perdidas > 0 { tarefas.push(Task::done(Msg::Status(format!("{perdidas} cópia(s) de recuperação estavam corrompidas e não abriram.")))); }
         tarefas.push(app.pedir_capas());
         (app, Task::batch(tarefas))
     }

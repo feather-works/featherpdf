@@ -458,8 +458,17 @@ impl DocumentoPdf {
                 if depois != antes { d.set(k, lopdf::text_string(&depois)); n += 1; }
             }
         }
+        // O XMP do catálogo repete o título (dc:title) e é o que o navegador mostra: sai junto, também
+        // quando só ele tem o texto (PDF 2.0 sem Info).
+        let xmp = self.documento.catalog().ok().and_then(|c| c.get(b"Metadata").ok()).and_then(|m| m.as_reference().ok())
+            .and_then(|r| self.documento.get_object(r).ok()).and_then(|o| o.as_stream().ok())
+            .map(|s| String::from_utf8_lossy(&s.decompressed_content_with_limit(crate::TETO_FLUXO).unwrap_or_else(|_| s.content.clone())).into_owned());
+        let xml = |t: &str| t.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+        if xmp.is_some_and(|x| textos.iter().any(|t| x.contains(t.as_str()) || x.contains(&xml(t)))) {
+            if let Ok(c) = self.documento.catalog_mut() { c.remove(b"Metadata"); }
+            n += 1;
+        }
         if n > 0 {
-            // O XMP do catálogo repete o título (dc:title) e é o que o navegador mostra: sai junto.
             if let Ok(c) = self.documento.catalog_mut() { c.remove(b"Metadata"); }
             self.modificado = true;
         }
@@ -672,6 +681,12 @@ mod testes {
         assert_eq!(pdf.tarjar_titulos(&["123.456.789-09".into()]), 1);
         let t = lopdf::decode_text_string(pdf.documento.get_dictionary(m).unwrap().get(b"Title").unwrap()).unwrap();
         assert!(t.starts_with("Contrato – CPF █") && !t.contains("123"), "{t}");
+        // Só no XMP (sem /Title no Info): o XMP sai.
+        let mut pdf = pdf_com("BT /F1 12 Tf 72 700 Td (oi) Tj ET");
+        let xmp = pdf.documento.add_object(Stream::new(dictionary! { "Type" => "Metadata" }, b"<dc:title>Contrato 123.456.789-09</dc:title>".to_vec()));
+        pdf.documento.catalog_mut().unwrap().set("Metadata", xmp);
+        assert_eq!(pdf.tarjar_titulos(&["123.456.789-09".into()]), 1);
+        assert!(!pdf.documento.catalog().unwrap().has(b"Metadata"));
     }
 
     #[test]

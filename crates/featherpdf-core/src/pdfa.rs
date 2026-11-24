@@ -44,7 +44,7 @@ fn fontes_visiveis(doc: &Document) -> (HashSet<ObjectId>, HashSet<ObjectId>) {
     let (mut visiveis, mut vistas) = (HashSet::new(), HashSet::new());
     for pagina in doc.get_pages().into_values() {
         let fontes = fontes_da_pagina(doc, pagina);
-        let Ok(c) = crate::objetos::decodificar(&doc.get_page_content_with_limit(pagina, crate::TETO_FLUXO).unwrap_or_default()) else { continue };
+        let Ok(c) = crate::objetos::conteudo_da_pagina(doc, pagina, crate::TETO_FLUXO) else { continue };
         let (mut fonte, mut modo, mut pilha) = (None::<ObjectId>, 0i64, Vec::new());
         for op in &c.operations {
             match op.operator.as_str() {
@@ -109,7 +109,8 @@ fn usa_cmyk(doc: &Document) -> bool {
     });
     nos_objetos || doc.get_pages().into_values().any(|p| {
         // Página que não dá para ler conta como CMYK: não se promete PDF/A sem olhar.
-        pinta_cmyk(&doc.get_page_content_with_limit(p, crate::TETO_FLUXO).unwrap_or_default())
+        crate::objetos::conteudo_da_pagina(doc, p, crate::TETO_FLUXO)
+            .map_or(true, |c| c.operations.iter().any(|op| op.operator == "k" || op.operator == "K"))
     })
 }
 

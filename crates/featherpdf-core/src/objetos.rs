@@ -58,8 +58,27 @@ pub(crate) fn unir(a: Option<[f32; 4]>, b: [f32; 4]) -> [f32; 4] {
 /// sumia ao regravar). O fim com NUL, form feed ou Ctrl-Z (preenchimento de alguns geradores) é cortado antes.
 /// shortcut: NUL/form feed no meio do fluxo (fora de string) ainda recusa a página; tratar se aparecer.
 pub(crate) fn decodificar(bytes: &[u8]) -> lopdf::Result<Content<Vec<Operation>>> {
+    Content::decode_strict(sem_enchimento(bytes))
+}
+
+fn sem_enchimento(bytes: &[u8]) -> &[u8] {
     let fim = bytes.iter().rposition(|b| !matches!(b, 0 | 0x0c | 0x1a | b' ' | b'\t' | b'\r' | b'\n')).map_or(0, |i| i + 1);
-    Content::decode_strict(&bytes[..fim])
+    &bytes[..fim]
+}
+
+/// O conteúdo da página (todos os fluxos de /Contents), cada fluxo sem o enchimento do fim antes de
+/// juntar: o NUL do fim do primeiro ficaria no meio e recusaria a página. Até `teto` bytes no total.
+pub(crate) fn conteudo_da_pagina(doc: &Document, id: ObjectId, teto: usize) -> Result<Content<Vec<Operation>>, String> {
+    let mut v = Vec::new();
+    for s in doc.get_page_contents(id) {
+        let Ok(fluxo) = doc.get_object(s).and_then(Object::as_stream) else { continue };
+        let parte = fluxo.decompressed_content_with_limit(teto.saturating_sub(v.len()))
+            .or_else(|_| if fluxo.content.len() <= teto.saturating_sub(v.len()) { Ok(fluxo.content.clone()) } else { Err("conteúdo grande demais") })
+            .map_err(|e| format!("Não foi possível ler o conteúdo da página: {e}"))?;
+        v.extend_from_slice(sem_enchimento(&parte));
+        v.push(b'\n');
+    }
+    Content::decode_strict(&v).map_err(|e| format!("O conteúdo da página tem um trecho que não sei ler: {e}"))
 }
 
 pub(crate) fn numero(o: &Object) -> f32 { o.as_float().unwrap_or(0.0) }
@@ -498,10 +517,7 @@ impl DocumentoPdf {
 
     pub(crate) fn analisar_com(&self, pagina: u32, com_letras: bool) -> Result<Analise, String> {
         let id = self.id_pagina(pagina)?;
-        let bytes = self.documento.get_page_content_with_limit(id, MAX_CONTEUDO)
-            .map_err(|e| format!("Não foi possível ler o conteúdo da página: {e}"))?;
-        let ops = normalizar(decodificar(&bytes)
-            .map_err(|e| format!("O conteúdo da página tem um trecho que não sei ler: {e}"))?.operations);
+        let ops = normalizar(conteudo_da_pagina(&self.documento, id, MAX_CONTEUDO)?.operations);
         let (mut dicts_fontes, xobjetos) = self.recursos(id);
         let fontes_gs = self.fontes_de_gs(id);
         let copias: HashMap<Vec<u8>, Dictionary> = dicts_fontes.iter()
@@ -924,6 +940,13 @@ pub(crate) mod testes {
     #[test]
     fn conteudo_com_nul_no_fim_continua_legivel() {
         assert_eq!(pdf_com("BT /F1 12 Tf 72 700 Td (oi) Tj ET\0\0\x1a\x0c").objetos(1).unwrap().len(), 1);
+        // Dois fluxos, cada um com NUL no fim: o do primeiro não fica no meio.
+        let mut pdf = pdf_com("BT /F1 12 Tf 72 700 Td (oi) Tj ET\0\0");
+        let id = pdf.id_pagina(1).unwrap();
+        let primeiro = pdf.documento.get_dictionary(id).unwrap().get(b"Contents").unwrap().clone();
+        let segundo = pdf.documento.add_object(Stream::new(Dictionary::new(), b"BT /F1 12 Tf 72 600 Td (ola) Tj ET\0".to_vec()));
+        pdf.documento.get_dictionary_mut(id).unwrap().set("Contents", vec![primeiro, segundo.into()]);
+        assert_eq!(pdf.objetos(1).unwrap().len(), 2);
     }
 
     #[test]
