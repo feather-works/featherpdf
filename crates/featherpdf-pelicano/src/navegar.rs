@@ -24,6 +24,8 @@ pub enum Nv {
     Destino(u64, usize, Option<PathBuf>),
     /// Link de site do PDF (já filtrado para http/https/mailto em `DocumentoPdf::links`).
     Site(String),
+    /// Link para outro PDF (caminho como está no link, relativo à pasta deste) e a página.
+    Arquivo(String, u32),
     /// Clique num marcador: escolhe e vai à página dele.
     Escolher(usize),
     /// Abre o campo de nome para um marcador novo (na página atual, depois do escolhido).
@@ -78,14 +80,33 @@ pub struct Navegacao {
     site_pedido: Option<String>,
 }
 
-/// Como o destino aparece no campo: o endereço ou o número da página.
+/// Como o destino aparece no campo: o endereço, o número da página ou "outro.pdf#3".
 fn destino_em_texto(d: &Option<Destino>) -> String {
-    match d { Some(Destino::Endereco(u)) => u.clone(), Some(Destino::Pagina(p)) => p.to_string(), None => String::new() }
+    match d {
+        Some(Destino::Endereco(u)) => u.clone(),
+        Some(Destino::Pagina(p)) => p.to_string(),
+        Some(Destino::Arquivo(f, 1)) => f.clone(),
+        Some(Destino::Arquivo(f, p)) => format!("{f}#{p}"),
+        None => String::new(),
+    }
 }
 
-/// O que se digitou no campo: número é página; o resto, endereço (o motor põe https:// ou mailto:).
-fn destino_do_texto(t: &str) -> Destino {
-    match t.trim().parse::<u32>() { Ok(n) => Destino::Pagina(n), Err(_) => Destino::Endereco(t.trim().to_string()) }
+/// O que se digitou no campo: número é página; "outro.pdf" ou "pasta/outro.pdf#3" é outro PDF (na
+/// página depois do #); o resto, endereço (o motor põe https:// ou mailto:).
+pub(crate) fn destino_do_texto(t: &str) -> Destino {
+    let t = t.trim();
+    if let Ok(n) = t.parse::<u32>() { return Destino::Pagina(n); }
+    let (arquivo, pagina) = match t.rsplit_once('#') { Some((f, p)) if p.parse::<u32>().is_ok() => (f, p.parse().unwrap_or(1)), _ => (t, 1) };
+    if !arquivo.contains("://") && arquivo.to_lowercase().ends_with(".pdf") { return Destino::Arquivo(arquivo.to_string(), pagina.max(1)); }
+    Destino::Endereco(t.to_string())
+}
+
+/// O caminho do link para gravar: relativo à pasta do PDF quando o arquivo está nela ou abaixo
+/// (o par continua funcionando se a pasta for copiada para outro lugar), com "/".
+pub(crate) fn caminho_para_link(arquivo: &std::path::Path, pdf: Option<&std::path::Path>) -> String {
+    let base = pdf.and_then(std::path::Path::parent);
+    let c = base.and_then(|b| arquivo.strip_prefix(b).ok()).unwrap_or(arquivo);
+    c.to_string_lossy().replace('\\', "/")
 }
 
 impl App {
@@ -220,6 +241,15 @@ impl App {
                 Ok(()) => trf!("Abrindo {url} no navegador."),
                 Err(e) => trf!("Não consegui abrir {url}: {e}"),
             },
+            // Só abre PDF, no próprio app: um link nunca roda programa.
+            Nv::Arquivo(f, pagina) => {
+                let base = self.aberto.as_ref().and_then(|a| a.pdf.origem()).and_then(std::path::Path::parent).map(std::path::Path::to_path_buf);
+                let caminho = std::path::Path::new(&f);
+                let caminho = if caminho.is_absolute() { caminho.to_path_buf() } else { base.unwrap_or_default().join(caminho) };
+                if !caminho.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf")) { self.status = trf!("O link aponta para {f}, que não é PDF: não abre aqui."); }
+                else if !caminho.is_file() { self.status = trf!("Não achei {}: o arquivo do link não está lá.", caminho.display()); }
+                else { return self.abrir_na_pagina(caminho, pagina); }
+            }
             Nv::Destino(_, i, Some(destino)) => if let Some(a) = &self.aberto {
                 match a.pdf.anexo(i).and_then(|(_, b)| featherpdf_io::gravar_atomico(&destino, &b)) {
                     Ok(()) => self.avisar_salvo(trf!("Anexo salvo em {}", destino.display()), destino),
@@ -244,6 +274,7 @@ impl App {
             let (msg, dica) = match destino {
                 Destino::Pagina(p) => (Msg::IrPagina(p), trf!("Ir para a página {p}")),
                 Destino::Endereco(url) => (Msg::Nav(Nv::Site(url.clone())), url),
+                Destino::Arquivo(f, p) => (Msg::Nav(Nv::Arquivo(f.clone(), p)), trf!("Abrir {f} na página {p}")),
             };
             let area = mouse_area(Space::new(r.width.max(4.0), r.height.max(4.0))).on_press(msg).cursor_icon(CursorIcon::Pointer);
             pilha = pilha.push(column![
@@ -350,6 +381,7 @@ impl App {
                     let rotulo = match &l.destino {
                         Some(Destino::Endereco(u)) => u.clone(),
                         Some(Destino::Pagina(p)) => trf!("Página {p}"),
+                        Some(Destino::Arquivo(f, p)) => trf!("{f} · página {p}"),
                         None => tr("Outra ação (arquivo, programa ou script): não abre aqui").into(),
                     };
                     lista = lista.push(row![
@@ -463,5 +495,12 @@ mod testes_link {
         assert_eq!(destino_do_texto(" 3 "), Destino::Pagina(3));
         assert_eq!(destino_do_texto("exemplo.com"), Destino::Endereco("exemplo.com".into()));
         assert_eq!(destino_em_texto(&Some(Destino::Pagina(7))), "7");
+        assert_eq!(destino_do_texto("anexos/Contrato.PDF#3"), Destino::Arquivo("anexos/Contrato.PDF".into(), 3));
+        assert_eq!(destino_do_texto("outro.pdf"), Destino::Arquivo("outro.pdf".into(), 1));
+        assert_eq!(destino_do_texto("https://site.com/a.pdf"), Destino::Endereco("https://site.com/a.pdf".into()));
+        assert_eq!(destino_em_texto(&Some(Destino::Arquivo("a.pdf".into(), 2))), "a.pdf#2");
+        let base = std::path::Path::new("/docs/caso/principal.pdf");
+        assert_eq!(caminho_para_link(std::path::Path::new("/docs/caso/anexos/b.pdf"), Some(base)), "anexos/b.pdf");
+        assert_eq!(caminho_para_link(std::path::Path::new("/outro/c.pdf"), Some(base)), "/outro/c.pdf");
     }
 }

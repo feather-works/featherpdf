@@ -274,13 +274,7 @@ impl App {
             Busca::FecharPasta => self.busca.pasta = None,
             Busca::AbrirDaPasta(i) => {
                 let Some(a) = self.busca.pasta.as_ref().and_then(|p| p.resultado.as_ref()).and_then(|r| r.achados.get(i)).cloned() else { return Task::none() };
-                // Já aberto: só troca de aba (abrir de novo leria o arquivo do disco à toa).
-                if let Some(aba) = self.aba_do_arquivo(&a.arquivo) {
-                    let ir = self.ir_para_aba(aba);
-                    return Task::batch([ir, self.update_interno(Msg::IrPagina(a.pagina))]);
-                }
-                self.depois_de_abrir = Some(Msg::Busca(Busca::PaginaDoAchado(a.arquivo.clone(), a.pagina)));
-                return self.update_interno(Msg::AbrirCaminho(a.arquivo));
+                return self.abrir_na_pagina(a.arquivo, a.pagina);
             }
             // Outro arquivo abriu no lugar (pediu senha, outra abertura no meio): não leva a página dele.
             Busca::PaginaDoAchado(arquivo, pagina) => if self.aberto.as_ref().and_then(|a| a.pdf.origem()) == Some(arquivo.as_path()) {
@@ -433,6 +427,17 @@ impl App {
 }
 
 impl App {
+    /// Abre `arquivo` (achado da busca, link para outro PDF) e vai à `pagina`. Já aberto: só troca de
+    /// aba (abrir de novo leria o arquivo do disco à toa).
+    pub(crate) fn abrir_na_pagina(&mut self, arquivo: std::path::PathBuf, pagina: u32) -> Task<Msg> {
+        if let Some(aba) = self.aba_do_arquivo(&arquivo) {
+            let ir = self.ir_para_aba(aba);
+            return Task::batch([ir, self.update_interno(Msg::IrPagina(pagina))]);
+        }
+        self.depois_de_abrir = Some(Msg::Busca(Busca::PaginaDoAchado(arquivo.clone(), pagina)));
+        self.update_interno(Msg::AbrirCaminho(arquivo))
+    }
+
     /// O botão "Procurar numa pasta…" e, depois dele, os achados em outros arquivos.
     fn busca_na_pasta(&self) -> Element<'_, Msg> {
         let muted = tema::COR_TEXTO_MUTED();

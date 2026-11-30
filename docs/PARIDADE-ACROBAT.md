@@ -7,7 +7,7 @@
 
 ## Resumo
 
-Total: **649** itens. ✅ feito: **320** · 🟡 parcial: **71** · ❌ falta: **258**.
+Total: **649** itens. ✅ feito: **322** · 🟡 parcial: **71** · ❌ falta: **256**.
 
 Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherPDF não tem nada que dependa de internet ou de IA: saíram da lista os serviços da Adobe (nuvem, compartilhamento, Acrobat Sign remoto, AI Assistant), as seções Compartilhamento e Inteligência artificial e os itens que pedem rede (PDF de página da internet, enviar formulário, procurar atualizações). O OCR local com o modelo latino embutido continua; os modelos baixados de outras línguas saíram. Contagem refeita a partir das linhas de cada seção.
 
@@ -25,7 +25,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 10. Formulários PDF | 42 | 26 | 5 | 11 |
 | 11. Assinaturas eletrônicas e digitais | 25 | 14 | 5 | 6 |
 | 12. Segurança e proteção de documentos | 33 | 19 | 5 | 9 |
-| 13. Hiperlinks, marcadores e navegação | 21 | 12 | 0 | 9 |
+| 13. Hiperlinks, marcadores e navegação | 21 | 14 | 0 | 7 |
 | 14. Camadas PDF | 18 | 9 | 0 | 9 |
 | 15. Cabeçalhos, rodapés, marcas d'água e numeração | 33 | 19 | 2 | 12 |
 | 16. Acessibilidade | 25 | 0 | 3 | 22 |
@@ -37,7 +37,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 22. Recursos de engenharia, medições e PDF 3D | 28 | 8 | 1 | 19 |
 | 23. Multimídia e documentos interativos | 18 | 0 | 2 | 16 |
 | 24. Preferências e personalização | 15 | 4 | 2 | 9 |
-| **Total** | **649** | **316** | **71** | **262** |
+| **Total** | **649** | **318** | **71** | **260** |
 
 ## Próximos lotes sugeridos
 
@@ -523,7 +523,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Excluir hiperlinks. | ✅ feito | painel Links da página apaga um link; Limpar e sanitizar tira todos (10/11) |
 | Criar links para páginas internas. | ✅ feito | Destino::Pagina (core inserir.rs) |
 | Criar links para páginas externas. | ✅ feito | Destino::Endereco (core inserir.rs) |
-| Criar links para arquivos. | ❌ falta | não há no código |
+| Criar links para arquivos. | ✅ feito | Inserir ▸ Link: "outro.pdf#3" ou o botão de pasta; grava /GoToR com caminho relativo à pasta do PDF; clicar abre o PDF no app, na página (só PDF, nunca programa) (30/11) |
 | Criar links para endereços de email. | ✅ feito | e-mail digitado vira mailto: (core inserir.rs) |
 | Modificar a aparência dos links. | ❌ falta | não há no código |
 | Redimensionar áreas clicáveis. | ❌ falta | não há no código |
@@ -538,7 +538,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Associar marcadores a ações. | ❌ falta | não há no código |
 | Configurar ampliação ao seguir marcadores. | ❌ falta | não há no código |
 | Adicionar ações a elementos de navegação. | ❌ falta | não há no código |
-| Criar navegação entre documentos. | ❌ falta | não há no código |
+| Criar navegação entre documentos. | ✅ feito | links /GoToR entre PDFs (Inserir ▸ Link para outro PDF; painel Links mostra e edita "arquivo#página") (30/11) |
 
 
 ## 14. Camadas PDF

@@ -2192,5 +2192,12 @@
  "Procurar nos PDFs desta pasta": "Search the PDFs in this folder",
  "Procurar numa pasta…": "Search in a folder…",
  "“{termo}” em {pasta}: {} achado(s) em {arquivos} de {} PDF(s)": "“{termo}” in {pasta}: {} match(es) in {arquivos} of {} PDF(s)",
- "Acentos": "Accents"
+ "Acentos": "Accents",
+ "Abre {f} na página {p} (caminho a partir da pasta deste PDF).": "Opens {f} on page {p} (path from this PDF's folder).",
+ "Link para outro PDF…": "Link to another PDF…",
+ "https://www.gov.br, um e-mail, um número de página ou outro.pdf#3": "https://www.example.com, an e-mail, a page number or other.pdf#3",
+ "Abrir {f} na página {p}": "Open {f} on page {p}",
+ "Não achei {}: o arquivo do link não está lá.": "Couldn't find {}: the linked file is not there.",
+ "O link aponta para {f}, que não é PDF: não abre aqui.": "The link points to {f}, which is not a PDF: it does not open here.",
+ "{f} · página {p}": "{f} · page {p}"
 }

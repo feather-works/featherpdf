@@ -51,6 +51,21 @@ fn tirar_marcas_de_juntar(doc: &mut lopdf::Document) {
     }
 }
 
+/// O outro PDF de um `/GoToR`: o caminho (`/F` direto ou o /UF ou /F do dicionário de arquivo) e a
+/// página, quando vem por número (destino com nome no outro arquivo: a primeira).
+fn arquivo_do_link(doc: &lopdf::Document, a: &Dictionary) -> Option<crate::Destino> {
+    let f = resolver(doc, a.get(b"F").ok()?)?;
+    let caminho = match f {
+        Object::Dictionary(d) => d.get(b"UF").or_else(|_| d.get(b"F")).ok().and_then(|x| resolver(doc, x)).and_then(|x| lopdf::decode_text_string(x).ok()),
+        outro => lopdf::decode_text_string(outro).ok(),
+    }?;
+    let caminho = caminho.trim().to_string();
+    if caminho.is_empty() { return None; }
+    let pagina = a.get(b"D").ok().and_then(|d| resolver(doc, d)).and_then(|d| d.as_array().ok()).and_then(|v| v.first())
+        .and_then(|n| n.as_i64().ok()).and_then(|n| u32::try_from(n).ok()).map_or(1, |n| n.saturating_add(1));
+    Some(crate::Destino::Arquivo(caminho, pagina))
+}
+
 impl DocumentoPdf {
     /// O sumário na ordem do PDF (vazio quando o arquivo não tem). Item sem destino na
     /// página do documento sai com `pagina` 0; o índice na lista é o que as edições recebem.
@@ -459,6 +474,7 @@ impl DocumentoPdf {
                         .filter(|u| ["http://", "https://", "mailto:"].iter().any(|e| u.to_ascii_lowercase().starts_with(e)))
                         .map(crate::Destino::Endereco),
                     Some(b"GoTo") => a.get(b"D").ok().and_then(|x| self.pagina_do_destino(x, &numeros)).map(crate::Destino::Pagina),
+                    Some(b"GoToR") => arquivo_do_link(doc, a),
                     _ => None,
                 },
                 None => d.get(b"Dest").ok().and_then(|x| self.pagina_do_destino(x, &numeros)).map(crate::Destino::Pagina),
@@ -881,6 +897,11 @@ mod testes {
         doc.get_dictionary_mut(pagina).unwrap().set("Annots", lista);
         let destinos: Vec<crate::Destino> = pdf.links(1).into_iter().map(|l| l.1).collect();
         assert_eq!(destinos, [crate::Destino::Endereco("https://exemplo.com".into()), crate::Destino::Pagina(1), crate::Destino::Pagina(1)]);
+        // Link para a página 3 de outro PDF: grava /GoToR e lê de volta; o Comprimir não o toma por quebrado.
+        pdf.inserir_link(1, [60.0, 10.0, 90.0, 20.0], crate::Destino::Arquivo("anexos\\contrato.pdf".into(), 3)).unwrap();
+        let pdf = &mut crate::DocumentoPdf::de_bytes(&pdf.serializar().unwrap(), None).unwrap();
+        assert!(pdf.links(1).iter().any(|l| l.1 == crate::Destino::Arquivo("anexos/contrato.pdf".into(), 3)));
+        assert_eq!(pdf.tirar_destinos_quebrados().0, 0);
     }
 
     #[test]

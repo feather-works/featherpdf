@@ -2471,6 +2471,16 @@ mod testes {
     }
 
     #[test]
+    fn link_para_outro_arquivo_so_abre_pdf_que_existe() {
+        let mut app = com_a4();
+        let _ = app.update(Msg::Nav(navegar::Nv::Arquivo("/nao/existe/x.pdf".into(), 2)));
+        assert!(app.status.starts_with("Não achei"), "{}", app.status);
+        let _ = app.update(Msg::Nav(navegar::Nv::Arquivo("/usr/bin/sh".into(), 1)));
+        assert!(app.status.contains("não é PDF"), "{}", app.status);
+        assert!(app.depois_de_abrir.is_none());
+    }
+
+    #[test]
     fn resposta_de_busca_na_pasta_fechada_nao_volta() {
         let mut app = com_a4();
         let _ = app.update(Msg::Busca(busca::Busca::Abrir(false)));

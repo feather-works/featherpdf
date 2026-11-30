@@ -81,6 +81,9 @@ pub enum Ins {
     Texto(String),
     GravarTexto,
     Link(String),
+    /// Escolher outro PDF para o link (e o que veio do seletor).
+    ArquivoLink,
+    ArquivoLinkEscolhido(Option<std::path::PathBuf>),
     GravarLink,
     Fechar,
     AbrirMenu(Menu),
@@ -507,9 +510,17 @@ impl App {
                 return tarefa;
             }
             Ins::Link(t) => if let Some(l) = &mut self.ins.link { l.2 = t },
+            Ins::ArquivoLink => return Task::perform(async {
+                rfd::AsyncFileDialog::new().add_filter("PDF", &["pdf"]).pick_file().await.map(|h| h.path().to_path_buf())
+            }, |c| Msg::Ins(Ins::ArquivoLinkEscolhido(c))),
+            Ins::ArquivoLinkEscolhido(None) => {}
+            Ins::ArquivoLinkEscolhido(Some(c)) => {
+                let texto = crate::navegar::caminho_para_link(&c, self.aberto.as_ref().and_then(|a| a.pdf.origem()));
+                if let Some(l) = &mut self.ins.link { l.2 = texto; }
+            }
             Ins::GravarLink => {
                 let Some((pagina, caixa, alvo)) = self.ins.link.take() else { return Task::none() };
-                let destino = match alvo.trim().parse::<u32>() { Ok(n) => Destino::Pagina(n), Err(_) => Destino::Endereco(alvo.clone()) };
+                let destino = crate::navegar::destino_do_texto(&alvo);
                 let tarefa = self.editar(|pdf| { pdf.inserir_link(pagina, caixa, destino)?; Ok(tr("Link criado.").into()) });
                 if !self.ultima_edicao_ok { self.ins.link = Some((pagina, caixa, alvo)); }
                 return tarefa;
@@ -736,15 +747,19 @@ impl App {
     pub fn com_dialogo_link<'a>(&'a self, base: Element<'a, Msg>) -> Element<'a, Msg> {
         let Some((_, _, alvo)) = &self.ins.link else { return crate::inicio::sem_camada(base) };
         let total = self.total_paginas();
-        let destino = match alvo.trim().parse::<u32>() {
-            Ok(n) if (1..=total).contains(&n) => Ok(trf!("Vai para a página {n}.")),
-            Ok(_) => Err(trf!("Página entre 1 e {total}.")),
-            Err(_) if alvo.trim().is_empty() => Err(String::new()),
-            Err(_) => Ok(trf!("Abre {} no navegador.", alvo.trim())),
+        let destino = match crate::navegar::destino_do_texto(alvo) {
+            _ if alvo.trim().is_empty() => Err(String::new()),
+            Destino::Pagina(n) if (1..=total).contains(&n) => Ok(trf!("Vai para a página {n}.")),
+            Destino::Pagina(_) => Err(trf!("Página entre 1 e {total}.")),
+            Destino::Arquivo(f, p) => Ok(trf!("Abre {f} na página {p} (caminho a partir da pasta deste PDF).")),
+            Destino::Endereco(_) => Ok(trf!("Abre {} no navegador.", alvo.trim())),
         };
         let mut corpo = column![
-            text_input(tr("https://www.gov.br, um e-mail ou um número de página"), alvo).id(id_link())
-                .on_input(|t| Msg::Ins(Ins::Link(t))).on_submit(Msg::Ins(Ins::GravarLink)).padding([6, 8]).size(13),
+            row![
+                text_input(tr("https://www.gov.br, um e-mail, um número de página ou outro.pdf#3"), alvo).id(id_link())
+                    .on_input(|t| Msg::Ins(Ins::Link(t))).on_submit(Msg::Ins(Ins::GravarLink)).padding([6, 8]).size(13),
+                feather_ui::componentes::botao_icone(feather_ui::icones::icone_traco("folder-open", 16.), tr("Link para outro PDF…"), Some(Msg::Ins(Ins::ArquivoLink)), false),
+            ].spacing(6).align_y(Align::Center),
         ].spacing(10);
         match &destino {
             Ok(d) => corpo = corpo.push(text(d.clone()).size(12).color(tema::COR_TEXTO_MUTED())),

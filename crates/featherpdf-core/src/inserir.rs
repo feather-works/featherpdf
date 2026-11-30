@@ -18,8 +18,10 @@ pub enum ImagemNova {
     Pixels { largura: u32, altura: u32, rgb: Vec<u8>, alfa: Option<Vec<u8>> },
 }
 
+/// Para onde um link leva: um endereço (site, e-mail), uma página deste PDF ou uma página de outro
+/// PDF (`/GoToR`; o caminho como está no link, em geral relativo à pasta deste PDF, com "/").
 #[derive(Debug, Clone, PartialEq)]
-pub enum Destino { Endereco(String), Pagina(u32) }
+pub enum Destino { Endereco(String), Pagina(u32), Arquivo(String, u32) }
 
 /// Desenho vetorial (forma do catálogo, ícone) na caixa 0..l × 0..a com y para
 /// baixo, como o `feather-shapes` entrega: regiões preenchidas e traços soltos.
@@ -446,6 +448,12 @@ impl DocumentoPdf {
             Destino::Pagina(n) => {
                 let alvo = self.id_pagina(n)?;
                 dictionary! { "S" => "GoTo", "D" => vec![alvo.into(), "Fit".into()] }
+            }
+            Destino::Arquivo(arquivo, n) => {
+                let arquivo = arquivo.trim().replace('\\', "/");
+                if arquivo.is_empty() { return Err("Escolha o arquivo.".into()); }
+                // Página de outro PDF vai por número, a partir de 0 (o objeto dela é de lá).
+                dictionary! { "S" => "GoToR", "F" => lopdf::text_string(&arquivo), "D" => vec![i64::from(n.max(1) - 1).into(), "Fit".into()], "NewWindow" => false }
             }
         })
     }
