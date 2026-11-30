@@ -14,6 +14,8 @@ pub struct Recente {
     pub aberto_em: u64,
     /// Página onde a pessoa estava ao sair do documento (1 = começo).
     pub pagina: u32,
+    /// Giro só da vista (0, 90, 180 ou 270), para reabrir como estava.
+    pub giro: i64,
 }
 
 #[derive(Debug, Default)]
@@ -81,14 +83,15 @@ impl Recentes {
             let aberto_em = partes.next()?.parse().ok()?;
             // Coluna nova: listas gravadas antes dela voltam para o começo.
             let pagina = partes.next().and_then(|p| p.parse().ok()).unwrap_or(1);
-            Some(Recente { caminho, paginas, aberto_em, pagina })
+            let giro = partes.next().and_then(|g| g.parse::<i64>().ok()).filter(|g| g % 90 == 0).map_or(0, |g| g.rem_euclid(360));
+            Some(Recente { caminho, paginas, aberto_em, pagina, giro })
         }).take(MAXIMO).collect();
         Self { itens }
     }
 
     fn para_texto(&self) -> String {
         self.itens.iter()
-            .map(|r| format!("{}\t{}\t{}\t{}\n", caminho_para_texto(&r.caminho), r.paginas, r.aberto_em, r.pagina))
+            .map(|r| format!("{}\t{}\t{}\t{}\t{}\n", caminho_para_texto(&r.caminho), r.paginas, r.aberto_em, r.pagina, r.giro))
             .collect()
     }
 
@@ -101,8 +104,9 @@ impl Recentes {
     /// Põe o arquivo no topo da lista e grava. Falha ao gravar não é erro de quem abriu.
     pub fn registrar(&mut self, caminho: &Path, paginas: u32) {
         let pagina = self.pagina(caminho).filter(|&p| p <= paginas).unwrap_or(1);
+        let giro = self.giro(caminho);
         self.itens.retain(|r| r.caminho != caminho);
-        self.itens.insert(0, Recente { caminho: caminho.to_path_buf(), paginas, aberto_em: agora(), pagina });
+        self.itens.insert(0, Recente { caminho: caminho.to_path_buf(), paginas, aberto_em: agora(), pagina, giro });
         self.itens.truncate(MAXIMO);
         self.gravar();
     }
@@ -110,6 +114,19 @@ impl Recentes {
     /// Onde a pessoa parou neste arquivo, se ele está na lista.
     pub fn pagina(&self, caminho: &Path) -> Option<u32> {
         self.itens.iter().find(|r| r.caminho == caminho).map(|r| r.pagina)
+    }
+
+    /// O giro da vista com que o arquivo foi deixado (0 se não está na lista).
+    pub fn giro(&self, caminho: &Path) -> i64 {
+        self.itens.iter().find(|r| r.caminho == caminho).map_or(0, |r| r.giro)
+    }
+
+    /// Guarda o giro da vista deste arquivo (só grava se mudou).
+    pub fn lembrar_giro(&mut self, caminho: &Path, giro: i64) {
+        let Some(r) = self.itens.iter_mut().find(|r| r.caminho == caminho) else { return };
+        if r.giro == giro { return; }
+        r.giro = giro;
+        self.gravar();
     }
 
     /// Guarda a página onde a pessoa saiu do documento (só grava se mudou).
@@ -156,9 +173,10 @@ mod testes {
 
     #[test]
     fn texto_ida_e_volta_e_linha_quebrada_ignorada() {
-        let r = Recentes::de_texto("/a/x.pdf\t3\t100\t2\nlixo\n/b/y.pdf\t1\t50\n");
-        assert_eq!(r.itens.len(), 2);
+        let r = Recentes::de_texto("/a/x.pdf\t3\t100\t2\t270\nlixo\n/b/y.pdf\t1\t50\n/c/z.pdf\t1\t50\t1\t45\n");
+        assert_eq!(r.itens.len(), 3);
         assert_eq!((r.itens[0].pagina, r.itens[1].pagina), (2, 1), "sem a coluna, começa na 1");
+        assert_eq!((r.itens[0].giro, r.itens[1].giro, r.itens[2].giro), (270, 0, 0), "sem giro ou giro torto: em pé");
         assert_eq!(Recentes::de_texto(&r.para_texto()).itens, r.itens);
     }
 

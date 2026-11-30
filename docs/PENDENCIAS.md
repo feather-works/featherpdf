@@ -88,7 +88,7 @@ acompanham. Exportar, imprimir, OCR e comparar continuam vendo o arquivo como es
 leem o formato do `AFDate_FormatEx`/`AFDate_Format(n)` (`featherpdf-core/src/datas.rs`): o que se
 digita é lido na ordem do formato (com ano de 2 dígitos como o Acrobat, até 49 = 20xx) e gravado no
 formato do campo; data que não existe é recusada.
-Limites: o giro da vista não é lembrado ao reabrir o arquivo; com a vista girada a Página escura
+Limites: (o giro da vista agora volta ao reabrir: 5ª coluna do `recentes.tsv`, 30/11) com a vista girada a Página escura
 escurece também as fotos (como já acontecia em página com /Rotate); formato com hora (`h:MM tt`)
 fica como foi digitado. Conferido só por captura, não no app aberto.
 

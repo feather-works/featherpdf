@@ -1279,6 +1279,8 @@ impl App {
         let do_disco = pdf.origem().is_some();
         let entrar = self.entrar_sem_registro(pdf, vis);
         if !do_disco { return entrar; }
+        // Reabre com a vista girada como foi deixada (antes do zoom, que mede a página já girada).
+        if let Some(a) = &mut self.aberto { a.giro_vista = a.pdf.origem().map_or(0, |c| self.recentes.giro(c)); }
         let zoom = self.zoom_ao_abrir();
         // Volta para onde parou da última vez (depois do zoom: a posição depende dele).
         let parou = self.aberto.as_ref().and_then(|a| a.pdf.origem()).and_then(|c| self.recentes.pagina(c)).filter(|&p| p > 1);
@@ -1758,6 +1760,7 @@ impl App {
             Msg::GirarVista(graus) => {
                 let Some(a) = &mut self.aberto else { return Task::none() };
                 a.giro_vista = (a.giro_vista + graus).rem_euclid(360);
+                if let Some(c) = a.pdf.origem() { self.recentes.lembrar_giro(c, a.giro_vista); }
                 // As caixas lidas (texto, busca, objetos) guardam o giro de antes.
                 self.objetos.clear();
                 self.selecao_texto = None;
@@ -2463,6 +2466,19 @@ mod testes {
     }
 
     #[test]
+    fn giro_da_vista_volta_ao_reabrir() {
+        let (mut app, _) = App::novo();
+        let c = temporario("giro-lembrado");
+        abrir_de(&mut app, &c);
+        let _ = app.update(Msg::GirarVista(90));
+        let _ = app.update(Msg::FecharGuia(app.ativa));
+        assert!(app.aberto.is_none());
+        abrir_de(&mut app, &c);
+        assert_eq!(app.aberto.as_ref().unwrap().giro_vista, 90, "reabre deitado como foi deixado");
+        assert_eq!(app.recentes.giro(&c), 90);
+    }
+
+    #[test]
     fn fechar_e_salvar_grava_e_fecha() {
         let (mut app, _) = App::novo();
         let c = temporario("fechar-salvar");
@@ -2806,7 +2822,7 @@ mod testes {
             for (i, c) in arquivos.into_iter().take(12).enumerate() {
                 let paginas = featherpdf_io::abrir_com_senha(&c, None).map(|p| p.total_paginas()).unwrap_or(1);
                 let quando = agora - i as u64 * 90_000;
-                app.recentes.itens.push(recentes::Recente { caminho: c.clone(), paginas, aberto_em: quando, pagina: if i == 0 { paginas.div_ceil(2) } else { 1 } });
+                app.recentes.itens.push(recentes::Recente { caminho: c.clone(), paginas, aberto_em: quando, pagina: if i == 0 { paginas.div_ceil(2) } else { 1 }, giro: 0 });
                 if let Ok(r) = inicio::capa(&c, paginas, 150.0) { let _ = app.update(Msg::Capa(c, quando, Ok(r))); }
             }
         }
