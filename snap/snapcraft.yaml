@@ -48,6 +48,7 @@ apps:
       - home
       - removable-media # arquivos em /media e /run/media
       - network # instância única: a segunda janela passa o arquivo à primeira por localhost
+      - network-bind # e a primeira escuta (listen/accept só vêm com esta)
       - cups # imprimir (lp/lpstat)
 
 parts:
