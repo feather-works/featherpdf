@@ -7,7 +7,7 @@
 
 ## Resumo
 
-Total: **649** itens. ✅ feito: **319** · 🟡 parcial: **70** · ❌ falta: **260**.
+Total: **649** itens. ✅ feito: **320** · 🟡 parcial: **70** · ❌ falta: **259**.
 
 Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherPDF não tem nada que dependa de internet ou de IA: saíram da lista os serviços da Adobe (nuvem, compartilhamento, Acrobat Sign remoto, AI Assistant), as seções Compartilhamento e Inteligência artificial e os itens que pedem rede (PDF de página da internet, enviar formulário, procurar atualizações). O OCR local com o modelo latino embutido continua; os modelos baixados de outras línguas saíram. Contagem refeita a partir das linhas de cada seção.
 
@@ -33,11 +33,11 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 18. Produção gráfica profissional | 41 | 11 | 4 | 26 |
 | 19. Comparação e análise de documentos | 14 | 6 | 4 | 4 |
 | 20. Automação, processamento em lote e JavaScript | 32 | 10 | 2 | 20 |
-| 21. Pesquisa avançada | 18 | 8 | 0 | 10 |
+| 21. Pesquisa avançada | 18 | 9 | 0 | 9 |
 | 22. Recursos de engenharia, medições e PDF 3D | 28 | 8 | 1 | 19 |
 | 23. Multimídia e documentos interativos | 18 | 0 | 2 | 16 |
 | 24. Preferências e personalização | 15 | 4 | 2 | 9 |
-| **Total** | **649** | **315** | **70** | **264** |
+| **Total** | **649** | **316** | **70** | **263** |
 
 ## Próximos lotes sugeridos
 
@@ -784,7 +784,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Pesquisar em campos de formulário. | ✅ feito | Ctrl+F lista os campos com o termo no nome ou no valor e leva à página (10/11) |
 | Pesquisar em anexos. | ✅ feito | Ctrl+F procura no nome e no texto dos anexos de texto (até 4 MB cada) (10/11) |
 | Pesquisar em camadas. | ❌ falta | não há no código |
-| Pesquisar em vários documentos. | ❌ falta | não há no código |
+| Pesquisar em vários documentos. | ✅ feito | Ctrl+F ▸ Procurar numa pasta…: PDFs da pasta e subpastas, lista arquivo, página e trecho; clicar abre na página (busca.rs, 30/11) |
 | Utilizar operadores booleanos. | ❌ falta | não há no código |
 | Pesquisar palavras próximas. | ❌ falta | não há no código |
 | Pesquisar variações de palavras. | ❌ falta | não há no código |

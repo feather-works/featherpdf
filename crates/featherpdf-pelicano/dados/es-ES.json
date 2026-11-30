@@ -2183,5 +2183,13 @@
  "“{}” aceita até {n} caracteres.": "“{}” admite hasta {n} caracteres.",
  "“{}” é calculado: muda sozinho quando os campos da conta mudam.": "“{}” es calculado: cambia solo cuando cambian los campos de la cuenta.",
  "“{}” é somente leitura.": "“{}” es de solo lectura.",
- "↑ já aberto acima": "↑ ya abierto arriba"
+ "↑ já aberto acima": "↑ ya abierto arriba",
+ " · parou no limite; escolha uma pasta menor": " · se detuvo en el límite; elija una carpeta más pequeña",
+ " · {} não abriram (senha ou estragados)": " · {} no se abrieron (contraseña o dañados)",
+ "Escreva o que procurar antes de escolher a pasta.": "Escriba qué buscar antes de elegir la carpeta.",
+ "Fechar a busca na pasta": "Cerrar la búsqueda en la carpeta",
+ "Procurando “{termo}” em {pasta}…": "Buscando “{termo}” en {pasta}…",
+ "Procurar nos PDFs desta pasta": "Buscar en los PDF de esta carpeta",
+ "Procurar numa pasta…": "Buscar en una carpeta…",
+ "“{termo}” em {pasta}: {} achado(s) em {arquivos} de {} PDF(s)": "“{termo}” en {pasta}: {} resultado(s) en {arquivos} de {} PDF"
 }

@@ -2183,5 +2183,13 @@
  "“{}” aceita até {n} caracteres.": "“{}” accepts up to {n} characters.",
  "“{}” é calculado: muda sozinho quando os campos da conta mudam.": "“{}” is calculated: it changes on its own when the fields in the calculation change.",
  "“{}” é somente leitura.": "“{}” is read-only.",
- "↑ já aberto acima": "↑ already open above"
+ "↑ já aberto acima": "↑ already open above",
+ " · parou no limite; escolha uma pasta menor": " · stopped at the limit; choose a smaller folder",
+ " · {} não abriram (senha ou estragados)": " · {} did not open (password or damaged)",
+ "Escreva o que procurar antes de escolher a pasta.": "Type what to search for before choosing the folder.",
+ "Fechar a busca na pasta": "Close the folder search",
+ "Procurando “{termo}” em {pasta}…": "Searching for “{termo}” in {pasta}…",
+ "Procurar nos PDFs desta pasta": "Search the PDFs in this folder",
+ "Procurar numa pasta…": "Search in a folder…",
+ "“{termo}” em {pasta}: {} achado(s) em {arquivos} de {} PDF(s)": "“{termo}” in {pasta}: {} match(es) in {arquivos} of {} PDF(s)"
 }

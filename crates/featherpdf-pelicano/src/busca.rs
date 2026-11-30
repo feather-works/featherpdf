@@ -2,7 +2,8 @@
 //! da mesa, achados em amarelo nas páginas, Enter vai para o próximo.
 //! A busca é por linha de texto (os objetos da ferramenta Editar texto); por escolha,
 //! diferencia maiúscula e só pega a palavra inteira. Trocar regrava a linha na fonte
-//! dela, com Ctrl+Z; os achados saem em CSV.
+//! dela, com Ctrl+Z; os achados saem em CSV. "Procurar numa pasta" lê os PDFs de uma pasta (e das
+//! subpastas) fora da janela e lista arquivo, página e trecho; clicar abre o arquivo na página.
 
 use featherpdf_core::{achar, OpcoesBusca, TipoObjeto};
 use feather_ui::{icones, tema};
@@ -39,7 +40,34 @@ pub enum Busca {
     Gravar(String, Option<std::path::PathBuf>),
     /// Páginas, campos e anexos lidos fora da janela; `Some(i)` volta ao achado `i` (depois de trocar).
     Lido((usize, u64), std::sync::Arc<Lido>, Option<usize>),
+    /// Pede a pasta onde procurar o termo.
+    Pasta,
+    PastaEscolhida(Option<std::path::PathBuf>),
+    /// O que a leitura da pasta achou (o número diz de qual pedido é).
+    PastaLida(u64, std::sync::Arc<NaPasta>),
+    /// Abre o arquivo do achado `i` da pasta, na página dele.
+    AbrirDaPasta(usize),
+    FecharPasta,
 }
+
+/// Um achado noutro arquivo: o arquivo, a página e a linha onde está.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AchadoPasta { pub arquivo: std::path::PathBuf, pub pagina: u32, pub trecho: String }
+
+/// O resultado de procurar numa pasta.
+#[derive(Debug, Default, PartialEq)]
+pub struct NaPasta {
+    pub achados: Vec<AchadoPasta>,
+    /// PDFs lidos e os que não abriram (senha, estragados).
+    pub lidos: usize,
+    pub sem_abrir: Vec<String>,
+    /// Parou no teto de arquivos ou de achados.
+    pub cortado: bool,
+}
+
+/// A busca numa pasta em andamento ou pronta.
+#[derive(Debug)]
+pub struct BuscaPasta { pub raiz: std::path::PathBuf, pub termo: String, pub pedido: u64, pub resultado: Option<std::sync::Arc<NaPasta>> }
 
 /// O que a barra de busca lê do documento inteiro.
 pub struct Lido {
@@ -72,7 +100,12 @@ pub struct EstadoBusca {
     anexos: Vec<(String, Option<String>)>,
     /// Achados fora das linhas da página: o que mostrar e a página (campo) ou nada (anexo).
     pub outros: Vec<(String, Option<u32>)>,
+    pub pasta: Option<BuscaPasta>,
 }
+
+/// Tetos da busca numa pasta: uma pasta com milhares de PDFs não prende a máquina por horas.
+const TETO_ARQUIVOS: usize = 2000;
+const TETO_ACHADOS: usize = 1000;
 
 /// Teto do texto de anexo lido para a busca: um por um e no total (anexo grande não enche a memória).
 const TETO_ANEXO: usize = 4 << 20;
@@ -196,6 +229,33 @@ impl App {
                 if voltar_a.is_some() || (nada_antes && !self.busca.termo.is_empty()) { return self.ir_ao_atual(); }
             }
             Busca::Fechar => { self.busca.aberta = false; self.busca.achados.clear(); }
+            Busca::Pasta => {
+                if self.busca.termo.trim().is_empty() { self.status = tr("Escreva o que procurar antes de escolher a pasta.").into(); return Task::none(); }
+                return Task::perform(async {
+                    rfd::AsyncFileDialog::new().set_title(tr("Procurar nos PDFs desta pasta")).pick_folder().await.map(|h| h.path().to_path_buf())
+                }, |d| Msg::Busca(Busca::PastaEscolhida(d)));
+            }
+            Busca::PastaEscolhida(None) => {}
+            Busca::PastaEscolhida(Some(raiz)) => {
+                let (termo, op) = (self.busca.termo.clone(), self.busca.opcoes);
+                let pedido = self.busca.pasta.as_ref().map_or(1, |p| p.pedido + 1);
+                self.busca.pasta = Some(BuscaPasta { raiz: raiz.clone(), termo: termo.clone(), pedido, resultado: None });
+                return Task::perform(async move {
+                    tokio::task::spawn_blocking(move || std::sync::Arc::new(procurar_na_pasta(&raiz, &termo, op))).await.unwrap_or_default()
+                }, move |r| Msg::Busca(Busca::PastaLida(pedido, r)));
+            }
+            Busca::PastaLida(pedido, r) => if let Some(p) = self.busca.pasta.as_mut().filter(|p| p.pedido == pedido) { p.resultado = Some(r); },
+            Busca::FecharPasta => self.busca.pasta = None,
+            Busca::AbrirDaPasta(i) => {
+                let Some(a) = self.busca.pasta.as_ref().and_then(|p| p.resultado.as_ref()).and_then(|r| r.achados.get(i)).cloned() else { return Task::none() };
+                // Já aberto: só troca de aba (abrir de novo leria o arquivo do disco à toa).
+                if let Some(aba) = self.aba_do_arquivo(&a.arquivo) {
+                    let ir = self.ir_para_aba(aba);
+                    return Task::batch([ir, self.update_interno(Msg::IrPagina(a.pagina))]);
+                }
+                self.depois_de_abrir = Some(Msg::IrPagina(a.pagina));
+                return self.update_interno(Msg::AbrirCaminho(a.arquivo));
+            }
             Busca::Termo(t) => {
                 self.busca.termo = t;
                 self.refazer_busca();
@@ -305,7 +365,6 @@ impl App {
         corpo = corpo.push(row![
             checkbox(tr("Maiúsculas/minúsculas"), b.opcoes.maiusculas).on_toggle(|v| Msg::Busca(Busca::Maiusculas(v))).size(14).text_size(12),
             checkbox(tr("Palavra inteira"), b.opcoes.palavra).on_toggle(|v| Msg::Busca(Busca::Palavra(v))).size(14).text_size(12),
-            Space::with_width(Length::FILL),
             icone("file-export", tr("Salvar os achados em CSV (página e linha)"), tem.then_some(Msg::Busca(Busca::Exportar))),
         ].spacing(10).align_y(Align::Center));
         if !b.outros.is_empty() {
@@ -321,6 +380,7 @@ impl App {
             if b.outros.len() > 8 { outros = outros.push(text(trf!("e mais {}.", b.outros.len() - 8)).size(11.5).color(muted)); }
             corpo = corpo.push(outros);
         }
+        corpo = corpo.push(self.busca_na_pasta());
         if b.trocar {
             let botao = |r: &'static str, msg: Option<Msg>| button(text(r).size(12)).padding([5, 10])
                 .style(tema::estilo_botao_pequeno(false)).on_press_maybe(msg);
@@ -342,6 +402,95 @@ impl App {
     }
 }
 
+impl App {
+    /// O botão "Procurar numa pasta…" e, depois dele, os achados em outros arquivos.
+    fn busca_na_pasta(&self) -> Element<'_, Msg> {
+        let muted = tema::COR_TEXTO_MUTED();
+        let Some(p) = &self.busca.pasta else {
+            return button(row![icones::icone_traco("folder-open", 14.), text(tr("Procurar numa pasta…")).size(12)].spacing(6).align_y(Align::Center))
+                .padding([4, 8]).style(tema::estilo_botao_pequeno(false))
+                .on_press_maybe((!self.busca.termo.trim().is_empty()).then_some(Msg::Busca(Busca::Pasta))).into();
+        };
+        let pasta = p.raiz.file_name().map_or_else(|| p.raiz.display().to_string(), |n| n.to_string_lossy().into_owned());
+        let termo = &p.termo;
+        let titulo = match &p.resultado {
+            None => trf!("Procurando “{termo}” em {pasta}…"),
+            Some(r) => {
+                let arquivos = r.achados.iter().map(|a| &a.arquivo).collect::<std::collections::HashSet<_>>().len();
+                let mut t = trf!("“{termo}” em {pasta}: {} achado(s) em {arquivos} de {} PDF(s)", r.achados.len(), r.lidos);
+                if !r.sem_abrir.is_empty() { t += &trf!(" · {} não abriram (senha ou estragados)", r.sem_abrir.len()); }
+                if r.cortado { t += tr(" · parou no limite; escolha uma pasta menor"); }
+                t
+            }
+        };
+        let mut c = column![row![text(titulo).size(11.5).color(muted).width(Length::FILL),
+            feather_ui::componentes::botao_icone(icones::icone_traco("x", 14.), tr("Fechar a busca na pasta"), Some(Msg::Busca(Busca::FecharPasta)), false)]
+            .spacing(4).align_y(Align::Center)].spacing(2);
+        if let Some(r) = &p.resultado {
+            let mut lista = column![].spacing(1);
+            for (i, a) in r.achados.iter().enumerate() {
+                // O caminho a partir da pasta escolhida: dois "contrato.pdf" em subpastas diferentes se distinguem.
+                let nome = a.arquivo.strip_prefix(&p.raiz).unwrap_or(&a.arquivo).display().to_string();
+                lista = lista.push(button(column![
+                    row![text(nome).size(12).font(Font::SEMIBOLD), text(trf!("p. {}", a.pagina)).size(11).color(muted)].spacing(6),
+                    text(a.trecho.clone()).size(11.5).color(muted),
+                ].width(Length::FILL)).width(Length::FILL).padding([3, 6]).style(tema::estilo_botao_pequeno(false)).on_press(Msg::Busca(Busca::AbrirDaPasta(i))));
+            }
+            c = c.push(scrollable(lista).height(Length::Shrink).max_height(260.0));
+        }
+        // Largura fixa: com FILL a barra flutuante se esticava pela mesa inteira.
+        c.width(470).into()
+    }
+}
+
+/// Os PDFs de `raiz` e das subpastas (ordem do caminho), até o teto; `true` se passou do teto.
+fn pdfs_da_pasta(raiz: &std::path::Path) -> (Vec<std::path::PathBuf>, bool) {
+    let (mut pdfs, mut pastas) = (Vec::new(), vec![(raiz.to_path_buf(), 0u8)]);
+    while let Some((pasta, nivel)) = pastas.pop() {
+        let Ok(itens) = std::fs::read_dir(&pasta) else { continue };
+        for e in itens.flatten() {
+            let Ok(tipo) = e.file_type() else { continue };
+            let caminho = e.path();
+            // Atalhos (symlinks) ficam de fora: um que aponta para cima daria volta sem fim.
+            if tipo.is_dir() && nivel < 16 && !e.file_name().to_string_lossy().starts_with('.') { pastas.push((caminho, nivel + 1)); }
+            else if tipo.is_file() && caminho.extension().is_some_and(|x| x.eq_ignore_ascii_case("pdf")) { pdfs.push(caminho); }
+        }
+        if pdfs.len() > TETO_ARQUIVOS { break; }
+    }
+    pdfs.sort();
+    let cortado = pdfs.len() > TETO_ARQUIVOS;
+    pdfs.truncate(TETO_ARQUIVOS);
+    (pdfs, cortado)
+}
+
+/// Procura `termo` linha a linha em cada PDF da pasta (o texto das páginas, sem desenhar).
+pub(crate) fn procurar_na_pasta(raiz: &std::path::Path, termo: &str, op: OpcoesBusca) -> NaPasta {
+    crate::alocador::prioridade_baixa();
+    let (pdfs, mut cortado) = pdfs_da_pasta(raiz);
+    let mut r = NaPasta::default();
+    'arquivos: for arquivo in pdfs {
+        let pdf = match featherpdf_io::abrir(&arquivo) {
+            Ok(pdf) => pdf,
+            Err(_) => { r.sem_abrir.push(arquivo.display().to_string()); continue }
+        };
+        r.lidos += 1;
+        for pagina in 1..=pdf.total_paginas() {
+            let Ok(texto) = pdf.texto_pagina(pagina) else { continue };
+            for linha in texto.lines().filter(|l| !achar(l, termo, op).is_empty()) {
+                if r.achados.len() == TETO_ACHADOS { cortado = true; break 'arquivos; }
+                r.achados.push(AchadoPasta { arquivo: arquivo.clone(), pagina, trecho: trecho(linha.trim(), 140) });
+            }
+        }
+    }
+    r.cortado = cortado;
+    r
+}
+
+/// A linha cortada em `max` letras, com "…" quando foi cortada.
+fn trecho(linha: &str, max: usize) -> String {
+    match linha.char_indices().nth(max) { Some((i, _)) => format!("{}…", &linha[..i]), None => linha.to_owned() }
+}
+
 /// Texto do PDF numa célula de CSV: entre aspas, e com apóstrofo na frente quando começaria
 /// por = + - @ (a planilha leria como fórmula vinda do arquivo).
 fn celula_csv(t: &str) -> String {
@@ -356,6 +505,28 @@ mod testes {
     fn celula_csv_protege_formula_e_aspas() {
         assert_eq!(super::celula_csv("=SOMA(A1)"), "\"'=SOMA(A1)\"");
         assert_eq!(super::celula_csv("diz \"oi\";\nfim"), "\"diz \"\"oi\"\";fim\"");
+    }
+
+    #[test]
+    fn procurar_na_pasta_acha_em_subpasta_e_conta_o_que_nao_abriu() {
+        let raiz = std::env::temp_dir().join(format!("featherpdf-busca-pasta-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&raiz);
+        std::fs::create_dir_all(raiz.join("sub")).unwrap();
+        let mut pdf = featherpdf_io::criar_a4().unwrap();
+        pdf.duplicar_paginas(&[1]).unwrap();
+        pdf.inserir_texto(2, 72.0, 700.0, "Contrato social da empresa", 12.0, false, [0.0; 3]).unwrap();
+        std::fs::write(raiz.join("sub/a.PDF"), pdf.serializar().unwrap()).unwrap();
+        std::fs::write(raiz.join("b.pdf"), featherpdf_io::criar_a4().unwrap().serializar().unwrap()).unwrap();
+        std::fs::write(raiz.join("estragado.pdf"), b"lixo").unwrap();
+        std::fs::write(raiz.join("nota.txt"), b"contrato").unwrap();
+        let r = super::procurar_na_pasta(&raiz, "contrato", featherpdf_core::OpcoesBusca::default());
+        assert_eq!((r.lidos, r.sem_abrir.len(), r.cortado), (2, 1, false));
+        assert_eq!(r.achados.len(), 1);
+        assert_eq!((r.achados[0].arquivo.file_name().unwrap().to_str(), r.achados[0].pagina), (Some("a.PDF"), 2));
+        assert!(r.achados[0].trecho.contains("Contrato"));
+        assert!(super::procurar_na_pasta(&raiz, "contrato", featherpdf_core::OpcoesBusca { maiusculas: true, palavra: false }).achados.is_empty());
+        assert_eq!(super::trecho("abcdef", 3), "abc…");
+        let _ = std::fs::remove_dir_all(&raiz);
     }
 
     #[test]

@@ -2841,6 +2841,16 @@ mod testes {
             let geracao = app.geracao;
             let _ = app.update(Msg::Desenhada { geracao, pagina, escala: 1.0, trecho: None, resultado });
         }
+        // `FEATHERPDF_CAPTURA_BUSCA=termo`: com a barra do Ctrl+F; `FEATHERPDF_CAPTURA_BUSCA_PASTA=pasta`: e o que achou nessa pasta.
+        if let Ok(termo) = std::env::var("FEATHERPDF_CAPTURA_BUSCA") {
+            let _ = app.update(Msg::Busca(busca::Busca::Abrir(false)));
+            let _ = app.update(Msg::Busca(busca::Busca::Termo(termo)));
+            if let Some(pasta) = std::env::var_os("FEATHERPDF_CAPTURA_BUSCA_PASTA").map(PathBuf::from) {
+                let _ = app.update(Msg::Busca(busca::Busca::PastaEscolhida(Some(pasta.clone()))));
+                let r = busca::procurar_na_pasta(&pasta, &app.busca.termo, app.busca.opcoes);
+                let _ = app.update(Msg::Busca(busca::Busca::PastaLida(1, std::sync::Arc::new(r))));
+            }
+        }
         // `FEATHERPDF_CAPTURA_PROPRIEDADES=1`: com a janela Propriedades do documento aberta.
         if std::env::var_os("FEATHERPDF_CAPTURA_PROPRIEDADES").is_some() { let _ = app.update(Msg::Prop(propriedades::Pp::Abrir)); }
         let foto = |app: &App| capture(&app.view(), Size::new(1672.0, 941.0), 1.0, &app.theme(), &mut Renderer::new(), None);
