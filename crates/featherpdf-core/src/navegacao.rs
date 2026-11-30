@@ -101,7 +101,7 @@ fn borda_do_link(doc: &lopdf::Document, d: &Dictionary) -> Option<BordaLink> {
 }
 
 /// O outro PDF de um `/GoToR`: o caminho (`/F` direto ou o /UF ou /F do dicionário de arquivo) e a
-/// página, quando vem por número (destino com nome no outro arquivo: a primeira).
+/// página (por número) ou o nome do destino de lá.
 fn arquivo_do_link(doc: &lopdf::Document, a: &Dictionary) -> Option<crate::Destino> {
     let f = resolver(doc, a.get(b"F").ok()?)?;
     let caminho = match f {
@@ -110,7 +110,12 @@ fn arquivo_do_link(doc: &lopdf::Document, a: &Dictionary) -> Option<crate::Desti
     }?;
     let caminho = caminho.trim().to_string();
     if caminho.is_empty() { return None; }
-    let pagina = a.get(b"D").ok().and_then(|d| resolver(doc, d)).and_then(|d| d.as_array().ok()).and_then(|v| v.first())
+    let d = a.get(b"D").ok().and_then(|d| resolver(doc, d));
+    if let Some(Object::Name(n) | Object::String(n, _)) = d {
+        let nome = nome_legivel(n);
+        if !nome.trim().is_empty() { return Some(crate::Destino::ArquivoNomeado(caminho, nome)); }
+    }
+    let pagina = d.and_then(|d| d.as_array().ok()).and_then(|v| v.first())
         .and_then(|n| n.as_i64().ok()).and_then(|n| u32::try_from(n).ok()).map_or(1, |n| n.saturating_add(1));
     Some(crate::Destino::Arquivo(caminho, pagina))
 }
@@ -1116,8 +1121,10 @@ mod testes {
         assert_eq!(destinos, [crate::Destino::Endereco("https://exemplo.com".into()), crate::Destino::Pagina(1), crate::Destino::Pagina(1)]);
         // Link para a página 3 de outro PDF: grava /GoToR e lê de volta; o Comprimir não o toma por quebrado.
         pdf.inserir_link(1, [60.0, 10.0, 90.0, 20.0], crate::Destino::Arquivo("anexos\\contrato.pdf".into(), 3)).unwrap();
+        pdf.inserir_link(1, [60.0, 30.0, 90.0, 40.0], crate::Destino::ArquivoNomeado("contrato.pdf".into(), " Cláusula 2 ".into())).unwrap();
         let pdf = &mut crate::DocumentoPdf::de_bytes(&pdf.serializar().unwrap(), None).unwrap();
         assert!(pdf.links(1).iter().any(|l| l.1 == crate::Destino::Arquivo("anexos/contrato.pdf".into(), 3)));
+        assert!(pdf.links(1).iter().any(|l| l.1 == crate::Destino::ArquivoNomeado("contrato.pdf".into(), "Cláusula 2".into())));
         assert_eq!(pdf.tirar_destinos_quebrados().0, 0);
     }
 

@@ -19,9 +19,10 @@ pub enum ImagemNova {
 }
 
 /// Para onde um link leva: um endereço (site, e-mail), uma página deste PDF ou uma página de outro
-/// PDF (`/GoToR`; o caminho como está no link, em geral relativo à pasta deste PDF, com "/").
+/// PDF (`/GoToR`; o caminho como está no link, em geral relativo à pasta deste PDF, com "/"), por
+/// número ou pelo nome de um destino de lá.
 #[derive(Debug, Clone, PartialEq)]
-pub enum Destino { Endereco(String), Pagina(u32), Arquivo(String, u32) }
+pub enum Destino { Endereco(String), Pagina(u32), Arquivo(String, u32), ArquivoNomeado(String, String) }
 
 /// Desenho vetorial (forma do catálogo, ícone) na caixa 0..l × 0..a com y para
 /// baixo, como o `feather-shapes` entrega: regiões preenchidas e traços soltos.
@@ -454,6 +455,13 @@ impl DocumentoPdf {
                 if arquivo.is_empty() { return Err("Escolha o arquivo.".into()); }
                 // Página de outro PDF vai por número, a partir de 0 (o objeto dela é de lá).
                 dictionary! { "S" => "GoToR", "F" => lopdf::text_string(&arquivo), "D" => vec![i64::from(n.max(1) - 1).into(), "Fit".into()], "NewWindow" => false }
+            }
+            Destino::ArquivoNomeado(arquivo, nome) => {
+                let (arquivo, nome) = (arquivo.trim().replace('\\', "/"), nome.trim());
+                if arquivo.is_empty() { return Err("Escolha o arquivo.".into()); }
+                if nome.is_empty() { return Err("O destino precisa de um nome.".into()); }
+                // O nome em UTF-8, como `criar_destino_nomeado` grava.
+                dictionary! { "S" => "GoToR", "F" => lopdf::text_string(&arquivo), "D" => Object::String(nome.as_bytes().to_vec(), lopdf::StringFormat::Literal), "NewWindow" => false }
             }
         })
     }

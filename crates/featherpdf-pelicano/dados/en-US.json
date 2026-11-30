@@ -2220,5 +2220,8 @@
  "Apagar o destino": "Delete the destination",
  "Esse destino não existe mais.": "That destination no longer exists.",
  "O destino precisa de um nome.": "The destination needs a name.",
- "Já existe um destino com esse nome.": "A destination with that name already exists."
+ "Já existe um destino com esse nome.": "A destination with that name already exists.",
+ "Este PDF não tem o destino “{nome}”: ficou na primeira página.": "This PDF has no destination “{nome}”: staying on the first page.",
+ "Abrir {f} em “{n}”": "Open {f} at “{n}”",
+ "Abre {f} no destino “{n}” (caminho a partir da pasta deste PDF).": "Opens {f} at destination “{n}” (path from this PDF's folder)."
 }

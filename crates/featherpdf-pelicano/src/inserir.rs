@@ -765,6 +765,7 @@ impl App {
             Destino::Pagina(n) if (1..=total).contains(&n) => Ok(trf!("Vai para a página {n}.")),
             Destino::Pagina(_) => Err(trf!("Página entre 1 e {total}.")),
             Destino::Arquivo(f, p) => Ok(trf!("Abre {f} na página {p} (caminho a partir da pasta deste PDF).")),
+            Destino::ArquivoNomeado(f, n) => Ok(trf!("Abre {f} no destino “{n}” (caminho a partir da pasta deste PDF).")),
             Destino::Endereco(_) => Ok(trf!("Abre {} no navegador.", alvo.trim())),
         };
         let mut corpo = column![

@@ -538,7 +538,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Associar marcadores a ações. | ❌ falta | não há no código |
 | Configurar ampliação ao seguir marcadores. | ❌ falta | não há no código |
 | Adicionar ações a elementos de navegação. | ❌ falta | não há no código |
-| Criar navegação entre documentos. | ✅ feito | links /GoToR entre PDFs (Inserir ▸ Link para outro PDF; painel Links mostra e edita "arquivo#página") (30/11) |
+| Criar navegação entre documentos. | ✅ feito | links /GoToR entre PDFs (Inserir ▸ Link para outro PDF; painel Links mostra e edita "arquivo#página" ou "arquivo#destino nomeado") (30/11) |
 
 
 ## 14. Camadas PDF

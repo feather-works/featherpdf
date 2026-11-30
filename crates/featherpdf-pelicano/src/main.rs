@@ -2481,6 +2481,30 @@ mod testes {
     }
 
     #[test]
+    fn link_para_destino_com_nome_em_outro_pdf() {
+        use featherpdf_core::Destino as D;
+        assert_eq!(navegar::destino_do_texto("a/b.pdf#Capítulo 2"), D::ArquivoNomeado("a/b.pdf".into(), "Capítulo 2".into()));
+        assert_eq!(navegar::destino_do_texto("b.PDF#7"), D::Arquivo("b.PDF".into(), 7));
+        assert_eq!(navegar::destino_do_texto("b.pdf#"), D::Arquivo("b.pdf".into(), 1));
+        assert!(matches!(navegar::destino_do_texto("https://x.com/a.pdf#p"), D::Endereco(_)));
+        // Aberto o outro arquivo, vai à página do nome; com outro arquivo na frente, nada acontece.
+        let (mut app, _) = App::novo();
+        let c = temporario("destino-nomeado");
+        let mut pdf = featherpdf_io::criar_a4().unwrap();
+        pdf.inserir_em_branco(2).unwrap();
+        pdf.criar_destino_nomeado("fim", 2).unwrap();
+        let bytes = pdf.serializar().unwrap();
+        let pdf = DocumentoPdf::de_bytes(&bytes, Some(c.clone())).unwrap();
+        let _ = app.update(Msg::Aberto(Ok((pdf, Visualizador::novo(bytes).unwrap()))));
+        let _ = app.update(Msg::Nav(navegar::Nv::IrDestinoEm(PathBuf::from("/outro.pdf"), "fim".into())));
+        assert_eq!(app.pagina, 1);
+        let _ = app.update(Msg::Nav(navegar::Nv::IrDestinoEm(c.clone(), "fim".into())));
+        assert_eq!(app.pagina, 2);
+        let _ = app.update(Msg::Nav(navegar::Nv::IrDestinoEm(c, "sumiu".into())));
+        assert!(app.status.contains("sumiu"), "{}", app.status);
+    }
+
+    #[test]
     fn resposta_de_busca_na_pasta_fechada_nao_volta() {
         let mut app = com_a4();
         let _ = app.update(Msg::Busca(busca::Busca::Abrir(false)));

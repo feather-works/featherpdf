@@ -2220,5 +2220,8 @@
  "Apagar o destino": "Eliminar el destino",
  "Esse destino não existe mais.": "Ese destino ya no existe.",
  "O destino precisa de um nome.": "El destino necesita un nombre.",
- "Já existe um destino com esse nome.": "Ya existe un destino con ese nombre."
+ "Já existe um destino com esse nome.": "Ya existe un destino con ese nombre.",
+ "Este PDF não tem o destino “{nome}”: ficou na primeira página.": "Este PDF no tiene el destino “{nome}”: se quedó en la primera página.",
+ "Abrir {f} em “{n}”": "Abrir {f} en “{n}”",
+ "Abre {f} no destino “{n}” (caminho a partir da pasta deste PDF).": "Abre {f} en el destino “{n}” (ruta desde la carpeta de este PDF)."
 }

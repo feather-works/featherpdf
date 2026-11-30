@@ -430,11 +430,16 @@ impl App {
     /// Abre `arquivo` (achado da busca, link para outro PDF) e vai à `pagina`. Já aberto: só troca de
     /// aba (abrir de novo leria o arquivo do disco à toa).
     pub(crate) fn abrir_na_pagina(&mut self, arquivo: std::path::PathBuf, pagina: u32) -> Task<Msg> {
+        self.abrir_e(arquivo.clone(), Msg::Busca(Busca::PaginaDoAchado(arquivo, pagina)))
+    }
+
+    /// Vai para a aba do arquivo (ou abre) e então manda `depois` (que confere se é mesmo esse arquivo).
+    pub(crate) fn abrir_e(&mut self, arquivo: std::path::PathBuf, depois: Msg) -> Task<Msg> {
         if let Some(aba) = self.aba_do_arquivo(&arquivo) {
             let ir = self.ir_para_aba(aba);
-            return Task::batch([ir, self.update_interno(Msg::IrPagina(pagina))]);
+            return Task::batch([ir, self.update_interno(depois)]);
         }
-        self.depois_de_abrir = Some(Msg::Busca(Busca::PaginaDoAchado(arquivo.clone(), pagina)));
+        self.depois_de_abrir = Some(depois);
         self.update_interno(Msg::AbrirCaminho(arquivo))
     }
 
