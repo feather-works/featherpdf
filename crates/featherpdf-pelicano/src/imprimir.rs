@@ -41,8 +41,8 @@ impl Papel {
 impl std::fmt::Display for Papel {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
-            Papel::Impressora => "O da impressora", Papel::A4 => "A4 (210 × 297 mm)", Papel::Carta => "Carta (216 × 279 mm)",
-            Papel::Oficio => "Ofício / Legal (216 × 356 mm)", Papel::A3 => "A3 (297 × 420 mm)", Papel::A5 => "A5 (148 × 210 mm)",
+            Papel::Impressora => tr("O da impressora"), Papel::A4 => "A4 (210 × 297 mm)", Papel::Carta => tr("Carta (216 × 279 mm)"),
+            Papel::Oficio => tr("Ofício / Legal (216 × 356 mm)"), Papel::A3 => "A3 (297 × 420 mm)", Papel::A5 => "A5 (148 × 210 mm)",
         })
     }
 }
@@ -264,9 +264,9 @@ impl App {
                         let saida = std::process::Command::new("lp").args(&args).arg(&arquivo).output();
                         // O lp já copiou o arquivo para a fila: a cópia (com o que não foi salvo nem tarjado) não fica no /tmp.
                         let _ = std::fs::remove_file(&arquivo);
-                        let saida = saida.map_err(|e| format!("Não consegui chamar o lp (CUPS): {e}"))?;
+                        let saida = saida.map_err(|e| trf!("Não consegui chamar o lp (CUPS): {e}"))?;
                         if !saida.status.success() { return Err(String::from_utf8_lossy(&saida.stderr).trim().to_string()); }
-                        Ok(format!("Enviado para {impressora}. {}", String::from_utf8_lossy(&saida.stdout).trim()))
+                        Ok(trf!("Enviado para {impressora}. {}", String::from_utf8_lossy(&saida.stdout).trim()))
                     }).await.unwrap_or_else(|e| Err(e.to_string()))
                 }, |r| Msg::Imp(Im::Pronto(r)));
             }
@@ -290,17 +290,17 @@ impl App {
 
         // Impressora: caixa com ícone, a lista e o estado.
         let escolha_impressora: Element<'_, Msg> = if p.procurando {
-            text("Procurando impressoras…").size(13).color(muted).into()
+            text(tr("Procurando impressoras…")).size(13).color(muted).into()
         } else if p.impressoras.is_empty() {
-            text(if cfg!(windows) { "Nenhuma impressora instalada. Instale uma em Configurações → Impressoras." }
-                else { "Nenhuma impressora instalada (CUPS). Instale uma nas configurações do sistema." }).size(12.5).color(muted).into()
+            text(if cfg!(windows) { tr("Nenhuma impressora instalada. Instale uma em Configurações → Impressoras.") }
+                else { tr("Nenhuma impressora instalada (CUPS). Instale uma nas configurações do sistema.") }).size(12.5).color(muted).into()
         } else {
             suspensa(p.impressoras.clone(), p.impressora.clone(), |i| Msg::Imp(Im::Impressora(i))).text_size(13).padding([8, 4])
                 .width(Length::FILL).into()
         };
         let pronta = p.impressora.is_some().then(|| row![
             container(Space::new(8, 8)).style(|_| Style { background: Some(Background::Color(VERDE)), border: Border { radius: [4.0; 4], ..Border::default() }, ..Default::default() }),
-            text("Pronta").size(12).color(VERDE),
+            text(tr("Pronta")).size(12).color(VERDE),
         ].spacing(6).align_y(Align::Center));
         let impressora = container(row![icone("printer", 20.0, muted), escolha_impressora].push_maybe(pronta).spacing(10).align_y(Align::Center))
             .padding([0, 12]).height(44).align_y(Align::Center).style(caixa);
@@ -315,8 +315,8 @@ impl App {
             passo("+", Some(Msg::Imp(Im::Copias(1)))),
         ].align_y(Align::Center)).height(44).style(caixa);
         let copias = column![
-            secao("Cópias"),
-            row![copias, checkbox("Agrupar cópias (1, 2, 3… 1, 2, 3)", p.agrupar).on_toggle_maybe((p.copias > 1).then_some(|v| Msg::Imp(Im::Agrupar(v)))).size(15).text_size(13)]
+            secao(tr("Cópias")),
+            row![copias, checkbox(tr("Agrupar cópias (1, 2, 3… 1, 2, 3)"), p.agrupar).on_toggle_maybe((p.copias > 1).then_some(|v| Msg::Imp(Im::Agrupar(v)))).size(15).text_size(13)]
                 .spacing(16).align_y(Align::Center),
         ].spacing(6);
 
@@ -327,17 +327,17 @@ impl App {
                 text_color: Some(if p.paginas == v { tema::COR_AZUL_ACENTO() } else { tema::COR_TEXTO() }), ..Default::default()
             }).on_press(Msg::Imp(Im::Paginas(v)));
         let segmentos = container(row![
-            segmento(format!("Todas ({total})"), Paginas::Todas), segmento("Atual".into(), Paginas::Atual), segmento("Intervalo".into(), Paginas::Intervalo),
-            segmento("Ímpares".into(), Paginas::Impares), segmento("Pares".into(), Paginas::Pares),
+            segmento(trf!("Todas ({total})"), Paginas::Todas), segmento(tr("Atual").into(), Paginas::Atual), segmento(tr("Intervalo").into(), Paginas::Intervalo),
+            segmento(tr("Ímpares").into(), Paginas::Impares), segmento(tr("Pares").into(), Paginas::Pares),
         ]).padding(1).style(caixa).clip(true);
         let ruim = p.paginas == Paginas::Intervalo && escolhidas.is_none() && !p.intervalo.trim().is_empty();
-        let intervalo = text_input("Intervalo, ex.: 1-3, 7", &p.intervalo).on_input(|t| Msg::Imp(Im::Intervalo(t))).padding([8, 12]).size(13)
+        let intervalo = text_input(tr("Intervalo, ex.: 1-3, 7"), &p.intervalo).on_input(|t| Msg::Imp(Im::Intervalo(t))).padding([8, 12]).size(13)
             .style(move |t, s| { let mut e = campo_padrao(t, s);
                 e.border = Border { color: if ruim { tema::COR_ERRO() } else if p.paginas == Paginas::Intervalo { tema::COR_AZUL_ACENTO() } else { tema::COR_BORDA() },
                     width: if p.paginas == Paginas::Intervalo { 2.0 } else { 1.0 }, radius: [8.0; 4] }; e });
-        let resumo_paginas = if ruim { text(format!("Use números de 1 a {total}, com hífen e vírgula.")).size(12).color(tema::COR_ERRO()) }
+        let resumo_paginas = if ruim { text(trf!("Use números de 1 a {total}, com hífen e vírgula.")).size(12).color(tema::COR_ERRO()) }
             else { text(descrever(&lista)).size(12).color(muted) };
-        let paginas = column![secao("Páginas"), segmentos, intervalo, resumo_paginas].spacing(8);
+        let paginas = column![secao(tr("Páginas")), segmentos, intervalo, resumo_paginas].spacing(8);
 
         // Ajustes em grade: rótulo à esquerda, escolhas em botões.
         let ajuste = |rotulo: &'static str, conteudo: Element<'static, Msg>| row![text(rotulo).size(13).color(muted).width(130), conteudo].align_y(Align::Center);
@@ -345,20 +345,20 @@ impl App {
             .text_size(13).padding([8, 10]).width(Length::FILL)
             ;
         let ajustes = column![
-            ajuste("Frente e verso", lados.into()),
-            ajuste("Orientação", row![escolha("Automática".into(), 0.0, p.orientacao == Orientacao::Automatica, Im::Orientacao(Orientacao::Automatica)),
-                escolha("Retrato".into(), 0.0, p.orientacao == Orientacao::Retrato, Im::Orientacao(Orientacao::Retrato)),
-                escolha("Paisagem".into(), 0.0, p.orientacao == Orientacao::Paisagem, Im::Orientacao(Orientacao::Paisagem))].spacing(6).into()),
-            ajuste("Papel", suspensa(Papel::TODOS, Some(p.papel), |v| Msg::Imp(Im::Papel(v))).text_size(13).padding([8, 10]).width(Length::FILL).into()),
-            ajuste("Páginas por folha", [1u32, 2, 4, 6, 9].into_iter().fold(row![].spacing(6), |r, n| r.push(escolha(n.to_string(), 44.0, p.por_folha == n, Im::PorFolha(n)))).into()),
-            ajuste("Tamanho", row![escolha("Ajustar à folha".into(), 0.0, p.ajustar, Im::Ajustar(true)), escolha("Tamanho real".into(), 0.0, !p.ajustar, Im::Ajustar(false))].spacing(6).into()),
-            ajuste("Comentários", row![escolha("Imprimir".into(), 0.0, p.comentarios, Im::Comentarios(true)),
-                escolha("Só o documento".into(), 0.0, !p.comentarios, Im::Comentarios(false))].spacing(6).into()),
-            ajuste("Cor", row![escolha("Colorido".into(), 0.0, !p.cinza, Im::Cinza(false)), escolha("Preto e branco".into(), 0.0, p.cinza, Im::Cinza(true))].spacing(6).into()),
+            ajuste(tr("Frente e verso"), lados.into()),
+            ajuste(tr("Orientação"), row![escolha(tr("Automática").into(), 0.0, p.orientacao == Orientacao::Automatica, Im::Orientacao(Orientacao::Automatica)),
+                escolha(tr("Retrato").into(), 0.0, p.orientacao == Orientacao::Retrato, Im::Orientacao(Orientacao::Retrato)),
+                escolha(tr("Paisagem").into(), 0.0, p.orientacao == Orientacao::Paisagem, Im::Orientacao(Orientacao::Paisagem))].spacing(6).into()),
+            ajuste(tr("Papel"), suspensa(Papel::TODOS, Some(p.papel), |v| Msg::Imp(Im::Papel(v))).text_size(13).padding([8, 10]).width(Length::FILL).into()),
+            ajuste(tr("Páginas por folha"), [1u32, 2, 4, 6, 9].into_iter().fold(row![].spacing(6), |r, n| r.push(escolha(n.to_string(), 44.0, p.por_folha == n, Im::PorFolha(n)))).into()),
+            ajuste(tr("Tamanho"), row![escolha(tr("Ajustar à folha").into(), 0.0, p.ajustar, Im::Ajustar(true)), escolha(tr("Tamanho real").into(), 0.0, !p.ajustar, Im::Ajustar(false))].spacing(6).into()),
+            ajuste(tr("Comentários"), row![escolha(tr("Imprimir").into(), 0.0, p.comentarios, Im::Comentarios(true)),
+                escolha(tr("Só o documento").into(), 0.0, !p.comentarios, Im::Comentarios(false))].spacing(6).into()),
+            ajuste(tr("Cor"), row![escolha(tr("Colorido").into(), 0.0, !p.cinza, Im::Cinza(false)), escolha(tr("Preto e branco").into(), 0.0, p.cinza, Im::Cinza(true))].spacing(6).into()),
         ].spacing(12);
         let mut form = column![
-            column![secao("Impressora"), impressora].spacing(6), copias, paginas, ajustes,
-            checkbox("Ordem inversa (a última sai primeiro)", p.inversa).on_toggle(|v| Msg::Imp(Im::Inversa(v))).size(15).text_size(13),
+            column![secao(tr("Impressora")), impressora].spacing(6), copias, paginas, ajustes,
+            checkbox(tr("Ordem inversa (a última sai primeiro)"), p.inversa).on_toggle(|v| Msg::Imp(Im::Inversa(v))).size(15).text_size(13),
         ].spacing(16);
         if let Some(Err(t)) = &p.resultado { form = form.push(dlg::aviso("alert-triangle", t.clone())); }
 
@@ -371,12 +371,12 @@ impl App {
         };
         let papel: Element<'_, Msg> = match p.imagem.as_ref().filter(|i| Some(i.0) == pagina && i.1 == p.cinza) {
             Some((_, _, h)) => image(h.clone()).content_fit(ContentFit::Contain).into(),
-            None => container(text(pagina.map_or("Nenhuma página".into(), |n| format!("Página {n}"))).size(13).color(muted)).width(Length::FILL).height(Length::FILL).center().into(),
+            None => container(text(pagina.map_or(tr("Nenhuma página").into(), |n| trf!("Página {n}"))).size(13).color(muted)).width(Length::FILL).height(Length::FILL).center().into(),
         };
         let seta = |rotulo: &'static str, msg: Option<Msg>| button(text(rotulo).size(16).center()).width(36).height(36)
             .style(|t, s| { let mut e = tema::estilo_botao_secundario(t, s); e.border.radius = [8.0; 4]; e }).on_press_maybe(msg);
         let previa = container(column![
-            text(match pagina { Some(n) => format!("Página {n} · como vai sair"), None => String::new() }).size(12).color(muted),
+            text(match pagina { Some(n) => trf!("Página {n} · como vai sair"), None => String::new() }).size(12).color(muted),
             container(papel).width(if deitada { 424 } else { 300 }).height(if deitada { 300 } else { 424 }).padding(14).style(|_| Style {
                 background: Some(Background::Color(Color::WHITE)),
                 shadow: Some(Shadow { color: Color { a: 0.2, ..Color::BLACK }, offset: Point::new(0.0, 2.0), blur: 8.0 }), ..Default::default()
@@ -390,17 +390,17 @@ impl App {
             .style(|_| Style { background: Some(Background::Color(tema::COR_MESA())), ..Default::default() });
 
         let resumo = match (&p.resultado, p.enviando) {
-            (_, true) => "Enviando…".to_string(),
+            (_, true) => tr("Enviando…").to_string(),
             (Some(Ok(t)), _) => t.clone(),
             _ if lista.is_empty() => String::new(),
-            _ => format!("{} → {} · {} no total{}", plural(lista.len() as u32, "página", "páginas"), plural(folhas, "folha por cópia", "folhas por cópia"),
-                plural(papeis * p.copias, "papel", "papéis"), if p.lados == Lados::Um { "" } else { ", frente e verso" }),
+            _ => trf!("{} → {} · {} no total{}", plural(lista.len() as u32, tr("página"), tr("páginas")), plural(folhas, tr("folha por cópia"), tr("folhas por cópia")),
+                plural(papeis * p.copias, tr("papel"), tr("papéis")), if p.lados == Lados::Um { "" } else { tr(", frente e verso") }),
         };
         let pode = !p.enviando && p.impressora.is_some() && escolhidas.is_some();
         let rodape = container(row![
             text(resumo).size(13).color(muted), Space::with_width(Length::FILL),
-            dlg::botao_secundario("Cancelar", Some(Msg::FecharJanela(id))),
-            dlg::botao_primario(if p.copias > 1 { format!("Imprimir {} cópias", p.copias) } else { "Imprimir".into() }, pode.then_some(Msg::Imp(Im::Imprimir))),
+            dlg::botao_secundario(tr("Cancelar"), Some(Msg::FecharJanela(id))),
+            dlg::botao_primario(if p.copias > 1 { trf!("Imprimir {} cópias", p.copias) } else { tr("Imprimir").into() }, pode.then_some(Msg::Imp(Im::Imprimir))),
         ].spacing(8).align_y(Align::Center)).padding([12, 18]).style(|_| Style {
             background: Some(Background::Color(tema::COR_PAINEL_FAIXA())),
             border: Border { color: tema::COR_BORDA_SUAVE(), width: 1.0, radius: [0.0; 4] }, ..Default::default()
@@ -409,7 +409,7 @@ impl App {
             row![scrollable(container(form).padding([18, 22])).width(470), previa].height(Length::FILL),
             rodape,
         ];
-        cromo::janela_com_barra("Imprimir", corpo.into(), Self::acoes_janela(id))
+        cromo::janela_com_barra(tr("Imprimir"), corpo.into(), Self::acoes_janela(id))
     }
 }
 
@@ -418,7 +418,7 @@ const NEGRITO: Font = Font::SEMIBOLD;
 
 impl std::fmt::Display for Lados {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(match self { Lados::Um => "Só a frente", Lados::BordaLonga => "Virar na borda longa", Lados::BordaCurta => "Virar na borda curta" })
+        f.write_str(match self { Lados::Um => tr("Só a frente"), Lados::BordaLonga => tr("Virar na borda longa"), Lados::BordaCurta => tr("Virar na borda curta") })
     }
 }
 
@@ -428,9 +428,9 @@ fn plural(n: u32, um: &str, varios: &str) -> String { format!("{n} {}", if n == 
 fn descrever(lista: &[u32]) -> String {
     match lista {
         [] => String::new(),
-        [n] => format!("1 página: {n}"),
-        _ if lista.len() > 8 => format!("{} páginas", lista.len()),
-        [inicio @ .., ultima] => format!("{} páginas: {} e {ultima}", lista.len(), inicio.iter().map(u32::to_string).collect::<Vec<_>>().join(", ")),
+        [n] => trf!("1 página: {n}"),
+        _ if lista.len() > 8 => trf!("{} páginas", lista.len()),
+        [inicio @ .., ultima] => trf!("{} páginas: {} e {ultima}", lista.len(), inicio.iter().map(u32::to_string).collect::<Vec<_>>().join(", ")),
     }
 }
 

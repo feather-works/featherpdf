@@ -59,12 +59,12 @@ impl Uso {
 impl std::fmt::Display for Uso {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self.0 {
-            Visibilidade::Sempre => write!(f, "Sempre"),
-            Visibilidade::SoTela => write!(f, "Só na tela"),
-            Visibilidade::SoImpressao => write!(f, "Só na impressão"),
-            Visibilidade::Zoom { min, max } if max <= 0.0 => write!(f, "Com zoom de {min:.0}% ou mais"),
-            Visibilidade::Zoom { min, max } if min <= 0.0 => write!(f, "Até {max:.0}% de zoom"),
-            Visibilidade::Zoom { min, max } => write!(f, "Zoom de {min:.0}% a {max:.0}%"),
+            Visibilidade::Sempre => f.write_str(tr("Sempre")),
+            Visibilidade::SoTela => f.write_str(tr("Só na tela")),
+            Visibilidade::SoImpressao => f.write_str(tr("Só na impressão")),
+            Visibilidade::Zoom { min, max } if max <= 0.0 => f.write_str(&trf!("Com zoom de {min:.0}% ou mais")),
+            Visibilidade::Zoom { min, max } if min <= 0.0 => f.write_str(&trf!("Até {max:.0}% de zoom")),
+            Visibilidade::Zoom { min, max } => f.write_str(&trf!("Zoom de {min:.0}% a {max:.0}%")),
         }
     }
 }
@@ -80,23 +80,23 @@ impl App {
             Ca::CancelarNome => e.renomeando = None,
             Ca::ConfirmarNome => {
                 let Some((id, nome)) = e.renomeando.take() else { return Task::none() };
-                return self.editar(move |pdf| pdf.renomear_camada(id, &nome).map(|_| "Camada renomeada. Ctrl+Z desfaz.".into()));
+                return self.editar(move |pdf| pdf.renomear_camada(id, &nome).map(|_| tr("Camada renomeada. Ctrl+Z desfaz.").into()));
             }
             Ca::Travar(id, v) => return self.editar(move |pdf| pdf.travar_camada(id, v)
-                .map(|_| if v { "Camada travada: o leitor não deixa ligar nem desligar.".into() } else { "Camada destravada.".into() })),
-            Ca::Uso(id, u) => return self.editar(move |pdf| pdf.visibilidade_camada(id, u.0).map(|_| format!("Camada: {u}. Vale no Acrobat e nos leitores que seguem o PDF; Ctrl+Z desfaz."))),
+                .map(|_| if v { tr("Camada travada: o leitor não deixa ligar nem desligar.").into() } else { tr("Camada destravada.").into() })),
+            Ca::Uso(id, u) => return self.editar(move |pdf| pdf.visibilidade_camada(id, u.0).map(|_| trf!("Camada: {u}. Vale no Acrobat e nos leitores que seguem o PDF; Ctrl+Z desfaz."))),
             Ca::Nova(t) => e.nova = t,
-            Ca::Mover(id, subir) => return self.editar(move |pdf| pdf.mover_camada(id, subir).map(|_| "Camada mudou de lugar. Ctrl+Z desfaz.".into())),
+            Ca::Mover(id, subir) => return self.editar(move |pdf| pdf.mover_camada(id, subir).map(|_| tr("Camada mudou de lugar. Ctrl+Z desfaz.").into())),
             Ca::JuntarDe(c) => e.juntar_de = Some(c),
             Ca::JuntarPara(c) => e.juntar_para = Some(c),
             Ca::Juntar => {
                 let (Some(de), Some(para)) = (e.juntar_de.take(), e.juntar_para.clone()) else { return Task::none() };
                 return self.editar(move |pdf| pdf.mesclar_camada(de.0, para.0)
-                    .map(|_| format!("\"{}\" juntada em \"{}\". Ctrl+Z desfaz.", de.1, para.1)));
+                    .map(|_| trf!("\"{}\" juntada em \"{}\". Ctrl+Z desfaz.", de.1, para.1)));
             }
             Ca::Criar => {
                 let nome = std::mem::take(&mut e.nova);
-                return self.editar(move |pdf| pdf.criar_camada(&nome).map(|_| format!("Camada \"{}\" criada. Ctrl+Z desfaz.", nome.trim())));
+                return self.editar(move |pdf| pdf.criar_camada(&nome).map(|_| trf!("Camada \"{}\" criada. Ctrl+Z desfaz.", nome.trim())));
             }
         }
         Task::none()
@@ -107,9 +107,9 @@ impl App {
         let camadas = self.aberto.as_ref().map(|a| a.pdf.camadas()).unwrap_or_default();
         let mut col = column![].spacing(8);
         if camadas.is_empty() {
-            col = col.push(dlg::aviso_vazio("Este PDF não tem camadas (conteúdo opcional)."));
+            col = col.push(dlg::aviso_vazio(tr("Este PDF não tem camadas (conteúdo opcional).")));
         } else {
-            col = col.push(text("Desmarcar esconde a camada na tela e no PDF salvo. Travada: o leitor não deixa mudar. Ctrl+Z desfaz.").size(12).color(muted));
+            col = col.push(text(tr("Desmarcar esconde a camada na tela e no PDF salvo. Travada: o leitor não deixa mudar. Ctrl+Z desfaz.")).size(12).color(muted));
         }
         let total = camadas.len();
         let nomes: Vec<NomeCamada> = camadas.iter().map(|c| NomeCamada(c.id, c.nome.clone())).collect();
@@ -118,7 +118,7 @@ impl App {
             match &self.camadas.renomeando {
                 Some((r, nome)) if *r == id => {
                     col = col.push(row![
-                        text_input("Nome da camada", nome).id(id_nome()).on_input(|t| Msg::Cam(Ca::Nome(t)))
+                        text_input(tr("Nome da camada"), nome).id(id_nome()).on_input(|t| Msg::Cam(Ca::Nome(t)))
                             .on_submit(Msg::Cam(Ca::ConfirmarNome)).padding([4, 8]).size(13),
                         button(ic::icone("check", 13.0)).padding(4).style(tema::estilo_botao_pequeno(false))
                             .on_press_maybe((!nome.trim().is_empty()).then_some(Msg::Cam(Ca::ConfirmarNome))),
@@ -141,7 +141,7 @@ impl App {
                     ].spacing(4).align_y(Align::Center));
                     let mut opcoes = Uso::OPCOES.to_vec();
                     if !opcoes.contains(&Uso(c.uso)) { opcoes.push(Uso(c.uso)); }
-                    col = col.push(row![Space::with_width(24), text("Aparece").size(11.5).color(muted),
+                    col = col.push(row![Space::with_width(24), text(tr("Aparece")).size(11.5).color(muted),
                         suspensa(opcoes, Some(Uso(c.uso)), move |u| Msg::Cam(Ca::Uso(id, u))).text_size(12).padding([2, 6]).width(Length::FILL)]
                         .spacing(6).align_y(Align::Center));
                 }
@@ -150,23 +150,23 @@ impl App {
         if total >= 2 {
             let (de, para) = (&self.camadas.juntar_de, &self.camadas.juntar_para);
             let ok = matches!((de, para), (Some(a), Some(b)) if a.0 != b.0 && nomes.contains(a) && nomes.contains(b));
-            col = col.push(dlg::secao("Juntar camadas"))
-                .push(row![text("Esta").size(12).color(muted).width(48),
+            col = col.push(dlg::secao(tr("Juntar camadas")))
+                .push(row![text(tr("Esta")).size(12).color(muted).width(48),
                     suspensa(nomes.clone(), de.clone(), |c| Msg::Cam(Ca::JuntarDe(c))).text_size(12).padding([2, 6]).width(Length::FILL)].spacing(6).align_y(Align::Center))
-                .push(row![text("vai para").size(12).color(muted).width(48),
+                .push(row![text(tr("vai para")).size(12).color(muted).width(48),
                     suspensa(nomes.clone(), para.clone(), |c| Msg::Cam(Ca::JuntarPara(c))).text_size(12).padding([2, 6]).width(Length::FILL)].spacing(6).align_y(Align::Center))
-                .push(row![text("O conteúdo da primeira passa para a segunda, com a visibilidade dela.").size(11.5).color(muted).width(Length::FILL),
-                    button(text("Juntar").size(12)).padding([4, 10]).style(tema::estilo_botao_pequeno(false)).on_press_maybe(ok.then_some(Msg::Cam(Ca::Juntar)))]
+                .push(row![text(tr("O conteúdo da primeira passa para a segunda, com a visibilidade dela.")).size(11.5).color(muted).width(Length::FILL),
+                    button(text(tr("Juntar")).size(12)).padding([4, 10]).style(tema::estilo_botao_pequeno(false)).on_press_maybe(ok.then_some(Msg::Cam(Ca::Juntar)))]
                     .spacing(6).align_y(Align::Center));
         }
         let nova_ok = !self.camadas.nova.trim().is_empty();
-        col = col.push(dlg::secao("Nova camada"))
+        col = col.push(dlg::secao(tr("Nova camada")))
             .push(row![
-                text_input("Nome (ex.: Revisão)", &self.camadas.nova).on_input(|t| Msg::Cam(Ca::Nova(t)))
+                text_input(tr("Nome (ex.: Revisão)"), &self.camadas.nova).on_input(|t| Msg::Cam(Ca::Nova(t)))
                     .on_submit_maybe(nova_ok.then_some(Msg::Cam(Ca::Criar))).padding([4, 8]).size(13),
-                button(text("Criar").size(12)).padding([4, 10]).style(tema::estilo_botao_pequeno(false)).on_press_maybe(nova_ok.then_some(Msg::Cam(Ca::Criar))),
+                button(text(tr("Criar")).size(12)).padding([4, 10]).style(tema::estilo_botao_pequeno(false)).on_press_maybe(nova_ok.then_some(Msg::Cam(Ca::Criar))),
             ].spacing(4).align_y(Align::Center))
-            .push(text("A marca d'água pode ir numa camada própria (aba Páginas → Marca d'água).").size(11.5).color(muted));
+            .push(text(tr("A marca d'água pode ir numa camada própria (aba Páginas → Marca d'água).")).size(11.5).color(muted));
         scrollable(col).height(Length::FILL).into()
     }
 }

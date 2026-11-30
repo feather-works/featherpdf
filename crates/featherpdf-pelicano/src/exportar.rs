@@ -20,7 +20,7 @@ impl Formato {
     fn nome(self) -> &'static str {
         match self {
             Formato::Sheet => "FeatherSheet", Formato::Docs => "FeatherDocs", Formato::Excel => "Excel (.xlsx) · CSV",
-            Formato::Word => "Word (.docx) · ODT", Formato::Slides => "Apresentação (.pptx)", Formato::Imagens => "Imagens (PNG, JPG, WebP, TIFF, SVG)", Formato::Texto => "Texto · HTML · Markdown", Formato::PdfA => "PDF/A (arquivamento)",
+            Formato::Word => "Word (.docx) · ODT", Formato::Slides => tr("Apresentação (.pptx)"), Formato::Imagens => tr("Imagens (PNG, JPG, WebP, TIFF, SVG)"), Formato::Texto => tr("Texto · HTML · Markdown"), Formato::PdfA => tr("PDF/A (arquivamento)"),
         }
     }
     /// Cor da bolinha dos apps da suíte; ícone dos outros.
@@ -182,7 +182,7 @@ impl App {
             Ex::AbrirSheet => {
                 let destino = match crate::recentes::pasta_temporaria() {
                     Ok(p) => p.join(format!("{base} — tabelas.xlsx")),
-                    Err(e) => { self.status = format!("Não consegui gravar a planilha: {e}"); return Task::none(); }
+                    Err(e) => { self.status = trf!("Não consegui gravar a planilha: {e}"); return Task::none(); }
                 };
                 return self.update_exportar(Ex::Destino(doc, Some(destino)));
             }
@@ -190,17 +190,17 @@ impl App {
                 let pedir = match e.formato {
                     // TIFF: um arquivo só com todas as páginas (o que arquivo e fax esperam).
                     Formato::Imagens if e.imagem == TipoImagem::Tiff => rfd::AsyncFileDialog::new().add_filter("TIFF", &["tif", "tiff"]).set_file_name(format!("{base}.tif")),
-                    Formato::Imagens => rfd::AsyncFileDialog::new().set_title("Pasta para as imagens"),
+                    Formato::Imagens => rfd::AsyncFileDialog::new().set_title(tr("Pasta para as imagens")),
                     Formato::PdfA => rfd::AsyncFileDialog::new().add_filter("PDF", &["pdf"]).set_file_name(format!("{base} (PDF-A).pdf")),
                     Formato::Slides => rfd::AsyncFileDialog::new().add_filter("PowerPoint", &["pptx"]).set_file_name(format!("{base}.pptx")),
                     Formato::Word if e.odt => rfd::AsyncFileDialog::new().add_filter("OpenDocument", &["odt"]).set_file_name(format!("{base}.odt")),
                     Formato::Word => rfd::AsyncFileDialog::new().add_filter("Word", &["docx"]).set_file_name(format!("{base}.docx")),
                     Formato::Sheet | Formato::Excel if e.modo != ModoPlanilha::Pagina => rfd::AsyncFileDialog::new()
-                        .add_filter("Excel", &["xlsx"]).add_filter("CSV (separado por ;)", &["csv"]).set_file_name(format!("{base}.xlsx")),
+                        .add_filter("Excel", &["xlsx"]).add_filter(tr("CSV (separado por ;)"), &["csv"]).set_file_name(format!("{base}.xlsx")),
                     Formato::Sheet | Formato::Excel => rfd::AsyncFileDialog::new().add_filter("Excel", &["xlsx"]).set_file_name(format!("{base}.xlsx")),
                     _ if e.markdown => rfd::AsyncFileDialog::new().add_filter("Markdown", &["md"]).set_file_name(format!("{base}.md")),
                     _ if e.html => rfd::AsyncFileDialog::new().add_filter("HTML", &["html"]).set_file_name(format!("{base}.html")),
-                    _ => rfd::AsyncFileDialog::new().add_filter("Texto", &["txt"]).set_file_name(format!("{base}.txt")),
+                    _ => rfd::AsyncFileDialog::new().add_filter(tr("Texto"), &["txt"]).set_file_name(format!("{base}.txt")),
                 };
                 let pasta = e.formato == Formato::Imagens && e.imagem != TipoImagem::Tiff;
                 return Task::perform(async move {
@@ -209,7 +209,7 @@ impl App {
             }
             Ex::Destino(_, None) => {}
             // Outro documento veio para a frente com o diálogo aberto: não exporta o errado.
-            Ex::Destino(pedido, Some(_)) if pedido != doc => self.status = "O documento mudou: nada foi exportado. Exporte de novo.".into(),
+            Ex::Destino(pedido, Some(_)) if pedido != doc => self.status = tr("O documento mudou: nada foi exportado. Exporte de novo.").into(),
             Ex::Destino(_, Some(destino)) => {
                 let Some(a) = &self.aberto else { return Task::none() };
                 let (pdf, vis) = (a.pdf.clone(), a.vis.clone());
@@ -217,7 +217,7 @@ impl App {
                 let paginas: Vec<u32> = match &e.intervalo {
                     Some(t) => match crate::imprimir::ler_intervalo(t, total) {
                         Some(v) => v,
-                        None => { self.status = format!("Páginas “{t}” não se leem: use algo como 1-3, 5 (de 1 a {total})."); return Task::none(); }
+                        None => { self.status = trf!("Páginas “{t}” não se leem: use algo como 1-3, 5 (de 1 a {total})."); return Task::none(); }
                     },
                     None if e.so_atual => vec![atual],
                     None => (1..=total).collect(),
@@ -231,7 +231,7 @@ impl App {
                 e.salvo_em = (!no_sheet).then(|| destino.clone());
                 return Task::perform(async move {
                     tokio::task::spawn_blocking(move || -> Result<String, String> {
-                        let salvo = format!("Salvo em {}", destino.display());
+                        let salvo = trf!("Salvo em {}", destino.display());
                         match formato {
                             Formato::PdfA => {
                                 let mut pdf = pdf;
@@ -242,7 +242,7 @@ impl App {
                                 // ~150 dpi: nítido no projetor sem a apresentação pesar demais.
                                 let tamanhos = vis.tamanhos();
                                 featherpdf_io::gravar_pptx(&destino, &paginas, |n| vis.desenhar_grande(n, 150.0 / 72.0).map(|r| (r.largura, r.altura, r.rgba, tamanhos[n as usize - 1])))?;
-                                Ok(format!("{} slide(s) em {}", paginas.len(), destino.display()))
+                                Ok(trf!("{} slide(s) em {}", paginas.len(), destino.display()))
                             }
                             Formato::Word => {
                                 let fluxo = pdf.paginas_em_fluxo()?;
@@ -252,14 +252,14 @@ impl App {
                                 if let Some(p) = destino.parent() { std::fs::create_dir_all(p).map_err(|e| e.to_string())?; }
                                 if modo == ModoPlanilha::Pagina {
                                     let grade = pdf.paginas_em_grade()?;
-                                    if grade.is_empty() { return Err("Este PDF não tem texto para a planilha (é imagem? marque “Ler tabela de página escaneada com OCR”).".into()); }
+                                    if grade.is_empty() { return Err(tr("Este PDF não tem texto para a planilha (é imagem? marque “Ler tabela de página escaneada com OCR”).").into()); }
                                     featherpdf_io::gravar_xlsx(&pdf, &grade, &destino)?;
                                 } else if destino.extension().is_some_and(|x| x.eq_ignore_ascii_case("csv")) {
                                     featherpdf_io::gravar_atomico(&destino, featherpdf_io::tabelas_csv(&tabelas).as_bytes())?;
                                 } else {
                                     featherpdf_io::gravar_tabelas_xlsx(&tabelas, modo == ModoPlanilha::Tudo, &destino)?;
                                 }
-                                if no_sheet { crate::abrir_no("feathersheet", "FeatherSheet", &destino).map(|_| "Aberto no FeatherSheet.".to_string()) } else { Ok(salvo) }
+                                if no_sheet { crate::abrir_no("feathersheet", "FeatherSheet", &destino).map(|_| tr("Aberto no FeatherSheet.").to_string()) } else { Ok(salvo) }
                             }
                             Formato::Texto if markdown => {
                                 let mut fluxo = pdf.paginas_em_fluxo()?;
@@ -277,25 +277,25 @@ impl App {
                             }
                             _ if tipo == TipoImagem::Fotos => {
                                 let lista = pdf.fotos_para_extrair(&paginas);
-                                if lista.is_empty() { return Err("Nenhuma foto nessas páginas.".into()); }
+                                if lista.is_empty() { return Err(tr("Nenhuma foto nessas páginas.").into()); }
                                 let pags: Vec<u32> = lista.iter().map(|(p, _)| *p).collect();
                                 let (n, puladas) = featherpdf_io::gravar_fotos(&destino, &base, &pags, |i| pdf.extrair_foto(lista[i].0, lista[i].1))?;
                                 if n == 0 {
-                                    return Err(format!("{puladas} foto(s) num formato que ainda não sai (máscara, paleta, 1 bit, JPEG 2000…)."));
+                                    return Err(trf!("{puladas} foto(s) num formato que ainda não sai (máscara, paleta, 1 bit, JPEG 2000…)."));
                                 }
-                                Ok(if puladas > 0 { format!("{n} foto(s) em {}; {puladas} num formato que ainda não sai.", destino.display()) }
-                                    else { format!("{n} foto(s) em {}", destino.display()) })
+                                Ok(if puladas > 0 { trf!("{n} foto(s) em {}; {puladas} num formato que ainda não sai.", destino.display()) }
+                                    else { trf!("{n} foto(s) em {}", destino.display()) })
                             }
                             _ if tipo == TipoImagem::Tiff => {
                                 featherpdf_io::gravar_tiff(&destino, &paginas, dpi, |n| vis.desenhar_grande(n, dpi as f32 / 72.0).map(|r| (r.largura, r.altura, r.rgba)))?;
-                                Ok(format!("{} página(s) em {}", paginas.len(), destino.display()))
+                                Ok(trf!("{} página(s) em {}", paginas.len(), destino.display()))
                             }
                             _ => {
                                 let extensao = match tipo { TipoImagem::Jpg => "jpg", TipoImagem::Webp => "webp", TipoImagem::Svg => "svg", TipoImagem::Bmp => "bmp", TipoImagem::Gif => "gif", _ => "png" };
                                 let arquivo = |n: u32| destino.join(format!("{base} - página {n}.{extensao}"));
                                 // A pasta foi escolhida sem diálogo de "substituir?": não apaga uma exportação anterior.
                                 if let Some(existe) = paginas.iter().map(|&n| arquivo(n)).find(|a| a.exists()) {
-                                    return Err(format!("{} já existe: escolha outra pasta ou apague as imagens antigas.", existe.display()));
+                                    return Err(trf!("{} já existe: escolha outra pasta ou apague as imagens antigas.", existe.display()));
                                 }
                                 for &n in &paginas {
                                     let arquivo = arquivo(n);
@@ -305,7 +305,7 @@ impl App {
                                     }
                                     let r = vis.desenhar_grande(n, dpi as f32 / 72.0)?;
                                     if tipo == TipoImagem::Webp { featherpdf_io::gravar_webp(&arquivo, r.largura, r.altura, r.rgba)?; continue; }
-                                    let img = image::RgbaImage::from_raw(r.largura, r.altura, r.rgba).ok_or("Página com tamanho incoerente.")?;
+                                    let img = image::RgbaImage::from_raw(r.largura, r.altura, r.rgba).ok_or(tr("Página com tamanho incoerente."))?;
                                     let mut bytes = std::io::Cursor::new(Vec::new());
                                     let gravado = match tipo {
                                         TipoImagem::Jpg => image::DynamicImage::ImageRgba8(img).to_rgb8().write_to(&mut bytes, image::ImageFormat::Jpeg),
@@ -317,10 +317,10 @@ impl App {
                                     gravado.map_err(|e| e.to_string()).and_then(|_| featherpdf_io::gravar_atomico(&arquivo, bytes.get_ref()))
                                         .map_err(|e| format!("{}: {e}", arquivo.display()))?;
                                 }
-                                Ok(format!("{} imagem(ns) em {}", paginas.len(), destino.display()))
+                                Ok(trf!("{} imagem(ns) em {}", paginas.len(), destino.display()))
                             }
                         }
-                    }).await.unwrap_or_else(|e| Err(format!("Falha ao exportar: {e}")))
+                    }).await.unwrap_or_else(|e| Err(trf!("Falha ao exportar: {e}")))
                 }, |r| Msg::Exp(Ex::Pronto(r)));
             }
             Ex::Pronto(r) => {
@@ -333,7 +333,7 @@ impl App {
                 let Some(alvo) = e.salvo_em.clone() else { return Task::none() };
                 // Imagens vão para uma pasta escolhida: ela já é o alvo.
                 let alvo = if pasta && alvo.is_file() { alvo.parent().map(PathBuf::from).unwrap_or(alvo) } else { alvo };
-                if let Err(err) = abrir_no_sistema(&alvo) { self.status = format!("Não consegui abrir {}: {err}", alvo.display()); }
+                if let Err(err) = abrir_no_sistema(&alvo) { self.status = trf!("Não consegui abrir {}: {err}", alvo.display()); }
             }
             Ex::Outro => { e.resultado = None; e.salvo_em = None; }
         }
@@ -385,46 +385,46 @@ impl App {
             .width(Length::FILL).padding([7, 10]).style(tema::estilo_botao_pequeno(e.formato == f)).on_press(Msg::Exp(Ex::Formato(f)));
         let titulo = |t: &'static str| container(text(t).size(10.5).font(negrito).color(muted)).padding([8, 4]);
         let menu = container(column![
-            titulo("PARA A SUÍTE"), item(Formato::Sheet), item(Formato::Docs),
-            titulo("OUTROS"), item(Formato::Excel), item(Formato::Word), item(Formato::Slides), item(Formato::Imagens), item(Formato::Texto), item(Formato::PdfA),
+            titulo(tr("PARA A SUÍTE")), item(Formato::Sheet), item(Formato::Docs),
+            titulo(tr("OUTROS")), item(Formato::Excel), item(Formato::Word), item(Formato::Slides), item(Formato::Imagens), item(Formato::Texto), item(Formato::PdfA),
         ].spacing(2)).width(210).height(Length::FILL).padding(12);
         let opcao = |rotulo: &'static str, ativo: bool, msg: Ex| button(text(rotulo).size(12.5)).padding([5, 10])
             .style(tema::estilo_botao_pequeno(ativo)).on_press(Msg::Exp(msg));
-        let paginas = row![text("Páginas").size(13).width(90),
-            opcao("Todas", !e.so_atual && e.intervalo.is_none(), Ex::SoAtual(false)), opcao("Só a atual", e.so_atual && e.intervalo.is_none(), Ex::SoAtual(true)),
-            opcao("Escolher", e.intervalo.is_some(), Ex::Intervalo(Some(e.intervalo.clone().unwrap_or_default())))].spacing(6).align_y(Align::Center);
+        let paginas = row![text(tr("Páginas")).size(13).width(90),
+            opcao(tr("Todas"), !e.so_atual && e.intervalo.is_none(), Ex::SoAtual(false)), opcao(tr("Só a atual"), e.so_atual && e.intervalo.is_none(), Ex::SoAtual(true)),
+            opcao(tr("Escolher"), e.intervalo.is_some(), Ex::Intervalo(Some(e.intervalo.clone().unwrap_or_default())))].spacing(6).align_y(Align::Center);
         let paginas = match &e.intervalo {
             Some(t) => column![paginas, row![Space::new(90.0, 0.0), text_input("1-3, 5", t).on_input(|t| Msg::Exp(Ex::Intervalo(Some(t)))).size(12.5).width(160.0)]].spacing(6),
             None => column![paginas],
         };
         let (mut corpo, botao): (Column<'_, Msg>, &str) = match e.formato {
-            Formato::Sheet | Formato::Excel => (self.corpo_planilha(), if e.formato == Formato::Sheet { "Abrir no FeatherSheet" } else { "Salvar como…" }),
-            Formato::Docs => (column![text("Texto corrido com títulos, parágrafos e imagens, aberto direto no FeatherDocs para editar.").size(13).color(muted)], "Abrir no FeatherDocs"),
+            Formato::Sheet | Formato::Excel => (self.corpo_planilha(), if e.formato == Formato::Sheet { tr("Abrir no FeatherSheet") } else { tr("Salvar como…") }),
+            Formato::Docs => (column![text(tr("Texto corrido com títulos, parágrafos e imagens, aberto direto no FeatherDocs para editar.")).size(13).color(muted)], tr("Abrir no FeatherDocs")),
             Formato::Word => (column![
-                text("O mesmo texto corrido do FeatherDocs, com títulos, tabelas e imagens, para editar em outro programa.").size(13).color(muted),
-                row![text("Formato").size(13).width(90), opcao("Word (.docx)", !e.odt, Ex::Odt(false)), opcao("LibreOffice (.odt)", e.odt, Ex::Odt(true))].spacing(6).align_y(Align::Center),
-            ].spacing(10), "Salvar como…"),
+                text(tr("O mesmo texto corrido do FeatherDocs, com títulos, tabelas e imagens, para editar em outro programa.")).size(13).color(muted),
+                row![text(tr("Formato")).size(13).width(90), opcao(tr("Word (.docx)"), !e.odt, Ex::Odt(false)), opcao(tr("LibreOffice (.odt)"), e.odt, Ex::Odt(true))].spacing(6).align_y(Align::Center),
+            ].spacing(10), tr("Salvar como…")),
             Formato::Slides => (column![
-                text("Cada página vira um slide, no tamanho da primeira página, para apresentar no PowerPoint, no Impress ou no FeatherSlide.").size(13).color(muted),
+                text(tr("Cada página vira um slide, no tamanho da primeira página, para apresentar no PowerPoint, no Impress ou no FeatherSlide.")).size(13).color(muted),
                 paginas,
-            ].spacing(10), "Salvar como…"),
+            ].spacing(10), tr("Salvar como…")),
             Formato::Imagens => (column![
                 text(match e.imagem {
-                    TipoImagem::Tiff => "Um arquivo .tif com todas as páginas, na resolução escolhida (o que arquivo digital e fax pedem).",
-                    TipoImagem::Svg => "Uma página por arquivo .svg, numa pasta: texto e desenhos continuam vetoriais, com nitidez em qualquer tamanho.",
-                    TipoImagem::Fotos => "As fotos de dentro do PDF, como estão no arquivo (JPEG original ou WebP sem perda), numa pasta: sem desenhar a página.",
-                    _ => "Uma imagem por página, na resolução escolhida, numa pasta.",
+                    TipoImagem::Tiff => tr("Um arquivo .tif com todas as páginas, na resolução escolhida (o que arquivo digital e fax pedem)."),
+                    TipoImagem::Svg => tr("Uma página por arquivo .svg, numa pasta: texto e desenhos continuam vetoriais, com nitidez em qualquer tamanho."),
+                    TipoImagem::Fotos => tr("As fotos de dentro do PDF, como estão no arquivo (JPEG original ou WebP sem perda), numa pasta: sem desenhar a página."),
+                    _ => tr("Uma imagem por página, na resolução escolhida, numa pasta."),
                 }).size(13).color(muted),
-                row![text("Formato").size(13).width(90), opcao("PNG (nítido)", e.imagem == TipoImagem::Png, Ex::Imagem(TipoImagem::Png)),
-                    opcao("JPG (menor)", e.imagem == TipoImagem::Jpg, Ex::Imagem(TipoImagem::Jpg)),
-                    opcao("WebP (sem perda)", e.imagem == TipoImagem::Webp, Ex::Imagem(TipoImagem::Webp)),
-                    opcao("TIFF (várias páginas)", e.imagem == TipoImagem::Tiff, Ex::Imagem(TipoImagem::Tiff)),
-                    opcao("SVG (vetorial)", e.imagem == TipoImagem::Svg, Ex::Imagem(TipoImagem::Svg)),
-                    opcao("BMP", e.imagem == TipoImagem::Bmp, Ex::Imagem(TipoImagem::Bmp)),
-                    opcao("GIF (256 cores)", e.imagem == TipoImagem::Gif, Ex::Imagem(TipoImagem::Gif)),
-                    opcao("Fotos do PDF", e.imagem == TipoImagem::Fotos, Ex::Imagem(TipoImagem::Fotos))].spacing(6).align_y(Align::Center),
-            ].spacing(10).push_maybe((!matches!(e.imagem, TipoImagem::Svg | TipoImagem::Fotos)).then(|| row![text("Resolução").size(13).width(90), opcao("72 dpi (tela)", e.dpi == 72, Ex::Dpi(72)), opcao("150 dpi", e.dpi == 150, Ex::Dpi(150)), opcao("300 dpi (impressão)", e.dpi == 300, Ex::Dpi(300))].spacing(6).align_y(Align::Center)))
-                .push(paginas), if e.imagem == TipoImagem::Tiff { "Salvar como…" } else { "Escolher pasta…" }),
+                row![text(tr("Formato")).size(13).width(90), opcao(tr("PNG (nítido)"), e.imagem == TipoImagem::Png, Ex::Imagem(TipoImagem::Png)),
+                    opcao(tr("JPG (menor)"), e.imagem == TipoImagem::Jpg, Ex::Imagem(TipoImagem::Jpg)),
+                    opcao(tr("WebP (sem perda)"), e.imagem == TipoImagem::Webp, Ex::Imagem(TipoImagem::Webp)),
+                    opcao(tr("TIFF (várias páginas)"), e.imagem == TipoImagem::Tiff, Ex::Imagem(TipoImagem::Tiff)),
+                    opcao(tr("SVG (vetorial)"), e.imagem == TipoImagem::Svg, Ex::Imagem(TipoImagem::Svg)),
+                    opcao(tr("BMP"), e.imagem == TipoImagem::Bmp, Ex::Imagem(TipoImagem::Bmp)),
+                    opcao(tr("GIF (256 cores)"), e.imagem == TipoImagem::Gif, Ex::Imagem(TipoImagem::Gif)),
+                    opcao(tr("Fotos do PDF"), e.imagem == TipoImagem::Fotos, Ex::Imagem(TipoImagem::Fotos))].spacing(6).align_y(Align::Center),
+            ].spacing(10).push_maybe((!matches!(e.imagem, TipoImagem::Svg | TipoImagem::Fotos)).then(|| row![text(tr("Resolução")).size(13).width(90), opcao(tr("72 dpi (tela)"), e.dpi == 72, Ex::Dpi(72)), opcao(tr("150 dpi"), e.dpi == 150, Ex::Dpi(150)), opcao(tr("300 dpi (impressão)"), e.dpi == 300, Ex::Dpi(300))].spacing(6).align_y(Align::Center)))
+                .push(paginas), if e.imagem == TipoImagem::Tiff { tr("Salvar como…") } else { tr("Escolher pasta…") }),
             Formato::PdfA => {
                 use featherpdf_core::SituacaoPdfa as S;
                 let cores = |s: S| {
@@ -459,35 +459,35 @@ impl App {
                     itens = itens.push(container(row![icone(S::Ok), text(certos.join(" · ")).size(13).color(muted)].spacing(12).align_y(Align::Center)).padding([10, 14]));
                 }
                 (column![
-                    row![text("PDF/A-2b").size(18).font(negrito), text("o padrão de arquivamento que tribunais, órgãos públicos e arquivos pedem").size(13).color(muted)]
+                    row![text(tr("PDF/A-2b")).size(18).font(negrito), text(tr("o padrão de arquivamento que tribunais, órgãos públicos e arquivos pedem")).size(13).color(muted)]
                         .spacing(10).align_y(Align::End),
-                    row![cartao(S::Ok, "já estão certos"), cartao(S::Corrige, "o FeatherPDF corrige ao salvar"), cartao(S::Impede, "impede a conversão")].spacing(10),
+                    row![cartao(S::Ok, tr("já estão certos")), cartao(S::Corrige, tr("o FeatherPDF corrige ao salvar")), cartao(S::Impede, tr("impede a conversão"))].spacing(10),
                     container(itens).width(Length::FILL).clip(true).style(|_| Style {
                         border: Border { color: tema::COR_BORDA_SUAVE(), width: 1.0, radius: [8.0; 4] }, ..Default::default() }),
-                    text(format!("A cópia sai como “{} (PDF-A).pdf”; o arquivo aberto fica como está. Para entregar a quem confere com rigor, valide também no veraPDF.", self.base_nome())).size(12).color(muted),
-                ].spacing(14), "Salvar cópia PDF/A")
+                    text(trf!("A cópia sai como “{} (PDF-A).pdf”; o arquivo aberto fica como está. Para entregar a quem confere com rigor, valide também no veraPDF.", self.base_nome())).size(12).color(muted),
+                ].spacing(14), tr("Salvar cópia PDF/A"))
             }
             Formato::Texto => (column![
-                text(if e.markdown { "Texto corrido com títulos, negrito e tabelas, em Markdown. PDF escaneado precisa do OCR antes." }
-                    else { "Só o texto, página por página. PDF escaneado precisa do OCR antes." }).size(13).color(muted),
-                row![text("Formato").size(13).width(90), opcao("Texto (.txt)", !e.html && !e.markdown, Ex::Html(false)), opcao("Página web (.html)", e.html, Ex::Html(true)),
-                    opcao("Markdown (.md)", e.markdown, Ex::Markdown(true))].spacing(6).align_y(Align::Center),
+                text(if e.markdown { tr("Texto corrido com títulos, negrito e tabelas, em Markdown. PDF escaneado precisa do OCR antes.") }
+                    else { tr("Só o texto, página por página. PDF escaneado precisa do OCR antes.") }).size(13).color(muted),
+                row![text(tr("Formato")).size(13).width(90), opcao(tr("Texto (.txt)"), !e.html && !e.markdown, Ex::Html(false)), opcao(tr("Página web (.html)"), e.html, Ex::Html(true)),
+                    opcao(tr("Markdown (.md)"), e.markdown, Ex::Markdown(true))].spacing(6).align_y(Align::Center),
                 paginas,
-            ].spacing(10), "Salvar como…"),
+            ].spacing(10), tr("Salvar como…")),
         };
         if !e.formato.planilha() && e.formato != Formato::PdfA { corpo = column![text(e.formato.nome()).size(18), corpo].spacing(14); }
-        if e.trabalhando { corpo = corpo.push(text(if e.formato.planilha() && e.tabelas.is_empty() { "Procurando tabelas…" } else { "Exportando…" }).size(13).color(tema::COR_AZUL_ACENTO())); }
+        if e.trabalhando { corpo = corpo.push(text(if e.formato.planilha() && e.tabelas.is_empty() { tr("Procurando tabelas…") } else { tr("Exportando…") }).size(13).color(tema::COR_AZUL_ACENTO())); }
         let concluido = matches!(e.resultado, Some(Ok(_))) && !e.trabalhando;
         if let (true, Some(Ok(t))) = (concluido, &e.resultado) {
             let mut botoes = row![].spacing(8);
             if let Some(c) = &e.salvo_em {
-                if !c.is_dir() { botoes = botoes.push(dlg::botao_primario("Abrir arquivo", Some(Msg::Exp(Ex::AbrirSalvo(false))))); }
-                botoes = botoes.push(dlg::botao_secundario("Abrir pasta", Some(Msg::Exp(Ex::AbrirSalvo(true)))));
+                if !c.is_dir() { botoes = botoes.push(dlg::botao_primario(tr("Abrir arquivo"), Some(Msg::Exp(Ex::AbrirSalvo(false))))); }
+                botoes = botoes.push(dlg::botao_secundario(tr("Abrir pasta"), Some(Msg::Exp(Ex::AbrirSalvo(true)))));
             }
             corpo = column![
                 Space::with_height(30),
                 feather_ui::icones::icone_traco("circle-check", 48.).color(crate::inicio::texto_escuro(crate::inicio::VERDE)),
-                text("Pronto!").size(22).font(Font::SEMIBOLD),
+                text(tr("Pronto!")).size(22).font(Font::SEMIBOLD),
                 text(t.clone()).size(13).color(muted),
                 Space::with_height(8),
                 botoes,
@@ -504,22 +504,22 @@ impl App {
         let resumo = if e.formato.planilha() && e.modo != ModoPlanilha::Pagina && !e.tabelas.is_empty() {
             let linhas: usize = e.tabelas.iter().map(|t| t.linhas.len()).sum();
             let abas = if e.modo == ModoPlanilha::Tudo { 1 } else { e.tabelas.len() };
-            format!("{abas} aba{} · {linhas} linhas", if abas == 1 { "" } else { "s" })
+            trf!("{abas} aba{} · {linhas} linhas", if abas == 1 { "" } else { "s" })
         } else {
-            self.nome_documento().map_or("Nenhum PDF aberto".into(), |n| format!("{n} · {} páginas", self.total_paginas()))
+            self.nome_documento().map_or(tr("Nenhum PDF aberto").into(), |n| trf!("{n} · {} páginas", self.total_paginas()))
         };
         let impede = e.formato == Formato::PdfA && e.pdfa.iter().any(|i| i.situacao == featherpdf_core::SituacaoPdfa::Impede);
-        let mut rodape = row![if impede { text("Resolva o item em vermelho para salvar").size(13).color(Color::rgb8(0x8f, 0x22, 0x19)) } else { text(resumo.clone()).size(12).color(muted) },
+        let mut rodape = row![if impede { text(tr("Resolva o item em vermelho para salvar")).size(13).color(Color::rgb8(0x8f, 0x22, 0x19)) } else { text(resumo.clone()).size(12).color(muted) },
             Space::with_width(Length::FILL)].spacing(8).align_y(Align::Center);
-        if e.formato == Formato::PdfA { rodape = rodape.push(dlg::botao_secundario("Verificar de novo", Some(Msg::Exp(Ex::Formato(Formato::PdfA))))); }
+        if e.formato == Formato::PdfA { rodape = rodape.push(dlg::botao_secundario(tr("Verificar de novo"), Some(Msg::Exp(Ex::Formato(Formato::PdfA))))); }
         if e.formato == Formato::Sheet {
-            rodape = rodape.push(button(text("Salvar como…").size(13)).padding([6, 12]).style(tema::estilo_botao_pequeno(false))
+            rodape = rodape.push(button(text(tr("Salvar como…")).size(13)).padding([6, 12]).style(tema::estilo_botao_pequeno(false))
                 .on_press_maybe(pode.then_some(Msg::Exp(Ex::Exportar))));
         }
         if concluido {
             rodape = row![text(resumo).size(12).color(muted), Space::with_width(Length::FILL),
-                dlg::botao_secundario("Exportar outro", Some(Msg::Exp(Ex::Outro))),
-                dlg::botao_primario("Fechar", Some(Msg::FecharJanela(id)))].spacing(8).align_y(Align::Center);
+                dlg::botao_secundario(tr("Exportar outro"), Some(Msg::Exp(Ex::Outro))),
+                dlg::botao_primario(tr("Fechar"), Some(Msg::FecharJanela(id)))].spacing(8).align_y(Align::Center);
         } else {
             rodape = rodape.push(dlg::botao_primario(botao, pode.then_some(Msg::Exp(if e.formato == Formato::Sheet { Ex::AbrirSheet } else { Ex::Exportar }))));
         }
@@ -527,7 +527,7 @@ impl App {
             container(scrollable(container(corpo).padding([20, 24])).height(Length::FILL)).height(Length::FILL),
             container(rodape).padding([12, 24]),
         ].width(Length::FILL);
-        cromo::janela_com_barra("Converter e exportar", row![menu, crate::inicio::linha_vertical(), direita].into(), Self::acoes_janela(id))
+        cromo::janela_com_barra(tr("Converter e exportar"), row![menu, crate::inicio::linha_vertical(), direita].into(), Self::acoes_janela(id))
     }
 
     /// FeatherSheet e Excel: as tabelas achadas, a prévia com o tipo de cada coluna e as opções.
@@ -536,39 +536,38 @@ impl App {
         let muted = tema::COR_TEXTO_MUTED();
         let negrito = Font::SEMIBOLD;
         let modo = |rotulo: &'static str, m: ModoPlanilha| radio(rotulo, m, Some(e.modo), |m| Msg::Exp(Ex::Modo(m))).size(15).text_size(12.5);
-        let mut topo = row![text(format!("Tabelas encontradas: {}", e.tabelas.len())).size(13).font(negrito), Space::with_width(Length::FILL)].spacing(14).align_y(Align::Center);
-        if !e.tabelas.is_empty() { topo = topo.push(modo("Uma aba por tabela", ModoPlanilha::PorTabela)).push(modo("Tudo numa aba", ModoPlanilha::Tudo)); }
-        topo = topo.push(modo("A página inteira, como está", ModoPlanilha::Pagina));
+        let mut topo = row![text(trf!("Tabelas encontradas: {}", e.tabelas.len())).size(13).font(negrito), Space::with_width(Length::FILL)].spacing(14).align_y(Align::Center);
+        if !e.tabelas.is_empty() { topo = topo.push(modo(tr("Uma aba por tabela"), ModoPlanilha::PorTabela)).push(modo(tr("Tudo numa aba"), ModoPlanilha::Tudo)); }
+        topo = topo.push(modo(tr("A página inteira, como está"), ModoPlanilha::Pagina));
         let mut c = column![topo].spacing(12);
         if e.modo == ModoPlanilha::Pagina {
-            c = c.push(text("Cada página vira uma aba, com o mesmo desenho: caixas viram células mescladas com borda, e o resto do texto vai para as células.").size(12.5).color(muted));
+            c = c.push(text(tr("Cada página vira uma aba, com o mesmo desenho: caixas viram células mescladas com borda, e o resto do texto vai para as células.")).size(12.5).color(muted));
         } else if e.tabelas.is_empty() {
             if matches!(e.brutas, Some(Ok(_))) && !e.trabalhando {
-                c = c.push(dlg::aviso_vazio("Não achei tabelas (linhas com várias colunas alinhadas). Use “A página inteira, como está”."));
+                c = c.push(dlg::aviso_vazio(tr("Não achei tabelas (linhas com várias colunas alinhadas). Use “A página inteira, como está”.")));
             }
         } else {
             let t = &e.tabelas[e.escolhida];
             let miniaturas = column(e.tabelas.iter().enumerate().map(|(i, t)| self.miniatura(i, t))).spacing(8).width(96);
-            let mut previa = column![text(format!("Prévia da aba {} · confira o tipo de cada coluna", if t.titulo.is_empty() { format!("Tabela {}", e.escolhida + 1) } else { t.titulo.clone() })).size(12).color(muted)].spacing(6);
+            let mut previa = column![text(trf!("Prévia da aba {} · confira o tipo de cada coluna", if t.titulo.is_empty() { trf!("Tabela {}", e.escolhida + 1) } else { t.titulo.clone() })).size(12).color(muted)].spacing(6);
             previa = previa.push(scrollable(self.grade_previa(e.escolhida, t)).direction(Direction::Horizontal));
             let ruins = ruins(t);
             if let Some((end, txt)) = ruins.first() {
-                previa = previa.push(text(format!("{} célula{} não {} no tipo ({end}: “{txt}”{}). Fica{} como texto e marcada{} em vermelho na planilha.",
-                    ruins.len(), if ruins.len() == 1 { "" } else { "s" }, if ruins.len() == 1 { "se lê" } else { "se leem" },
-                    if ruins.len() > 1 { "…" } else { "" }, if ruins.len() == 1 { "" } else { "m" }, if ruins.len() == 1 { "" } else { "s" }))
+                previa = previa.push(text(if ruins.len() == 1 { trf!("1 célula não se lê no tipo ({end}: “{txt}”). Fica como texto e marcada em vermelho na planilha.") }
+                    else { trf!("{} células não se leem no tipo ({end}: “{txt}”…). Ficam como texto e marcadas em vermelho na planilha.", ruins.len()) })
                     .size(12).color(tema::COR_ERRO()));
             }
             c = c.push(row![miniaturas, previa.width(Length::FILL)].spacing(14));
             let continuam = e.continuacoes();
             let juntaveis = matches!(&e.brutas, Some(Ok(b)) if featherpdf_core::juntar_continuacoes(b.clone()).len() != b.len());
             if juntaveis {
-                c = c.push(checkbox(format!("Juntar tabela que continua na página seguinte{}", if continuam.is_empty() { String::new() } else { format!(" ({})", continuam.join(", ")) }), e.juntar)
+                c = c.push(checkbox(trf!("Juntar tabela que continua na página seguinte{}", if continuam.is_empty() { String::new() } else { format!(" ({})", continuam.join(", ")) }), e.juntar)
                     .on_toggle(|v| Msg::Exp(Ex::Juntar(v))).size(15).text_size(12.5));
             }
         }
         let tem_escaneada = self.aberto.as_ref().is_some_and(|a| (1..=a.tamanhos.len() as u32).any(|p| a.pdf.texto_pagina(p).is_ok_and(|t| t.trim().chars().count() <= crate::ocr::MINIMO_TEXTO)));
         if e.modo != ModoPlanilha::Pagina && (tem_escaneada || e.ocr_tabelas) {
-            c = c.push(checkbox("Ler tabela de página escaneada com OCR", e.ocr_tabelas).on_toggle(|v| Msg::Exp(Ex::OcrTabelas(v))).size(15).text_size(12.5));
+            c = c.push(checkbox(tr("Ler tabela de página escaneada com OCR"), e.ocr_tabelas).on_toggle(|v| Msg::Exp(Ex::OcrTabelas(v))).size(15).text_size(12.5));
         }
         c
     }
@@ -626,7 +625,7 @@ impl App {
                 celula(text(v.clone()).size(12).width(Length::FILL).align_x(alinhar).into(), if ruim { Color::rgb8(0xfd, 0xe2, 0xe2) } else { Color::WHITE }).into()
             }))));
         }
-        if t.linhas.len() > 8 { g = g.push(text(format!("… e mais {} linhas", t.linhas.len() - 8)).size(11).color(muted)); }
+        if t.linhas.len() > 8 { g = g.push(text(trf!("… e mais {} linhas", t.linhas.len() - 8)).size(11).color(muted)); }
         g.into()
     }
 }

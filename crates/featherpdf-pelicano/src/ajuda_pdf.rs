@@ -4,26 +4,29 @@
 //! liga a eles guias rápidos de planilha ("Criar planilha", "Inserir função"…).
 use std::sync::OnceLock;
 use feather_ui::ajuda::{Catalogo, Linha, Secao, Topico};
+use crate::idioma::tr;
 
-fn t(s: &str) -> Linha { Linha::Texto(s.into()) }
-fn m(s: &str) -> Linha { Linha::Marcador(s.into()) }
-fn a(descricao: &str, tecla: &str) -> Linha { Linha::Atalho { descricao: descricao.into(), tecla: tecla.into() } }
-fn topico(id: &str, titulo: &str, linhas: Vec<Linha>) -> Topico { Topico { id: id.into(), titulo: titulo.into(), linhas } }
+fn t(s: &str) -> Linha { Linha::Texto(tr(s).into()) }
+fn m(s: &str) -> Linha { Linha::Marcador(tr(s).into()) }
+fn a(descricao: &str, tecla: &str) -> Linha { Linha::Atalho { descricao: tr(descricao).into(), tecla: tecla.into() } }
+fn topico(id: &str, titulo: &str, linhas: Vec<Linha>) -> Topico { Topico { id: id.into(), titulo: tr(titulo).into(), linhas } }
 
+/// Um catálogo por idioma: trocar o idioma nas Configurações já mostra a ajuda nele.
 pub fn modelo() -> &'static Catalogo {
-    static CATALOGO: OnceLock<Catalogo> = OnceLock::new();
-    CATALOGO.get_or_init(|| Catalogo {
-        titulo: "Ajuda do FeatherPDF".into(),
-        busca_rotulo: "Pesquisar na ajuda".into(),
-        nada_encontrado: "Nenhum tópico encontrado. Tente outra palavra, como “tarja”, “OCR” ou “senha”.".into(),
-        anterior: "Anterior".into(),
-        proximo: "Próximo".into(),
-        nesta_secao: "Nesta seção".into(),
+    static CATALOGO: [OnceLock<Catalogo>; 3] = [const { OnceLock::new() }; 3];
+    let i = crate::idioma::IDIOMAS.iter().position(|(c, _)| *c == crate::idioma::atual()).unwrap_or(0);
+    CATALOGO[i].get_or_init(|| Catalogo {
+        titulo: tr("Ajuda do FeatherPDF").into(),
+        busca_rotulo: tr("Pesquisar na ajuda").into(),
+        nada_encontrado: tr("Nenhum tópico encontrado. Tente outra palavra, como “tarja”, “OCR” ou “senha”.").into(),
+        anterior: tr("Anterior").into(),
+        proximo: tr("Próximo").into(),
+        nesta_secao: tr("Nesta seção").into(),
         secoes: vec![
             Secao {
                 id: "inicio".into(),
-                titulo: "Como usar".into(),
-                introducao: "Abra, edite, comente, proteja e converta PDFs sem internet. O arquivo salvo continua vetorial: textos e desenhos não viram imagem.".into(),
+                titulo: tr("Como usar").into(),
+                introducao: tr("Abra, edite, comente, proteja e converta PDFs sem internet. O arquivo salvo continua vetorial: textos e desenhos não viram imagem.").into(),
                 topicos: vec![
                     topico("arquivos", "Abrir, criar e salvar", vec![
                         t("Abrir (Ctrl+O), novo (Ctrl+N), salvar (Ctrl+S)."),
@@ -168,8 +171,8 @@ pub fn modelo() -> &'static Catalogo {
             },
             Secao {
                 id: "atalhos".into(),
-                titulo: "Atalhos".into(),
-                introducao: "Teclas do FeatherPDF e da suíte FeatherWorks.".into(),
+                titulo: tr("Atalhos").into(),
+                introducao: tr("Teclas do FeatherPDF e da suíte FeatherWorks.").into(),
                 topicos: vec![
                     topico("globais", "Janelas e painéis", vec![
                         t("Ajuda, inspetor, faixa, comandos e tela cheia."),

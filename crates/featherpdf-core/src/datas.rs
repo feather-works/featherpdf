@@ -48,8 +48,9 @@ fn dias_no_mes(ano: i32, mes: u32) -> u32 {
 /// 0 = domingo (Sakamoto).
 fn dia_da_semana(ano: i32, mes: u32, dia: u32) -> usize {
     const T: [i32; 12] = [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4];
-    let a = if mes < 3 { ano - 1 } else { ano };
-    (a + a.div_euclid(4) - a.div_euclid(100) + a.div_euclid(400) + T[mes as usize - 1] + dia as i32).rem_euclid(7) as usize
+    // Em i64: um ano perto do limite do i32 (digitado no campo) não estoura.
+    let a = if mes < 3 { ano as i64 - 1 } else { ano as i64 };
+    (a + a.div_euclid(4) - a.div_euclid(100) + a.div_euclid(400) + T[(mes as usize).clamp(1, 12) - 1] as i64 + dia as i64).rem_euclid(7) as usize
 }
 
 /// (ano, mês, dia) escrito no formato do campo.

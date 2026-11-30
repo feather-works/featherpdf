@@ -4,6 +4,8 @@
 //! de documento, faixa, painel de ferramentas, mesa, trilho e rodapé) fica em `tela.rs`; cada
 //! ferramenta mora no seu módulo, com o estado, as mensagens e as camadas dela.
 
+#[macro_use]
+mod idioma;
 mod ajuda_pdf;
 mod recuperacao;
 mod leitor_padrao;
@@ -61,6 +63,7 @@ use std::time::{Duration, Instant};
 use feather_ui::{atalhos, cromo, janelas::Janelas, marca, tema};
 use featherpdf_core::DocumentoPdf;
 use featherpdf_io::Visualizador;
+use idioma::tr;
 use pelicano::*;
 
 pub const VERSAO: &str = env!("CARGO_PKG_VERSION");
@@ -87,8 +90,8 @@ const LIMITE_DESFAZER_BYTES: usize = 512 << 20;
 fn original_sem_assinatura(d: &std::path::Path) -> Result<(), (bool, String)> {
     match if d.exists() { featherpdf_io::arquivo_assinado(d) } else { Ok(false) } {
         Ok(false) => Ok(()),
-        Ok(true) => Err((true, "Este PDF é assinado: gravar por cima invalidaria as assinaturas. Salve com outro nome.".into())),
-        Err(e) => Err((true, format!("Não consegui conferir se o original é assinado ({e}). Salve com outro nome."))),
+        Ok(true) => Err((true, tr("Este PDF é assinado: gravar por cima invalidaria as assinaturas. Salve com outro nome.").into())),
+        Err(e) => Err((true, trf!("Não consegui conferir se o original é assinado ({e}). Salve com outro nome."))),
     }
 }
 
@@ -100,8 +103,6 @@ fn aparar_historico(historico: &mut Vec<DocumentoPdf>, teto: usize) {
     }
 }
 pub const ID_MESA: &str = "featherpdf.mesa";
-
-pub fn id_mesa() -> &'static str { ID_MESA }
 
 /// Desenho de uma página inteira, ou só do trecho à vista quando a página
 /// inteira passaria de [`LIMITE_INTEIRA`] pixels (zoom alto numa planta A1).
@@ -525,12 +526,13 @@ fn novo_id() -> u64 {
 fn nome_do(pdf: &DocumentoPdf) -> String {
     pdf.origem().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned())
         .or_else(|| pdf.nome_sugerido().map(str::to_owned))
-        .unwrap_or_else(|| "Documento sem título.pdf".into())
+        .unwrap_or_else(|| tr("Documento sem título.pdf").into())
 }
 
 impl App {
     fn novo() -> (Self, Task<Msg>) {
         let config = configuracoes::Config::carregar();
+        idioma::definir(config.idioma());
         let escuro = config.escuro();
         tema::definir_tema(escuro, ACENTO_PDF);
         marca::definir_marca(marca::Produto::FeatherPDF, false);
@@ -659,7 +661,7 @@ impl App {
             }
         }
         // Depois das abas: abrir cada uma troca o texto da barra.
-        if perdidas > 0 { tarefas.push(Task::done(Msg::Status(format!("{perdidas} cópia(s) de recuperação estavam corrompidas e não abriram.")))); }
+        if perdidas > 0 { tarefas.push(Task::done(Msg::Status(trf!("{perdidas} cópia(s) de recuperação estavam corrompidas e não abriram.")))); }
         tarefas.push(app.pedir_capas());
         (app, Task::batch(tarefas))
     }
@@ -670,7 +672,6 @@ impl App {
         self.salvo = Some((texto, alvo));
     }
 
-    pub fn geracao_atual(&self) -> u64 { self.geracao }
     pub fn pode_desfazer(&self) -> bool { !self.historico.is_empty() }
     pub fn pode_refazer(&self) -> bool { !self.refeitos.is_empty() }
 
@@ -680,17 +681,17 @@ impl App {
         let Some(a) = self.aberto.as_ref() else { return Task::none() };
         let pdf = a.pdf.clone();
         let nome = self.nome_documento().unwrap_or_default();
-        self.status = "Levando ao FeatherDocs…".into();
+        self.status = tr("Levando ao FeatherDocs…").into();
         Task::perform(async move {
             tokio::task::spawn_blocking(move || -> Result<String, String> {
                 let fluxo = pdf.paginas_em_fluxo()?;
-                if fluxo.iter().all(|p| p.blocos.is_empty()) { return Err("Este PDF não tem texto nem imagem para levar ao documento.".into()); }
+                if fluxo.iter().all(|p| p.blocos.is_empty()) { return Err(tr("Este PDF não tem texto nem imagem para levar ao documento.").into()); }
                 let base = std::path::Path::new(&nome).file_stem().map_or("PDF".into(), |n| n.to_string_lossy().into_owned());
-                let pasta = recentes::pasta_temporaria().map_err(|e| format!("Não consegui gravar o documento: {e}"))?;
+                let pasta = recentes::pasta_temporaria().map_err(|e| trf!("Não consegui gravar o documento: {e}"))?;
                 let destino = pasta.join(format!("{base}.docx"));
                 featherpdf_io::gravar_docx(&pdf, &fluxo, &destino)?;
-                abrir_no("featherdocs", "FeatherDocs", &destino).map(|_| format!("{} página(s) abertas no FeatherDocs.", fluxo.len()))
-            }).await.unwrap_or_else(|e| Err(format!("Falha: {e}")))
+                abrir_no("featherdocs", "FeatherDocs", &destino).map(|_| trf!("{} página(s) abertas no FeatherDocs.", fluxo.len()))
+            }).await.unwrap_or_else(|e| Err(trf!("Falha: {e}")))
         }, |r| r)
     }
 
@@ -753,10 +754,11 @@ impl App {
 
     /// Documento da gaveta para a frente: a tela volta como estava (as ferramentas recomeçam).
     fn trazer(&mut self, g: Guia) -> Task<Msg> {
-        let (pdf, vis, id) = (g.aberto.pdf, g.aberto.vis, g.aberto.id);
+        let (pdf, vis, id, tamanhos) = (g.aberto.pdf, g.aberto.vis, g.aberto.id, g.aberto.tamanhos);
         let tarefa = self.entrar_sem_registro(pdf, vis);
-        // É o mesmo documento de antes: um diálogo aberto para ele continua valendo.
-        if let Some(a) = &mut self.aberto { a.id = id; }
+        // É o mesmo documento de antes: um diálogo aberto para ele continua valendo. Os tamanhos vêm
+        // da aba: o desenhador refeito em segundo plano depois de uma edição ainda pode ter os velhos.
+        if let Some(a) = &mut self.aberto { a.id = id; a.tamanhos = tamanhos; }
         self.historico = g.historico;
         self.refeitos = g.refeitos;
         self.zoom = g.zoom;
@@ -767,7 +769,7 @@ impl App {
 
     fn responder_fechar(&mut self, resposta: Option<bool>) -> Task<Msg> {
         let Some(alvo) = self.perguntar_fechar.take() else { return Task::none() };
-        if self.salvando.is_some() { self.status = "Espere terminar de salvar para fechar.".into(); return Task::none(); }
+        if self.salvando.is_some() { self.status = tr("Espere terminar de salvar para fechar.").into(); return Task::none(); }
         match resposta {
             None => Task::none(),
             Some(false) => {
@@ -798,15 +800,15 @@ impl App {
         let Some(alvo) = self.perguntar_fechar else { return inicio::sem_camada(base) };
         let texto = if alvo == usize::MAX {
             let n = (0..self.guias.len()).filter(|&i| self.modificada(i)).count();
-            if n == 1 { "Um documento tem alterações que não foram salvas.".to_string() } else { format!("{n} documentos têm alterações que não foram salvas.") }
-        } else { format!("“{}” tem alterações que não foram salvas.", self.nome_da_aba(alvo)) };
+            if n == 1 { tr("Um documento tem alterações que não foram salvas.").to_string() } else { trf!("{n} documentos têm alterações que não foram salvas.") }
+        } else { trf!("“{}” tem alterações que não foram salvas.", self.nome_da_aba(alvo)) };
         let botoes = row![
-            feather_ui::dialogo::botao_secundario("Cancelar", Some(Msg::FecharResposta(None))),
+            feather_ui::dialogo::botao_secundario(tr("Cancelar"), Some(Msg::FecharResposta(None))),
             Space::new(Length::FILL, 0.0),
-            feather_ui::dialogo::botao_secundario("Não salvar", Some(Msg::FecharResposta(Some(false)))),
-            feather_ui::dialogo::botao_primario("Salvar", Some(Msg::FecharResposta(Some(true)))),
+            feather_ui::dialogo::botao_secundario(tr("Não salvar"), Some(Msg::FecharResposta(Some(false)))),
+            feather_ui::dialogo::botao_primario(tr("Salvar"), Some(Msg::FecharResposta(Some(true)))),
         ].spacing(8);
-        feather_ui::dialogo::Dialogo::new("Salvar antes de fechar?", pelicano::column![text(texto).size(13), botoes].spacing(18))
+        feather_ui::dialogo::Dialogo::new(tr("Salvar antes de fechar?"), pelicano::column![text(texto).size(13), botoes].spacing(18))
             .icone("device-floppy").ao_fechar(Msg::FecharResposta(None)).largura(440.0).topo((inserir::janela().1 / 2.0 - 90.0).max(40.0)).sobre(base)
     }
 
@@ -827,7 +829,7 @@ impl App {
     fn fechar_aba(&mut self, i: usize) -> Task<Msg> {
         if i >= self.guias.len() { return Task::none(); }
         let id = if i == self.ativa { self.id_aberto() } else { self.guias[i].as_ref().map(|g| g.aberto.id) };
-        if self.salvando.is_some() && self.salvando == id { self.status = "Espere terminar de salvar para fechar.".into(); return Task::none(); }
+        if self.salvando.is_some() && self.salvando == id { self.status = tr("Espere terminar de salvar para fechar.").into(); return Task::none(); }
         if self.modificada(i) && self.fechar_pendente != Some(i) {
             self.perguntar_fechar = Some(i);
             return Task::none();
@@ -935,7 +937,7 @@ impl App {
         self.status = espera.into();
         Task::perform(async move {
             tokio::task::spawn_blocking(move || f(&mut pdf).map(|aviso| (Box::new(pdf), aviso))).await
-                .unwrap_or_else(|e| Err(format!("Falha: {e}")))
+                .unwrap_or_else(|e| Err(trf!("Falha: {e}")))
         }, move |r| Msg::EditadoFora(quando, r))
     }
 
@@ -943,7 +945,7 @@ impl App {
         let Some(a) = &mut self.aberto else { return Task::none() };
         let (de, para) = if desfazer { (&mut self.historico, &mut self.refeitos) } else { (&mut self.refeitos, &mut self.historico) };
         let Some(pdf) = de.pop() else {
-            self.status = if desfazer { "Nada para desfazer.".into() } else { "Nada para refazer.".into() };
+            self.status = if desfazer { tr("Nada para desfazer.").into() } else { tr("Nada para refazer.").into() };
             return Task::none();
         };
         // O passo guardado traz o arquivo de quando foi guardado: depois de um "Salvar como", o
@@ -955,7 +957,8 @@ impl App {
         // O passo guardado traz o `modificado` de quando foi guardado (talvez antes de salvar).
         a.pdf.marcar_modificado();
         self.ocr.cancelar();
-        // O Ctrl+Z pode ter tirado a camada da área lida: o "Tornar pesquisável" volta a valer.
+        // O Ctrl+Z pode ter tirado a camada da área lida; a leitura é de antes dele, então o "Tornar
+        // pesquisável" pede para ler a área de novo (a `rodada` mudou).
         self.regiao.pesquisavel = false;
         self.objetos.clear();
         self.selecao_texto = None;
@@ -964,7 +967,7 @@ impl App {
         // O índice do marcador e do link escolhidos é do documento de antes: Excluir apagaria outro.
         self.navegacao.escolhido = None;
         self.navegacao.link = None;
-        self.status = if desfazer { "Desfeito.".into() } else { "Refeito.".into() };
+        self.status = if desfazer { tr("Desfeito.").into() } else { tr("Refeito.").into() };
         self.texto_da_pagina.0 = 0;
         let total = a.pdf.total_paginas();
         self.org.selecao.retain(|&p| p <= total);
@@ -1106,7 +1109,7 @@ impl App {
                     }?;
                     if let Some(f) = fotos { featherpdf_core::escurecer(&mut r.rgba, r.largura, &f); }
                     Ok(r)
-                }).await.unwrap_or_else(|e| Err(format!("Falha na tarefa de desenho: {e}")))
+                }).await.unwrap_or_else(|e| Err(trf!("Falha na tarefa de desenho: {e}")))
             }, move |resultado| Msg::Desenhada { geracao, pagina, escala, trecho, resultado }));
         }
         Task::batch(tarefas)
@@ -1244,7 +1247,7 @@ impl App {
                     pdf.total_paginas(), monitor::tempo(inicio.elapsed()), monitor::tempo(ler),
                     monitor::tempo(serializar), monitor::tempo(inicio.elapsed() - ler - serializar)));
                 Ok((pdf, vis))
-            }).await.unwrap_or_else(|e| Err(format!("Falha ao abrir: {e}")))
+            }).await.unwrap_or_else(|e| Err(trf!("Falha ao abrir: {e}")))
         }, move |r| match r {
             Err(e) if e == featherpdf_core::PRECISA_SENHA => Msg::Senha(desbloquear::Sb::Pedir(pedir.clone(), None)),
             Err(e) if e == featherpdf_core::SENHA_ERRADA => Msg::Senha(desbloquear::Sb::Pedir(pedir.clone(), Some(e))),
@@ -1257,7 +1260,7 @@ impl App {
     pub(crate) fn entrar(&mut self, pdf: DocumentoPdf, vis: Visualizador) -> Task<Msg> {
         // O mesmo arquivo em duas abas: o segundo Ctrl+S apagava o que o primeiro salvou.
         if let Some(i) = pdf.origem().and_then(|c| self.aba_do_arquivo(c)) {
-            self.status = "Este PDF já está aberto nesta aba.".into();
+            self.status = tr("Este PDF já está aberto nesta aba.").into();
             return self.ir_para_aba(i);
         }
         if let Some(caminho) = pdf.origem() {
@@ -1287,7 +1290,7 @@ impl App {
     /// Põe o documento na frente e recomeça as ferramentas, sem mexer nas abas.
     fn entrar_sem_registro(&mut self, pdf: DocumentoPdf, vis: Visualizador) -> Task<Msg> {
         let tamanhos = vis.tamanhos();
-        self.status = format!("{} página(s)", tamanhos.len());
+        self.status = trf!("{} página(s)", tamanhos.len());
         self.aberto = Some(Aberto { id: novo_id(), pdf, vis, tamanhos, giro_vista: 0 });
         self.monitor.insp.novo_documento();
         self.validacao = None;
@@ -1295,6 +1298,8 @@ impl App {
         self.ocr.cancelar();
         self.exportar.esquecer();
         self.scripts.rodada += 1;
+        // A comparação é deste documento contra a versão antiga dele: outra aba não herda trechos nem sobreposição.
+        self.comparar = Default::default();
         // Escolhas feitas no documento de antes: Excluir ou Aplicar acertariam outro item deste.
         self.navegacao.escolhido = None;
         self.navegacao.link = None;
@@ -1328,7 +1333,7 @@ impl App {
         self.navegacao.link = None;
         if !self.tarjas.marcas.is_empty() {
             self.tarjas.marcas.clear();
-            self.status.push_str(" As marcas de tarja foram descartadas (o documento mudou); marque de novo.");
+            self.status.push_str(tr(" As marcas de tarja foram descartadas (o documento mudou); marque de novo."));
         }
         // Edição e Ctrl+Z mudam o sumário: o painel aberto relê (anexos só com o painel, ler é caro).
         if matches!(self.painel, Some(Painel::Marcadores | Painel::Anexos)) { self.ler_navegacao(); }
@@ -1354,7 +1359,7 @@ impl App {
         let tabelas = if self.janelas.aberta(Auxiliar::Converter) { self.ler_tabelas() } else { Task::none() };
         let conferir = Task::perform(async move {
             tokio::task::spawn_blocking(move || {
-                let r = pronto.recv().unwrap_or_else(|_| Err("Falha ao preparar o desenho das páginas.".into()));
+                let r = pronto.recv().unwrap_or_else(|_| Err(tr("Falha ao preparar o desenho das páginas.").into()));
                 (vis.tamanhos(), r)
             }).await.unwrap_or_else(|e| (Vec::new(), Err(e.to_string())))
         }, move |(tamanhos, r)| Msg::VistaPronta(id, vez, tamanhos, r));
@@ -1364,9 +1369,9 @@ impl App {
     /// Ctrl+S. `ja`: grava sem sair da thread da janela (antes de fechar: a aba fecha logo
     /// depois); senão em segundo plano.
     fn salvar(&mut self, ja: bool) -> Task<Msg> {
-        if self.salvando.is_some() { self.status = "Ainda salvando o documento anterior…".into(); return Task::none(); }
+        if self.salvando.is_some() { self.status = tr("Ainda salvando o documento anterior…").into(); return Task::none(); }
         let Some(a) = &self.aberto else { return Task::none() };
-        if !a.pdf.modificado() { self.status = "Nada para salvar.".into(); return Task::none(); }
+        if !a.pdf.modificado() { self.status = tr("Nada para salvar.").into(); return Task::none(); }
         let (id, origem) = (a.id, a.pdf.origem().map(PathBuf::from));
         let Some(d) = origem else { return self.escolher_destino() };
         if !ja { return self.gravar_em_segundo_plano(d, true); }
@@ -1380,13 +1385,13 @@ impl App {
     /// Grava o documento da frente em `destino` numa thread à parte: num PDF grande isso leva
     /// segundos. `conferir_assinatura`: é o próprio arquivo, e um original assinado pede "Salvar como".
     fn gravar_em_segundo_plano(&mut self, destino: PathBuf, conferir_assinatura: bool) -> Task<Msg> {
-        if self.salvando.is_some() { self.status = "Ainda salvando o documento anterior…".into(); return Task::none(); }
+        if self.salvando.is_some() { self.status = tr("Ainda salvando o documento anterior…").into(); return Task::none(); }
         let Some(a) = &mut self.aberto else { return Task::none() };
         let (pdf, id) = (a.pdf.clone(), a.id);
         let assinado = a.pdf.modificado() && assinar::tem_assinatura(&a.pdf);
         a.pdf.comecar_a_salvar();
         self.salvando = Some(id);
-        self.status = "Salvando…".into();
+        self.status = tr("Salvando…").into();
         let alvo = destino.clone();
         let gravar = move || -> Result<(), (bool, String)> {
             if conferir_assinatura { original_sem_assinatura(&alvo)?; }
@@ -1410,7 +1415,7 @@ impl App {
 
     fn escolher_destino(&self) -> Task<Msg> {
         let Some(id) = self.id_aberto() else { return Task::none() };
-        let nome = self.nome_documento().unwrap_or_else(|| "documento.pdf".into());
+        let nome = self.nome_documento().unwrap_or_else(|| tr("documento.pdf").into());
         Task::perform(async move {
             rfd::AsyncFileDialog::new()
                 .add_filter("PDF", &["pdf"]).set_file_name(nome).save_file().await
@@ -1450,7 +1455,7 @@ impl App {
         if self.painel != Some(Painel::Texto) || self.texto_da_pagina.0 == self.pagina { return; }
         let Some(a) = &self.aberto else { return };
         let texto = match a.pdf.texto_pagina(self.pagina) {
-            Ok(t) if t.trim().is_empty() => "Esta página não tem texto: pode ser imagem ou texto em curvas.".into(),
+            Ok(t) if t.trim().is_empty() => tr("Esta página não tem texto: pode ser imagem ou texto em curvas.").into(),
             Ok(t) => t,
             Err(e) => e,
         };
@@ -1471,7 +1476,7 @@ impl App {
                         }
                         let t = self.entrar_sem_registro(pdf, vis);
                         self.em_branco = self.id_aberto();
-                        self.status = "PDF A4 em branco.".into();
+                        self.status = tr("PDF A4 em branco.").into();
                         return t;
                     }
                     Err(e) => self.status = e,
@@ -1480,14 +1485,14 @@ impl App {
             Msg::Abrir => {
                 self.menu = false;
                 return Task::perform(async {
-                    rfd::AsyncFileDialog::new().add_filter("PDF", &["pdf", "PDF"]).add_filter("Imagem (vira PDF)", &juntar::EXTENSOES_PAGINAS).add_filter("Texto (vira PDF)", &["txt", "TXT"]).add_filter("Todos os arquivos", &["*"]).pick_files().await
+                    rfd::AsyncFileDialog::new().add_filter("PDF", &["pdf", "PDF"]).add_filter(tr("Imagem (vira PDF)"), &juntar::EXTENSOES_PAGINAS).add_filter(tr("Texto (vira PDF)"), &["txt", "TXT"]).add_filter(tr("Todos os arquivos"), &["*"]).pick_files().await
                         .map(|hs| hs.iter().map(|h| h.path().to_path_buf()).collect())
                 }, Msg::CaminhoEscolhido);
             }
             Msg::CaminhoEscolhido(Some(caminhos)) => return Task::batch(caminhos.into_iter().map(|c| Self::abrir_caminho(c, None))),
             Msg::DeOutraInstancia(caminho) => return Task::batch([self.update_interno(Msg::AbrirCaminho(caminho)), Task::window(WindowCmd::Focus)]),
             Msg::AbrirCaminho(caminho) => {
-                self.status = format!("Abrindo {}…", caminho.display());
+                self.status = trf!("Abrindo {}…", caminho.display());
                 return Self::abrir_caminho(caminho, None);
             }
             Msg::CaminhoEscolhido(None) => self.depois_de_abrir = None,
@@ -1530,7 +1535,7 @@ impl App {
             Msg::Rub(m) => return self.update_rubrica(m),
             Msg::Tarja(m) => return self.update_tarja(m),
             Msg::EditadoFora(quando, _) if Some(quando) != self.id_aberto().map(|id| (id, self.scripts.rodada)) =>
-                self.status = "O documento mudou enquanto a alteração era feita: nada foi aplicado. Tente de novo.".into(),
+                self.status = tr("O documento mudou enquanto a alteração era feita: nada foi aplicado. Tente de novo.").into(),
             Msg::EditadoFora(_, Err(e)) => self.status = e,
             Msg::EditadoFora(_, Ok((novo, aviso))) => {
                 let tarefa = self.editar(move |pdf| { *pdf = *novo; Ok(aviso) });
@@ -1562,14 +1567,19 @@ impl App {
             Msg::Comparar(m) => return self.update_comparar(m),
             Msg::Regiao(m) => return self.update_regiao(m),
             Msg::Achatar => return self.editar(|pdf| match pdf.achatar_anotacoes(true)? {
-                0 => Err("Não há comentários nem campos com aparência para achatar.".into()),
-                n => Ok(format!("{n} comentário(s) e campo(s) fundidos na página; não se editam mais. Ctrl+Z desfaz.")),
+                0 => Err(tr("Não há comentários nem campos com aparência para achatar.").into()),
+                n => Ok(trf!("{n} comentário(s) e campo(s) fundidos na página; não se editam mais. Ctrl+Z desfaz.")),
             }),
             Msg::Selecao(m) => return self.update_selecao(m),
             Msg::Imp(m) => return self.update_imprimir(m),
             Msg::ParaFeatherDocs => return self.para_featherdocs().map(|r| Msg::Status(r.unwrap_or_else(|e| e))),
             // O documento da frente mudou enquanto o diálogo estava aberto: não grava o documento errado.
-            Msg::DestinoEscolhido(id, Some(_)) if Some(id) != self.id_aberto() => self.status = "O documento mudou: nada foi salvo. Salve de novo.".into(),
+            Msg::DestinoEscolhido(id, Some(_)) if Some(id) != self.id_aberto() => self.status = tr("O documento mudou: nada foi salvo. Salve de novo.").into(),
+            // Por cima de um arquivo aberto noutra aba: o Ctrl+S daquela aba apagaria o que se grava aqui.
+            Msg::DestinoEscolhido(_, Some(destino)) if self.aba_do_arquivo(&destino).is_some_and(|i| i != self.ativa) => {
+                self.fechar_depois_de_salvar = None;
+                self.status = tr("Esse arquivo está aberto em outra aba: feche-a ou salve com outro nome.").into();
+            }
             // "Salvar como" escolhido: em segundo plano, a não ser antes de fechar a aba.
             // Por cima do próprio original confere a assinatura, como o Ctrl+S.
             Msg::DestinoEscolhido(id, Some(destino)) if !self.salvar_ja && self.fechar_depois_de_salvar != Some(id) => {
@@ -1593,10 +1603,10 @@ impl App {
                             return self.fechar_aba(i);
                         }
                         self.recentes.registrar(&destino, a.pdf.total_paginas());
-                        if assinado { format!("Salvo em {}. As assinaturas que o PDF tinha não valem nesta versão alterada.", destino.display()) }
-                        else { format!("Salvo em {}", destino.display()) }
+                        if assinado { trf!("Salvo em {}. As assinaturas que o PDF tinha não valem nesta versão alterada.", destino.display()) }
+                        else { trf!("Salvo em {}", destino.display()) }
                     }
-                    Err(e) => e,
+                    Err(e) => { self.fechar_depois_de_salvar = None; e }
                 };
             },
             Msg::Salvo(id, destino, assinado, r) => {
@@ -1609,8 +1619,8 @@ impl App {
                         if !self.documento_mut(id).is_some_and(|p| p.modificado()) { recuperacao::apagar(id); }
                         if !self.algum_alterado_alem(None) { recuperacao::apagar_recolhidas(); }
                         self.recentes.registrar(&destino, total);
-                        self.status = if assinado { format!("Salvo em {}. As assinaturas que o PDF tinha não valem nesta versão alterada.", destino.display()) }
-                            else { format!("Salvo em {}", destino.display()) };
+                        self.status = if assinado { trf!("Salvo em {}. As assinaturas que o PDF tinha não valem nesta versão alterada.", destino.display()) }
+                            else { trf!("Salvo em {}", destino.display()) };
                     }
                     Err((pedir_outro, e)) => {
                         // Não gravou: o documento volta a ter alterações por salvar.
@@ -1649,7 +1659,7 @@ impl App {
             Msg::InicioMais => self.inicio_mais = !self.inicio_mais,
             Msg::AbrirSalvo(pasta) => if let Some((_, alvo)) = &self.salvo {
                 let alvo = if pasta && !alvo.is_dir() { alvo.parent().map(PathBuf::from).unwrap_or_else(|| alvo.clone()) } else { alvo.clone() };
-                if let Err(e) = exportar::abrir_no_sistema(&alvo) { self.status = format!("Não consegui abrir {}: {e}", alvo.display()); }
+                if let Err(e) = exportar::abrir_no_sistema(&alvo) { self.status = trf!("Não consegui abrir {}: {e}", alvo.display()); }
             },
             Msg::FecharSalvo => self.salvo = None,
             Msg::Capa(caminho, quando, r) => {
@@ -1679,7 +1689,7 @@ impl App {
                 }
                 match resultado.and_then(|r| {
                     let (l, a) = (r.largura, r.altura);
-                    Image::from_rgba(l, a, r.rgba).map(|i| (i, l, a)).ok_or_else(|| "imagem inválida".to_string())
+                    Image::from_rgba(l, a, r.rgba).map(|i| (i, l, a)).ok_or_else(|| tr("imagem inválida").to_string())
                 }) {
                     Ok((imagem, largura, altura)) => {
                         self.desenhadas.insert(pagina, Desenho { imagem, largura, altura, geracao, escala, trecho });
@@ -1688,7 +1698,7 @@ impl App {
                         if trecho.is_some() { return self.pedir_visiveis(); }
                     }
                     // Sem pedir de novo: o mesmo pedido falharia de novo, sem fim.
-                    Err(e) => self.status = format!("Página {pagina}: {e}"),
+                    Err(e) => self.status = trf!("Página {pagina}: {e}"),
                 }
             }
             Msg::Rolou(vp) => {
@@ -1751,7 +1761,7 @@ impl App {
                 // As caixas lidas (texto, busca, objetos) guardam o giro de antes.
                 self.objetos.clear();
                 self.selecao_texto = None;
-                self.status = match a.giro_vista { 0 => "Vista em pé, como no arquivo.".into(), g => format!("Vista girada {g}° (só na tela; o arquivo não muda).") };
+                self.status = match a.giro_vista { 0 => tr("Vista em pé, como no arquivo.").into(), g => trf!("Vista girada {g}° (só na tela; o arquivo não muda).") };
                 return Task::batch([self.invalidar(), self.rolar_para(self.pagina)]);
             }
             Msg::GirarEsquerda | Msg::GirarDireita | Msg::Girar(_) => {
@@ -1759,18 +1769,18 @@ impl App {
                 let alvo = self.alvo();
                 return self.editar(|pdf| {
                     pdf.girar_paginas(&alvo, graus)?;
-                    Ok(format!("{} página(s) girada(s). Ctrl+Z desfaz.", alvo.len()))
+                    Ok(trf!("{} página(s) girada(s). Ctrl+Z desfaz.", alvo.len()))
                 });
             }
             Msg::Excluir => {
                 let alvo = self.alvo();
                 if alvo.len() >= self.total_paginas() as usize {
-                    self.status = "O PDF precisa de ao menos uma página.".into();
+                    self.status = tr("O PDF precisa de ao menos uma página.").into();
                     return Task::none();
                 }
                 let tarefa = self.editar(|pdf| {
                     pdf.excluir_paginas(&alvo)?;
-                    Ok(format!("{} página(s) excluída(s). Ctrl+Z desfaz.", alvo.len()))
+                    Ok(trf!("{} página(s) excluída(s). Ctrl+Z desfaz.", alvo.len()))
                 });
                 let primeira = alvo[0].min(self.total_paginas()).max(1);
                 self.org.selecao = std::collections::BTreeSet::from([primeira]);
@@ -1781,7 +1791,7 @@ impl App {
                 let p = self.pagina;
                 let outras: Vec<u32> = (1..=self.total_paginas()).filter(|&q| q != p).collect();
                 if outras.is_empty() { return Task::none(); }
-                let tarefa = self.editar(move |pdf| pdf.excluir_paginas(&outras).map(|_| format!("Só a página {p} ficou. Ctrl+Z desfaz.")));
+                let tarefa = self.editar(move |pdf| pdf.excluir_paginas(&outras).map(|_| trf!("Só a página {p} ficou. Ctrl+Z desfaz.")));
                 self.org.selecao = std::collections::BTreeSet::from([1]);
                 self.pagina = 1;
                 return tarefa;
@@ -1800,15 +1810,15 @@ impl App {
             Msg::AlternarFaixa => { self.faixa_aberta = !self.faixa_aberta; self.config.faixa = self.faixa_aberta; self.config.gravar(); }
             Msg::Leitura => self.leitura = !self.leitura,
             Msg::RolagemAuto => {
-                if self.rolagem_auto.take().is_some() { self.status = "Rolagem automática desligada.".into(); }
+                if self.rolagem_auto.take().is_some() { self.status = tr("Rolagem automática desligada.").into(); }
                 else if self.aberto.is_some() {
                     self.rolagem_auto = Some((ROLAGEM_PADRAO, Instant::now()));
-                    self.status = "Rolagem automática: ↑ e ↓ mudam a velocidade, Esc para.".into();
+                    self.status = tr("Rolagem automática: ↑ e ↓ mudam a velocidade, Esc para.").into();
                 }
             }
             Msg::RolagemVelocidade(d) => if let Some((v, _)) = &mut self.rolagem_auto {
                 *v = (*v + d).clamp(ROLAGEM_MIN, ROLAGEM_MAX);
-                self.status = format!("Rolagem automática: {:.0} px/s.", *v);
+                self.status = trf!("Rolagem automática: {:.0} px/s.", *v);
             },
             Msg::RolagemQuadro => {
                 let (Some((v, antes)), Some((topo, _, altura))) = (self.rolagem_auto, self.viewport) else { return Task::none() };
@@ -1819,7 +1829,7 @@ impl App {
                 let fim = self.posicoes().last().map_or(0.0, |(_, r)| r.y + r.height) - altura;
                 if topo >= fim - 0.5 {
                     self.rolagem_auto = None;
-                    self.status = "Rolagem automática: fim do documento.".into();
+                    self.status = tr("Rolagem automática: fim do documento.").into();
                     return Task::none();
                 }
                 return Task::scroll_to(ID_MESA, Point::new(self.rolagem_x, (topo + passo).min(fim)));
@@ -1849,7 +1859,7 @@ impl App {
             Msg::Focar(id) => return Task::focus(id),
             Msg::Pesquisar => self.foco_pesquisa += 1,
             Msg::CopiarTexto => {
-                self.status = format!("Texto da página {} copiado.", self.texto_da_pagina.0);
+                self.status = trf!("Texto da página {} copiado.", self.texto_da_pagina.0);
                 return Task::write_clipboard(self.texto_da_pagina.1.clone());
             }
             Msg::LarguraPainel(Some(x)) => {
@@ -1905,17 +1915,17 @@ impl App {
             }
             Msg::EmbutirFontes => return self.editar(|pdf| {
                 let (feitas, faltaram) = featherpdf_io::embutir_fontes_do_sistema(pdf)?;
-                if feitas.is_empty() && faltaram.is_empty() { return Err("Todas as fontes já estão no arquivo (ou são de um tipo que não precisa).".into()); }
+                if feitas.is_empty() && faltaram.is_empty() { return Err(tr("Todas as fontes já estão no arquivo (ou são de um tipo que não precisa).").into()); }
                 let trocas: Vec<String> = feitas.iter().map(|(a, b)| if a.contains(b.split('-').next().unwrap_or(b)) { a.clone() } else { format!("{a} → {b}") }).collect();
-                let mut aviso = format!("{} fonte(s) embutida(s): {}.", feitas.len(), trocas.join(", "));
-                if !faltaram.is_empty() { aviso += &format!(" Sem nenhuma parecida no sistema: {}.", faltaram.join(", ")); }
-                Ok(aviso + " Ctrl+Z desfaz.")
+                let mut aviso = trf!("{} fonte(s) embutida(s): {}.", feitas.len(), trocas.join(", "));
+                if !faltaram.is_empty() { aviso += &trf!(" Sem nenhuma parecida no sistema: {}.", faltaram.join(", ")); }
+                Ok(aviso + tr(" Ctrl+Z desfaz."))
             }),
             Msg::LimparCaderno => return self.editar(|pdf| {
                 let paginas: Vec<u32> = (1..=pdf.total_paginas()).collect();
                 match pdf.limpar_fundo(&paginas, &featherpdf_io::limpar_caderno_jpeg) {
-                    0 => Err("Nenhuma foto de página para limpar (só funciona em páginas escaneadas ou fotografadas).".into()),
-                    n => Ok(format!("{n} foto(s) limpas: sem sombra, pauta e quadriculado (Ctrl+Z desfaz).")),
+                    0 => Err(tr("Nenhuma foto de página para limpar (só funciona em páginas escaneadas ou fotografadas).").into()),
+                    n => Ok(trf!("{n} foto(s) limpas: sem sombra, pauta e quadriculado (Ctrl+Z desfaz).")),
                 }
             }),
             Msg::ModoEscuro => { self.modo_escuro = !self.modo_escuro; return self.invalidar(); }
@@ -1943,7 +1953,7 @@ impl App {
                     return Task::window_of(id, WindowCmd::Close);
                 }
                 // Fechar no meio da gravação perderia o que estava sendo salvo.
-                if self.salvando.is_some() { self.status = "Espere terminar de salvar para fechar.".into(); return Task::none(); }
+                if self.salvando.is_some() { self.status = tr("Espere terminar de salvar para fechar.").into(); return Task::none(); }
                 let alteradas = (0..self.guias.len()).filter(|&i| self.modificada(i)).count();
                 if alteradas > 0 && self.fechar_pendente != Some(usize::MAX) {
                     self.perguntar_fechar = Some(usize::MAX);
@@ -2121,8 +2131,8 @@ pub(crate) fn abrir_no(comando: &str, nome: &str, arquivo: &std::path::Path) -> 
     match std::process::Command::new(comando).arg(arquivo).spawn() {
         Ok(_) => Ok(()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound =>
-            Err(format!("{nome} não está instalado. O arquivo ficou em {}.", arquivo.display())),
-        Err(e) => Err(format!("Não consegui abrir o {nome}: {e}")),
+            Err(trf!("{nome} não está instalado. O arquivo ficou em {}.", arquivo.display())),
+        Err(e) => Err(trf!("Não consegui abrir o {nome}: {e}")),
     }
 }
 
@@ -2136,7 +2146,7 @@ impl pelicano::App for App {
     fn view_window(&self, id: WindowId) -> Element<'_, Msg> {
         let corpo = match self.janelas.tipo(id) {
             Some(Auxiliar::Ajuda) => cromo::painel_utilitario(
-                "Ajuda · FeatherPDF",
+                tr("Ajuda · FeatherPDF"),
                 ajuda_pdf::modelo().view(&self.ajuda).map(Msg::AjudaEvento),
                 Msg::FecharJanela(id),
             ),
@@ -2438,6 +2448,21 @@ mod testes {
     }
 
     #[test]
+    fn salvar_como_por_cima_de_outra_aba_recusa() {
+        let (mut app, _) = App::novo();
+        let (a, b) = (temporario("outra-aba-a"), temporario("outra-aba-b"));
+        abrir_de(&mut app, &a);
+        abrir_de(&mut app, &b);
+        assert_eq!(app.guias.len(), 2, "duas abas");
+        let id = app.id_aberto().unwrap();
+        app.fechar_depois_de_salvar = Some(id);
+        let _ = app.update(Msg::DestinoEscolhido(id, Some(a.clone())));
+        assert!(!a.exists(), "não grava por cima do arquivo da outra aba");
+        assert!(app.fechar_depois_de_salvar.is_none() && app.salvando.is_none());
+        assert_eq!(app.status, "Esse arquivo está aberto em outra aba: feche-a ou salve com outro nome.");
+    }
+
+    #[test]
     fn fechar_e_salvar_grava_e_fecha() {
         let (mut app, _) = App::novo();
         let c = temporario("fechar-salvar");
@@ -2560,11 +2585,21 @@ mod testes {
     fn area_pesquisavel_duas_vezes_grava_uma_camada() {
         let mut app = com_a4();
         app.regiao.lida = Some((1, vec![("Certidão".into(), [0.1, 0.1, 0.4, 0.13])], 0));
+        app.regiao.quando = (app.id_aberto().unwrap(), app.scripts.rodada);
         let _ = app.update(Msg::Regiao(regiao::Rr::Pesquisavel));
         let _ = app.update(Msg::Regiao(regiao::Rr::Pesquisavel));
         assert_eq!(app.historico.len(), 1, "o segundo clique não soma outra camada");
         let _ = app.update(Msg::Desfazer);
         assert!(!app.regiao.pesquisavel, "depois do Ctrl+Z dá para tornar pesquisável de novo");
+    }
+
+    #[test]
+    fn area_lida_em_outro_documento_nao_vira_texto() {
+        let mut app = com_a4();
+        app.regiao.lida = Some((1, vec![("Certidão".into(), [0.1, 0.1, 0.4, 0.13])], 0));
+        app.regiao.quando = (app.id_aberto().unwrap() + 1, app.scripts.rodada);
+        let _ = app.update(Msg::Regiao(regiao::Rr::Pesquisavel));
+        assert!(app.historico.is_empty(), "leitura de outra aba não entra neste documento");
     }
 
     #[test]
@@ -2738,6 +2773,8 @@ mod testes {
     fn captura() {
         use pelicano::App as _;
         let destino = std::env::var("FEATHERPDF_CAPTURA").expect("FEATHERPDF_CAPTURA=caminho.png");
+        // `FEATHERPDF_CAPTURA_IDIOMA=en-US`: a tela no outro idioma.
+        if let Ok(i) = std::env::var("FEATHERPDF_CAPTURA_IDIOMA") { idioma::forcar(&i); }
         // `FEATHERPDF_CAPTURA_PDF=arquivo.pdf`: abre esse PDF (como o app abre) em vez do A4 em branco.
         let mut app = match std::env::var_os("FEATHERPDF_CAPTURA_PDF").map(PathBuf::from) {
             Some(caminho) => {

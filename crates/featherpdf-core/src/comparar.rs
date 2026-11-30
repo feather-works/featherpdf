@@ -17,29 +17,36 @@ pub struct Trecho {
     pub pagina_nova: Option<u32>,
 }
 
+const MAX_PASSOS: isize = 3000;
+
 /// Diff de Myers (O((n+m)·D)): a sequência de operações que leva `a` em `b`.
 fn myers<T: PartialEq>(a: &[T], b: &[T]) -> Vec<Mudanca> {
     let (n, m) = (a.len() as isize, b.len() as isize);
     let off = n + m + 1;
     let mut v = vec![0isize; 2 * off as usize + 1];
-    // Uma fotografia de `v` no começo de cada passo d, para voltar depois.
+    // Uma fotografia de `v` no começo de cada passo d, para voltar depois: só a faixa -d-1..=d+1 que
+    // o passo lê (a cópia inteira a cada passo dava dezenas de GB entre um escaneado e um texto de 50 mil palavras).
     let mut fotos: Vec<Vec<isize>> = Vec::new();
+    let mut achou = false;
     'fora: for d in 0..=n + m {
-        fotos.push(v.clone());
+        // Diferentes demais: tudo saiu e tudo entrou (o teto deixa as fotos em ~70 MB).
+        if d > MAX_PASSOS { break; }
+        fotos.push(v[(off - d - 1).max(0) as usize..=(off + d + 1) as usize].to_vec());
         for k in (-d..=d).step_by(2) {
             let i = (k + off) as usize;
             let mut x = if k == -d || (k != d && v[i - 1] < v[i + 1]) { v[i + 1] } else { v[i - 1] + 1 };
             let mut y = x - k;
             while x < n && y < m && a[x as usize] == b[y as usize] { x += 1; y += 1; }
             v[i] = x;
-            if x >= n && y >= m { break 'fora; }
+            if x >= n && y >= m { achou = true; break 'fora; }
         }
     }
+    if !achou { return std::iter::repeat_n(Mudanca::Saiu, n as usize).chain(std::iter::repeat_n(Mudanca::Entrou, m as usize)).collect(); }
     let mut ops = Vec::new();
     let (mut x, mut y) = (n, m);
     for (d, v) in fotos.iter().enumerate().rev() {
         let (d, k) = (d as isize, x - y);
-        let at = |k: isize| v[(k + off) as usize];
+        let at = |k: isize| v[(k + off - (off - d - 1).max(0)) as usize];
         let antes = if k == -d || (k != d && at(k - 1) < at(k + 1)) { k + 1 } else { k - 1 };
         let (px, py) = (at(antes), at(antes) - antes);
         while x > px && y > py { ops.push(Mudanca::Igual); x -= 1; y -= 1; }
@@ -137,6 +144,14 @@ mod testes {
         assert_eq!(refeito, "CBABAC");
         assert_eq!(myers::<char>(&[], &['x']), vec![Mudanca::Entrou]);
         assert_eq!(myers(&['x'], &['x']), vec![Mudanca::Igual]);
+    }
+
+    #[test]
+    fn diferentes_demais_vira_tudo_saiu_tudo_entrou() {
+        let (a, b) = (vec![1; 2000], vec![2; 2000]);
+        let ops = myers(&a, &b);
+        assert_eq!(ops.len(), 4000);
+        assert!(ops[..2000].iter().all(|o| *o == Mudanca::Saiu) && ops[2000..].iter().all(|o| *o == Mudanca::Entrou));
     }
 
     #[test]

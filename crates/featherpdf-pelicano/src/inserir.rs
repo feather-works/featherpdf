@@ -308,7 +308,7 @@ impl App {
                 let tamanho = (self.ins.tamanho * self.zoom).clamp(8.0, 96.0);
                 let cor = cor_hex(&self.ins.cor_texto);
                 let negrito = self.ins.negrito;
-                let caixa = text_input("Digite e tecle Enter", texto).id(id_texto_novo())
+                let caixa = text_input(tr("Digite e tecle Enter"), texto).id(id_texto_novo())
                     .on_input(|t| Msg::Ins(Ins::Texto(t))).on_submit(Msg::Ins(Ins::GravarTexto))
                     .size(tamanho).padding([0, 2]).width((l - ponto.x).max(120.0).min(520.0))
                     .font(if negrito { Font::BOLD } else { Font::DEFAULT })
@@ -371,7 +371,7 @@ impl App {
         let indices: Vec<usize> = escolhidos.iter().copied().collect();
         let tarefa = self.editar(|pdf| {
             let n = pdf.estilizar_desenhos(pagina, &indices, &estilo)?;
-            Ok(format!("{n} desenho(s) com estilo novo."))
+            Ok(trf!("{n} desenho(s) com estilo novo."))
         });
         self.escolhidos = Some((pagina, escolhidos));
         self.ler_objetos_sempre(&[pagina]);
@@ -390,7 +390,7 @@ impl App {
         let indices: Vec<usize> = escolhidos.iter().copied().collect();
         let tarefa = self.editar(|pdf| {
             let n = pdf.estilizar_texto(pagina, &indices, &estilo)?;
-            Ok(format!("{n} texto(s) com estilo novo."))
+            Ok(trf!("{n} texto(s) com estilo novo."))
         });
         self.escolhidos = Some((pagina, escolhidos));
         self.ler_objetos_sempre(&[pagina]);
@@ -422,10 +422,10 @@ impl App {
                 self.ins.menu = None;
                 return Task::perform(async {
                     let arquivo = rfd::AsyncFileDialog::new()
-                        .add_filter("Imagem", &["png", "jpg", "jpeg", "PNG", "JPG", "JPEG"]).pick_file().await?;
+                        .add_filter(tr("Imagem"), &["png", "jpg", "jpeg", "PNG", "JPG", "JPEG"]).pick_file().await?;
                     let bytes = arquivo.read().await;
                     Some(tokio::task::spawn_blocking(move || ler_imagem(bytes)).await
-                        .unwrap_or_else(|e| Err(format!("Falha ao ler a imagem: {e}"))))
+                        .unwrap_or_else(|e| Err(trf!("Falha ao ler a imagem: {e}"))))
                 }, |r| match r { Some(r) => Msg::Ins(Ins::ImagemLida(r)), None => Msg::Ins(Ins::Fechar) });
             }
             Ins::Ferramenta(i) => {
@@ -435,13 +435,13 @@ impl App {
                 self.edicao = None;
                 self.ferramenta = Ferramenta::Inserir(i);
                 self.status = match i {
-                    Insercao::Texto => "Clique na página onde o texto começa.".into(),
-                    Insercao::Link => "Arraste sobre a área que vai ser clicável.".into(),
-                    _ => "Arraste para marcar o tamanho, ou clique para o tamanho padrão.".into(),
+                    Insercao::Texto => tr("Clique na página onde o texto começa.").into(),
+                    Insercao::Link => tr("Arraste sobre a área que vai ser clicável.").into(),
+                    _ => tr("Arraste para marcar o tamanho, ou clique para o tamanho padrão.").into(),
                 };
             }
             Ins::ImagemLida(Ok(imagem)) => {
-                self.status = format!("Imagem {} × {} px: clique na página para pôr, ou arraste para escolher a largura.", imagem.1, imagem.2);
+                self.status = trf!("Imagem {} × {} px: clique na página para pôr, ou arraste para escolher a largura.", imagem.1, imagem.2);
                 self.ins.imagem = Some(imagem);
                 self.ins.largura_imagem = None;
                 self.ferramenta = Ferramenta::Inserir(Insercao::Imagem);
@@ -449,7 +449,7 @@ impl App {
             Ins::ImagemLida(Err(e)) => self.status = e,
             Ins::Colar => return Task::perform(tokio::task::spawn_blocking(|| imagem_da_area_de_transferencia().map(Ok).or_else(|| texto_da_area_de_transferencia().map(Err))),
                 |r| Msg::Ins(Ins::Colada(r.ok().flatten()))),
-            Ins::Colada(None) => self.status = "A área de transferência não tem imagem nem texto.".into(),
+            Ins::Colada(None) => self.status = tr("A área de transferência não tem imagem nem texto.").into(),
             Ins::Colada(Some(Err(texto))) => {
                 // Texto colado: uma linha do PDF por linha, a partir da margem de cima da página atual.
                 let pagina = self.pagina;
@@ -460,14 +460,18 @@ impl App {
                 let cabem = ((pa - 144.0) / 14.0).max(1.0) as usize;
                 let larga = linhas.iter().any(|l| feather_draw::largura_texto(l, feather_draw::FontePdf::Helvetica, 12.0) > pl - 144.0);
                 if linhas.len() > cabem || larga {
-                    self.status = format!("Texto grande demais para uma página (cabem {cabem} linhas, sem passar da margem): cole em partes.");
+                    self.status = trf!("Texto grande demais para uma página (cabem {cabem} linhas, sem passar da margem): cole em partes.");
                     return Task::none();
                 }
+                // Margem de 72 pt e linhas de 14 pt na página como se vê: girada ou com CropBox fora da origem,
+                // os pontos da tela levam às coordenadas certas do PDF.
+                let z = self.zoom;
+                let Some(pontos) = (0..linhas.len()).map(|i| self.ponto_na_pagina(pagina, Point::new(72.0 * z, (72.0 + i as f32 * 14.0) * z))).collect::<Option<Vec<_>>>() else { return Task::none() };
                 return self.inserir(pagina, |pdf| {
                     for (i, l) in linhas.iter().enumerate().filter(|(_, l)| !l.is_empty()) {
-                        pdf.inserir_texto(pagina, 72.0, pa - 72.0 - i as f32 * 14.0, l, 12.0, false, [0.0; 3])?;
+                        pdf.inserir_texto(pagina, pontos[i].0, pontos[i].1, l, 12.0, false, [0.0; 3])?;
                     }
-                    Ok(format!("{} linha(s) de texto coladas. Arraste para mover; Ctrl+Z desfaz.", linhas.len()))
+                    Ok(trf!("{} linha(s) de texto coladas. Arraste para mover; Ctrl+Z desfaz.", linhas.len()))
                 });
             }
             Ins::Colada(Some(Ok((imagem, w, h)))) => {
@@ -482,7 +486,7 @@ impl App {
                 let fim = Point::new(inicio.x + largura * z, inicio.y + altura * z);
                 let Some(caixa) = self.caixa_na_pagina(pagina, inicio, fim) else { return Task::none() };
                 let imagem = (*imagem).clone();
-                return self.inserir(pagina, |pdf| { pdf.inserir_imagem(pagina, caixa, imagem)?; Ok("Imagem colada. Arraste para mover; Ctrl+Z desfaz.".into()) });
+                return self.inserir(pagina, |pdf| { pdf.inserir_imagem(pagina, caixa, imagem)?; Ok(tr("Imagem colada. Arraste para mover; Ctrl+Z desfaz.").into()) });
             }
             Ins::Colocar { pagina, a, b } => return self.colocar(pagina, a, b),
             Ins::Texto(t) => if let Some(e) = &mut self.ins.texto { e.2 = t },
@@ -493,7 +497,7 @@ impl App {
                 let (tamanho, negrito, cor) = (self.ins.tamanho, self.ins.negrito, rgb(&self.ins.cor_texto));
                 let tarefa = self.inserir(pagina, |pdf| {
                     pdf.inserir_texto(pagina, x, y, &texto, tamanho, negrito, cor)?;
-                    Ok("Texto inserido · clique duplo edita".into())
+                    Ok(tr("Texto inserido · clique duplo edita").into())
                 });
                 // Letra fora da Helvetica: a caixa volta com o texto para corrigir.
                 if !self.ultima_edicao_ok {
@@ -506,7 +510,7 @@ impl App {
             Ins::GravarLink => {
                 let Some((pagina, caixa, alvo)) = self.ins.link.take() else { return Task::none() };
                 let destino = match alvo.trim().parse::<u32>() { Ok(n) => Destino::Pagina(n), Err(_) => Destino::Endereco(alvo.clone()) };
-                let tarefa = self.editar(|pdf| { pdf.inserir_link(pagina, caixa, destino)?; Ok("Link criado.".into()) });
+                let tarefa = self.editar(|pdf| { pdf.inserir_link(pagina, caixa, destino)?; Ok(tr("Link criado.").into()) });
                 if !self.ultima_edicao_ok { self.ins.link = Some((pagina, caixa, alvo)); }
                 return tarefa;
             }
@@ -605,7 +609,7 @@ impl App {
             Ins::Encaixe(i) => if let Some(e) = self.ins.encaixe.get_mut(i) { *e = !*e },
             Ins::PassoGrade(i) => if let Some(&(_, p)) = crate::edicao::PASSOS_GRADE.get(i) { self.ins.passo_grade = p; self.ins.encaixe[2] = true; },
             Ins::Reguas => self.ins.reguas = !self.ins.reguas,
-            Ins::Guia(v, pos) => { self.ins.guias.push((v, pos)); self.status = "Guia criada: os objetos grudam nela ao arrastar.".into(); }
+            Ins::Guia(v, pos) => { self.ins.guias.push((v, pos)); self.status = tr("Guia criada: os objetos grudam nela ao arrastar.").into(); }
             Ins::LimparGuias => self.ins.guias.clear(),
             Ins::AlinharPagina(v) => self.ins.alinhar_pagina = v,
             Ins::Distribuir(eixo) => return self.alinhar(None, Some(eixo)),
@@ -630,7 +634,7 @@ impl App {
                 crate::focar(id_texto_novo())
             }
             Insercao::Link => {
-                if clique { self.status = "Arraste sobre a área que vai ser clicável.".into(); return Task::none(); }
+                if clique { self.status = tr("Arraste sobre a área que vai ser clicável.").into(); return Task::none(); }
                 let Some(caixa) = self.caixa_na_pagina(pagina, a, b) else { return Task::none() };
                 self.ins.link = Some((pagina, caixa, String::new()));
                 crate::focar(id_link())
@@ -652,7 +656,7 @@ impl App {
                     espessura: self.ins.espessura,
                 };
                 let nome = t.nome();
-                self.inserir(pagina, |pdf| { pdf.inserir_desenho(pagina, caixa, &desenho)?; Ok(format!("{nome} inserida.")) })
+                self.inserir(pagina, |pdf| { pdf.inserir_desenho(pagina, caixa, &desenho)?; Ok(trf!("{nome} inserida.")) })
             }
             Insercao::Icone(id) => {
                 let Some(icone) = icones::buscar_por_id(id) else { return Task::none() };
@@ -666,7 +670,7 @@ impl App {
                     preenchida: Caminho::novo(), tracos: caminho_do_icone(&linhas),
                     preenchimento: None, contorno: Some(cor), espessura: 2.0 * escala * self.ins.espessura,
                 };
-                self.inserir(pagina, |pdf| { pdf.inserir_desenho(pagina, caixa, &desenho)?; Ok("Ícone inserido.".into()) })
+                self.inserir(pagina, |pdf| { pdf.inserir_desenho(pagina, caixa, &desenho)?; Ok(tr("Ícone inserido.").into()) })
             }
             Insercao::Imagem => {
                 let Some((imagem, w, h)) = self.ins.imagem.clone() else { return Task::none() };
@@ -679,7 +683,7 @@ impl App {
                 let fim = Point::new(inicio.x + largura, inicio.y + largura * h as f32 / w as f32);
                 let Some(caixa) = self.caixa_na_pagina(pagina, inicio, fim) else { return Task::none() };
                 let imagem = (*imagem).clone();
-                self.inserir(pagina, |pdf| { pdf.inserir_imagem(pagina, caixa, imagem)?; Ok("Imagem inserida.".into()) })
+                self.inserir(pagina, |pdf| { pdf.inserir_imagem(pagina, caixa, imagem)?; Ok(tr("Imagem inserida.").into()) })
             }
         }
     }
@@ -710,7 +714,7 @@ impl App {
             (_, Some(e)) => cena.distribuir(&ids, e),
             _ => return Task::none(),
         };
-        if feito.is_err() { self.status = "Escolha mais objetos (distribuir pede três).".into(); return Task::none(); }
+        if feito.is_err() { self.status = tr("Escolha mais objetos (distribuir pede três).").into(); return Task::none(); }
         let giro = o.giro;
         let movimentos: Vec<(usize, f32, f32)> = indices.iter().zip(&caixas).enumerate().filter_map(|(i, (&k, antes))| {
             let depois = cena.figuras[i].bounding_box()?;
@@ -720,7 +724,7 @@ impl App {
         if movimentos.is_empty() { return Task::none(); }
         let tarefa = self.editar(|pdf| {
             for &(k, px, py) in &movimentos { pdf.mover_objetos(pagina, &[k], px, py)?; }
-            Ok(format!("{} objeto(s) alinhado(s).", movimentos.len()))
+            Ok(trf!("{} objeto(s) alinhado(s).", movimentos.len()))
         });
         // A escolha continua a mesma depois de mover.
         self.escolhidos = Some((pagina, indices.into_iter().collect()));
@@ -733,13 +737,13 @@ impl App {
         let Some((_, _, alvo)) = &self.ins.link else { return crate::inicio::sem_camada(base) };
         let total = self.total_paginas();
         let destino = match alvo.trim().parse::<u32>() {
-            Ok(n) if (1..=total).contains(&n) => Ok(format!("Vai para a página {n}.")),
-            Ok(_) => Err(format!("Página entre 1 e {total}.")),
+            Ok(n) if (1..=total).contains(&n) => Ok(trf!("Vai para a página {n}.")),
+            Ok(_) => Err(trf!("Página entre 1 e {total}.")),
             Err(_) if alvo.trim().is_empty() => Err(String::new()),
-            Err(_) => Ok(format!("Abre {} no navegador.", alvo.trim())),
+            Err(_) => Ok(trf!("Abre {} no navegador.", alvo.trim())),
         };
         let mut corpo = column![
-            text_input("https://www.gov.br, um e-mail ou um número de página", alvo).id(id_link())
+            text_input(tr("https://www.gov.br, um e-mail ou um número de página"), alvo).id(id_link())
                 .on_input(|t| Msg::Ins(Ins::Link(t))).on_submit(Msg::Ins(Ins::GravarLink)).padding([6, 8]).size(13),
         ].spacing(10);
         match &destino {
@@ -747,9 +751,9 @@ impl App {
             Err(e) if !e.is_empty() => corpo = corpo.push(dlg::aviso("alert-triangle", e.clone())),
             Err(_) => {}
         }
-        Dialogo::new("Link", corpo).icone("link")
-            .subtitulo("A área marcada fica clicável no PDF, sem mudar o desenho da página.")
-            .primario("Criar link", destino.is_ok().then_some(Msg::Ins(Ins::GravarLink)))
+        Dialogo::new(tr("Link"), corpo).icone("link")
+            .subtitulo(tr("A área marcada fica clicável no PDF, sem mudar o desenho da página."))
+            .primario(tr("Criar link"), destino.is_ok().then_some(Msg::Ins(Ins::GravarLink)))
             .ao_fechar(Msg::Ins(Ins::Fechar)).topo(200.0).sobre(base)
     }
 
@@ -806,9 +810,9 @@ impl App {
             }
         }
         let corpo = column![
-            Self::cabecalho_menu("Formas"),
+            Self::cabecalho_menu(tr("Formas")),
             scrollable(lista).height(Length::Fixed((alto - 96.0).max(120.0))),
-            text("Escolha e arraste na página. Um clique cria no tamanho padrão.").size(11).color(tema::COR_TEXTO_MUTED()),
+            text(tr("Escolha e arraste na página. Um clique cria no tamanho padrão.")).size(11).color(tema::COR_TEXTO_MUTED()),
         ].spacing(8);
         container(corpo.padding(12).width(336)).style(tema::estilo_popup_menu).into()
     }
@@ -832,19 +836,19 @@ impl App {
             })).spacing(2));
         }
         let resumo = if achados.is_empty() {
-            "Nenhum ícone encontrado. Tente outra palavra (casa, seta, relógio, user).".to_string()
+            tr("Nenhum ícone encontrado. Tente outra palavra (casa, seta, relógio, user).").to_string()
         } else if achados.len() > MAX_ICONES {
-            format!("Mostrando {MAX_ICONES} de {} — busque para achar os outros", achados.len())
+            trf!("Mostrando {MAX_ICONES} de {} — busque para achar os outros", achados.len())
         } else {
-            format!("{} resultado(s)", achados.len())
+            trf!("{} resultado(s)", achados.len())
         };
         let corpo = column![
-            Self::cabecalho_menu("Ícones"),
-            text_input("Buscar ícone… (casa, seta, relógio, chart)", busca).id(id_busca_icones())
+            Self::cabecalho_menu(tr("Ícones")),
+            text_input(tr("Buscar ícone… (casa, seta, relógio, chart)"), busca).id(id_busca_icones())
                 .on_input(|t| Msg::Ins(Ins::BuscaIcones(t))).size(13).padding([6, 9]),
             text(resumo).size(11).color(tema::COR_TEXTO_MUTED()),
             scrollable(grade).height(Length::Fixed((alto - 150.0).max(120.0))),
-            text("Escolha e clique na página. A cor é a do contorno. Ícones Tabler (licença MIT).").size(11).color(tema::COR_TEXTO_MUTED()),
+            text(tr("Escolha e clique na página. A cor é a do contorno. Ícones Tabler (licença MIT).")).size(11).color(tema::COR_TEXTO_MUTED()),
         ].spacing(8);
         container(corpo.padding(12).width(336)).style(tema::estilo_popup_menu).into()
     }
@@ -870,18 +874,18 @@ impl App {
         for fileira in PALETA.chunks(6) {
             cores = cores.push(row(fileira.iter().map(|&c| amostra(c))).spacing(6));
         }
-        let titulo = match menu { Menu::Preenchimento => "Preenchimento", Menu::Contorno => "Contorno", _ => "Cor do texto" };
+        let titulo = match menu { Menu::Preenchimento => tr("Preenchimento"), Menu::Contorno => tr("Contorno"), _ => tr("Cor do texto") };
         let seletor = seletor_cor::painel(titulo, atual.as_deref().unwrap_or(""), self.ins.hsva, &self.ins.hex)
             .map(|e| Msg::Ins(Ins::Seletor(e)));
         if menu == Menu::CorTexto { return seletor; }
         let rotulo = |t: &'static str| text(t).size(10.5).color(tema::COR_TEXTO_MUTED());
-        let mut corpo = column![text(titulo).size(13), rotulo("COR"), cores].spacing(8);
+        let mut corpo = column![text(titulo).size(13), rotulo(tr("COR")), cores].spacing(8);
         if menu != Menu::CorTexto {
-            let sem = if menu == Menu::Preenchimento { "Sem preenchimento" } else { "Sem contorno" };
+            let sem = if menu == Menu::Preenchimento { tr("Sem preenchimento") } else { tr("Sem contorno") };
             corpo = corpo.push(button(text(sem).size(12)).width(Length::FILL).padding([5, 8])
                 .style(tema::estilo_botao_pequeno(atual.is_none())).on_press(Msg::Ins(Ins::Cor(None))));
         }
-        corpo = corpo.push(button(row![ic::icone("palette", 14.0), text("Mais cores…").size(12)].spacing(6).align_y(Align::Center))
+        corpo = corpo.push(button(row![ic::icone("palette", 14.0), text(tr("Mais cores…")).size(12)].spacing(6).align_y(Align::Center))
             .width(Length::FILL).padding([5, 8]).style(tema::estilo_botao_pequeno(self.ins.mais_cores)).on_press(Msg::Ins(Ins::MaisCores)));
         if menu == Menu::Contorno {
             let cor_linha = atual.as_deref().map_or(tema::COR_TEXTO(), cor_hex);
@@ -896,7 +900,7 @@ impl App {
                     .style(tema::estilo_botao_pequeno((self.ins.espessura - e).abs() < 0.01))
                     .on_press(Msg::Ins(Ins::Espessura(e))));
             }
-            corpo = corpo.push(rotulo("ESPESSURA")).push(grossuras);
+            corpo = corpo.push(rotulo(tr("ESPESSURA"))).push(grossuras);
         }
         let painel = container(corpo.padding(12).width(206)).style(tema::estilo_popup_menu);
         if !self.ins.mais_cores { return painel.into(); }
@@ -931,13 +935,13 @@ impl App {
         }).text_size(12).padding([2, 6]).width(76);
         column![
             row![
-                self.botao_cor("bucket", self.ins.preenchimento.as_deref(), Menu::Preenchimento, "Preenchimento da forma"),
-                self.botao_cor("pencil", self.ins.contorno.as_deref(), Menu::Contorno, "Contorno: cor e espessura (também a cor do ícone)"),
-                self.botao_cor("cor_texto", Some(&self.ins.cor_texto), Menu::CorTexto, "Cor do texto"),
+                self.botao_cor("bucket", self.ins.preenchimento.as_deref(), Menu::Preenchimento, tr("Preenchimento da forma")),
+                self.botao_cor("pencil", self.ins.contorno.as_deref(), Menu::Contorno, tr("Contorno: cor e espessura (também a cor do ícone)")),
+                self.botao_cor("cor_texto", Some(&self.ins.cor_texto), Menu::CorTexto, tr("Cor do texto")),
             ].spacing(2).align_y(Align::Center),
             row![
                 tamanho,
-                button(text("Negrito").size(12)).padding([3, 8]).style(tema::estilo_botao_pequeno(self.ins.negrito)).on_press(Msg::Ins(Ins::Negrito)),
+                button(text(tr("Negrito")).size(12)).padding([3, 8]).style(tema::estilo_botao_pequeno(self.ins.negrito)).on_press(Msg::Ins(Ins::Negrito)),
             ].spacing(4).align_y(Align::Center),
         ].spacing(4).into()
     }
@@ -946,7 +950,7 @@ impl App {
     pub fn botao_alinhar(&self, icone: &str, dica: &str, msg: Ins) -> Element<'_, Msg> {
         let n = self.escolhidos.as_ref().map_or(0, |e| e.1.len());
         let pode = if matches!(msg, Ins::Distribuir(_)) { n >= 3 } else { n >= 1 };
-        componentes::botao_icone(ic::icone(icone, 20.), dica, pode.then_some(Msg::Ins(msg)), false)
+        componentes::botao_icone(ic::icone(icone, 20.), tr(dica), pode.then_some(Msg::Ins(msg)), false)
     }
 }
 
@@ -984,16 +988,31 @@ fn girada_pelo_exif(bytes: &[u8]) -> Option<Vec<u8>> {
     Some(saida)
 }
 
+/// Componentes de cor do JPEG, do quadro (SOF0–SOF2), andando pelos marcadores: a miniatura do EXIF
+/// tem um SOF próprio dentro do APP1.
+fn componentes_jpeg(b: &[u8]) -> Option<u8> {
+    let mut i = 2;
+    while b.get(i) == Some(&0xFF) {
+        let marca = *b.get(i + 1)?;
+        if (0xC0..=0xC2).contains(&marca) { return b.get(i + 9).copied(); }
+        i += 2 + u16::from_be_bytes([*b.get(i + 2)?, *b.get(i + 3)?]) as usize;
+    }
+    None
+}
+
 /// Lê PNG ou JPEG. O JPEG em RGB ou cinza vai como está para o PDF.
 pub(crate) fn ler_imagem(bytes: Vec<u8>) -> Result<(Arc<ImagemNova>, u32, u32), String> {
     // A foto do celular vem deitada com a orientação no EXIF; o PDF só leva os pixels.
     let bytes = girada_pelo_exif(&bytes).unwrap_or(bytes);
-    let img = image::load_from_memory(&bytes).map_err(|e| format!("Não consegui ler a imagem: {e}"))?;
+    let img = image::load_from_memory(&bytes).map_err(|e| trf!("Não consegui ler a imagem: {e}"))?;
     let (w, h) = (img.width(), img.height());
-    let jpeg = bytes.starts_with(&[0xFF, 0xD8]);
+    // CMYK/YCCK sai do decodificador como Rgb8: os bytes originais (4 componentes) iriam como DeviceRGB.
+    let jpeg = bytes.starts_with(&[0xFF, 0xD8]) && matches!(componentes_jpeg(&bytes), Some(1 | 3));
     let nova = match img.color() {
         image::ColorType::L8 if jpeg => ImagemNova::Jpeg { bytes, largura: w, altura: h, cinza: true },
         image::ColorType::Rgb8 if jpeg => ImagemNova::Jpeg { bytes, largura: w, altura: h, cinza: false },
+        // Sem JPEG para levar como está, a imagem vira RGB + alfa (~8 bytes por pixel, mais a cópia ao colocar).
+        _ if w as u64 * h as u64 > 50_000_000 => return Err(tr("Imagem grande demais (mais de 50 megapixels): reduza antes de inserir.").into()),
         _ => {
             let rgba = img.to_rgba8();
             let mut rgb = Vec::with_capacity((w * h * 3) as usize);
@@ -1007,6 +1026,17 @@ pub(crate) fn ler_imagem(bytes: Vec<u8>) -> Result<(Arc<ImagemNova>, u32, u32), 
 
 #[cfg(test)]
 mod testes {
+    #[test]
+    fn jpeg_cmyk_nao_vai_como_rgb() {
+        let mut rgb = Vec::new();
+        image::RgbImage::from_pixel(4, 4, image::Rgb([200, 10, 10]))
+            .write_to(&mut std::io::Cursor::new(&mut rgb), image::ImageFormat::Jpeg).unwrap();
+        assert_eq!(super::componentes_jpeg(&rgb), Some(3));
+        // APP0 com um falso SOF dentro (como a miniatura do EXIF) e o SOF0 de verdade com 4 componentes.
+        let cmyk = [0xFF, 0xD8, 0xFF, 0xE0, 0, 6, 0xFF, 0xC0, 0, 0, 0xFF, 0xC0, 0, 11, 8, 0, 1, 0, 1, 4];
+        assert_eq!(super::componentes_jpeg(&cmyk), Some(4));
+    }
+
     #[test]
     fn foto_com_orientacao_no_exif_entra_em_pe() {
         let mut jpeg = Vec::new();

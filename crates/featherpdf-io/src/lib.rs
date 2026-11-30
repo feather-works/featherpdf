@@ -29,11 +29,11 @@ pub fn abrir(caminho: &Path) -> Result<DocumentoPdf, String> { abrir_com_senha(c
 /// [`abrir`] com a senha que a pessoa digitou (erro `featherpdf_core::PRECISA_SENHA` quando ela falta).
 pub fn abrir_com_senha(caminho: &Path, senha: Option<&str>) -> Result<DocumentoPdf, String> {
     // Mapeado, não copiado: o lopdf já guarda o conteúdo, e a cópia em `Vec` dobrava o pico
-    // (PDF de 129 MB: 258 → ~130 MB). O mesmo teto de tamanho da leitura limitada.
+    // (PDF de 129 MB: 258 → ~130 MB). O mesmo teto da gravação: o que o FeatherPDF salva ele reabre.
     let arquivo = std::fs::File::open(caminho).map_err(|e| format!("Erro ao ler PDF: {e}"))?;
     let tamanho = arquivo.metadata().map_err(|e| format!("Erro ao ler PDF: {e}"))?.len();
-    if tamanho > PoliticaArquivos::default().max_bytes_arquivo {
-        return Err("Erro ao ler PDF: o arquivo passa do tamanho máximo (128 MB).".into());
+    if tamanho > politica_gravacao().max_bytes_arquivo {
+        return Err("Erro ao ler PDF: o arquivo passa do tamanho máximo (2 GB).".into());
     }
     // SAFETY: só leitura, e o mapa some ao fim desta função; o risco é outro programa truncar o
     // arquivo durante a leitura (ver o shortcut de `Visualizador::do_arquivo`).
@@ -54,12 +54,13 @@ pub fn abrir_com_senha(caminho: &Path, senha: Option<&str>) -> Result<DocumentoP
 
 /// Bytes crus de um arquivo (o PDF como está no disco, para assinar/validar; o .pfx).
 pub fn ler_bytes(caminho: &Path) -> Result<Vec<u8>, String> {
-    ler_arquivo_limitado(caminho, &PoliticaArquivos::default())
+    // O teto da gravação: um PDF de 180 MB que o próprio app juntou e salvou tem de entrar no lote e no Juntar.
+    ler_arquivo_limitado(caminho, &politica_gravacao())
         .map_err(|e| format!("Erro ao ler {}: {e}", caminho.display()))
 }
 
-/// O PDF no disco tem assinatura (/ByteRange)? Lê pelo mapa do arquivo, sem o teto de 128 MiB
-/// de `ler_bytes` (um PDF juntado passa dele e o Ctrl+S nunca conseguia conferir).
+/// O PDF no disco tem assinatura (/ByteRange)? Lê pelo mapa do arquivo, sem copiar para a memória
+/// como `ler_bytes` (o Ctrl+S confere antes de cada gravação).
 pub fn arquivo_assinado(caminho: &Path) -> Result<bool, String> {
     let arquivo = std::fs::File::open(caminho).map_err(|e| e.to_string())?;
     if arquivo.metadata().map_err(|e| e.to_string())?.len() == 0 { return Ok(false); }
@@ -182,7 +183,12 @@ pub fn reamostrar_jpeg(img: featherpdf_core::ImagemCrua<'_>, lado: u32, qualidad
 /// esquerda) e regrava em JPEG de qualidade 90.
 pub fn apagar_pixels_jpeg(img: featherpdf_core::ImagemCrua<'_>, retangulos: &[[u32; 4]]) -> Option<(Vec<u8>, u32, u32)> {
     use image::DynamicImage;
-    let imagem = match decodificar(img)? {
+    let (w, h) = (img.largura, img.altura);
+    let imagem = decodificar(img)?;
+    // Os retângulos vêm do /Width e /Height do PDF: com o JPEG de outro tamanho o preto cairia no lugar
+    // errado. `None` faz a tarja trocar a imagem inteira.
+    if (imagem.width(), imagem.height()) != (w, h) { return None; }
+    let imagem = match imagem {
         DynamicImage::ImageLuma8(mut i) => { for r in retangulos { pintar(&mut i, *r, image::Luma([0])); } DynamicImage::ImageLuma8(i) }
         DynamicImage::ImageRgb8(mut i) => { for r in retangulos { pintar(&mut i, *r, image::Rgb([0, 0, 0])); } DynamicImage::ImageRgb8(i) }
         _ => return None,
@@ -240,12 +246,30 @@ fn niveis_do_papel(brilho: &[u8]) -> Option<(f32, f32)> {
     (branco - preto >= 40.0).then_some((preto, branco))
 }
 
+/// O TIFF cresce na memória: sem o teto da gravação (2 GiB) já no caminho, 200 páginas a 300 dpi
+/// só dariam erro no fim, depois de 3–4 GB desenhados.
+struct ComTeto(std::io::Cursor<Vec<u8>>);
+
+impl std::io::Write for ComTeto {
+    fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+        if (self.0.get_ref().len() + b.len()) as u64 > politica_gravacao().max_bytes_arquivo {
+            return Err(std::io::Error::other("a imagem passa de 2 GB; exporte menos páginas ou com menos dpi"));
+        }
+        self.0.write(b)
+    }
+    fn flush(&mut self) -> std::io::Result<()> { Ok(()) }
+}
+
+impl std::io::Seek for ComTeto {
+    fn seek(&mut self, p: std::io::SeekFrom) -> std::io::Result<u64> { self.0.seek(p) }
+}
+
 /// Um TIFF de várias páginas (Deflate, RGB), uma por chamada de `desenhar`, com o `dpi` gravado
 /// para imprimir no tamanho certo. Desenha uma de cada vez; o TIFF comprimido fica na memória até a gravação atômica.
 pub fn gravar_tiff(destino: &Path, paginas: &[u32], dpi: u32, mut desenhar: impl FnMut(u32) -> Result<(u32, u32, Vec<u8>), String>) -> Result<(), String> {
     use tiff::encoder::{colortype::RGB8, compression::DeflateLevel, Compression, Rational, TiffEncoder};
     let erro = |e: tiff::TiffError| format!("{}: {e}", destino.display());
-    let mut bytes = std::io::Cursor::new(Vec::new());
+    let mut bytes = ComTeto(std::io::Cursor::new(Vec::new()));
     let mut tiff = TiffEncoder::new(&mut bytes).map_err(erro)?.with_compression(Compression::Deflate(DeflateLevel::Balanced));
     for &n in paginas {
         let (l, a, rgba) = desenhar(n)?;
@@ -255,7 +279,7 @@ pub fn gravar_tiff(destino: &Path, paginas: &[u32], dpi: u32, mut desenhar: impl
         img.write_data(&rgb).map_err(erro)?;
     }
     drop(tiff);
-    gravar_atomico(destino, bytes.get_ref()).map_err(|e| format!("Erro ao salvar a imagem: {e}"))
+    gravar_atomico(destino, bytes.0.get_ref()).map_err(|e| format!("Erro ao salvar a imagem: {e}"))
 }
 
 /// Teto de páginas de um TIFF lido (o arquivo pode vir de qualquer lugar).
@@ -444,6 +468,9 @@ impl Visualizador {
     pub fn do_arquivo(caminho: &Path, paginas: u32) -> Option<Self> {
         // shortcut: no Windows o arquivo mapeado não pode ser substituído pelo rename do Ctrl+S (dá erro ao salvar por cima); lá a vista lê da memória. Mapear de novo se o Windows ganhar a troca com o arquivo aberto.
         if cfg!(windows) { return None; }
+        // Pendrive ou HD externo arrancado com o PDF aberto derrubaria o app (SIGBUS) no próximo desenho:
+        // lá a vista lê da memória.
+        if ["/run/media/", "/media/", "/mnt/"].iter().any(|r| caminho.starts_with(r)) { return None; }
         let arquivo = std::fs::File::open(caminho).ok()?;
         // SAFETY: só leitura; o risco é o arquivo mudar de tamanho por fora (ver shortcut acima).
         let mapa = unsafe { memmap2::Mmap::map(&arquivo) }.ok()?;
@@ -622,7 +649,12 @@ pub fn gravar_tabelas_xlsx(tabelas: &[featherpdf_core::TabelaPdf], uma_aba: bool
 /// As tabelas em CSV (separador `;`, como o Excel em português): uma depois da outra,
 /// com o título e uma linha em branco entre elas.
 pub fn tabelas_csv(tabelas: &[featherpdf_core::TabelaPdf]) -> String {
-    let campo = |s: &str| if s.contains([';', '"', '\n']) { format!("\"{}\"", s.replace('"', "\"\"")) } else { s.to_string() };
+    let campo = |s: &str| {
+        // Célula vinda do PDF começando com = + - @ vira fórmula no Excel (`=HYPERLINK(...)`): o ' a deixa texto.
+        let formula = s.starts_with(['=', '+', '-', '@']) && !s[1..].chars().all(|c| c.is_ascii_digit() || ".,% ".contains(c));
+        let s = if formula { format!("'{s}") } else { s.to_string() };
+        if s.contains([';', '"', '\n', '\r']) { format!("\"{}\"", s.replace('"', "\"\"")) } else { s }
+    };
     let linha = |v: &[String]| v.iter().map(|x| campo(x)).collect::<Vec<_>>().join(";") + "\n";
     let mut saida = String::new();
     for (i, t) in tabelas.iter().enumerate() {
@@ -697,12 +729,7 @@ fn recorte_png(vis: &Visualizador, pdf: &DocumentoPdf, pagina: u32, caixa: [f32;
     vis.pixmap(pagina, escala, Some(trecho)).ok()?.into_png().ok()
 }
 
-/// Texto para dentro do XML: escapa `& < > "` e tira os caracteres de controle
-/// (fonte sem ToUnicode dá `\u{3}` e afins), que o XML não aceita.
-fn xml(t: &str) -> String {
-    t.chars().filter(|c| *c >= ' ' || matches!(c, '\t' | '\n' | '\r'))
-        .collect::<String>().replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
-}
+use featherpdf_core::xml;
 
 /// Grava as páginas em texto corrido como `.docx` (o que o FeatherDocs e o Word
 /// abrem): parágrafos com negrito, tamanho, centro e recuo, as imagens no
@@ -919,23 +946,10 @@ pub fn gravar_odt(pdf: &DocumentoPdf, paginas: &[featherpdf_core::PaginaFluxo], 
     gravar_atomico(destino, &bytes).map_err(|e| format!("Erro ao salvar o documento: {e}"))
 }
 
-/// "IP … · MAC … · PC …" para gravar na assinatura, só quando a pessoa pede.
-/// O IP público é perguntado a api.ipify.org (HTTP simples, 3 s de prazo); o resto é local.
+/// "MAC … · PC …" para gravar na assinatura, só quando a pessoa pede. Tudo local: o IP público
+/// saía por HTTP puro para um serviço de fora (qualquer um no caminho via e trocava).
 // shortcut: o MAC só é lido no Linux (/sys/class/net); no Windows a parte do MAC fica de fora.
 pub fn dados_do_computador() -> String {
-    use std::io::{Read, Write};
-    use std::net::{TcpStream, ToSocketAddrs};
-    use std::time::Duration;
-    let ip = (|| {
-        let endereco = ("api.ipify.org", 80).to_socket_addrs().ok()?.next()?;
-        let mut s = TcpStream::connect_timeout(&endereco, Duration::from_secs(3)).ok()?;
-        s.set_read_timeout(Some(Duration::from_secs(3))).ok()?;
-        s.write_all(b"GET / HTTP/1.0\r\nHost: api.ipify.org\r\n\r\n").ok()?;
-        let mut r = String::new();
-        s.read_to_string(&mut r).ok()?;
-        let corpo = r.split("\r\n\r\n").nth(1)?.trim().to_string();
-        corpo.parse::<std::net::IpAddr>().ok().map(|_| corpo)
-    })();
     let mac = std::fs::read_dir("/sys/class/net").ok().and_then(|d| {
         let mut nomes: Vec<_> = d.flatten().map(|e| e.path()).filter(|p| p.file_name().is_some_and(|n| n != "lo")).collect();
         nomes.sort();
@@ -944,7 +958,7 @@ pub fn dados_do_computador() -> String {
     });
     let pc = std::env::var("COMPUTERNAME").ok()
         .or_else(|| std::fs::read_to_string("/etc/hostname").ok()).map(|h| h.trim().to_string()).filter(|h| !h.is_empty());
-    [ip.map(|v| format!("IP {v}")), mac.map(|v| format!("MAC {v}")), pc.map(|v| format!("PC {v}"))]
+    [mac.map(|v| format!("MAC {v}")), pc.map(|v| format!("PC {v}"))]
         .into_iter().flatten().collect::<Vec<_>>().join(" · ")
 }
 

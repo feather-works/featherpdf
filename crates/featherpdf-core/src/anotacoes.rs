@@ -90,7 +90,7 @@ fn quebrar(texto: &str, largura: f32, tamanho: f32, fonte: FontePdf) -> Vec<Stri
 }
 
 /// Data no formato do PDF (D:AAAAMMDDHHmmSSZ), em UTC.
-fn data_pdf() -> String {
+pub(crate) fn data_pdf() -> String {
     let (a, m, d, s) = agora();
     format!("D:{a:04}{m:02}{d:02}{:02}{:02}{:02}Z", s / 3600, s / 60 % 60, s % 60)
 }
@@ -102,19 +102,23 @@ pub fn hoje() -> String {
 }
 
 /// Ano, mês, dia e segundos do dia agora, em UTC.
-pub(crate) fn agora() -> (i64, i64, i64, i64) {
+pub(crate) fn agora() -> (i64, u32, u32, i64) {
     let s = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()) as i64;
-    let (dias, resto) = (s.div_euclid(86_400), s.rem_euclid(86_400));
-    // Dias desde 1970 para ano/mês/dia (algoritmo civil de Howard Hinnant).
-    let z = dias + 719_468;
+    let (a, m, d) = data_civil(s.div_euclid(86_400));
+    (a, m, d, s.rem_euclid(86_400))
+}
+
+/// Dias desde 1970 para (ano, mês, dia) — algoritmo civil de Howard Hinnant.
+pub fn data_civil(z: i64) -> (i64, u32, u32) {
+    let z = z + 719_468;
     let era = z.div_euclid(146_097);
-    let doe = z - era * 146_097;
+    let doe = z.rem_euclid(146_097);
     let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
     let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
     let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    (yoe + era * 400 + (m <= 2) as i64, m, d, resto)
+    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
+    (yoe + era * 400 + i64::from(m <= 2), m, d)
 }
 
 /// O nome do tipo de comentário (`None`: não é comentário, como link, campo ou popup).
@@ -292,7 +296,7 @@ impl DocumentoPdf {
     /// Comentários de todas as páginas (sem links, campos de formulário e balões).
     pub fn anotacoes(&self) -> Vec<Anotacao> {
         let mut todas = Vec::new();
-        for (pagina, id) in self.documento.get_pages() {
+        for (pagina, id) in crate::paginas_numeradas(&self.documento) {
             let lista = self.lista_anotacoes(id);
             for (indice, o) in lista.iter().enumerate() {
                 let d = match o { Object::Reference(r) => self.documento.get_dictionary(*r).ok(), o => o.as_dict().ok() };

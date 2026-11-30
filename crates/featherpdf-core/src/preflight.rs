@@ -172,7 +172,7 @@ impl DocumentoPdf {
         let mut cmyk = Vec::new();
         let mut transp = Vec::new();
         let mut especiais = BTreeSet::new();
-        for (n, id) in doc.get_pages() {
+        for (n, id) in crate::paginas_numeradas(doc) {
             let u = uso_da_pagina(doc, id);
             if u.rgb { rgb.push(n) }
             if u.cmyk { cmyk.push(n) }
@@ -190,7 +190,7 @@ impl DocumentoPdf {
                 item("Transparência", if transp.is_empty() { Ok } else { Aviso },
                     if transp.is_empty() { "Nenhuma transparência.".into() } else { "Sombras, opacidade ou mesclagem: RIPs antigos podem achatar com falhas. Peça um PDF de prova.".into() },
                     transp.clone());
-                let sem_corte: Vec<u32> = doc.get_pages().into_iter()
+                let sem_corte: Vec<u32> = crate::paginas_numeradas(doc)
                     .filter(|(_, id)| doc.get_dictionary(*id).is_ok_and(|d| !d.has(b"TrimBox") && !d.has(b"ArtBox"))).map(|(n, _)| n).collect();
                 item("Tamanho final e sangria (TrimBox/BleedBox)", if sem_corte.is_empty() { Ok } else { Aviso },
                     if sem_corte.is_empty() { "Todas as páginas dizem onde a folha é cortada.".into() }

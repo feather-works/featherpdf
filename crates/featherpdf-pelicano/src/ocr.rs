@@ -81,6 +81,8 @@ pub struct EstadoOcr {
     pausado: bool,
     /// Muda a cada execução e ao trocar de documento: resultado de outra rodada é jogado fora.
     rodada: u64,
+    /// Liga ao cancelar ou recomeçar: a página que está sendo lida para no meio (cada rodada tem o seu).
+    parar: std::sync::Arc<std::sync::atomic::AtomicBool>,
     lidas: Vec<PaginaLida>,
     /// Página lida mostrada (índice em `lidas`).
     ver: usize,
@@ -125,8 +127,9 @@ pub enum Oc {
     LerPasta,
     PastaLida(Result<String, String>),
     Aplicar,
-    /// O Aplicar feito numa cópia em outra thread: (documento, rodada, resultado).
-    Aplicado(u64, u64, Result<Aplicado, String>),
+    /// O Aplicar feito numa cópia em outra thread: documento, (rodada do OCR, rodada das edições —
+    /// digitar num campo só muda esta) e resultado.
+    Aplicado(u64, (u64, u64), Result<Aplicado, String>),
     /// Só redesenha o tempo decorrido.
     Tique,
 }
@@ -198,15 +201,16 @@ impl EstadoOcr {
 
     /// Documento trocado ou fechado: o que estiver a caminho não vale mais.
     pub fn cancelar(&mut self) {
+        self.parar.store(true, std::sync::atomic::Ordering::Relaxed);
         let (escopo, caixas) = (self.escopo, self.caixas);
         *self = EstadoOcr { escopo, caixas, rodada: self.rodada + 1, ..Default::default() };
     }
 
     fn opcoes(&self, atual: u32, total: usize) -> Vec<OpcaoPaginas> {
         vec![
-            OpcaoPaginas { escopo: Escopo::SemTexto, rotulo: format!("Só as sem texto ({} de {total})", self.sem_texto.len()) },
-            OpcaoPaginas { escopo: Escopo::Todas, rotulo: format!("Todas ({total})") },
-            OpcaoPaginas { escopo: Escopo::Atual, rotulo: format!("Só a atual (p. {atual})") },
+            OpcaoPaginas { escopo: Escopo::SemTexto, rotulo: trf!("Só as sem texto ({} de {total})", self.sem_texto.len()) },
+            OpcaoPaginas { escopo: Escopo::Todas, rotulo: trf!("Todas ({total})") },
+            OpcaoPaginas { escopo: Escopo::Atual, rotulo: trf!("Só a atual (p. {atual})") },
         ]
     }
 }
@@ -230,7 +234,7 @@ impl App {
                     .unwrap_or_default();
                 self.ocr.vizinhos.sort();
                 if self.ocr.escopo == Escopo::SemTexto && self.ocr.sem_texto.is_empty() {
-                    self.ocr.aviso = Some(Ok("Todas as páginas já têm texto. Para ler de novo, escolha “Todas” em Páginas.".into()));
+                    self.ocr.aviso = Some(Ok(tr("Todas as páginas já têm texto. Para ler de novo, escolha “Todas” em Páginas.").into()));
                     return abrir;
                 }
                 return Task::batch([abrir, self.update_ocr(Oc::Reconhecer)]);
@@ -245,13 +249,15 @@ impl App {
                     Escopo::SemTexto => self.ocr.sem_texto.clone(),
                 };
                 if fila.is_empty() {
-                    self.ocr.aviso = Some(Ok("Todas as páginas já têm texto. Para ler de novo, escolha “Todas” em Páginas.".into()));
+                    self.ocr.aviso = Some(Ok(tr("Todas as páginas já têm texto. Para ler de novo, escolha “Todas” em Páginas.").into()));
                     return Task::none();
                 }
                 let o = &mut self.ocr;
                 (o.fila, o.feitas, o.lidas, o.ver, o.previa, o.editando, o.aplicado, o.aviso, o.pausado) =
                     (fila, 0, vec![], 0, None, None, false, None, false);
                 o.rodada += 1;
+                o.parar.store(true, std::sync::atomic::Ordering::Relaxed);
+                o.parar = Default::default();
                 o.desde = Some(Instant::now());
                 return self.ler_proxima();
             }
@@ -265,7 +271,7 @@ impl App {
                 match r {
                     Ok((linhas, giro)) => o.lidas.push(PaginaLida { pagina, giro, linhas }),
                     Err(e) => {
-                        o.aviso = Some(Err(format!("Página {pagina}: {e}")));
+                        o.aviso = Some(Err(trf!("Página {pagina}: {e}")));
                         o.desde = None;
                         return Task::none();
                     }
@@ -277,7 +283,7 @@ impl App {
                 } else {
                     self.ocr.desde = None;
                     let n = self.ocr.lidas.len();
-                    self.status = format!("OCR: {n} página(s) lidas. Confira e clique em Aplicar.");
+                    self.status = trf!("OCR: {n} página(s) lidas. Confira e clique em Aplicar.");
                     Task::none()
                 };
                 return if primeira { Task::batch([proxima, self.previa(0)]) } else { proxima };
@@ -335,18 +341,18 @@ impl App {
             // tudo numa cópia em outra thread, e a janela não para.
             Oc::Aplicar => {
                 let Some(a) = &self.aberto else { return Task::none() };
-                let (pdf, id, rodada) = (a.pdf.clone(), a.id, self.ocr.rodada);
+                let (pdf, id, rodada) = (a.pdf.clone(), a.id, (self.ocr.rodada, self.scripts.rodada));
                 let (lidas, trocar, limpar, formulario) = (self.ocr.lidas.clone(), self.ocr.trocar, self.ocr.limpar, self.ocr.formulario);
-                self.status = "Gravando o texto reconhecido…".into();
+                self.status = tr("Gravando o texto reconhecido…").into();
                 return Task::perform(async move {
                     tokio::task::spawn_blocking(move || aplicar(pdf, &lidas, trocar, limpar, formulario)).await
-                        .unwrap_or_else(|e| Err(format!("Falha ao aplicar o OCR: {e}")))
+                        .unwrap_or_else(|e| Err(trf!("Falha ao aplicar o OCR: {e}")))
                 }, move |r| Msg::Ocr(Oc::Aplicado(id, rodada, r)));
             }
             Oc::Aplicado(id, rodada, r) => {
                 // Editou, desfez ou trocou de documento enquanto gravava: o resultado é de outro documento.
-                if Some(id) != self.id_aberto() || rodada != self.ocr.rodada {
-                    self.status = "O documento mudou enquanto o OCR era gravado: nada foi aplicado. Aplique de novo.".into();
+                if Some(id) != self.id_aberto() || rodada != (self.ocr.rodada, self.scripts.rodada) {
+                    self.status = tr("O documento mudou enquanto o OCR era gravado: nada foi aplicado. Aplique de novo.").into();
                     return Task::none();
                 }
                 let feito = match r {
@@ -361,9 +367,10 @@ impl App {
                 if let Some(o) = origem { a.pdf.gravado_em(o); }
                 self.guardar_desfazer(antes);
                 self.ocr.aplicado = true;
-                let fundo = if feito.clareadas > 0 { format!(" Fundo limpo em {} imagem(ns).", feito.clareadas) } else { String::new() };
-                let campos = feito.campos.map(|c| format!(" {c} campo(s) de formulário criados.")).unwrap_or_default();
-                self.status = format!("Texto reconhecido em {} página(s) — já dá para selecionar, copiar e buscar (Ctrl+F).{fundo}{campos} Ctrl+Z desfaz.", feito.n);
+                let fundo = if feito.clareadas > 0 { trf!(" Fundo limpo em {} imagem(ns).", feito.clareadas) } else { String::new() };
+                let campos = feito.campos.map(|c| trf!(" {c} campo(s) de formulário criados.")).unwrap_or_default();
+                let extra = format!("{fundo}{campos}");
+                self.status = trf!("Texto reconhecido em {} página(s) — já dá para selecionar, copiar e buscar (Ctrl+F).{extra} Ctrl+Z desfaz.", feito.n);
                 self.ocr.aviso = Some(Ok(self.status.clone()));
                 self.objetos.clear();
                 self.selecao_texto = None;
@@ -380,10 +387,10 @@ impl App {
         let vis = a.vis.clone();
         let Some(&(l, h)) = a.tamanhos.get(pagina as usize - 1) else { return Task::none() };
         let escala = (LADO / l.max(h)).clamp(1.0, 4.0);
-        let rodada = self.ocr.rodada;
+        let (rodada, parar) = (self.ocr.rodada, self.ocr.parar.clone());
         Task::perform(async move {
-            tokio::task::spawn_blocking(move || ler(&vis, pagina, escala)).await
-                .unwrap_or_else(|e| Err(format!("Falha na tarefa do OCR: {e}")))
+            tokio::task::spawn_blocking(move || ler_parando(&vis, pagina, escala, &parar)).await
+                .unwrap_or_else(|e| Err(trf!("Falha na tarefa do OCR: {e}")))
         }, move |r| Msg::Ocr(Oc::Lida(rodada, pagina, r)))
     }
 
@@ -418,22 +425,22 @@ impl App {
         let opcoes = o.opcoes(self.pagina, total_doc);
         let escolhida = opcoes.iter().find(|x| x.escopo == o.escopo).cloned();
         let mut barra = row![
-            text("Reconhecer texto (OCR)").size(13).font(negrito),
+            text(tr("Reconhecer texto (OCR)")).size(13).font(negrito),
             Space::with_width(16),
-            text("Páginas").size(13).color(muted),
+            text(tr("Páginas")).size(13).color(muted),
             suspensa(opcoes, escolhida, |x| Msg::Ocr(Oc::Escopo(x.escopo))).text_size(13).padding([4, 8]),
             Space::with_width(Length::FILL),
         ].spacing(8).align_y(Align::Center);
         if lendo {
             let segundos = o.desde.map_or(0, |d| d.elapsed().as_secs());
             let atual = o.fila.get(o.feitas).copied().unwrap_or(0);
-            barra = barra.push(text(if o.pausado { format!("pausado em {} de {}", o.feitas, o.fila.len()) }
-                    else { format!("p. {atual} · {} de {} · {}:{:02}", o.feitas + 1, o.fila.len(), segundos / 60, segundos % 60) }).size(12).color(muted))
+            barra = barra.push(text(if o.pausado { trf!("pausado em {} de {}", o.feitas, o.fila.len()) }
+                    else { trf!("p. {atual} · {} de {} · {}:{:02}", o.feitas + 1, o.fila.len(), segundos / 60, segundos % 60) }).size(12).color(muted))
                 .push(container(progress_bar(0.0..=o.fila.len() as f32, o.feitas as f32).height(6.0)).width(110))
-                .push(button(text(if o.pausado { "Continuar" } else { "Pausar" }).size(13)).padding([5, 12])
+                .push(button(text(if o.pausado { tr("Continuar") } else { tr("Pausar") }).size(13)).padding([5, 12])
                     .style(tema::estilo_botao_pequeno(false)).on_press(Msg::Ocr(Oc::Pausar(!o.pausado))));
         } else {
-            barra = barra.push(button(text(if o.lidas.is_empty() { "Reconhecer" } else { "Ler de novo" }).size(13)).padding([5, 12])
+            barra = barra.push(button(text(if o.lidas.is_empty() { tr("Reconhecer") } else { tr("Ler de novo") }).size(13)).padding([5, 12])
                 .style(tema::estilo_botao_pequeno(false)).on_press_maybe(self.aberto.is_some().then_some(Msg::Ocr(Oc::Reconhecer))));
         }
 
@@ -442,8 +449,8 @@ impl App {
             None => {
                 let msg = match &o.aviso {
                     Some(Ok(t)) | Some(Err(t)) => t.clone(),
-                    None if lendo && o.feitas == 0 => "Lendo a primeira página… a primeira demora mais: o OCR está sendo preparado.".into(),
-                    None => "Escolha as páginas e clique em Reconhecer.".into(),
+                    None if lendo && o.feitas == 0 => tr("Lendo a primeira página… a primeira demora mais: o OCR está sendo preparado.").into(),
+                    None => tr("Escolha as páginas e clique em Reconhecer.").into(),
                 };
                 // Fora do scrollable: conteúdo com altura Fill dentro dele derruba o Iced.
                 container(text(msg).size(13).color(muted)).width(Length::FILL).height(Length::FILL).center().into()
@@ -454,7 +461,7 @@ impl App {
                 let (w, a) = (l * s, h * s);
                 let rotulo = |t: &'static str| text(t).size(12).color(muted);
                 scrollable(container(column![
-                    row![container(rotulo("Imagem da página")).width(w), container(rotulo("Texto reconhecido · clique para corrigir")).width(w)].spacing(24),
+                    row![container(rotulo(tr("Imagem da página"))).width(w), container(rotulo(tr("Texto reconhecido · clique para corrigir"))).width(w)].spacing(24),
                     row![self.pagina_imagem(pag, w, a), self.pagina_texto(pag, w, a)].spacing(24),
                 ].spacing(6)).padding(20)).direction(Direction::Both)
                     .width(Length::FILL).height(Length::FILL).into()
@@ -473,8 +480,8 @@ impl App {
                     quantos += 1;
                     if quantos > 60 { continue; }
                     let (descricao, nota, cor) = match &x.original {
-                        Some(orig) => (format!("“{orig}” → {}", x.texto), "✓ corrigido".to_string(), Color::rgb8(0x28, 0x78, 0x46)),
-                        None => (x.texto.clone(), format!("p. {} · {:.0}%", pag.pagina, x.confianca * 100.0), Color::rgb8(0xb0, 0x7d, 0x0b)),
+                        Some(orig) => (format!("“{orig}” → {}", x.texto), tr("✓ corrigido").to_string(), Color::rgb8(0x28, 0x78, 0x46)),
+                        None => (x.texto.clone(), trf!("p. {} · {:.0}%", pag.pagina, x.confianca * 100.0), Color::rgb8(0xb0, 0x7d, 0x0b)),
                     };
                     conferir = conferir.push(button(row![text(descricao).size(12).width(Length::FILL), text(nota).size(11).color(cor)].spacing(6))
                         .width(Length::FILL).padding([5, 8]).on_press(Msg::Ocr(Oc::Palavra(p, l, w)))
@@ -485,40 +492,40 @@ impl App {
                 }
             }
         }
-        if quantos > 60 { conferir = conferir.push(text(format!("… e mais {}", quantos - 60)).size(12).color(muted)); }
-        if quantos == 0 && !o.lidas.is_empty() { conferir = conferir.push(text("Nada para conferir: todas as palavras com certeza alta.").size(12).color(muted)); }
+        if quantos > 60 { conferir = conferir.push(text(trf!("… e mais {}", quantos - 60)).size(12).color(muted)); }
+        if quantos == 0 && !o.lidas.is_empty() { conferir = conferir.push(text(tr("Nada para conferir: todas as palavras com certeza alta.")).size(12).color(muted)); }
         let legenda = row![
             container(Space::new(9, 9)).style(|_| Style { background: Some(Background::Color(azul())), ..Default::default() }),
-            text("certeza alta").size(11).color(muted),
+            text(tr("certeza alta")).size(11).color(muted),
             container(Space::new(9, 9)).style(|_| Style { background: Some(Background::Color(ambar())), ..Default::default() }),
-            text("conferir").size(11).color(muted),
+            text(tr("conferir")).size(11).color(muted),
         ].spacing(5).align_y(Align::Center);
         let n = o.lidas.len();
         let mut lateral = column![
-            text("Conferir").size(15).font(negrito),
+            text(tr("Conferir")).size(15).font(negrito),
             legenda,
             scrollable(conferir).height(Length::Fill(3)),
-            text("Resultado").size(13).font(negrito),
+            text(tr("Resultado")).size(13).font(negrito),
         ].spacing(10);
         let opcao = |rotulo: &'static str, trocar: bool| radio(rotulo, trocar, Some(o.trocar), |v| Msg::Ocr(Oc::Trocar(v))).size(15).text_size(12);
-        lateral = lateral.push(opcao("Texto invisível atrás da imagem", false));
+        lateral = lateral.push(opcao(tr("Texto invisível atrás da imagem"), false));
         // A Helvetica do texto visível só tem a escrita latina.
-        lateral = lateral.push(opcao("Trocar a imagem por texto editável", true));
+        lateral = lateral.push(opcao(tr("Trocar a imagem por texto editável"), true));
         if !o.trocar {
-            lateral = lateral.push(checkbox("Limpar o fundo (cinza vira branco)", o.limpar)
+            lateral = lateral.push(checkbox(tr("Limpar o fundo (cinza vira branco)"), o.limpar)
                 .on_toggle(|v| Msg::Ocr(Oc::Limpar(v))).size(15).text_size(12));
         }
         let rotulos: Vec<String> = o.lidas.iter().flat_map(|p| p.linhas.iter().flat_map(campos_da_linha)).map(|c| c.0).take(3).collect();
         if !rotulos.is_empty() {
-            lateral = lateral.push(checkbox("Os campos viram formulário", o.formulario)
+            lateral = lateral.push(checkbox(tr("Os campos viram formulário"), o.formulario)
                 .on_toggle(|v| Msg::Ocr(Oc::Formulario(v))).size(15).text_size(12));
             lateral = lateral.push(text(format!("{}…", rotulos.join(", "))).size(11).color(tema::COR_TEXTO_MUTED()));
         }
         if !o.vizinhos.is_empty() {
             let n = o.vizinhos.len();
             lateral = lateral.push(container(column![
-                text(format!("Tem mais {n} PDF{} na pasta? Uma linha por arquivo, com os campos “Rótulo: valor”.", if n == 1 { "" } else { "s" })).size(12),
-                button(text(if o.lendo_pasta { "Lendo a pasta…" } else { "Ler todos para uma planilha" }).size(12)).padding([4, 10])
+                text(trf!("Tem mais {n} PDF{} na pasta? Uma linha por arquivo, com os campos “Rótulo: valor”.", if n == 1 { "" } else { "s" })).size(12),
+                button(text(if o.lendo_pasta { tr("Lendo a pasta…") } else { tr("Ler todos para uma planilha") }).size(12)).padding([4, 10])
                     .style(tema::estilo_botao_pequeno(false)).on_press_maybe((!o.lendo_pasta && !lendo).then_some(Msg::Ocr(Oc::LerPasta))),
             ].spacing(6)).padding(10).width(Length::FILL).style(|_| Style {
                 background: Some(Background::Color(Color::rgb8(0xe6, 0xf2, 0xe9))), border: Border { radius: [4.0; 4], ..Border::default() }, ..Default::default()
@@ -530,8 +537,8 @@ impl App {
             _ => {}
         }
         lateral = lateral.push(Space::with_height(Length::FILL))
-            .push(text("Roda no computador, sem internet. Motor: PaddleOCR embutido.").size(11).color(muted))
-            .push(button(text(if o.aplicado { "Aplicado ✓".to_string() } else if n == 1 { "Aplicar à página".into() } else { format!("Aplicar às {n} páginas") })
+            .push(text(tr("Roda no computador, sem internet. Motor: PaddleOCR embutido.")).size(11).color(muted))
+            .push(button(text(if o.aplicado { tr("Aplicado ✓").to_string() } else if n == 1 { tr("Aplicar à página").into() } else { trf!("Aplicar às {n} páginas") })
                     .size(13).width(Length::FILL).align_x(Align::Center))
                 .width(Length::FILL).padding([8, 14]).style(tema::estilo_botao_primario)
                 .on_press_maybe((n > 0 && !lendo && !o.aplicado).then_some(Msg::Ocr(Oc::Aplicar))));
@@ -545,13 +552,13 @@ impl App {
                 .style(tema::estilo_botao_pequeno(false)).on_press_maybe(i.map(|i| Msg::Ocr(Oc::Ver(i))));
             rodape = rodape
                 .push(seta("chevron-left", o.ver.checked_sub(1)))
-                .push(text(format!("Página {} de {total_doc}", pag.pagina)).size(12))
+                .push(text(trf!("Página {} de {total_doc}", pag.pagina)).size(12))
                 .push(seta("chevron-right", (o.ver + 1 < n).then_some(o.ver + 1)))
-                .push(text(format!("{} de {} lidas", o.ver + 1, n)).size(12).color(muted))
-                .push(text(if qtd == 0 { "sem texto".into() } else { format!("{:.0}% de certeza média", soma / qtd as f32 * 100.0) }).size(12).color(muted));
+                .push(text(trf!("{} de {} lidas", o.ver + 1, n)).size(12).color(muted))
+                .push(text(if qtd == 0 { tr("sem texto").into() } else { trf!("{:.0}% de certeza média", soma / qtd as f32 * 100.0) }).size(12).color(muted));
         }
         rodape = rodape.push(Space::with_width(Length::FILL))
-            .push(checkbox("Mostrar caixas das palavras", o.caixas).on_toggle(|v| Msg::Ocr(Oc::Caixas(v))).size(14).text_size(12));
+            .push(checkbox(tr("Mostrar caixas das palavras"), o.caixas).on_toggle(|v| Msg::Ocr(Oc::Caixas(v))).size(14).text_size(12));
 
         let corpo = column![
             container(barra).padding([10, 16]),
@@ -560,7 +567,7 @@ impl App {
             crate::inicio::linha_horizontal(),
             container(rodape).padding([6, 16]),
         ];
-        cromo::janela_com_barra("Reconhecer texto (OCR)", corpo.into(), Self::acoes_janela(id))
+        cromo::janela_com_barra(tr("Reconhecer texto (OCR)"), corpo.into(), Self::acoes_janela(id))
     }
 
     /// A página desenhada com uma caixa em cada palavra (azul: certeza alta; âmbar: conferir).
@@ -568,7 +575,7 @@ impl App {
         let o = &self.ocr;
         let fundo: Element<'_, Msg> = match &o.previa {
             Some((p, h)) if *p == pag.pagina => image(h.clone()).width(w).height(a).into(),
-            _ => container(text("Desenhando…").size(12).color(tema::COR_TEXTO_MUTED())).center_x(w).center_y(a).into(),
+            _ => container(text(tr("Desenhando…")).size(12).color(tema::COR_TEXTO_MUTED())).center_x(w).center_y(a).into(),
         };
         let mut pilha = Stack::new().width(w).height(a).push(fundo);
         if o.caixas {
@@ -653,12 +660,16 @@ fn id_edicao() -> &'static str { "ocr-edicao" }
 
 /// Desenha a página e devolve as linhas e palavras em fração da página (0..1, y para baixo).
 pub(crate) fn ler(vis: &Visualizador, pagina: u32, escala: f32) -> Lidas {
+    ler_parando(vis, pagina, escala, &std::sync::atomic::AtomicBool::new(false))
+}
+
+fn ler_parando(vis: &Visualizador, pagina: u32, escala: f32, parar: &std::sync::atomic::AtomicBool) -> Lidas {
     let ocr = motor()?;
     let r = vis.desenhar(pagina, escala)?;
     let rgb: Vec<u8> = r.rgba.as_chunks::<4>().0.iter().flat_map(|p| [p[0], p[1], p[2]]).collect();
     let (l, a) = (r.largura as f32, r.altura as f32);
     let fracao = |c: [f32; 4]| [c[0] / l, c[1] / a, c[2] / l, c[3] / a];
-    let linhas = ocr.reconhecer(&Imagem { largura: r.largura, altura: r.altura, rgb: &rgb })?.into_iter().map(|x| {
+    let linhas = ocr.reconhecer_parando(&Imagem { largura: r.largura, altura: r.altura, rgb: &rgb }, parar)?.into_iter().map(|x| {
         let palavras: Vec<PalavraLida> = x.palavras.into_iter().map(|p| {
             let original = corrigir_numero(&p.texto).map(|_| p.texto.clone());
             PalavraLida { texto: corrigir_numero(&p.texto).unwrap_or(p.texto), original, caixa: fracao(p.caixa), confianca: p.confianca, revisada: false }
@@ -675,12 +686,12 @@ fn aplicar(mut pdf: featherpdf_core::DocumentoPdf, lidas: &[PaginaLida], trocar:
     let mut n = 0;
     for pag in lidas {
         // Página que veio torta: o giro entra antes, e o texto lido já está nessa orientação.
-        if pag.giro != 0 { pdf.girar_paginas(&[pag.pagina], pag.giro as i64).map_err(|e| format!("Página {}: {e}", pag.pagina))?; }
+        if pag.giro != 0 { pdf.girar_paginas(&[pag.pagina], pag.giro as i64).map_err(|e| trf!("Página {}: {e}", pag.pagina))?; }
         let linhas: Vec<(String, [f32; 4])> = pag.linhas.iter().map(|l| (
             l.palavras.iter().map(|p| p.texto.trim()).filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" "), l.caixa,
         )).filter(|(t, _)| !t.is_empty()).collect();
         let gravado = if trocar { pdf.trocar_por_texto(pag.pagina, &linhas) } else { pdf.trocar_camada_ocr(pag.pagina, &linhas) };
-        if gravado.map_err(|e| format!("Página {}: {e}", pag.pagina))? > 0 { n += 1; }
+        if gravado.map_err(|e| trf!("Página {}: {e}", pag.pagina))? > 0 { n += 1; }
     }
     if n == 0 { return Ok(Aplicado { pdf, n, clareadas: 0, campos: None }); }
     let clareadas = if limpar && !trocar {
@@ -736,7 +747,7 @@ fn ler_pasta(arquivos: &[std::path::PathBuf], base: &str) -> Result<String, Stri
         }
         if !pares.is_empty() { linhas.push((p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(), pares)); }
     }
-    if linhas.is_empty() { return Err("Não achei campos “Rótulo: valor” nos PDFs da pasta.".into()); }
+    if linhas.is_empty() { return Err(tr("Não achei campos “Rótulo: valor” nos PDFs da pasta.").into()); }
     crate::formularios::para_sheet(&linhas, base)
 }
 

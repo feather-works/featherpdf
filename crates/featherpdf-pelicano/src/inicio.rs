@@ -135,19 +135,19 @@ impl App {
                     .width(320).height(4)
                     .style(|_| Style { background: Some(Background::Color(tema::COR_BORDA())), border: Border { radius: [2.0; 4], ..Default::default() }, ..Default::default() });
                 let mut botoes = row![
-                    button(text(if pagina > 1 { "Continuar lendo" } else { "Abrir" }).size(13).font(negrito)).padding([9, 16]).style(estilo_principal)
+                    button(text(tr(if pagina > 1 { "Continuar lendo" } else { "Abrir" })).size(13).font(negrito)).padding([9, 16]).style(estilo_principal)
                         .on_press(Msg::AbrirCaminho(r.caminho.clone())),
                 ].spacing(8);
                 if pagina > 1 {
-                    botoes = botoes.push(button(text("Abrir na página 1").size(13)).padding([9, 14]).style(tema::estilo_botao_secundario)
+                    botoes = botoes.push(button(text(tr("Abrir na página 1")).size(13)).padding([9, 14]).style(tema::estilo_botao_secundario)
                         .on_press(Msg::AbrirDoComeco(r.caminho.clone())));
                 }
                 row![
                     folha(capa_de(&r.caminho), 112., 148.),
                     column![
-                        text("CONTINUAR DE ONDE PAROU").size(11).font(negrito).color(muted),
+                        text(tr("CONTINUAR DE ONDE PAROU")).size(11).font(negrito).color(muted),
                         text(nome).size(20).font(negrito).no_wrap().ellipsis(),
-                        text(format!("{pasta} · página {pagina} de {} · aberto {}", r.paginas, recentes::quando(r.aberto_em, agora))).size(12.5).color(muted).no_wrap().ellipsis(),
+                        text(trf!("{pasta} · página {pagina} de {} · aberto {}", r.paginas, recentes::quando(r.aberto_em, agora))).size(12.5).color(muted).no_wrap().ellipsis(),
                         Space::with_height(6),
                         barra,
                         Space::with_height(Length::FILL),
@@ -159,10 +159,10 @@ impl App {
                 container(icones::icone_traco("folder-open", 30.).color(vermelho_texto())).width(64).height(64).align_x(Align::Center).align_y(Align::Center)
                     .style(|_| Style { background: Some(Background::Color(fundo_vermelho())), border: Border { radius: [14.0; 4], ..Default::default() }, ..Default::default() }),
                 column![
-                    text("Abra um PDF para começar").size(20).font(negrito),
-                    text("Solte um arquivo em qualquer lugar da janela, ou use Abrir. Imagens viram PDF de uma página.").size(12.5).color(muted),
+                    text(tr("Abra um PDF para começar")).size(20).font(negrito),
+                    text(tr("Solte um arquivo em qualquer lugar da janela, ou use Abrir. Imagens viram PDF de uma página.")).size(12.5).color(muted),
                     Space::with_height(8),
-                    button(text("Abrir PDF…").size(13).font(negrito)).padding([9, 16]).style(estilo_principal).on_press(Msg::Abrir),
+                    button(text(tr("Abrir PDF…")).size(13).font(negrito)).padding([9, 16]).style(estilo_principal).on_press(Msg::Abrir),
                 ].spacing(4).width(Length::FILL),
             ].spacing(22).align_y(Align::Center).height(148).into(),
         };
@@ -174,7 +174,7 @@ impl App {
             });
 
         let atalho = |icone: &'static str, rotulo: &'static str, t: &'static str, msg: Msg| -> Element<'_, Msg> {
-            button(row![icones::icone_traco(icone, 18.).color(vermelho_texto()), text(rotulo).size(13), Space::with_width(Length::FILL), tecla(t)]
+            button(row![icones::icone_traco(icone, 18.).color(vermelho_texto()), text(tr(rotulo)).size(13), Space::with_width(Length::FILL), tecla(t)]
                 .spacing(12).align_y(Align::Center))
                 .width(Length::FILL).height(54).padding([0, 14]).style(estilo_cartao).on_press(msg).into()
         };
@@ -205,7 +205,7 @@ impl App {
         let mut grade = column![].spacing(8);
         let mut linha = row![].spacing(8);
         for (k, (icone, titulo, msg)) in acoes.into_iter().take(mostrar).enumerate() {
-            let miolo = container(column![icones::icone_traco(icone, 22.).color(muted), text(titulo).size(12.5).no_wrap()].spacing(8).align_x(Align::Center))
+            let miolo = container(column![icones::icone_traco(icone, 22.).color(muted), text(tr(titulo)).size(12.5).no_wrap()].spacing(8).align_x(Align::Center))
                 .width(Length::FILL).height(Length::FILL).align_x(Align::Center).align_y(Align::Center);
             linha = linha.push(button(miolo).width(Length::Fill(1)).height(84).padding(4).style(estilo_cartao).on_press_maybe(msg));
             if k % por_linha == por_linha - 1 { grade = grade.push(linha); linha = row![].spacing(8); }
@@ -217,21 +217,21 @@ impl App {
         }
         let ferramentas = column![
             row![
-                text("Ferramentas").size(15).font(negrito),
-                text("Pedem o PDF e abrem nele").size(12).color(muted),
+                text(tr("Ferramentas")).size(15).font(negrito),
+                text(tr("Pedem o PDF e abrem nele")).size(12).color(muted),
                 Space::with_width(Length::FILL),
-                button(text(if self.inicio_mais { "Menos ferramentas" } else { "Todas as ferramentas" }).size(12.5).color(vermelho_texto()))
+                button(text(tr(if self.inicio_mais { "Menos ferramentas" } else { "Todas as ferramentas" })).size(12.5).color(vermelho_texto()))
                     .style(|_, _| Style::default()).padding([4, 4]).on_press(Msg::InicioMais),
             ].spacing(12).align_y(Align::Center),
             grade,
         ].spacing(10);
 
         let titulo_recentes = row![
-            text("Recentes").size(15).font(negrito),
+            text(tr("Recentes")).size(15).font(negrito),
             Space::with_width(Length::FILL),
             container(row![
                 icones::icone_traco("search", 15.).color(muted),
-                text_input("Buscar nos recentes", &self.busca_recentes).on_input(Msg::BuscaRecentes).size(13).padding([5, 4])
+                text_input(tr("Buscar nos recentes"), &self.busca_recentes).on_input(Msg::BuscaRecentes).size(13).padding([5, 4])
                     .style(|tema_, estado| { let mut e = pelicano::input_default(tema_, estado); e.background = Some(Background::Color(tema::COR_PAINEL())); e.border = Border::default(); e }),
             ].spacing(6).align_y(Align::Center))
                 .padding([1, 10]).width(260)
@@ -270,7 +270,7 @@ impl App {
             .take(if busca.is_empty() { CAPAS } else { usize::MAX })
             .collect();
         if achados.is_empty() {
-            return text(if self.recentes.itens.is_empty() { "Os PDFs que você abrir aparecem aqui." } else { "Nenhum recente com esse nome." })
+            return text(tr(if self.recentes.itens.is_empty() { "Os PDFs que você abrir aparecem aqui." } else { "Nenhum recente com esse nome." }))
                 .size(13).color(muted).into();
         }
         let por_linha = 6;
@@ -285,7 +285,7 @@ impl App {
                 let cartao = column![
                     moldura,
                     text(nome).size(13).no_wrap().ellipsis(),
-                    text(format!("{} pág. · {}", r.paginas, recentes::quando(r.aberto_em, agora))).size(12).color(muted),
+                    text(trf!("{} pág. · {}", r.paginas, recentes::quando(r.aberto_em, agora))).size(12).color(muted),
                 ].spacing(6);
                 linha = linha.push(button(cartao).width(Length::Fill(1)).padding(8)
                     .style(|_, status| Style {

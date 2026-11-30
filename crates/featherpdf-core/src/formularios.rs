@@ -87,7 +87,7 @@ impl DocumentoPdf {
         let Some(af) = self.acroform() else { return vec![] };
         // Widget -> página, pelas anotações das páginas.
         let mut paginas: HashMap<ObjectId, u32> = HashMap::new();
-        for (n, id) in self.documento.get_pages() {
+        for (n, id) in crate::paginas_numeradas(&self.documento) {
             for a in self.lista_anotacoes(id) { if let Ok(r) = a.as_reference() { paginas.insert(r, n); } }
         }
         let mut saida = Vec::new();
@@ -212,7 +212,7 @@ impl DocumentoPdf {
         let n: Vec<f32> = d.get(b"Rect").and_then(Object::as_array).map(|r| r.iter().filter_map(|x| x.as_float().ok()).collect()).unwrap_or_default();
         if n.len() != 4 { return; }
         let pagina = paginas.get(&id).copied().or_else(|| d.get(b"P").and_then(Object::as_reference).ok()
-            .and_then(|p| self.documento.get_pages().into_iter().find(|(_, x)| *x == p).map(|(n, _)| n))).unwrap_or(1);
+            .and_then(|p| crate::paginas_numeradas(&self.documento).find(|(_, x)| *x == p).map(|(n, _)| n))).unwrap_or(1);
         // Campo sem /V próprio nem herdado: o /V fica no dono do nome (o pai do widget sem /T).
         let campo = if v.is_none() && parte.is_none() { d.get(b"Parent").and_then(Object::as_reference).unwrap_or(id) } else { campo };
         let caixa = [n[0].min(n[2]), n[1].min(n[3]), n[0].max(n[2]), n[1].max(n[3])];

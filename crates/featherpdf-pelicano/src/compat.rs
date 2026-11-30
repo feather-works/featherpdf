@@ -3,6 +3,7 @@
 //! shortcut: ponte da migração; trocar pelos nomes do pelicano quando cada módulo for mexido.
 
 use pelicano::*;
+pub use crate::idioma::tr;
 
 pub trait FlexCompat {
     fn align_x(self, a: Align) -> Self;
@@ -232,9 +233,8 @@ pub mod canvas {
     }
 
     #[derive(Debug, Clone, Copy, Default)]
-    /// `offset` fica de enfeite: o pelicano começa o tracejado sempre do início.
-    #[allow(dead_code)]
-    pub struct LineDash<'a> { pub segments: &'a [f32], pub offset: usize }
+    /// Sem `offset`: o pelicano começa o tracejado sempre do início.
+    pub struct LineDash<'a> { pub segments: &'a [f32] }
 
     #[derive(Debug, Clone, Copy)]
     pub struct Stroke<'a> {

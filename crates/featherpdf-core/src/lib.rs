@@ -64,7 +64,7 @@ pub use camadas::Visibilidade;
 pub use comparar::{comparar_texto, sobrepor, Mudanca, Trecho};
 pub use modo_escuro::escurecer;
 pub use navegacao::{Anexo, LinkPdf, Marcador, MoverMarcador};
-pub use anotacoes::{cor_do_carimbo, hoje, Anotacao, AnotacaoNova, Camada, Marcacao};
+pub use anotacoes::{cor_do_carimbo, data_civil, hoje, Anotacao, AnotacaoNova, Camada, Marcacao};
 pub use formularios::{obrigatorios_vazios_de, Campo, CampoNovo, TipoCampo};
 pub use fluxo::{BlocoFluxo, CelulaFluxo, PaginaFluxo};
 pub use inserir::{de_win_ansi, DesenhoNovo, Destino, ImagemNova};
@@ -96,6 +96,49 @@ pub const SENHA_ERRADA: &str = "Senha incorreta.";
 const MAX_TEXTO_PAGINA: usize = 32 * 1024 * 1024;
 /// Teto para descomprimir um fluxo do arquivo: um fluxo de 50 KB pode virar 8 GB (bomba de compressão).
 pub(crate) const TETO_FLUXO: usize = 256 << 20;
+
+/// (número, página) sem repetir: `/Kids [A A B]` ou um ciclo na árvore fazem o `get_pages` do lopdf
+/// contar A duas vezes e empurrar os números de B em diante.
+pub(crate) fn paginas_unicas(doc: &Document) -> Vec<lopdf::ObjectId> {
+    let mut vistas = std::collections::HashSet::new();
+    doc.get_pages().into_values().filter(|id| vistas.insert(*id)).collect()
+}
+
+pub(crate) fn paginas_numeradas(doc: &Document) -> impl Iterator<Item = (u32, lopdf::ObjectId)> {
+    (1u32..).zip(paginas_unicas(doc))
+}
+
+/// Texto para dentro do XML (XMP do PDF/A, XFDF, docx/xlsx/pptx): escapa `& < > "` e tira os
+/// caracteres de controle (fonte sem ToUnicode dá `\u{3}` e afins), que o XML não aceita.
+pub fn xml(t: &str) -> String {
+    t.chars().filter(|c| (*c >= ' ' && !matches!(c, '\u{FFFE}' | '\u{FFFF}')) || matches!(c, '\t' | '\n' | '\r'))
+        .collect::<String>().replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+}
+
+/// O texto de um XML com as entidades desfeitas (`&amp;`, `&quot;`, `&#38;`, `&#x26;`…).
+pub(crate) fn sem_entidades(x: &str) -> String {
+    let mut saida = String::with_capacity(x.len());
+    let mut resto = x;
+    while let Some(i) = resto.find('&') {
+        saida.push_str(&resto[..i]);
+        resto = &resto[i..];
+        let fim = resto[..resto.len().min(12)].find(';');
+        let ent = fim.map(|f| &resto[1..f]);
+        let c = match ent {
+            Some("amp") => Some('&'), Some("lt") => Some('<'), Some("gt") => Some('>'),
+            Some("quot") => Some('"'), Some("apos") => Some('\''),
+            Some(e) => e.strip_prefix("#x").or_else(|| e.strip_prefix("#X")).map(|h| u32::from_str_radix(h, 16))
+                .or_else(|| e.strip_prefix('#').map(str::parse)).and_then(Result::ok).and_then(char::from_u32),
+            None => None,
+        };
+        match (c, fim) {
+            (Some(c), Some(f)) => { saida.push(c); resto = &resto[f + 1..]; }
+            _ => { saida.push('&'); resto = &resto[1..]; }
+        }
+    }
+    saida.push_str(resto);
+    saida
+}
 
 #[derive(Debug, Clone)]
 pub struct DocumentoPdf {
@@ -191,10 +234,7 @@ impl DocumentoPdf {
     /// As páginas em ordem, pelo objeto de cada uma: muda quando páginas saem, entram ou trocam de lugar.
     pub fn ordem_paginas(&self) -> Vec<(u32, u16)> { self.ids_paginas() }
 
-    pub(crate) fn ids_paginas(&self) -> Vec<lopdf::ObjectId> {
-        let mut vistas = std::collections::HashSet::new();
-        self.documento.get_pages().into_values().filter(|id| vistas.insert(*id)).collect()
-    }
+    pub(crate) fn ids_paginas(&self) -> Vec<lopdf::ObjectId> { paginas_unicas(&self.documento) }
 
     fn id_pagina(&self, pagina: u32) -> Result<lopdf::ObjectId, String> {
         pagina.checked_sub(1).and_then(|i| self.ids_paginas().get(i as usize).copied())
@@ -204,7 +244,9 @@ impl DocumentoPdf {
     /// Extracao textual auxiliar. Nao substitui a renderizacao fiel das paginas.
     /// Impoe limite de memoria na descompressao de streams.
     pub fn texto_pagina(&self, pagina: u32) -> Result<String, String> {
-        self.id_pagina(pagina)?;
+        let id = self.id_pagina(pagina)?;
+        // O lopdf numera contando as repetidas: o número dele para esta página é o da primeira vez que ela aparece.
+        let pagina = self.documento.get_pages().into_iter().find(|(_, x)| *x == id).map_or(pagina, |(n, _)| n);
         self.documento.extract_text_with_limit(&[pagina], MAX_TEXTO_PAGINA)
             .map_err(|e| format!("Nao foi possivel extrair texto desta pagina: {e}"))
     }
@@ -316,6 +358,29 @@ endcodespacerange\n2 beginbfchar\n<0001><0034>\n<0002><0032>\nendbfchar\nendcmap
         let bytes = Registro::padrao()
             .gravar("pdf", &Documento::Desenho(Cena::nova(595.0, 842.0))).unwrap();
         DocumentoPdf::de_bytes(&bytes, None).unwrap()
+    }
+
+    #[test]
+    fn xml_tira_controle_e_sem_entidades_desfaz_o_escape() {
+        assert_eq!(xml("a\u{1}<b> & \"c\"\n"), "a&lt;b&gt; &amp; &quot;c&quot;\n");
+        assert_eq!(sem_entidades("A&amp;B &quot;X&quot; &#38; &#x26; &apos;&lt;&bogus; & fim&"), "A&B \"X\" & & '<&bogus; & fim&");
+        assert_eq!(sem_entidades(&xml("Contrato \"X\" & Cia")), "Contrato \"X\" & Cia");
+    }
+
+    #[test]
+    fn pagina_repetida_na_arvore_nao_empurra_a_numeracao() {
+        let mut pdf = pdf_teste();
+        pdf.duplicar_paginas(&[1]).unwrap();
+        let (a, b) = (pdf.id_pagina(1).unwrap(), pdf.id_pagina(2).unwrap());
+        let raiz = pdf.documento.catalog().unwrap().get(b"Pages").unwrap().as_reference().unwrap();
+        let r = pdf.documento.get_dictionary_mut(raiz).unwrap();
+        r.set("Kids", vec![Object::Reference(a), Object::Reference(a), Object::Reference(b)]);
+        r.set("Count", 3);
+        let nota = pdf.documento.add_object(lopdf::dictionary! { "Type" => "Annot", "Subtype" => "Text",
+            "Rect" => vec![10.into(), 10.into(), 30.into(), 30.into()], "Contents" => Object::string_literal("de B") });
+        pdf.documento.get_dictionary_mut(b).unwrap().set("Annots", vec![Object::Reference(nota)]);
+        let notas = pdf.anotacoes();
+        assert_eq!((notas.len(), notas[0].pagina), (1, 2), "o comentário de B é da página 2, a mesma do id_pagina");
     }
 
     #[test]

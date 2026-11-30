@@ -142,7 +142,7 @@ fn colunas(largura: f32) -> usize {
 fn partes_divisao(modo: ModoDivisao, texto: &str, total: u32) -> Result<Vec<(u32, u32)>, String> {
     if modo == ModoDivisao::Intervalos { return ler_intervalos(texto, total); }
     let n: u32 = texto.trim().parse().ok().filter(|&n| n > 0)
-        .ok_or("Escreva quantas páginas vai cada arquivo.")?;
+        .ok_or(tr("Escreva quantas páginas vai cada arquivo."))?;
     Ok((1..=total).step_by(n as usize).map(|a| (a, (a + n - 1).min(total))).collect())
 }
 
@@ -199,7 +199,7 @@ impl App {
             tarefas.push(Task::perform(async move {
                 let _vez = crate::DESENHOS.acquire().await;
                 tokio::task::spawn_blocking(move || { crate::alocador::prioridade_baixa(); vis.desenhar(pagina, escala) }).await
-                    .unwrap_or_else(|e| Err(format!("Falha na tarefa de desenho: {e}")))
+                    .unwrap_or_else(|e| Err(trf!("Falha na tarefa de desenho: {e}")))
             }, move |resultado| Msg::Pag(Pag::Miniatura { geracao, pagina, resultado })));
         }
         Task::batch(tarefas)
@@ -239,7 +239,7 @@ impl App {
                     let mut primeira = 0;
                     let tarefa = self.editar(|pdf| {
                         primeira = pdf.mover_paginas(&escolhidas, antes_de)?;
-                        Ok(format!("{k} página(s) movida(s)."))
+                        Ok(trf!("{k} página(s) movida(s)."))
                     });
                     if primeira > 0 {
                         self.org.escolher_trecho(primeira, primeira + k - 1);
@@ -269,7 +269,7 @@ impl App {
                 self.org.pedidas.remove(&pagina);
                 match resultado {
                     Ok(r) => { self.org.miniaturas.insert(pagina, imagem_rgba(r.largura, r.altura, r.rgba)); }
-                    Err(e) => self.status = format!("Página {pagina}: {e}"),
+                    Err(e) => self.status = trf!("Página {pagina}: {e}"),
                 }
             }
             Pag::SelecionarTudo => self.org.selecao = (1..=total).collect(),
@@ -277,31 +277,31 @@ impl App {
                 let alvo = self.alvo();
                 return self.editar(|pdf| {
                     pdf.duplicar_paginas(&alvo)?;
-                    Ok(format!("{} página(s) duplicada(s).", alvo.len()))
+                    Ok(trf!("{} página(s) duplicada(s).", alvo.len()))
                 });
             }
             Pag::InserirBranco => {
                 let depois = self.alvo().last().copied().unwrap_or(total);
                 let tarefa = self.editar(|pdf| {
                     pdf.inserir_em_branco(depois + 1)?;
-                    Ok(format!("Página em branco inserida depois da {depois}."))
+                    Ok(trf!("Página em branco inserida depois da {depois}."))
                 });
                 self.org.selecao = BTreeSet::from([depois + 1]);
                 self.pagina = depois + 1;
                 return tarefa;
             }
             Pag::Juntar => return Task::perform(async {
-                rfd::AsyncFileDialog::new().add_filter("PDF e imagens", &["pdf", "PDF", "png", "jpg", "jpeg", "PNG", "JPG", "JPEG"]).pick_files().await
+                rfd::AsyncFileDialog::new().add_filter(tr("PDF e imagens"), &["pdf", "PDF", "png", "jpg", "jpeg", "PNG", "JPG", "JPEG"]).pick_files().await
                     .map(|v| v.into_iter().map(|h| h.path().to_path_buf()).collect())
             }, |v| Msg::Pag(Pag::JuntarEscolhidos(v))),
             Pag::JuntarEscolhidos(Some(caminhos)) => return self.juntar(caminhos, total + 1),
             Pag::JuntarEscolhidos(None) | Pag::ExtrairPara(None) | Pag::DividirEm(None) => {}
-            Pag::Juntados(doc, _, _) if doc != self.id_aberto() => self.status = "A aba mudou enquanto os arquivos eram lidos: nada foi juntado.".into(),
+            Pag::Juntados(doc, _, _) if doc != self.id_aberto() => self.status = tr("A aba mudou enquanto os arquivos eram lidos: nada foi juntado.").into(),
             Pag::Juntados(_, posicao, Ok(pdfs)) => {
                 let tarefa = self.editar(|pdf| {
                     let mut n = 0;
                     for outro in pdfs { n += pdf.inserir_pdf(outro, posicao + n)?; }
-                    Ok(format!("{n} página(s) juntada(s) a partir da {posicao}."))
+                    Ok(trf!("{n} página(s) juntada(s) a partir da {posicao}."))
                 });
                 return tarefa;
             }
@@ -318,7 +318,7 @@ impl App {
             Pag::ExtrairPara(Some(destino)) => if let Some(a) = &self.aberto {
                 let alvo = self.alvo();
                 match a.pdf.extrair_para_gravar(&alvo).and_then(|b| featherpdf_io::gravar_pdf(&destino, &b)) {
-                    Ok(()) => self.avisar_salvo(format!("{} página(s) salva(s) em {}", alvo.len(), destino.display()), destino),
+                    Ok(()) => self.avisar_salvo(trf!("{} página(s) salva(s) em {}", alvo.len(), destino.display()), destino),
                     Err(e) => self.status = e,
                 }
             },
@@ -326,16 +326,16 @@ impl App {
                 let alvo = self.alvo();
                 let recortar = matches!(msg, Pag::Recortar);
                 if recortar && alvo.len() >= self.total_paginas() as usize {
-                    self.status = "O PDF precisa de ao menos uma página: copie em vez de recortar.".into();
+                    self.status = tr("O PDF precisa de ao menos uma página: copie em vez de recortar.").into();
                     return Task::none();
                 }
                 // shortcut: guarda as páginas inteiras na memória (um PDF delas); com muitas páginas pesadas, guardar só a lista e ler ao colar.
                 let (pdf, paginas) = (a.pdf.clone(), alvo.clone());
                 let quando = (a.id, self.scripts.rodada);
-                self.status = "Copiando páginas…".into();
+                self.status = tr("Copiando páginas…").into();
                 return Task::perform(async move {
                     tokio::task::spawn_blocking(move || pdf.extrair(&paginas).and_then(|b| DocumentoPdf::de_bytes(&b, None)).map(Box::new)).await
-                        .unwrap_or_else(|e| Err(format!("Falha ao copiar: {e}")))
+                        .unwrap_or_else(|e| Err(trf!("Falha ao copiar: {e}")))
                 }, move |r| Msg::Pag(Pag::Copiado(quando, alvo.clone(), recortar, r)));
             },
             Pag::Copiado(_, _, _, Err(e)) => self.status = e,
@@ -343,18 +343,18 @@ impl App {
                 let mesmo = Some(quando) == self.id_aberto().map(|id| (id, self.scripts.rodada)) && self.alvo() == alvo;
                 // Recortar exclui a seleção de agora: só se ainda for a que foi copiada.
                 if recortar && !mesmo {
-                    self.status = "O documento ou a seleção mudou durante a cópia: nada foi recortado. Tente de novo.".into();
+                    self.status = tr("O documento ou a seleção mudou durante a cópia: nada foi recortado. Tente de novo.").into();
                     return Task::none();
                 }
                 self.paginas_copiadas = Some(*copia);
                 if recortar { return self.update_interno(Msg::Excluir); }
-                self.status = format!("{} página(s) copiada(s). Colar põe depois da página escolhida, aqui ou em outro PDF.", alvo.len());
+                self.status = trf!("{} página(s) copiada(s). Colar põe depois da página escolhida, aqui ou em outro PDF.", alvo.len());
             }
             Pag::Colar => if let Some(copia) = self.paginas_copiadas.clone() {
                 let posicao = self.alvo().last().copied().unwrap_or(total) + 1;
                 return self.editar(move |pdf| {
                     let n = pdf.inserir_pdf(copia, posicao)?;
-                    Ok(format!("{n} página(s) colada(s) a partir da {posicao}. Ctrl+Z desfaz."))
+                    Ok(trf!("{n} página(s) colada(s) a partir da {posicao}. Ctrl+Z desfaz."))
                 });
             },
             Pag::Abrir(d) => { self.org.dialogo = Some(d); self.painel = Some(Painel::Paginas); }
@@ -363,7 +363,7 @@ impl App {
                 self.fechar_dialogo();
                 return self.editar(|pdf| {
                     pdf.intercalar_frente_verso(invertidos)?;
-                    Ok("Frentes e versos intercalados (Ctrl+Z desfaz).".into())
+                    Ok(tr("Frentes e versos intercalados (Ctrl+Z desfaz).").into())
                 });
             },
             Pag::AplicarMargens => if let Some(Dialogos::Margens { mm, todas, caixa }) = self.org.dialogo.clone() {
@@ -374,10 +374,10 @@ impl App {
                     let n = pdf.definir_caixa(&paginas, caixa, pt)?;
                     let zero = pt.iter().all(|v| *v == 0.0);
                     Ok(match caixa {
-                        featherpdf_core::CaixaPagina::Corte if zero => format!("Corte desfeito em {n} página(s)."),
-                        featherpdf_core::CaixaPagina::Corte => format!("Margens cortadas em {n} página(s). O conteúdo continua no arquivo, só escondido."),
-                        _ if zero => format!("{} tirada de {n} página(s).", caixa.nome()),
-                        _ => format!("{} definida em {n} página(s).", caixa.nome()),
+                        featherpdf_core::CaixaPagina::Corte if zero => trf!("Corte desfeito em {n} página(s)."),
+                        featherpdf_core::CaixaPagina::Corte => trf!("Margens cortadas em {n} página(s). O conteúdo continua no arquivo, só escondido."),
+                        _ if zero => trf!("{} tirada de {n} página(s).", tr(caixa.nome())),
+                        _ => trf!("{} definida em {n} página(s).", tr(caixa.nome())),
                     })
                 });
             },
@@ -386,24 +386,25 @@ impl App {
                 self.fechar_dialogo();
                 return self.editar(move |pdf| {
                     let proximo = pdf.numerar_bates(&prefixo, n, digitos, posicao, 9.0)?;
-                    Ok(format!("Bates {prefixo}{n:0digitos$} a {prefixo}{:0digitos$}. O próximo lote começa em {proximo}.", proximo - 1))
+                    let (de, ate) = (format!("{prefixo}{n:0digitos$}"), format!("{prefixo}{:0digitos$}", proximo - 1));
+                    Ok(trf!("Bates {de} a {ate}. O próximo lote começa em {proximo}."))
                 });
             },
             Pag::CapitulosImpar => {
                 let inicios: Vec<u32> = self.aberto.as_ref().map(|a| a.pdf.marcadores().into_iter().filter(|m| m.nivel == 1 && m.pagina > 0).map(|m| m.pagina).collect()).unwrap_or_default();
                 self.fechar_dialogo();
                 return self.editar(move |pdf| match pdf.capitulos_na_impar(&inicios)? {
-                    0 if inicios.is_empty() => Err("O PDF não tem marcadores de capítulo (painel Marcadores).".into()),
-                    0 => Err("Todos os capítulos já começam em página ímpar.".into()),
-                    n => Ok(format!("{n} página(s) em branco inseridas: cada capítulo abre numa página ímpar.")),
+                    0 if inicios.is_empty() => Err(tr("O PDF não tem marcadores de capítulo (painel Marcadores).").into()),
+                    0 => Err(tr("Todos os capítulos já começam em página ímpar.").into()),
+                    n => Ok(trf!("{n} página(s) em branco inseridas: cada capítulo abre numa página ímpar.")),
                 });
             }
             Pag::AplicarColunas => if let Some(Dialogos::Colunas { colunas, todas }) = self.org.dialogo {
                 let paginas: Vec<u32> = if todas { (1..=total).collect() } else { self.alvo() };
                 self.fechar_dialogo();
                 return self.editar(move |pdf| match pdf.dividir_colunas(&paginas, colunas)? {
-                    0 => Err("Nenhuma página dividida: em todas, uma figura atravessa o corte ou a página está deitada.".into()),
-                    n => Ok(format!("{n} página(s) viraram {colunas} cada (as com figura larga e as deitadas ficaram inteiras).")),
+                    0 => Err(tr("Nenhuma página dividida: em todas, uma figura atravessa o corte ou a página está deitada.").into()),
+                    n => Ok(trf!("{n} página(s) viraram {colunas} cada (as com figura larga e as deitadas ficaram inteiras).")),
                 });
             },
             Pag::Mudar(d) => if self.org.dialogo.is_some() { self.org.dialogo = Some(d) },
@@ -412,14 +413,14 @@ impl App {
                 self.fechar_dialogo();
                 return self.editar(move |pdf| {
                     pdf.numerar_logico(de, ate, estilo, &prefixo, primeiro)?;
-                    Ok(format!("Numeração lógica nas páginas {de} a {ate}. Ctrl+Z desfaz."))
+                    Ok(trf!("Numeração lógica nas páginas {de} a {ate}. Ctrl+Z desfaz."))
                 });
             },
             Pag::TirarRotulos => {
                 self.fechar_dialogo();
                 return self.editar(|pdf| match pdf.tirar_numeracao_logica()? {
-                    true => Ok("Numeração lógica tirada: as páginas voltam a 1, 2, 3… Ctrl+Z desfaz.".into()),
-                    false => Err("Este PDF não tem numeração lógica.".into()),
+                    true => Ok(tr("Numeração lógica tirada: as páginas voltam a 1, 2, 3… Ctrl+Z desfaz.").into()),
+                    false => Err(tr("Este PDF não tem numeração lógica.").into()),
                 });
             }
             Pag::AplicarNumeros => if let Some(Dialogos::Numeros { formato, posicao, desde, primeiro }) = self.org.dialogo.clone() {
@@ -427,15 +428,15 @@ impl App {
                 self.fechar_dialogo();
                 return self.editar(|pdf| {
                     pdf.numerar(Numeracao { formato, posicao, a_partir_de, primeiro, tamanho: 10.0 })?;
-                    Ok("Números de página escritos.".into())
+                    Ok(tr("Números de página escritos.").into())
                 });
             },
             Pag::AplicarPadrao => if let Some(Dialogos::Padronizar(t)) = self.org.dialogo {
                 self.fechar_dialogo();
                 let (l, a) = t.pontos();
                 return self.editar(|pdf| match pdf.padronizar_tamanho(l, a)? {
-                    0 => Err("Todas as páginas já estavam nesse tamanho.".into()),
-                    n => Ok(format!("{n} página(s) passaram a {}.", t.nome())),
+                    0 => Err(tr("Todas as páginas já estavam nesse tamanho.").into()),
+                    n => Ok(trf!("{n} página(s) passaram a {}.", tr(t.nome()))),
                 });
             },
             Pag::Dividir => return Task::perform(async {
@@ -448,7 +449,7 @@ impl App {
                 let nome = self.nome_documento().unwrap_or_else(|| "documento.pdf".into());
                 let base = nome.strip_suffix(".pdf").unwrap_or(&nome).to_string();
                 self.fechar_dialogo();
-                self.status = "Dividindo…".into();
+                self.status = tr("Dividindo…").into();
                 return Task::perform(async move {
                     tokio::task::spawn_blocking(move || {
                         let partes: Vec<featherpdf_core::Parte> = match modo {
@@ -458,7 +459,7 @@ impl App {
                             ModoDivisao::Branco => pdf.partes_por_branco()?,
                             ModoDivisao::Texto => pdf.partes_por_texto(&texto)?,
                             ModoDivisao::Tamanho => {
-                                let mb = megabytes(&texto).ok_or("Escreva o tamanho máximo em MB.")?;
+                                let mb = megabytes(&texto).ok_or(tr("Escreva o tamanho máximo em MB."))?;
                                 pdf.partes_por_tamanho((mb * 1024.0 * 1024.0) as usize)?
                             }
                         };
@@ -470,8 +471,8 @@ impl App {
                                 else { pasta.join(format!("{base} - {:02} {rotulo}.pdf", i + 1)) };
                             featherpdf_io::gravar_pdf(&destino, &pdf.extrair_para_gravar(&paginas)?)?;
                         }
-                        Ok((format!("{} arquivos salvos em {}", partes.len(), pasta.display()), pasta))
-                    }).await.unwrap_or_else(|e| Err(format!("Falha ao dividir: {e}")))
+                        Ok((trf!("{} arquivos salvos em {}", partes.len(), pasta.display()), pasta))
+                    }).await.unwrap_or_else(|e| Err(trf!("Falha ao dividir: {e}")))
                 }, |r| Msg::Pag(Pag::Divididos(r)));
             }
             Pag::Divididos(Ok((t, pasta))) => self.avisar_salvo(t, pasta),
@@ -482,13 +483,13 @@ impl App {
 
     /// Lê os PDFs fora da janela e junta a partir de `posicao`.
     pub fn juntar(&mut self, caminhos: Vec<PathBuf>, posicao: u32) -> Task<Msg> {
-        self.status = format!("Lendo {} arquivo(s)…", caminhos.len());
+        self.status = trf!("Lendo {} arquivo(s)…", caminhos.len());
         let aba = self.id_aberto();
         Task::perform(async move {
             tokio::task::spawn_blocking(move || {
                 caminhos.iter().map(|c| crate::juntar::documento_de_arquivo(c)
                     .map_err(|e| format!("{}: {e}", c.display()))).collect()
-            }).await.unwrap_or_else(|e| Err(format!("Falha ao ler: {e}")))
+            }).await.unwrap_or_else(|e| Err(trf!("Falha ao ler: {e}")))
         }, move |r| Msg::Pag(Pag::Juntados(aba, posicao, r)))
     }
 
@@ -500,15 +501,15 @@ impl App {
         let muted = tema::COR_TEXTO_MUTED();
         let sel = &self.org.selecao;
         let titulo = match sel.len() {
-            0 => "Nenhuma página selecionada".to_string(),
-            1 => "1 página selecionada".to_string(),
-            n => format!("{n} páginas selecionadas"),
+            0 => tr("Nenhuma página selecionada").to_string(),
+            1 => tr("1 página selecionada").to_string(),
+            n => trf!("{n} páginas selecionadas"),
         };
         let titulo = if sel.len() > 1 { format!("{titulo} ({})", descrever(sel)) } else { titulo };
-        let resumo = format!("{} páginas", aberto.tamanhos.len());
+        let resumo = trf!("{} páginas", aberto.tamanhos.len());
         let info = container(row![
             text(titulo).size(13).font(negrito),
-            text("Arraste para reordenar · Shift+clique: trecho · Ctrl+clique: soma")
+            text(tr("Arraste para reordenar · Shift+clique: trecho · Ctrl+clique: soma"))
                 .size(12).color(muted).no_wrap(),
             Space::with_width(Length::FILL),
             text(resumo).size(12).color(muted),
@@ -558,7 +559,7 @@ impl App {
             ..Default::default()
         });
         let paisagem = l > a * 1.05;
-        let rotulo = text(if paisagem { format!("{n} · paisagem") } else { n.to_string() }).size(12);
+        let rotulo = text(if paisagem { trf!("{n} · paisagem") } else { n.to_string() }).size(12);
         // Escolhida: a célula inteira (página e número) num cartão azul, como no Acrobat e no Finder.
         let cel = container(column![
             container(papel).width(Length::FILL).height(IMG_A + 4.0).align_x(Align::Center).align_y(Align::End),
@@ -590,7 +591,7 @@ impl App {
         let muted = tema::COR_TEXTO_MUTED();
         button(column![
             icones::icone_traco("file-plus", 26.),
-            text("Soltar PDF aqui ou clicar para juntar").size(12).color(muted).align_x(Align::Center),
+            text(tr("Soltar PDF aqui ou clicar para juntar")).size(12).color(muted).align_x(Align::Center),
         ].spacing(8).align_x(Align::Center).width(Length::FILL))
             .width(CEL_L).height(IMG_A).padding(12)
             .style(|_, status| Style {
@@ -611,7 +612,7 @@ impl App {
     /// Ferramenta de página aberta no painel lateral: título e conteúdo.
     pub fn painel_paginas<'a>(&'a self) -> (&'static str, Element<'a, Msg>) {
         let Some(d) = &self.org.dialogo else {
-            return ("Páginas", text("Escolha uma ferramenta na aba Páginas.").size(13).color(tema::COR_TEXTO_MUTED()).into());
+            return (tr("Páginas"), text(tr("Escolha uma ferramenta na aba Páginas.")).size(13).color(tema::COR_TEXTO_MUTED()).into());
         };
         let total = self.total_paginas();
         let muted = tema::COR_TEXTO_MUTED();
@@ -624,7 +625,7 @@ impl App {
                 .align_y(Align::Center).into()
         };
         let botoes = |rotulo: String, msg: Option<Msg>| -> Element<'a, Msg> {
-            row![Space::with_width(Length::FILL), dlg::botao_secundario("Cancelar", Some(Msg::Pag(Pag::Fechar))), dlg::botao_primario(rotulo, msg)]
+            row![Space::with_width(Length::FILL), dlg::botao_secundario(tr("Cancelar"), Some(Msg::Pag(Pag::Fechar))), dlg::botao_primario(rotulo, msg)]
                 .spacing(8).into()
         };
         let (titulo, corpo): (&'static str, Column<'a, Msg>) = match d.clone() {
@@ -632,39 +633,39 @@ impl App {
                 let com = |formato, posicao, desde: String, primeiro: String|
                     Msg::Pag(Pag::Mudar(Dialogos::Numeros { formato, posicao, desde, primeiro }));
                 let mut formatos = column![].spacing(4);
-                for (f, r) in [(FormatoNumero::Simples, "1"), (FormatoNumero::DeTotal, "1 de 9"), (FormatoNumero::PaginaDeTotal, "Página 1 de 9")] {
-                    formatos = formatos.push(opcao(r.into(), f == formato, com(f, posicao, desde.clone(), primeiro.clone())));
+                for (f, r) in [(FormatoNumero::Simples, "1"), (FormatoNumero::DeTotal, tr("1 de 9")), (FormatoNumero::PaginaDeTotal, tr("Página 1 de 9"))] {
+                    formatos = formatos.push(opcao(tr(r).into(), f == formato, com(f, posicao, desde.clone(), primeiro.clone())));
                 }
                 let mut posicoes = column![].spacing(4);
                 for (p, r) in [(PosicaoNumero::RodapeEsquerda, "Rodapé à esquerda"), (PosicaoNumero::RodapeCentro, "Rodapé ao centro"),
                     (PosicaoNumero::RodapeDireita, "Rodapé à direita"), (PosicaoNumero::TopoDireita, "Topo à direita")] {
-                    posicoes = posicoes.push(opcao(r.into(), p == posicao, com(formato, p, desde.clone(), primeiro.clone())));
+                    posicoes = posicoes.push(opcao(tr(r).into(), p == posicao, com(formato, p, desde.clone(), primeiro.clone())));
                 }
                 let d1 = desde.clone();
                 let p1 = primeiro.clone();
                 let valido = desde.trim().parse::<u32>().is_ok_and(|d| (1..=total).contains(&d))
                     && primeiro.trim().parse::<u32>().is_ok();
                 let mut corpo = column![
-                    dlg::secao("Formato"), formatos,
-                    dlg::secao("Posição"), posicoes,
-                    dlg::secao("Começo"),
-                    campo("A partir da página", &desde, Box::new(move |t| com(formato, posicao, t, p1.clone()))),
-                    campo("Primeiro número", &primeiro, Box::new(move |t| com(formato, posicao, d1.clone(), t))),
+                    dlg::secao(tr("Formato")), formatos,
+                    dlg::secao(tr("Posição")), posicoes,
+                    dlg::secao(tr("Começo")),
+                    campo(tr("A partir da página"), &desde, Box::new(move |t| com(formato, posicao, t, p1.clone()))),
+                    campo(tr("Primeiro número"), &primeiro, Box::new(move |t| com(formato, posicao, d1.clone(), t))),
                 ].spacing(10);
-                if !valido { corpo = corpo.push(dlg::aviso("alert-triangle", format!("Use números: página entre 1 e {total}."))); }
-                corpo = corpo.push(text("Helvetica 10 pt, preto. O número entra como texto na página; Ctrl+Z desfaz.").size(12).color(muted))
-                    .push(botoes("Numerar".into(), valido.then_some(Msg::Pag(Pag::AplicarNumeros))));
-                ("Números de página", corpo)
+                if !valido { corpo = corpo.push(dlg::aviso("alert-triangle", trf!("Use números: página entre 1 e {total}."))); }
+                corpo = corpo.push(text(tr("Helvetica 10 pt, preto. O número entra como texto na página; Ctrl+Z desfaz.")).size(12).color(muted))
+                    .push(botoes(tr("Numerar").into(), valido.then_some(Msg::Pag(Pag::AplicarNumeros))));
+                (tr("Números de página"), corpo)
             }
             Dialogos::Padronizar(atual) => {
-                let mut corpo = column![dlg::secao("Tamanho")].spacing(8);
+                let mut corpo = column![dlg::secao(tr("Tamanho"))].spacing(8);
                 for t in Tamanho::TODOS {
-                    corpo = corpo.push(opcao(t.nome().into(), t == atual, Msg::Pag(Pag::Mudar(Dialogos::Padronizar(t)))));
+                    corpo = corpo.push(opcao(tr(t.nome()).into(), t == atual, Msg::Pag(Pag::Mudar(Dialogos::Padronizar(t)))));
                 }
-                corpo = corpo.push(dlg::secao("Agora")).push(text(self.mistura_de_tamanhos()).size(13))
-                    .push(text("Cada página mantém retrato ou paisagem; o conteúdo é reduzido ou ampliado e centrado.").size(12).color(muted))
-                    .push(botoes("Padronizar".into(), Some(Msg::Pag(Pag::AplicarPadrao))));
-                ("Padronizar tamanho", corpo)
+                corpo = corpo.push(dlg::secao(tr("Agora"))).push(text(self.mistura_de_tamanhos()).size(13))
+                    .push(text(tr("Cada página mantém retrato ou paisagem; o conteúdo é reduzido ou ampliado e centrado.")).size(12).color(muted))
+                    .push(botoes(tr("Padronizar").into(), Some(Msg::Pag(Pag::AplicarPadrao))));
+                (tr("Padronizar tamanho"), corpo)
             }
             Dialogos::Dividir { modo, texto } => {
                 use ModoDivisao as M;
@@ -674,11 +675,11 @@ impl App {
                     (M::Marcadores, "Por marcador (capítulos do sumário)", String::new()), (M::Branco, "Nas páginas em branco", String::new()),
                     (M::Texto, "Onde um texto aparece", String::new()), (M::Tamanho, "Por tamanho de arquivo (MB)", "10".to_string()),
                 ] {
-                    modos = modos.push(opcao(rotulo.into(), modo == m, Msg::Pag(Pag::Mudar(Dialogos::Dividir { modo: m, texto: inicial }))));
+                    modos = modos.push(opcao(tr(rotulo).into(), modo == m, Msg::Pag(Pag::Mudar(Dialogos::Dividir { modo: m, texto: inicial }))));
                 }
                 let mut corpo = column![modos].spacing(12);
-                let dica = match modo { M::ACada => Some("Páginas por arquivo"), M::Intervalos => Some("1-3, 4-9, 10-"),
-                    M::Texto => Some("Ex.: Capítulo, Nota fiscal nº"), M::Tamanho => Some("MB por arquivo"), _ => None };
+                let dica = match modo { M::ACada => Some(tr("Páginas por arquivo")), M::Intervalos => Some("1-3, 4-9, 10-"),
+                    M::Texto => Some(tr("Ex.: Capítulo, Nota fiscal nº")), M::Tamanho => Some(tr("MB por arquivo")), _ => None };
                 if let Some(dica) = dica {
                     corpo = corpo.push(text_input(dica, texto.clone()).on_input(move |t| Msg::Pag(Pag::Mudar(Dialogos::Dividir { modo, texto: t }))).padding([5, 8]).size(13));
                 }
@@ -686,39 +687,39 @@ impl App {
                     M::ACada | M::Intervalos => partes_divisao(modo, &texto, total),
                     M::Marcadores => self.aberto.as_ref().ok_or_else(String::new).and_then(|a| a.pdf.partes_por_marcadores())
                         .map(|v| v.into_iter().map(|p| (p.0, p.1)).collect()),
-                    M::Texto if texto.trim().is_empty() => Err("Escreva o texto que marca o começo de cada parte.".into()),
-                    M::Tamanho if megabytes(&texto).is_none() => Err("Escreva o tamanho máximo em MB (ex.: 10 ou 2,5).".into()),
+                    M::Texto if texto.trim().is_empty() => Err(tr("Escreva o texto que marca o começo de cada parte.").into()),
+                    M::Tamanho if megabytes(&texto).is_none() => Err(tr("Escreva o tamanho máximo em MB (ex.: 10 ou 2,5).").into()),
                     _ => Ok(Vec::new()),
                 };
                 if matches!(modo, M::Branco | M::Texto | M::Tamanho) && partes.is_ok() {
-                    corpo = corpo.push(text(match modo {
+                    corpo = corpo.push(text(tr(match modo {
                         M::Branco => "Cada página em branco separa uma parte e não entra em nenhuma.",
                         M::Texto => "Cada página que tem esse texto começa um arquivo novo.",
                         _ => "Cada arquivo leva o máximo de páginas que cabe no tamanho; uma página maior fica sozinha.",
-                    }).size(12.5));
+                    })).size(12.5));
                 }
                 match &partes {
                     Ok(p) if p.is_empty() => {}
                     Ok(p) => {
                         let mut tabela = column![row![
-                            text("Arquivo").size(12).color(muted).width(Length::FILL),
-                            text("Páginas").size(12).color(muted).width(80),
+                            text(tr("Arquivo")).size(12).color(muted).width(Length::FILL),
+                            text(tr("Páginas")).size(12).color(muted).width(80),
                         ]].spacing(4);
                         for (i, &(a, b)) in p.iter().enumerate().take(12) {
                             tabela = tabela.push(row![
-                                text(format!("parte {}", i + 1)).size(13).width(Length::FILL),
+                                text(trf!("parte {}", i + 1)).size(13).width(Length::FILL),
                                 text(if a == b { a.to_string() } else { format!("{a}–{b}") }).size(13).width(80),
                             ]);
                         }
-                        if p.len() > 12 { tabela = tabela.push(text(format!("… e mais {}", p.len() - 12)).size(12).color(muted)); }
+                        if p.len() > 12 { tabela = tabela.push(text(trf!("… e mais {}", p.len() - 12)).size(12).color(muted)); }
                         corpo = corpo.push(container(tabela).padding([8, 12]).style(dlg::estilo_bloco));
                     }
                     Err(e) => corpo = corpo.push(dlg::aviso("alert-triangle", e.clone())),
                 }
-                let rotulo = match &partes { Ok(p) if !p.is_empty() => format!("Dividir em {}…", p.len()), _ => "Dividir…".into() };
-                corpo = corpo.push(text("O arquivo aberto não muda; as partes vão para a pasta escolhida.").size(12).color(muted))
+                let rotulo = match &partes { Ok(p) if !p.is_empty() => trf!("Dividir em {}…", p.len()), _ => tr("Dividir…").into() };
+                corpo = corpo.push(text(tr("O arquivo aberto não muda; as partes vão para a pasta escolhida.")).size(12).color(muted))
                     .push(botoes(rotulo, partes.is_ok().then_some(Msg::Pag(Pag::Dividir))));
-                ("Dividir", corpo)
+                (tr("Dividir"), corpo)
             }
             Dialogos::FrenteVerso { invertidos } => {
                 let par = total % 2 == 0 && total >= 2;
@@ -726,23 +727,23 @@ impl App {
                 let exemplo = if invertidos { format!("1, {total}, 2, {}, 3, {}…", total.saturating_sub(1), total.saturating_sub(2)) }
                     else { format!("1, {}, 2, {}, 3, {}…", metade + 1, metade + 2, metade + 3) };
                 let mut corpo = column![
-                    text("Para quem escaneou só a frente das folhas e depois o maço virado: a primeira metade são as frentes, a segunda os versos.")
+                    text(tr("Para quem escaneou só a frente das folhas e depois o maço virado: a primeira metade são as frentes, a segunda os versos."))
                         .size(12.5),
-                    dlg::secao("Os versos estão"),
-                    opcao("De trás para a frente (maço virado inteiro)".into(), invertidos, Msg::Pag(Pag::Mudar(Dialogos::FrenteVerso { invertidos: true }))),
-                    opcao("Na mesma ordem das frentes".into(), !invertidos, Msg::Pag(Pag::Mudar(Dialogos::FrenteVerso { invertidos: false }))),
-                    dlg::secao("Nova ordem"),
+                    dlg::secao(tr("Os versos estão")),
+                    opcao(tr("De trás para a frente (maço virado inteiro)").into(), invertidos, Msg::Pag(Pag::Mudar(Dialogos::FrenteVerso { invertidos: true }))),
+                    opcao(tr("Na mesma ordem das frentes").into(), !invertidos, Msg::Pag(Pag::Mudar(Dialogos::FrenteVerso { invertidos: false }))),
+                    dlg::secao(tr("Nova ordem")),
                     text(if par { exemplo } else { String::new() }).size(13),
                 ].spacing(8);
-                if !par { corpo = corpo.push(dlg::aviso("alert-triangle", format!("São {total} páginas: precisa ser um número par."))); }
-                corpo = corpo.push(botoes("Intercalar".into(), par.then_some(Msg::Pag(Pag::AplicarFrenteVerso))))
-                    .push(dlg::secao("Para imprimir"))
-                    .push(text("Cada capítulo (marcador de primeiro nível) passa a abrir numa página ímpar, com uma em branco antes quando preciso.").size(12).color(muted))
-                    .push(opcao("Capítulos na página ímpar".into(), false, Msg::Pag(Pag::CapitulosImpar)))
-                    .push(dlg::secao("Ou em dois arquivos"))
-                    .push(text("Frentes num PDF e versos em outro: escolha os dois e o resultado abre como PDF novo.").size(12).color(muted))
-                    .push(opcao("Escolher frentes e versos…".into(), false, Msg::Juntar(crate::juntar::Jt::FrenteVerso { invertidos })));
-                ("Frente e verso", corpo)
+                if !par { corpo = corpo.push(dlg::aviso("alert-triangle", trf!("São {total} páginas: precisa ser um número par."))); }
+                corpo = corpo.push(botoes(tr("Intercalar").into(), par.then_some(Msg::Pag(Pag::AplicarFrenteVerso))))
+                    .push(dlg::secao(tr("Para imprimir")))
+                    .push(text(tr("Cada capítulo (marcador de primeiro nível) passa a abrir numa página ímpar, com uma em branco antes quando preciso.")).size(12).color(muted))
+                    .push(opcao(tr("Capítulos na página ímpar").into(), false, Msg::Pag(Pag::CapitulosImpar)))
+                    .push(dlg::secao(tr("Ou em dois arquivos")))
+                    .push(text(tr("Frentes num PDF e versos em outro: escolha os dois e o resultado abre como PDF novo.")).size(12).color(muted))
+                    .push(opcao(tr("Escolher frentes e versos…").into(), false, Msg::Juntar(crate::juntar::Jt::FrenteVerso { invertidos })));
+                (tr("Frente e verso"), corpo)
             }
             Dialogos::Margens { mm, todas, caixa } => {
                 use featherpdf_core::CaixaPagina;
@@ -750,31 +751,31 @@ impl App {
                 // Caixas que a página atual já tem, em mm a partir da MediaBox.
                 let atuais = self.aberto.as_ref().and_then(|a| a.pdf.caixas_da_pagina(self.alvo()[0]).ok()).unwrap_or_default();
                 let em_mm = |v: f32| format!("{:.1}", v * 25.4 / 72.0).replace(".0", "").replace('.', ",");
-                let mut corpo = column![dlg::secao("Caixa")].spacing(8);
+                let mut corpo = column![dlg::secao(tr("Caixa"))].spacing(8);
                 for c in CaixaPagina::TODAS {
                     let mm_atual = atuais.iter().find(|a| a.0 == c).map(|a| a.1.map(em_mm)).unwrap_or_default();
-                    let rotulo = if atuais.iter().any(|a| a.0 == c) { format!("{} ✓", c.nome()) } else { c.nome().to_string() };
+                    let rotulo = if atuais.iter().any(|a| a.0 == c) { format!("{} ✓", tr(c.nome())) } else { tr(c.nome()).to_string() };
                     corpo = corpo.push(opcao(rotulo, c == caixa, Msg::Pag(Pag::Mudar(Dialogos::Margens { mm: mm_atual, todas, caixa: c }))));
                 }
-                corpo = corpo.push(text(match caixa {
+                corpo = corpo.push(text(tr(match caixa {
                     CaixaPagina::Corte => "Esconde a borda das páginas (área branca, carimbo de scanner). O conteúdo continua no arquivo; zero em tudo desfaz o corte.",
                     CaixaPagina::Sangria => "Até onde a impressão vai antes do corte da gráfica (costuma ser 3 mm além do refile). Não muda a tela.",
                     CaixaPagina::Refile => "O tamanho final da folha depois de cortada na gráfica. Não muda a tela.",
                     CaixaPagina::Arte => "A área com o conteúdo que importa (usada ao montar a página em outro documento). Não muda a tela.",
-                }).size(12.5)).push(dlg::secao("Margens a partir da folha (mm)"));
+                })).size(12.5)).push(dlg::secao(tr("Margens a partir da folha (mm)")));
                 for (i, nome) in ["Esquerda", "Direita", "Topo", "Base"].into_iter().enumerate() {
                     let atual = mm.clone();
-                    corpo = corpo.push(campo(nome, &mm[i], Box::new(move |t| { let mut v = atual.clone(); v[i] = t; com(v, todas) })));
+                    corpo = corpo.push(campo(tr(nome), &mm[i], Box::new(move |t| { let mut v = atual.clone(); v[i] = t; com(v, todas) })));
                 }
                 let escolhidas = self.alvo().len();
-                corpo = corpo.push(dlg::secao("Em quais páginas"))
-                    .push(opcao(format!("Todas ({total})"), todas, com(mm.clone(), true)))
-                    .push(opcao(format!("Escolhidas ({escolhidas})"), !todas, com(mm.clone(), false)));
+                corpo = corpo.push(dlg::secao(tr("Em quais páginas")))
+                    .push(opcao(trf!("Todas ({total})"), todas, com(mm.clone(), true)))
+                    .push(opcao(trf!("Escolhidas ({escolhidas})"), !todas, com(mm.clone(), false)));
                 let valido = margens_pt(&mm).is_some();
-                if !valido { corpo = corpo.push(dlg::aviso("alert-triangle", "Use números de 0 a 200 (vírgula ou ponto).")); }
-                corpo = corpo.push(text("✓ = a página já tem essa caixa; escolher mostra as margens dela. Zero em tudo tira a caixa.").size(12).color(muted))
-                    .push(botoes(if caixa == CaixaPagina::Corte { "Cortar".into() } else { "Definir".into() }, valido.then_some(Msg::Pag(Pag::AplicarMargens))));
-                ("Caixas da página", corpo)
+                if !valido { corpo = corpo.push(dlg::aviso("alert-triangle", tr("Use números de 0 a 200 (vírgula ou ponto)."))); }
+                corpo = corpo.push(text(tr("✓ = a página já tem essa caixa; escolher mostra as margens dela. Zero em tudo tira a caixa.")).size(12).color(muted))
+                    .push(botoes(if caixa == CaixaPagina::Corte { tr("Cortar").into() } else { tr("Definir").into() }, valido.then_some(Msg::Pag(Pag::AplicarMargens))));
+                (tr("Caixas da página"), corpo)
             }
             Dialogos::Bates { prefixo, primeiro, digitos, posicao } => {
                 let com = |prefixo: String, primeiro: String, digitos, posicao| Msg::Pag(Pag::Mudar(Dialogos::Bates { prefixo, primeiro, digitos, posicao }));
@@ -788,29 +789,29 @@ impl App {
                 let mut posicoes = column![].spacing(4);
                 for (p, r) in [(PosicaoNumero::RodapeDireita, "Rodapé à direita"), (PosicaoNumero::RodapeEsquerda, "Rodapé à esquerda"),
                     (PosicaoNumero::RodapeCentro, "Rodapé ao centro"), (PosicaoNumero::TopoDireita, "Topo à direita")] {
-                    posicoes = posicoes.push(opcao(r.into(), p == posicao, com(prefixo.clone(), primeiro.clone(), digitos, p)));
+                    posicoes = posicoes.push(opcao(tr(r).into(), p == posicao, com(prefixo.clone(), primeiro.clone(), digitos, p)));
                 }
                 let mut corpo = column![
-                    text("Um número único em todas as páginas, para citar cada folha num processo ou num lote de documentos.").size(12.5),
-                    row![text("Prefixo").size(13).width(Length::FILL), text_input("PROC-", prefixo.clone()).on_input(move |t| com(t, n1.clone(), digitos, posicao)).width(120).padding([4, 8]).size(13)].align_y(Align::Center),
-                    row![text("Primeiro número").size(13).width(Length::FILL), text_input("1", primeiro.clone()).on_input(move |t| com(p1.clone(), t, digitos, posicao)).width(120).padding([4, 8]).size(13)].align_y(Align::Center),
-                    dlg::secao("Algarismos"), algarismos,
-                    dlg::secao("Posição"), posicoes,
+                    text(tr("Um número único em todas as páginas, para citar cada folha num processo ou num lote de documentos.")).size(12.5),
+                    row![text(tr("Prefixo")).size(13).width(Length::FILL), text_input("PROC-", prefixo.clone()).on_input(move |t| com(t, n1.clone(), digitos, posicao)).width(120).padding([4, 8]).size(13)].align_y(Align::Center),
+                    row![text(tr("Primeiro número")).size(13).width(Length::FILL), text_input("1", primeiro.clone()).on_input(move |t| com(p1.clone(), t, digitos, posicao)).width(120).padding([4, 8]).size(13)].align_y(Align::Center),
+                    dlg::secao(tr("Algarismos")), algarismos,
+                    dlg::secao(tr("Posição")), posicoes,
                 ].spacing(10);
                 match n {
                     Some(n) => corpo = corpo.push(container(text(format!("{prefixo}{n:0digitos$} … {prefixo}{:0digitos$}", n + total - 1)).size(13)).padding([8, 12]).style(dlg::estilo_bloco)),
-                    None => corpo = corpo.push(dlg::aviso("alert-triangle", "O primeiro número precisa ser um número inteiro.")),
+                    None => corpo = corpo.push(dlg::aviso("alert-triangle", tr("O primeiro número precisa ser um número inteiro."))),
                 }
-                corpo = corpo.push(text("Para o próximo arquivo do lote, comece no número que aparece no fim. Ctrl+Z desfaz.").size(12).color(muted))
-                    .push(botoes("Numerar".into(), n.map(|_| Msg::Pag(Pag::AplicarBates))));
-                ("Numeração Bates", corpo)
+                corpo = corpo.push(text(tr("Para o próximo arquivo do lote, comece no número que aparece no fim. Ctrl+Z desfaz.")).size(12).color(muted))
+                    .push(botoes(tr("Numerar").into(), n.map(|_| Msg::Pag(Pag::AplicarBates))));
+                (tr("Numeração Bates"), corpo)
             }
             Dialogos::Rotulos { de, ate, estilo, prefixo, primeiro } => {
                 let com = |de: String, ate: String, estilo, prefixo: String, primeiro: String|
                     Msg::Pag(Pag::Mudar(Dialogos::Rotulos { de, ate, estilo, prefixo, primeiro }));
                 let mut estilos = column![].spacing(4);
                 for (e, r) in [(EstiloRotulo::Decimal, "1, 2, 3"), (EstiloRotulo::RomanoMinusculo, "i, ii, iii"), (EstiloRotulo::RomanoMaiusculo, "I, II, III"),
-                    (EstiloRotulo::LetraMinuscula, "a, b, c"), (EstiloRotulo::LetraMaiuscula, "A, B, C"), (EstiloRotulo::Nenhum, "Só o prefixo")] {
+                    (EstiloRotulo::LetraMinuscula, "a, b, c"), (EstiloRotulo::LetraMaiuscula, "A, B, C"), (EstiloRotulo::Nenhum, tr("Só o prefixo"))] {
                     estilos = estilos.push(opcao(r.into(), e == estilo, com(de.clone(), ate.clone(), e, prefixo.clone(), primeiro.clone())));
                 }
                 let (n_de, n_ate, n_primeiro) = (de.trim().parse::<u32>().ok(), ate.trim().parse::<u32>().ok(), primeiro.trim().parse::<u32>().ok());
@@ -821,48 +822,48 @@ impl App {
                 let s3 = (de.clone(), ate.clone(), primeiro.clone());
                 let s4 = (de.clone(), ate.clone(), prefixo.clone());
                 let mut corpo = column![
-                    text("O nome que o leitor mostra para cada página (capa sem número, prefácio em i, ii…), sem escrever nada na folha.").size(12.5),
-                    dlg::secao("Páginas"),
-                    campo("Da página", &de, Box::new(move |t| com(t, s1.0.clone(), estilo, s1.1.clone(), s1.2.clone()))),
-                    campo("Até a página", &ate, Box::new(move |t| com(s2.0.clone(), t, estilo, s2.1.clone(), s2.2.clone()))),
-                    dlg::secao("Estilo"), estilos,
-                    row![text("Prefixo").size(13).width(Length::FILL), text_input("Ex.: A-", prefixo.clone())
+                    text(tr("O nome que o leitor mostra para cada página (capa sem número, prefácio em i, ii…), sem escrever nada na folha.")).size(12.5),
+                    dlg::secao(tr("Páginas")),
+                    campo(tr("Da página"), &de, Box::new(move |t| com(t, s1.0.clone(), estilo, s1.1.clone(), s1.2.clone()))),
+                    campo(tr("Até a página"), &ate, Box::new(move |t| com(s2.0.clone(), t, estilo, s2.1.clone(), s2.2.clone()))),
+                    dlg::secao(tr("Estilo")), estilos,
+                    row![text(tr("Prefixo")).size(13).width(Length::FILL), text_input(tr("Ex.: A-"), prefixo.clone())
                         .on_input(move |t| com(s3.0.clone(), s3.1.clone(), estilo, t, s3.2.clone())).width(120).padding([4, 8]).size(13)].align_y(Align::Center),
-                    campo("Primeiro número", &primeiro, Box::new(move |t| com(s4.0.clone(), s4.1.clone(), estilo, s4.2.clone(), t))),
+                    campo(tr("Primeiro número"), &primeiro, Box::new(move |t| com(s4.0.clone(), s4.1.clone(), estilo, s4.2.clone(), t))),
                 ].spacing(10);
                 match (valido, n_primeiro) {
                     (true, Some(p)) => {
                         let exemplo: Vec<String> = (0..3).map(|i| format!("{prefixo}{}", estilo.escrever(p.saturating_add(i)))).collect();
                         corpo = corpo.push(container(text(format!("{} …", exemplo.join(", "))).size(13)).padding([8, 12]).style(dlg::estilo_bloco));
                     }
-                    _ => corpo = corpo.push(dlg::aviso("alert-triangle", format!("Use páginas de 1 a {total} (a primeira antes da última) e número a partir de 1; sem estilo, escreva um prefixo."))),
+                    _ => corpo = corpo.push(dlg::aviso("alert-triangle", trf!("Use páginas de 1 a {total} (a primeira antes da última) e número a partir de 1; sem estilo, escreva um prefixo."))),
                 }
-                corpo = corpo.push(text("As páginas depois do trecho continuam com o nome que tinham. Ctrl+Z desfaz.").size(12).color(muted))
+                corpo = corpo.push(text(tr("As páginas depois do trecho continuam com o nome que tinham. Ctrl+Z desfaz.")).size(12).color(muted))
                     .push(row![
-                        dlg::botao_secundario("Tirar numeração", Some(Msg::Pag(Pag::TirarRotulos))),
+                        dlg::botao_secundario(tr("Tirar numeração"), Some(Msg::Pag(Pag::TirarRotulos))),
                         Space::with_width(Length::FILL),
-                        dlg::botao_primario("Numerar", valido.then_some(Msg::Pag(Pag::AplicarRotulos))),
+                        dlg::botao_primario(tr("Numerar"), valido.then_some(Msg::Pag(Pag::AplicarRotulos))),
                     ].spacing(8));
-                ("Numeração lógica", corpo)
+                (tr("Numeração lógica"), corpo)
             }
             Dialogos::Colunas { colunas, todas } => {
                 let com = move |colunas, todas| Msg::Pag(Pag::Mudar(Dialogos::Colunas { colunas, todas }));
                 let mut quantas = row![].spacing(4);
                 for c in [2, 3] {
-                    quantas = quantas.push(button(text(format!("{c} colunas")).size(13).center()).width(Length::FILL).padding([5, 4])
+                    quantas = quantas.push(button(text(trf!("{c} colunas")).size(13).center()).width(Length::FILL).padding([5, 4])
                         .style(tema::estilo_botao_pequeno(c == colunas)).on_press(com(c, todas)));
                 }
                 let escolhidas = self.alvo().len();
                 let corpo = column![
-                    text("Artigo em colunas vira páginas seguidas, uma coluna por página: bom para ler no celular ou no leitor de e-book.").size(12.5),
-                    dlg::secao("Colunas"), quantas,
-                    dlg::secao("Em quais páginas"),
-                    opcao(format!("Todas ({total})"), todas, com(colunas, true)),
-                    opcao(format!("Escolhidas ({escolhidas})"), !todas, com(colunas, false)),
-                    text("O corte vai no vão entre as colunas de texto; página com figura atravessando o corte fica inteira. Ctrl+Z desfaz.").size(12).color(muted),
-                    botoes("Dividir colunas".into(), Some(Msg::Pag(Pag::AplicarColunas))),
+                    text(tr("Artigo em colunas vira páginas seguidas, uma coluna por página: bom para ler no celular ou no leitor de e-book.")).size(12.5),
+                    dlg::secao(tr("Colunas")), quantas,
+                    dlg::secao(tr("Em quais páginas")),
+                    opcao(trf!("Todas ({total})"), todas, com(colunas, true)),
+                    opcao(trf!("Escolhidas ({escolhidas})"), !todas, com(colunas, false)),
+                    text(tr("O corte vai no vão entre as colunas de texto; página com figura atravessando o corte fica inteira. Ctrl+Z desfaz.")).size(12).color(muted),
+                    botoes(tr("Dividir colunas").into(), Some(Msg::Pag(Pag::AplicarColunas))),
                 ].spacing(10);
-                ("Dividir colunas", corpo)
+                (tr("Dividir colunas"), corpo)
             }
         };
         (titulo, scrollable(corpo.padding([0, 4])).height(Length::FILL).into())
@@ -876,10 +877,10 @@ impl App {
             let mm = |pt: f32| (pt * 25.4 / 72.0).round() as i32;
             let (x, y) = (mm(l).min(mm(h)), mm(l).max(mm(h)));
             let nome = match (x, y) {
-                (210, 297) => "A4".into(), (216, 279) => "Carta".into(), (297, 420) => "A3".into(),
+                (210, 297) => "A4".into(), (216, 279) => tr("Carta").into(), (297, 420) => "A3".into(),
                 _ => format!("{} × {} mm", mm(l), mm(h)),
             };
-            let nome = if l > h * 1.05 && !nome.contains("mm") { format!("{nome} paisagem") } else { nome };
+            let nome = if l > h * 1.05 && !nome.contains("mm") { trf!("{nome} paisagem") } else { nome };
             match contagem.iter_mut().find(|(n, _)| *n == nome) {
                 Some((_, c)) => *c += 1,
                 None => contagem.push((nome, 1)),

@@ -101,7 +101,8 @@ impl DocumentoPdf {
         for i in indices {
             let dict = self.documento.get_dictionary_mut(ids[i]).map_err(erro)?;
             let atual = dict.get(b"Rotate").and_then(Object::as_i64).unwrap_or(0);
-            dict.set("Rotate", (atual + graus).rem_euclid(360));
+            // `rem_euclid` antes de somar: um /Rotate gigante do arquivo não estoura a conta.
+            dict.set("Rotate", (atual.rem_euclid(360) + graus).rem_euclid(360));
         }
         Ok(())
     }
@@ -130,6 +131,8 @@ impl DocumentoPdf {
         let fora: HashSet<ObjectId> = anotacoes(self, &mut saem.iter()).into_iter().filter(|a| !ficam_anot.contains(a)).collect();
         if !fora.is_empty() { self.tirar_campos(&fora); }
         self.tirar_marcadores_de(&saem.iter().copied().collect());
+        // Links das páginas que ficam apontando para as que saíram (já fora da árvore): clicar não faria nada.
+        self.tirar_destinos_quebrados();
         for id in saem.into_iter().chain(fora) { self.documento.objects.insert(id, Object::Null); }
     }
 
@@ -201,6 +204,7 @@ impl DocumentoPdf {
         let mut ids = self.achatar()?;
         outro.achatar()?;
         outro.preparar_para_juntar();
+        self.tirar_marcas_de_juntar();
         let mut doc = outro.documento;
         doc.renumber_objects_with(self.documento.max_id + 1);
         // Depois de achatado, get_pages segue a ordem do /Kids.
@@ -505,7 +509,8 @@ impl DocumentoPdf {
             let s = (tw / w).min(th / h);
             let tx = (tw - w * s) / 2.0 - x0 * s;
             let ty = (th - h * s) / 2.0 - y0 * s;
-            let abre = self.fluxo(format!("q {s:.5} 0 0 {s:.5} {tx:.3} {ty:.3} cm\n"));
+            // A CropBox sai: sem o recorte, o que ela escondia (a coluna vizinha de `dividir_colunas`) apareceria nas margens.
+            let abre = self.fluxo(format!("q {s:.5} 0 0 {s:.5} {tx:.3} {ty:.3} cm {x0:.3} {y0:.3} {w:.3} {h:.3} re W n\n"));
             let fecha = self.fluxo("Q\n".into());
             self.envolver(id, abre, fecha)?;
             let d = self.documento.get_dictionary_mut(id).map_err(erro)?;

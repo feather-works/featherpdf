@@ -1,5 +1,25 @@
 # Pendências do FeatherPDF
 
+## Auditoria de 30/11/2026 (o que não estava em commit: tradução e correções do core)
+
+Corrigido no mesmo dia: assinatura visível e linearização numeram as páginas sem repetir (`paginas_unicas`); a tarja
+procura o título no XMP com as entidades desfeitas (`sem_entidades`; `"X" & Cia` escapado por outro programa ficava);
+`xml()` único no core tira caracteres de controle (XMP do PDF/A e XFDF saíam inválidos; o io usa o mesmo); a comparação
+é limpa ao trocar de aba (estava no Ctrl+Z) e não fica em "Comparando…"; a área lida só vale com leitura nova; o fluxo
+só recusa sobrescrita pela extensão do modo (Word/Planilha não falham mais na mesma pasta); `#[cfg(unix)]` de volta no
+teste certo; idioma inválido no `config.txt` é ignorado; tempo de abertura do F12 em en/es; 50 textos do feather-ui
+traduzidos (do FeatherSheet); data mm/dd em inglês nos recentes; cache de imagens do hayro com foldhash de semente
+aleatória (FxHash deixava montar colisão). Teste novo: `salvar_como_por_cima_de_outra_aba_recusa`.
+Fica: datas dos recentes contadas em UTC (`shortcut:` em `recentes.rs`).
+
+## Interface em inglês e espanhol (30/11/2026)
+
+`idioma.rs` + `dados/en-US.json` e `dados/es-ES.json` (mesmo esquema do FeatherSheet/FeatherDocs): o português do
+código é a chave; `tr("…")` e `trf!("…", …)`. Configurações ▸ Idioma (gravado em `config.txt`; vazio segue o sistema).
+Testes conferem que todo `tr`/`trf!` do código tem tradução nos dois idiomas, com os mesmos marcadores.
+Foto: `FEATHERPDF_CAPTURA_IDIOMA=en-US` (ou `es-ES`) junto com `FEATHERPDF_CAPTURA`; a tela inicial foi conferida nos dois.
+Limite: mensagens de erro que vêm do `featherpdf-core`/`featherpdf-io` continuam em português.
+
 ## Auditoria de 24/11/2026 (ponytail-audit, rumo à 1.0)
 
 Três auditores (assinatura e senha; PDF/A, OCR, io e leitura de página; interface desde 14/11). Corrigido no mesmo dia:
@@ -108,7 +128,8 @@ Deveria corrigir:
 
 Bom ter:
 ✅ 19. `mailto:` vai inteiro ao programa de e-mail (`navegar.rs:391-406`); `?attach=` anexa arquivo.
-20. IP da assinatura vem por HTTP puro de api.ipify.org (`io lib.rs:906-909`); tirar, deixar MAC e nome.
+✅ 20. IP da assinatura vem por HTTP puro de api.ipify.org (`io lib.rs:906-909`); tirar, deixar MAC e nome.
+    Feito em 30/11: só MAC e nome do PC, nada sai pela rede.
     Decidido (13/11/2026): fica como está, a pedido do usuário (recurso dele; o IP só é buscado se a pessoa marcar).
 
 Segunda leitura (scripts, páginas, OCR), também conferida no código:

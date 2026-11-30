@@ -72,9 +72,9 @@ mod sistema {
         let mut impressora = PRINTER_HANDLE::default();
         // SAFETY: nome terminado em zero; o buffer tem o tamanho que o driver pediu (com o extra dele).
         let buf = unsafe {
-            if OpenPrinterW(nome.as_ptr(), &mut impressora, std::ptr::null()) == 0 { return Err("Não consegui abrir a impressora.".into()); }
+            if OpenPrinterW(nome.as_ptr(), &mut impressora, std::ptr::null()) == 0 { return Err(crate::idioma::tr("Não consegui abrir a impressora.").into()); }
             let tamanho = DocumentPropertiesW(std::ptr::null_mut(), impressora, nome.as_ptr(), std::ptr::null_mut(), std::ptr::null(), 0);
-            if tamanho <= 0 { ClosePrinter(impressora); return Err("O driver da impressora não respondeu.".into()); }
+            if tamanho <= 0 { ClosePrinter(impressora); return Err(crate::idioma::tr("O driver da impressora não respondeu.").into()); }
             let mut buf = vec![0u64; (tamanho as usize).div_ceil(8)];
             let dm = buf.as_mut_ptr().cast::<DEVMODEW>();
             DocumentPropertiesW(std::ptr::null_mut(), impressora, nome.as_ptr(), dm, std::ptr::null(), DM_OUT_BUFFER);
@@ -124,16 +124,16 @@ mod sistema {
             Orientacao::Automatica => p.por_folha <= 1 && folha.first().is_some_and(|&n| { let (l, a) = tamanho(n); l > a }),
         };
         let lista = folhas(&p.paginas, p.por_folha, p.copias, p.agrupar, p.inversa);
-        let primeira = lista.first().ok_or("Nenhuma página para imprimir.")?;
+        let primeira = lista.first().ok_or(crate::idioma::tr("Nenhuma página para imprimir."))?;
         // SAFETY: devmode aponta para o buffer `dm`, vivo até o fim da função.
         unsafe { (*devmode).Anonymous1.Anonymous1.dmOrientation = if deitar(primeira) { DMORIENT_LANDSCAPE } else { DMORIENT_PORTRAIT } as i16; }
         let winspool = largo("WINSPOOL");
         // SAFETY: textos terminados em zero e o DEVMODE validado pelo driver.
         let dc = Dc(unsafe { CreateDCW(winspool.as_ptr(), nome.as_ptr(), std::ptr::null(), devmode) });
-        if dc.0.is_null() { return Err("Não consegui falar com a impressora.".into()); }
+        if dc.0.is_null() { return Err(crate::idioma::tr("Não consegui falar com a impressora.").into()); }
         let titulo = largo("FeatherPDF");
         let doc = DOCINFOW { cbSize: size_of::<DOCINFOW>() as i32, lpszDocName: titulo.as_ptr(), ..Default::default() };
-        if unsafe { StartDocW(dc.0, &doc) } <= 0 { return Err("A impressora recusou o trabalho.".into()); }
+        if unsafe { StartDocW(dc.0, &doc) } <= 0 { return Err(crate::idioma::tr("A impressora recusou o trabalho.").into()); }
         let r = (|| -> Result<(), String> {
             for folha in &lista {
                 let deitada = deitar(folha);
@@ -141,7 +141,7 @@ mod sistema {
                 unsafe {
                     (*devmode).Anonymous1.Anonymous1.dmOrientation = if deitada { DMORIENT_LANDSCAPE } else { DMORIENT_PORTRAIT } as i16;
                     ResetDCW(dc.0, devmode);
-                    if StartPage(dc.0) <= 0 { return Err("A impressora parou no meio.".into()); }
+                    if StartPage(dc.0) <= 0 { return Err(crate::idioma::tr("A impressora parou no meio.").into()); }
                 }
                 let (lw, lh) = unsafe { (GetDeviceCaps(dc.0, HORZRES as i32) as f32, GetDeviceCaps(dc.0, VERTRES as i32) as f32) };
                 let dpi = unsafe { GetDeviceCaps(dc.0, LOGPIXELSX as i32) }.max(72) as f32;
@@ -152,12 +152,12 @@ mod sistema {
                     let (s, dx, dy) = encaixe((cw, ch), tamanho(n), p.ajustar, dpi);
                     desenhar(vis, &dc, n, tamanho(n), s, (cx + dx, cy + dy), dpi, p.cinza)?;
                 }
-                if unsafe { EndPage(dc.0) } <= 0 { return Err("A impressora parou no meio.".into()); }
+                if unsafe { EndPage(dc.0) } <= 0 { return Err(crate::idioma::tr("A impressora parou no meio.").into()); }
             }
             Ok(())
         })();
         match r {
-            Ok(()) => { unsafe { EndDoc(dc.0); } Ok(format!("Enviado para {} ({} folha(s)).", p.impressora, lista.len())) }
+            Ok(()) => { unsafe { EndDoc(dc.0); } Ok(trf!("Enviado para {} ({} folha(s)).", p.impressora, lista.len())) }
             Err(e) => { unsafe { AbortDoc(dc.0); } Err(e) }
         }
     }
@@ -183,7 +183,7 @@ mod sistema {
             // SAFETY: f.rgba tem largura × altura × 4 bytes, como o cabeçalho diz.
             let ok = unsafe { StretchDIBits(dc.0, x.round() as i32, dy, (f.largura as f32 * k).round() as i32, dh,
                 0, 0, f.largura as i32, f.altura as i32, f.rgba.as_ptr().cast(), &bmi, DIB_RGB_COLORS, SRCCOPY) };
-            if ok == 0 { return Err(format!("Não consegui mandar a página {n} para a impressora.")); }
+            if ok == 0 { return Err(trf!("Não consegui mandar a página {n} para a impressora.")); }
         }
         Ok(())
     }

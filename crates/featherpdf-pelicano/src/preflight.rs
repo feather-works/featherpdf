@@ -40,20 +40,20 @@ impl App {
         let p = &self.preflight;
         let muted = tema::COR_TEXTO_MUTED();
         let negrito = Font::SEMIBOLD;
-        let escolha = |rotulo: &'static str, d: Destino| button(text(rotulo).size(12).center()).width(Length::FILL).padding([5, 4])
+        let escolha = |rotulo: &'static str, d: Destino| button(text(tr(rotulo)).size(12).center()).width(Length::FILL).padding([5, 4])
             .style(tema::estilo_botao_pequeno(p.destino == d)).on_press(Msg::Preflight(Pf::Destino(d)));
         let conta = |n: N| p.itens.iter().filter(|i| i.nivel == n).count();
         let resumo = match (conta(N::Erro), conta(N::Aviso)) {
-            (0, 0) => "Pronto para esse destino.".to_string(),
-            (e, a) => format!("{e} erro(s) e {a} aviso(s)."),
+            (0, 0) => tr("Pronto para esse destino.").to_string(),
+            (e, a) => trf!("{e} erro(s) e {a} aviso(s)."),
         };
         let mut lista = column![].spacing(6);
         for i in &p.itens {
             let (nome, cor, escura) = cores(i.nivel);
-            let mut t = column![text(i.regra).size(13).font(negrito)].spacing(3);
+            let mut t = column![text(tr(i.regra)).size(13).font(negrito)].spacing(3);
             if i.nivel != N::Ok || !i.detalhe.is_empty() { t = t.push(text(i.detalhe.clone()).size(12).color(if i.nivel == N::Ok { muted } else { escura })); }
             if !i.paginas.is_empty() {
-                let mut pags = row![text("Páginas:").size(11).color(muted)].spacing(4).align_y(Align::Center);
+                let mut pags = row![text(tr("Páginas:")).size(11).color(muted)].spacing(4).align_y(Align::Center);
                 for &n in i.paginas.iter().take(8) {
                     pags = pags.push(button(text(n.to_string()).size(11)).padding([1, 6]).style(tema::estilo_botao_pequeno(n == self.pagina)).on_press(Msg::IrPagina(n)));
                 }
@@ -68,13 +68,13 @@ impl App {
             }));
         }
         column![
-            text("Para onde vai o PDF?").size(12).color(muted),
+            text(tr("Para onde vai o PDF?")).size(12).color(muted),
             row![escolha("Gráfica", Destino::Grafica), escolha("Escritório", Destino::Escritorio), escolha("Tela", Destino::Tela)].spacing(4),
             row![text(resumo).size(13).font(negrito), Space::with_width(Length::FILL),
-                button(text("Verificar de novo").size(12)).padding([3, 8]).style(tema::estilo_botao_pequeno(false)).on_press(Msg::Preflight(Pf::Destino(p.destino)))]
+                button(text(tr("Verificar de novo")).size(12)).padding([3, 8]).style(tema::estilo_botao_pequeno(false)).on_press(Msg::Preflight(Pf::Destino(p.destino)))]
                 .align_y(Align::Center),
             lista,
-            text("Só confere; nada muda no arquivo. Fontes e imagens: Converter → Comprimir; comentários: Proteger → Achatar.").size(11).color(muted),
+            text(tr("Só confere; nada muda no arquivo. Fontes e imagens: Converter → Comprimir; comentários: Proteger → Achatar.")).size(11).color(muted),
         ].spacing(10).into()
     }
 }

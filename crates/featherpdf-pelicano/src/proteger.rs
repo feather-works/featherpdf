@@ -19,9 +19,9 @@ impl Nivel {
     const TODOS: [Nivel; 3] = [Nivel::Leve, Nivel::Equilibrado, Nivel::Maximo];
     fn dpi(self) -> f32 { match self { Nivel::Leve => 200.0, Nivel::Equilibrado => 150.0, Nivel::Maximo => 96.0 } }
     fn qualidade(self) -> u8 { match self { Nivel::Leve => 85, Nivel::Equilibrado => 75, Nivel::Maximo => 60 } }
-    fn nome(self) -> &'static str { match self { Nivel::Leve => "Leve", Nivel::Equilibrado => "Equilibrado", Nivel::Maximo => "Máximo" } }
+    fn nome(self) -> &'static str { match self { Nivel::Leve => tr("Leve"), Nivel::Equilibrado => tr("Equilibrado"), Nivel::Maximo => tr("Máximo") } }
     fn uso(self) -> &'static str {
-        match self { Nivel::Leve => "Imagens a 200 dpi. Para imprimir.", Nivel::Equilibrado => "150 dpi. Para mandar por e-mail.", Nivel::Maximo => "96 dpi e compressão mais lenta. Só para ler na tela." }
+        match self { Nivel::Leve => tr("Imagens a 200 dpi. Para imprimir."), Nivel::Equilibrado => tr("150 dpi. Para mandar por e-mail."), Nivel::Maximo => tr("96 dpi e compressão mais lenta. Só para ler na tela.") }
     }
     fn indice(self) -> usize { self as usize }
 }
@@ -114,7 +114,7 @@ impl Comprimir {
 fn comprimir(pdf: DocumentoPdf, opcoes: OpcoesCompressao) -> Task<Result<Vec<u8>, String>> {
     Task::perform(async move {
         tokio::task::spawn_blocking(move || pdf.comprimido(opcoes, &featherpdf_io::reamostrar_jpeg))
-            .await.unwrap_or_else(|e| Err(format!("Falha na compressão: {e}")))
+            .await.unwrap_or_else(|e| Err(trf!("Falha na compressão: {e}")))
     }, |r| r)
 }
 
@@ -157,7 +157,7 @@ impl App {
             // Passo de desfazer: sem ele, o Ctrl+Z de uma edição anterior trazia a senha de volta.
             Pr::TirarSenha => {
                 self.protecao = None;
-                return self.editar(|pdf| { pdf.tirar_senha(); Ok("A senha sai do arquivo quando você salvar (Ctrl+S).".into()) });
+                return self.editar(|pdf| { pdf.tirar_senha(); Ok(tr("A senha sai do arquivo quando você salvar (Ctrl+S).").into()) });
             }
             Pr::Tique => {}
             Pr::Nivel(n) => if let Some(Janela::Comprimir(c)) = &mut self.protecao { c.nivel = n },
@@ -202,13 +202,13 @@ impl App {
                         let destino = (!c.copia).then(|| a.pdf.origem().map(PathBuf::from)).flatten();
                         // Trocar o próprio arquivo assinado quebraria as assinaturas, como no Ctrl+S.
                         if let Some(Err((_, e))) = destino.as_deref().map(crate::original_sem_assinatura) {
-                            self.status = format!("{e} Marque \"Salvar como cópia\".");
+                            self.status = trf!("{e} Marque \"Salvar como cópia\".");
                             return Task::none();
                         }
                         let tarefa = comprimir(a.pdf.clone(), c.opcoes(c.nivel));
                         let nome = self.nome_documento();
                         if let Some(Janela::Comprimir(c)) = &mut self.protecao { c.desde = Some(std::time::Instant::now()); }
-                        self.status = "Comprimindo…".into();
+                        self.status = tr("Comprimindo…").into();
                         return tarefa.map(move |r| Msg::Prot(Pr::Pronto(r, destino.clone(), "comprimido", nome.clone())));
                     }
                     Janela::Senha(s) => {
@@ -216,19 +216,19 @@ impl App {
                         let Some(p) = protecao_valida(s) else { return Task::none() };
                         let pdf = a.pdf.clone();
                         if let Some(Janela::Senha(s)) = &mut self.protecao { s.cifrando = true; }
-                        self.status = "Protegendo…".into();
+                        self.status = tr("Protegendo…").into();
                         let nome = self.nome_documento();
                         return Task::perform(async move {
                             tokio::task::spawn_blocking(move || pdf.protegido(&p)).await
-                                .unwrap_or_else(|e| Err(format!("Falha ao proteger: {e}")))
+                                .unwrap_or_else(|e| Err(trf!("Falha ao proteger: {e}")))
                         }, move |r| Msg::Prot(Pr::Pronto(r, None, "protegido", nome)));
                     }
                 }
             }
             // Cancelou no meio: o resultado da compressão chega depois e é descartado.
             // O nome guardado é do documento desta operação: não pode virar a sugestão da próxima (de outra aba).
-            Pr::Pronto(_, _, "comprimido", _) if !matches!(self.protecao, Some(Janela::Comprimir(_))) => self.status = "Compressão cancelada.".into(),
-            Pr::Pronto(_, _, "protegido", _) if !matches!(self.protecao, Some(Janela::Senha(_))) => self.status = "Proteção cancelada.".into(),
+            Pr::Pronto(_, _, "comprimido", _) if !matches!(self.protecao, Some(Janela::Comprimir(_))) => self.status = tr("Compressão cancelada.").into(),
+            Pr::Pronto(_, _, "protegido", _) if !matches!(self.protecao, Some(Janela::Senha(_))) => self.status = tr("Proteção cancelada.").into(),
             Pr::Pronto(Err(e), _, rotulo, _) => {
                 self.parou(rotulo);
                 self.status = e;
@@ -254,7 +254,7 @@ impl App {
             }
             Pr::Pronto(Ok(bytes), None, rotulo, origem) => {
                 self.parou(rotulo);
-                let nome = sufixo(&origem.unwrap_or_else(|| "documento.pdf".into()), rotulo);
+                let nome = sufixo(&origem.unwrap_or_else(|| "documento.pdf".into()), tr(rotulo));
                 return Task::perform(async move {
                     rfd::AsyncFileDialog::new().add_filter("PDF", &["pdf"]).set_file_name(nome).save_file().await
                         .map(|h| (h.path().to_path_buf(), bytes))
@@ -266,7 +266,7 @@ impl App {
                     Ok(()) => {
                         let antes = match &self.protecao { Some(Janela::Comprimir(c)) => format!("{} → ", tamanho(c.total)), _ => String::new() };
                         self.protecao = None;
-                        self.avisar_salvo(format!("{antes}{} · salvo em {}", tamanho(bytes.len() as u64), destino.display()), destino);
+                        self.avisar_salvo(format!("{antes}{}", trf!("{} · salvo em {}", tamanho(bytes.len() as u64), destino.display())), destino);
                     }
                     Err(e) => self.status = e,
                 }
@@ -298,9 +298,9 @@ impl App {
         for n in Nivel::TODOS {
             let ativo = n == c.nivel;
             let valor = match &c.estimativas[n.indice()] {
-                None => "calculando…".to_string(),
+                None => tr("calculando…").to_string(),
                 Some(Ok(b)) => format!("≈ {}", tamanho(*b)),
-                Some(Err(_)) => "não deu".to_string(),
+                Some(Err(_)) => tr("não deu").to_string(),
             };
             let cartao = column![
                 text(n.nome()).size(14).font(Font::SEMIBOLD),
@@ -322,10 +322,10 @@ impl App {
         let mut corpo = column![niveis].spacing(12);
         if let Some(Ok(b)) = c.estimativas[c.nivel.indice()] {
             if b >= c.total {
-                corpo = corpo.push(dlg::aviso("info-circle", "Este arquivo já está enxuto: a cópia não fica menor."));
+                corpo = corpo.push(dlg::aviso("info-circle", tr("Este arquivo já está enxuto: a cópia não fica menor.")));
             }
         }
-        corpo = corpo.push(checkbox("Onde está o peso", c.ver_peso).on_toggle(|v| Msg::Prot(Pr::Marcar(Marca::VerPeso, v))).size(16).text_size(13));
+        corpo = corpo.push(checkbox(tr("Onde está o peso"), c.ver_peso).on_toggle(|v| Msg::Prot(Pr::Marcar(Marca::VerPeso, v))).size(16).text_size(13));
         if c.ver_peso {
             let barra = |nome: &'a str, b: u64, cor: Color| -> Element<'a, Msg> {
                 let parte = if c.total == 0 { 0.0 } else { b as f32 / c.total as f32 };
@@ -338,15 +338,15 @@ impl App {
                 ].spacing(8).align_y(Align::Center).into()
             };
             corpo = corpo.push(column![
-                barra("Imagens", c.peso.imagens, tema::COR_AZUL_ACENTO()),
-                barra("Fontes", c.peso.fontes, Color::rgb8(0xd1, 0xa2, 0x19)),
-                barra("Resto", c.peso.resto, Color::rgb8(0x9a, 0xa0, 0xa6)),
+                barra(tr("Imagens"), c.peso.imagens, tema::COR_AZUL_ACENTO()),
+                barra(tr("Fontes"), c.peso.fontes, Color::rgb8(0xd1, 0xa2, 0x19)),
+                barra(tr("Resto"), c.peso.resto, Color::rgb8(0x9a, 0xa0, 0xa6)),
             ].spacing(4).padding([0, 24]));
         }
         corpo = corpo
-            .push(checkbox("Tirar miniaturas, dados de editor, objetos soltos e links quebrados; juntar imagens repetidas", c.limpar)
+            .push(checkbox(tr("Tirar miniaturas, dados de editor, objetos soltos e links quebrados; juntar imagens repetidas"), c.limpar)
                 .on_toggle(|v| Msg::Prot(Pr::Marcar(Marca::Limpar, v))).size(16).text_size(13))
-            .push(checkbox("Remover anexos", c.anexos).on_toggle(|v| Msg::Prot(Pr::Marcar(Marca::Anexos, v))).size(16).text_size(13));
+            .push(checkbox(tr("Remover anexos"), c.anexos).on_toggle(|v| Msg::Prot(Pr::Marcar(Marca::Anexos, v))).size(16).text_size(13));
         if let Some(desde) = c.desde {
             // Barra que vai e volta: o motor não conta progresso, então mostra que está vivo e há quanto tempo.
             let t = desde.elapsed().as_millis() as u64;
@@ -357,18 +357,18 @@ impl App {
                 .style(|_| Style { background: Some(Background::Color(tema::COR_AZUL_ACENTO())), border: Border { radius: [3.0; 4], ..Default::default() }, ..Default::default() });
             let barra = container(row![trilho(pos), pedaco, trilho(75 - pos)]).width(Length::FILL)
                 .style(|_| Style { background: Some(Background::Color(tema::COR_HOVER())), border: Border { radius: [3.0; 4], ..Default::default() }, ..Default::default() });
-            let dica = if c.nivel == Nivel::Maximo { " · o Máximo recomprime tudo sem perda e leva mais" } else { "" };
-            corpo = corpo.push(column![barra, text(format!("Comprimindo… {} s{dica}", t / 1000)).size(12).color(muted)].spacing(6));
+            let dica = if c.nivel == Nivel::Maximo { tr(" · o Máximo recomprime tudo sem perda e leva mais") } else { "" };
+            corpo = corpo.push(column![barra, text(trf!("Comprimindo… {} s{dica}", t / 1000)).size(12).color(muted)].spacing(6));
         }
         let tem_origem = self.aberto.as_ref().is_some_and(|a| a.pdf.origem().is_some());
-        let copia = checkbox("Salvar como cópia", c.copia || !tem_origem).size(16).text_size(13);
+        let copia = checkbox(tr("Salvar como cópia"), c.copia || !tem_origem).size(16).text_size(13);
         let copia = if tem_origem { copia.on_toggle(|v| Msg::Prot(Pr::Marcar(Marca::Copia, v))) } else { copia };
         let paginas = self.total_paginas();
-        Dialogo::new("Comprimir", corpo).icone("arrows-maximize")
-            .subtitulo(format!("hoje {} · {paginas} {}", tamanho(c.total), if paginas == 1 { "página" } else { "páginas" }))
+        Dialogo::new(tr("Comprimir"), corpo).icone("arrows-maximize")
+            .subtitulo(trf!("hoje {} · {paginas} {}", tamanho(c.total), if paginas == 1 { tr("página") } else { tr("páginas") }))
             .largura(620.0).rodape_esquerda(copia)
-            .secundario("Cancelar", Some(Msg::Prot(Pr::Fechar)))
-            .primario(if c.desde.is_some() { "Comprimindo…" } else { "Comprimir" }, c.desde.is_none().then_some(Msg::Prot(Pr::Confirmar)))
+            .secundario(tr("Cancelar"), Some(Msg::Prot(Pr::Fechar)))
+            .primario(if c.desde.is_some() { tr("Comprimindo…") } else { tr("Comprimir") }, c.desde.is_none().then_some(Msg::Prot(Pr::Confirmar)))
             .ao_fechar(Msg::Prot(Pr::Fechar)).topo(120.0)
     }
 }
@@ -397,58 +397,58 @@ fn dialogo_senha(s: &Senha, seguranca: Option<String>) -> Dialogo<'_, Msg> {
         // Abriu com a senha (ou só tinha restrições): ela volta ao salvar, a menos que saia aqui.
         corpo = corpo.push(container(row![
             column![
-                text("Este PDF já tem senha ou restrições, e elas continuam ao salvar.").size(13),
+                text(tr("Este PDF já tem senha ou restrições, e elas continuam ao salvar.")).size(13),
                 text(seguranca).size(12).color(muted),
             ].spacing(2).width(Length::FILL),
-            button(text("Tirar a senha").size(13)).padding([5, 12]).style(tema::estilo_botao_secundario).on_press(Msg::Prot(Pr::TirarSenha)),
+            button(text(tr("Tirar a senha")).size(13)).padding([5, 12]).style(tema::estilo_botao_secundario).on_press(Msg::Prot(Pr::TirarSenha)),
         ].spacing(10).align_y(Align::Center)).padding([8, 10]).style(|_| Style {
             background: Some(Background::Color(tema::COR_PAINEL_FAIXA())),
             border: Border { color: tema::COR_BORDA_SUAVE(), width: 1.0, radius: [6.0; 4] }, ..Default::default()
         }));
     }
-    corpo = corpo.push(marca("Pedir senha para abrir", s.abrir, Marca::Abrir));
+    corpo = corpo.push(marca(tr("Pedir senha para abrir"), s.abrir, Marca::Abrir));
     if s.abrir {
         let f = forca(&s.senha);
-        let (nome, cor) = [("", muted), ("fraca", tema::COR_ERRO()), ("média", Color::rgb8(0xb0, 0x7d, 0x0b)),
-            ("boa", Color::rgb8(0x28, 0x78, 0x46)), ("forte", Color::rgb8(0x28, 0x78, 0x46))][f];
-        let iguais = match (s.repetir.is_empty(), s.senha == s.repetir) { (true, _) => "", (false, true) => " · as duas iguais ✓", (false, false) => " · as duas não batem" };
+        let (nome, cor) = [("", muted), (tr("fraca"), tema::COR_ERRO()), (tr("média"), Color::rgb8(0xb0, 0x7d, 0x0b)),
+            (tr("boa"), Color::rgb8(0x28, 0x78, 0x46)), (tr("forte"), Color::rgb8(0x28, 0x78, 0x46))][f];
+        let iguais = match (s.repetir.is_empty(), s.senha == s.repetir) { (true, _) => "", (false, true) => tr(" · as duas iguais ✓"), (false, false) => tr(" · as duas não batem") };
         let medidor = container(Space::new(Length::Fill(f.max(1) as u16 * 25), 5))
             .style(move |_| Style { background: Some(Background::Color(if f == 0 { Color::TRANSPARENT } else { cor })), ..Default::default() });
         corpo = corpo.push(column![
-            row![campo("Senha", &s.senha, Campo::Senha).id(id_senha()), campo("Repetir a senha", &s.repetir, Campo::Repetir)].spacing(8),
+            row![campo(tr("Senha"), &s.senha, Campo::Senha).id(id_senha()), campo(tr("Repetir a senha"), &s.repetir, Campo::Repetir)].spacing(8),
             row![container(row![medidor, Space::with_width(Length::Fill((4 - f.min(4)) as u16 * 25 + 1))]).width(120)
                 .style(|_| Style { background: Some(Background::Color(tema::COR_BORDA())), border: Border { radius: [3.0; 4], ..Default::default() }, ..Default::default() }),
                 text(format!("{nome}{iguais}")).size(12).color(if s.senha == s.repetir || s.repetir.is_empty() { cor } else { tema::COR_ERRO() })]
                 .spacing(8).align_y(Align::Center),
         ].spacing(6).padding(Padding { left: 24.0, ..Padding::ZERO }));
     }
-    corpo = corpo.push(marca("Limitar o que se pode fazer", s.limitar, Marca::Limitar));
+    corpo = corpo.push(marca(tr("Limitar o que se pode fazer"), s.limitar, Marca::Limitar));
     if s.limitar {
         let p = s.perm;
-        let mut imprimir = row![marca("Imprimir", p.imprimir, Marca::Imprimir)].spacing(12);
-        if p.imprimir { imprimir = imprimir.push(marca("em alta qualidade", p.alta_qualidade, Marca::AltaQualidade)); }
+        let mut imprimir = row![marca(tr("Imprimir"), p.imprimir, Marca::Imprimir)].spacing(12);
+        if p.imprimir { imprimir = imprimir.push(marca(tr("em alta qualidade"), p.alta_qualidade, Marca::AltaQualidade)); }
         corpo = corpo.push(column![
             imprimir,
-            marca("Copiar texto e imagens", p.copiar, Marca::Copiar),
-            marca("Preencher formulários e assinar", p.preencher, Marca::Preencher),
-            marca("Comentar", p.comentar, Marca::Comentar),
-            marca("Editar páginas", p.editar, Marca::Editar),
-            text("Senha de quem pode mudar isso").size(13),
-            campo("Senha do dono", &s.dono, Campo::Dono),
-            text(if s.abrir && !s.dono.is_empty() && s.dono == s.senha { "Use uma senha diferente da de abrir: com a mesma, quem abre também tira as restrições." } else { "" })
+            marca(tr("Copiar texto e imagens"), p.copiar, Marca::Copiar),
+            marca(tr("Preencher formulários e assinar"), p.preencher, Marca::Preencher),
+            marca(tr("Comentar"), p.comentar, Marca::Comentar),
+            marca(tr("Editar páginas"), p.editar, Marca::Editar),
+            text(tr("Senha de quem pode mudar isso")).size(13),
+            campo(tr("Senha do dono"), &s.dono, Campo::Dono),
+            text(if s.abrir && !s.dono.is_empty() && s.dono == s.senha { tr("Use uma senha diferente da de abrir: com a mesma, quem abre também tira as restrições.") } else { "" })
                 .size(12).color(tema::COR_ERRO()),
         ].spacing(6).padding(Padding { left: 24.0, ..Padding::ZERO }));
     }
     corpo = corpo
-        .push(row![text("Criptografia").size(13),
-            button(text("AES-256 (PDF 2.0)").size(13)).padding([5, 10]).style(tema::estilo_botao_pequeno(s.aes256)).on_press(Msg::Prot(Pr::Marcar(Marca::Aes256, true))),
-            button(text("AES-128 (leitores antigos)").size(13)).padding([5, 10]).style(tema::estilo_botao_pequeno(!s.aes256)).on_press(Msg::Prot(Pr::Marcar(Marca::Aes256, false))),
+        .push(row![text(tr("Criptografia")).size(13),
+            button(text(tr("AES-256 (PDF 2.0)")).size(13)).padding([5, 10]).style(tema::estilo_botao_pequeno(s.aes256)).on_press(Msg::Prot(Pr::Marcar(Marca::Aes256, true))),
+            button(text(tr("AES-128 (leitores antigos)")).size(13)).padding([5, 10]).style(tema::estilo_botao_pequeno(!s.aes256)).on_press(Msg::Prot(Pr::Marcar(Marca::Aes256, false))),
         ].spacing(6).align_y(Align::Center))
-        .push(text("As permissões são respeitadas pelos leitores, mas não impedem quem tem a senha de abrir. \
-            Esquecer a senha de abrir = perder o arquivo. O arquivo aberto continua sem senha; a proteção vai numa cópia.")
+        .push(text(tr("As permissões são respeitadas pelos leitores, mas não impedem quem tem a senha de abrir. \
+            Esquecer a senha de abrir = perder o arquivo. O arquivo aberto continua sem senha; a proteção vai numa cópia."))
             .size(12).color(muted));
-    Dialogo::new("Senha e permissões", corpo).icone("lock").largura(540.0)
-        .secundario("Cancelar", Some(Msg::Prot(Pr::Fechar)))
-        .primario(if s.cifrando { "Protegendo…" } else { "Proteger e salvar cópia" }, protecao_valida(s).filter(|_| !s.cifrando).map(|_| Msg::Prot(Pr::Confirmar)))
+    Dialogo::new(tr("Senha e permissões"), corpo).icone("lock").largura(540.0)
+        .secundario(tr("Cancelar"), Some(Msg::Prot(Pr::Fechar)))
+        .primario(if s.cifrando { tr("Protegendo…") } else { tr("Proteger e salvar cópia") }, protecao_valida(s).filter(|_| !s.cifrando).map(|_| Msg::Prot(Pr::Confirmar)))
         .ao_fechar(Msg::Prot(Pr::Fechar)).topo(90.0)
 }

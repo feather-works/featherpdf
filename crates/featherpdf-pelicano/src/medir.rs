@@ -338,12 +338,12 @@ impl App {
                 self.edicao = None;
                 self.painel = Some(Painel::Medidas);
                 self.status = match f {
-                    Medidor::Calibrar => "Calibrar: clique nas duas pontas de uma medida conhecida (uma cota da planta, por exemplo).".into(),
-                    Medidor::Nuvem => "Nuvem: clique em volta do trecho; clique duplo, Enter ou botão direito fecha e grava na página.".into(),
-                    Medidor::Medir(TipoMedida::Contagem) => "Contar: clique em cada item; Enter ou clique duplo termina a contagem.".into(),
-                    Medidor::Medir(t) if t.pontos_fixos().is_some() => format!("{}: clique nos pontos. Esc cancela.", t.nome()),
-                    Medidor::Medir(t @ (TipoMedida::Area | TipoMedida::Perimetro)) => format!("{}: clique nos pontos; clique no primeiro ponto para fechar. Shift trava o ângulo; o quadrado verde é o imã.", t.nome()),
-                    Medidor::Medir(t) => format!("{}: clique nos pontos; clique duplo, Enter ou botão direito termina. Shift trava o ângulo. Backspace volta um ponto.", t.nome()),
+                    Medidor::Calibrar => tr("Calibrar: clique nas duas pontas de uma medida conhecida (uma cota da planta, por exemplo).").into(),
+                    Medidor::Nuvem => tr("Nuvem: clique em volta do trecho; clique duplo, Enter ou botão direito fecha e grava na página.").into(),
+                    Medidor::Medir(TipoMedida::Contagem) => tr("Contar: clique em cada item; Enter ou clique duplo termina a contagem.").into(),
+                    Medidor::Medir(t) if t.pontos_fixos().is_some() => trf!("{}: clique nos pontos. Esc cancela.", tr(t.nome())),
+                    Medidor::Medir(t @ (TipoMedida::Area | TipoMedida::Perimetro)) => trf!("{}: clique nos pontos; clique no primeiro ponto para fechar. Shift trava o ângulo; o quadrado verde é o imã.", tr(t.nome())),
+                    Medidor::Medir(t) => trf!("{}: clique nos pontos; clique duplo, Enter ou botão direito termina. Shift trava o ângulo. Backspace volta um ponto.", tr(t.nome())),
                 };
                 return concluir;
             }
@@ -357,7 +357,7 @@ impl App {
                 let m = &mut self.medidas;
                 if let Some(e) = da_planta.filter(|e| *e != m.escala) {
                     m.escala = e;
-                    self.status = format!("Escala lida da planta: {}.", e.rotulo());
+                    self.status = trf!("Escala lida da planta: {}.", e.rotulo());
                 }
                 match &mut m.atual {
                     Some((pag, pts)) if *pag == pagina => pts.push(ponto),
@@ -373,7 +373,7 @@ impl App {
                 // O clique duplo também chegou como ponto: o último repetido sai.
                 if pontos.len() > 1 && pontos[pontos.len() - 1] == pontos[pontos.len() - 2] { pontos.pop(); }
                 let tipo = medidor.tipo();
-                if pontos.len() < tipo.minimo() { self.status = format!("{} precisa de {} pontos.", tipo.nome(), tipo.minimo()); return Task::none(); }
+                if pontos.len() < tipo.minimo() { self.status = trf!("{} precisa de {} pontos.", tr(tipo.nome()), tipo.minimo()); return Task::none(); }
                 if medidor == Medidor::Nuvem { return self.gravar_nuvem(pagina, &pontos); }
                 if medidor == Medidor::Calibrar {
                     m.dialogo = Some(DialogoEscala { unidade: m.escala.unidade, texto: String::new(), calibrar: Some(comprimento(&pontos) as f32) });
@@ -381,7 +381,7 @@ impl App {
                 }
                 let texto = medir(tipo, &pontos, &m.escala).1;
                 m.feitas.push(Medida { pagina, tipo, pontos });
-                self.status = format!("{}: {texto}", tipo.nome());
+                self.status = format!("{}: {texto}", tr(tipo.nome()));
             }
             Med::Mover { pagina, i, j, p } => {
                 let Some(novo) = self.ponto_na_pagina(pagina, p) else { return Task::none() };
@@ -403,7 +403,7 @@ impl App {
                 let m = &self.medidas;
                 let linhas: Vec<String> = m.feitas.iter()
                     .map(|f| format!("{}\tpágina {}\t{}", f.tipo.nome(), f.pagina, medir(f.tipo, &f.pontos, &m.escala).1)).collect();
-                self.status = format!("{} medida(s) copiada(s).", linhas.len());
+                self.status = trf!("{} medida(s) copiada(s).", linhas.len());
                 return Task::write_clipboard(linhas.join("\n"));
             }
             Med::Gravar => return self.gravar_medidas(),
@@ -422,7 +422,7 @@ impl App {
                 m.escala = escala;
                 m.escala_manual = true;
                 m.dialogo = None;
-                self.status = format!("Escala {}.", escala.rotulo());
+                self.status = trf!("Escala {}.", escala.rotulo());
                 if self.medidor() == Some(Medidor::Calibrar) { self.ferramenta = Ferramenta::Medir(Medidor::Medir(TipoMedida::Distancia)); }
             }
             Med::FecharEscala => self.medidas.dialogo = None,
@@ -434,28 +434,28 @@ impl App {
     pub fn com_dialogo_escala<'a>(&'a self, base: Element<'a, Msg>) -> Element<'a, Msg> {
         let Some(d) = &self.medidas.dialogo else { return crate::inicio::sem_camada(base) };
         let unidade = suspensa(Unidade::TODAS, Some(d.unidade), |u| Msg::Medir(Med::Unidade(u))).text_size(13).padding([5, 8]);
-        let campo = text_input(if d.calibrar.is_some() { "ex.: 3,5" } else { "100" }, &d.texto).id(id_escala())
+        let campo = text_input(if d.calibrar.is_some() { tr("ex.: 3,5") } else { "100" }, &d.texto).id(id_escala())
             .on_input(|t| Msg::Medir(Med::Texto(t))).on_submit(Msg::Medir(Med::AplicarEscala)).padding([5, 8]).size(13).width(110);
         let linha: Element<'_, Msg> = if d.calibrar.is_some() {
-            row![text("O traço mede").size(13), campo, unidade].spacing(8).align_y(Align::Center).into()
+            row![text(tr("O traço mede")).size(13), campo, unidade].spacing(8).align_y(Align::Center).into()
         } else {
-            row![text("1 :").size(13), campo, text("medido em").size(13), unidade].spacing(8).align_y(Align::Center).into()
+            row![text("1 :").size(13), campo, text(tr("medido em")).size(13), unidade].spacing(8).align_y(Align::Center).into()
         };
         let valida = escala_do_dialogo(d);
         let mut corpo = column![linha].spacing(10);
         match valida {
-            Some(e) => corpo = corpo.push(text(format!("Uma régua de 1 cm no papel mede {} {}.",
+            Some(e) => corpo = corpo.push(text(trf!("Uma régua de 1 cm no papel mede {} {}.",
                 numero(e.fator * 72.0 / 2.54, 2), e.unidade)).size(12).color(tema::COR_TEXTO_MUTED())),
-            None if !d.texto.trim().is_empty() => corpo = corpo.push(dlg::aviso("alert-triangle", "Digite um número maior que zero.")),
+            None if !d.texto.trim().is_empty() => corpo = corpo.push(dlg::aviso("alert-triangle", tr("Digite um número maior que zero."))),
             None => {}
         }
         let (titulo, sub) = if d.calibrar.is_some() {
-            ("Calibrar escala", "Quanto mede, no mundo real, o traço que você acabou de marcar?")
+            (tr("Calibrar escala"), tr("Quanto mede, no mundo real, o traço que você acabou de marcar?"))
         } else {
-            ("Escala", "Proporção do desenho: 1:100 quer dizer que 1 cm no papel vale 1 m.")
+            (tr("Escala"), tr("Proporção do desenho: 1:100 quer dizer que 1 cm no papel vale 1 m."))
         };
         Dialogo::new(titulo, corpo).icone("arrows-horizontal").subtitulo(sub)
-            .primario("Aplicar", valida.map(|_| Msg::Medir(Med::AplicarEscala)))
+            .primario(tr("Aplicar"), valida.map(|_| Msg::Medir(Med::AplicarEscala)))
             .ao_fechar(Msg::Medir(Med::FecharEscala)).topo(200.0).sobre(base)
     }
 
@@ -468,7 +468,7 @@ impl App {
             lista = lista.push(container(row![
                 column![
                     text(medir(f.tipo, &f.pontos, &m.escala).1).size(14),
-                    text(format!("{} · página {}", f.tipo.nome(), f.pagina)).size(11).color(muted),
+                    text(trf!("{} · página {}", tr(f.tipo.nome()), f.pagina)).size(11).color(muted),
                 ].spacing(1),
                 Space::with_width(Length::FILL),
                 button(ic::icone("trash", 14.0)).padding(4).style(tema::estilo_botao_pequeno(false)).on_press(Msg::Medir(Med::Apagar(i))),
@@ -479,7 +479,7 @@ impl App {
             }));
         }
         if m.feitas.is_empty() {
-            lista = lista.push(text("Escolha Distância, Perímetro, Área ou Ângulo e clique na página.").size(13).color(muted));
+            lista = lista.push(text(tr("Escolha Distância, Perímetro, Área ou Ângulo e clique na página.")).size(13).color(muted));
         }
         // Totais por tipo (comprimentos somam distância e perímetro).
         let soma = |tipos: &[TipoMedida]| m.feitas.iter().filter(|f| tipos.contains(&f.tipo))
@@ -487,19 +487,19 @@ impl App {
         let mut totais = column![].spacing(2);
         let comprimentos = m.feitas.iter().filter(|f| matches!(f.tipo, TipoMedida::Distancia | TipoMedida::Perimetro)).count();
         if comprimentos > 1 {
-            totais = totais.push(text(format!("Comprimento total: {} {}", numero(soma(&[TipoMedida::Distancia, TipoMedida::Perimetro]), 2), m.escala.unidade)).size(12));
+            totais = totais.push(text(trf!("Comprimento total: {} {}", numero(soma(&[TipoMedida::Distancia, TipoMedida::Perimetro]), 2), m.escala.unidade)).size(12));
         }
         if m.feitas.iter().filter(|f| f.tipo == TipoMedida::Area).count() > 1 {
-            totais = totais.push(text(format!("Área total: {} {}²", numero(soma(&[TipoMedida::Area]), 2), m.escala.unidade)).size(12));
+            totais = totais.push(text(trf!("Área total: {} {}²", numero(soma(&[TipoMedida::Area]), 2), m.escala.unidade)).size(12));
         }
         let tem = !m.feitas.is_empty();
-        let botao = |r: &'static str, msg: Med| button(text(r).size(12)).padding([5, 10]).style(tema::estilo_botao_pequeno(false)).on_press_maybe(tem.then_some(Msg::Medir(msg)));
+        let botao = |r: &'static str, msg: Med| button(text(tr(r)).size(12)).padding([5, 10]).style(tema::estilo_botao_pequeno(false)).on_press_maybe(tem.then_some(Msg::Medir(msg)));
         column![
-            row![text(format!("Escala {}", m.escala.rotulo())).size(12).color(muted), Space::with_width(Length::FILL),
-                button(text("Mudar…").size(12)).padding([3, 8]).style(tema::estilo_botao_pequeno(false)).on_press(Msg::Medir(Med::AbrirEscala))]
+            row![text(trf!("Escala {}", m.escala.rotulo())).size(12).color(muted), Space::with_width(Length::FILL),
+                button(text(tr("Mudar…")).size(12)).padding([3, 8]).style(tema::estilo_botao_pequeno(false)).on_press(Msg::Medir(Med::AbrirEscala))]
                 .align_y(Align::Center),
-            checkbox("Imã: grudar nos cantos do desenho", !m.sem_ima).on_toggle(|v| Msg::Medir(Med::Ima(v))).size(15).text_size(12),
-            text("Shift trava o ângulo em 45°. Clique no primeiro ponto fecha área e perímetro.").size(11).color(muted),
+            checkbox(tr("Imã: grudar nos cantos do desenho"), !m.sem_ima).on_toggle(|v| Msg::Medir(Med::Ima(v))).size(15).text_size(12),
+            text(tr("Shift trava o ângulo em 45°. Clique no primeiro ponto fecha área e perímetro.")).size(11).color(muted),
             scrollable(lista).height(Length::FILL),
             totais,
             row![botao("Copiar tudo", Med::Copiar), botao("Gravar no PDF", Med::Gravar), botao("Limpar", Med::Limpar)].spacing(6),
@@ -587,7 +587,7 @@ impl App {
             preenchida: Caminho::novo(), tracos: nuvem(&locais, raio),
             preenchimento: None, contorno: Some([0.85, 0.1, 0.1]), espessura: 1.5,
         };
-        self.editar(|pdf| { pdf.inserir_desenho(pagina, caixa, &desenho)?; Ok("Nuvem de revisão inserida.".into()) })
+        self.editar(|pdf| { pdf.inserir_desenho(pagina, caixa, &desenho)?; Ok(tr("Nuvem de revisão inserida.").into()) })
     }
 
     /// Desenha as medidas da lista na página (traços azuis e o valor), um Ctrl+Z para todas.
@@ -618,7 +618,7 @@ impl App {
         let tarefa = self.editar(|pdf| {
             for (pagina, caixa, d) in &desenhos { pdf.inserir_desenho(*pagina, *caixa, d)?; }
             for (pagina, x, y, t) in &textos { pdf.inserir_texto(*pagina, *x, *y, t, 9.0, true, AZUL_PDF)?; }
-            Ok(format!("{n} medida(s) gravada(s) na página."))
+            Ok(trf!("{n} medida(s) gravada(s) na página."))
         });
         if self.ultima_edicao_ok { self.medidas.feitas.clear(); }
         tarefa

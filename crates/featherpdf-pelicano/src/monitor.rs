@@ -4,6 +4,7 @@
 //! que o quadro Recursos do inspetor (`inspetor.rs`) mostra.
 use pelicano::*;
 use super::{App, Auxiliar, Msg};
+use crate::idioma::tr;
 use feather_ui::monitor::{Metricas, Monitor, Nivel};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -153,7 +154,7 @@ impl App {
             if !andamento && trabalho.is_none() {
                 if let Some((rotulo, desde)) = self.monitor.acao.take_if(|(r, _)| r.ends_with('…')) {
                     linha.push_str(&format!(" · {}", segundos(desde.elapsed())));
-                    if rotulo.starts_with("Abrindo") { self.monitor.abrir = Some(desde.elapsed()); }
+                    if tr("Abrindo {}…").split('{').next().is_some_and(|p| rotulo.starts_with(p)) { self.monitor.abrir = Some(desde.elapsed()); }
                 }
             }
             if andamento && trabalho.is_none() { self.monitor.acao = Some((self.status.clone(), Instant::now())); }
@@ -173,27 +174,27 @@ impl App {
         let ms = |v: Option<u128>| v.map(|t| format!("{t} ms")).unwrap_or_else(|| "—".into());
         let media = (m.desenhos > 0).then(|| m.soma_ms / m.desenhos as u128);
         let mut linhas = vec![
-            ("Documento".to_string(), self.nome_documento().unwrap_or_else(|| "Nenhum".into())),
-            ("Página atual".into(), format!("{} de {}", self.pagina, self.total_paginas())),
+            (tr("Documento").to_string(), self.nome_documento().unwrap_or_else(|| tr("Nenhum").into())),
+            (tr("Página atual").into(), trf!("{} de {}", self.pagina, self.total_paginas())),
             ("Zoom".into(), format!("{:.0}%", self.zoom * 100.0)),
-            ("Desenho médio".into(), ms(media)),
-            ("Desenho mais lento".into(), m.mais_lento.map(|(t, p)| format!("{t} ms (página {p})")).unwrap_or_else(|| "—".into())),
-            ("Páginas sendo desenhadas".into(), self.pedidas.len().to_string()),
-            ("Passos de desfazer".into(), self.historico.len().to_string()),
+            (tr("Desenho médio").into(), ms(media)),
+            (tr("Desenho mais lento").into(), m.mais_lento.map(|(t, p)| trf!("{t} ms (página {p})")).unwrap_or_else(|| "—".into())),
+            (tr("Páginas sendo desenhadas").into(), self.pedidas.len().to_string()),
+            (tr("Passos de desfazer").into(), self.historico.len().to_string()),
         ];
         if let Some((rotulo, desde)) = &m.acao {
-            linhas.push(("Operação".into(), format!("{} · {}", rotulo.trim_end_matches('…'), segundos(desde.elapsed()))));
+            linhas.push((tr("Operação").into(), format!("{} · {}", rotulo.trim_end_matches('…'), segundos(desde.elapsed()))));
         } else {
-            linhas.push(("Operação".into(), "Pronto".into()));
+            linhas.push((tr("Operação").into(), tr("Pronto").into()));
         }
         Metricas {
             cartoes: vec![
-                ("Páginas".into(), self.total_paginas().to_string(), "No documento atual".into()),
-                ("Em cache".into(), self.desenhadas.len().to_string(), "Páginas desenhadas na memória".into()),
-                ("Último desenho".into(), ms(m.ultimo.map(|u| u.0)), format!("{} páginas desenhadas", m.desenhos)),
+                (tr("Páginas").into(), self.total_paginas().to_string(), tr("No documento atual").into()),
+                (tr("Em cache").into(), self.desenhadas.len().to_string(), tr("Páginas desenhadas na memória").into()),
+                (tr("Último desenho").into(), ms(m.ultimo.map(|u| u.0)), trf!("{} páginas desenhadas", m.desenhos)),
             ],
             linhas,
-            ocupado: m.acao.as_ref().map(|(r, _)| format!("{} em andamento", r.trim_end_matches('…'))),
+            ocupado: m.acao.as_ref().map(|(r, _)| trf!("{} em andamento", r.trim_end_matches('…'))),
         }
     }
 }

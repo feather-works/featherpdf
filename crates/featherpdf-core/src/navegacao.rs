@@ -43,6 +43,14 @@ fn resolver<'a>(doc: &'a lopdf::Document, o: &'a Object) -> Option<&'a Object> {
     match o { Object::Reference(r) => doc.get_object(*r).ok(), o => Some(o) }
 }
 
+/// Um `/FPJuntar` que já vem no arquivo (página, objeto qualquer) seria tratado como marcador do PDF que
+/// entrou: ganharia /Parent do sumário e quebraria a árvore de páginas.
+fn tirar_marcas_de_juntar(doc: &mut lopdf::Document) {
+    for o in doc.objects.values_mut() {
+        match o { Object::Dictionary(d) => { d.remove(b"FPJuntar"); } Object::Stream(s) => { s.dict.remove(b"FPJuntar"); } _ => {} }
+    }
+}
+
 impl DocumentoPdf {
     /// O sumário na ordem do PDF (vazio quando o arquivo não tem). Item sem destino na
     /// página do documento sai com `pagina` 0; o índice na lista é o que as edições recebem.
@@ -251,12 +259,16 @@ impl DocumentoPdf {
             }
         }
         self.soltar_sumario_do_catalogo();
+        tirar_marcas_de_juntar(&mut self.documento);
         if let Some(raiz) = self.raiz_do_sumario() {
             for (i, f) in self.filhos_do_sumario(raiz).into_iter().enumerate() {
                 if let Ok(d) = self.documento.get_dictionary_mut(f) { d.set("FPJuntar", i as i64); }
             }
         }
     }
+
+    /// Antes de juntar, no documento que recebe: um `/FPJuntar` que já viesse no arquivo seria pendurado no sumário.
+    pub(crate) fn tirar_marcas_de_juntar(&mut self) { tirar_marcas_de_juntar(&mut self.documento); }
 
     /// Depois de juntar: os marcadores com `/FPJuntar` (do PDF que entrou) vão para o fim do
     /// primeiro nível deste sumário, na ordem que tinham.

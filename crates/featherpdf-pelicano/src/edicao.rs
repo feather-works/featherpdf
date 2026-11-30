@@ -301,7 +301,7 @@ impl canvas::Program<Msg> for Camada {
         }
         if let Some((v, p)) = estado.guia {
             let (de, ate) = if v { (Point::new(p, 0.0), Point::new(p, a)) } else { (Point::new(0.0, p), Point::new(l, p)) };
-            f.stroke(&Path::line(de, ate), Stroke { line_dash: canvas::LineDash { segments: &[4.0, 3.0], offset: 0 }, ..Stroke::default().with_color(CIANO).with_width(1.0) });
+            f.stroke(&Path::line(de, ate), Stroke { line_dash: canvas::LineDash { segments: &[4.0, 3.0] }, ..Stroke::default().with_color(CIANO).with_width(1.0) });
         }
         if let Some(k) = estado.sobre.filter(|k| !self.escolhidos.contains(k)) {
             borda(&mut f, self.caixas[k].0.expand(1.0), Color { a: 0.55, ..VERMELHO }, 1.0);
@@ -313,18 +313,18 @@ impl canvas::Program<Msg> for Camada {
         if estado.arrasto.is_some_and(|a| a.2) && self.encaixe[1] {
             let m = MARGEM_MM * MM * self.zoom;
             f.stroke(&Path::rectangle(Point::new(m, m), Size::new(l - 2.0 * m, a - 2.0 * m)),
-                Stroke { line_dash: canvas::LineDash { segments: &[4.0, 3.0], offset: 0 }, ..Stroke::default().with_color(Color { a: 0.5, ..ROSA }).with_width(1.0) });
+                Stroke { line_dash: canvas::LineDash { segments: &[4.0, 3.0] }, ..Stroke::default().with_color(Color { a: 0.5, ..ROSA }).with_width(1.0) });
         }
         if let Some((a, b)) = estado.laco {
             let (p, t) = (Point::new(a.x.min(b.x), a.y.min(b.y)), Size::new((a.x - b.x).abs(), (a.y - b.y).abs()));
             f.fill_rectangle(p, t, Color { a: 0.08, ..VERMELHO });
-            f.stroke(&Path::rectangle(p, t), Stroke { line_dash: canvas::LineDash { segments: &[4.0, 3.0], offset: 0 }, ..Stroke::default().with_color(VERMELHO).with_width(1.0) });
+            f.stroke(&Path::rectangle(p, t), Stroke { line_dash: canvas::LineDash { segments: &[4.0, 3.0] }, ..Stroke::default().with_color(VERMELHO).with_width(1.0) });
         }
         for g in &guias {
             let (de, ate, rotulo) = if g.vertical { (Point::new(g.pos, 0.0), Point::new(g.pos, a), Point::new(g.pos + 4.0, 4.0)) }
                 else { (Point::new(0.0, g.pos), Point::new(l, g.pos), Point::new(4.0, g.pos + 3.0)) };
             f.stroke(&Path::line(de, ate), Stroke::default().with_color(ROSA).with_width(1.0));
-            f.fill_text(canvas::Text { content: g.nome.into(), position: rotulo, color: ROSA, size: 11.0, ..canvas::Text::default() });
+            f.fill_text(canvas::Text { content: tr(g.nome).into(), position: rotulo, color: ROSA, size: 11.0, ..canvas::Text::default() });
         }
         for &k in &self.escolhidos {
             let Some((r, _)) = self.caixas.get(k) else { continue };
@@ -372,7 +372,7 @@ impl App {
             match lido {
                 Ok(o) => { self.objetos.insert(p, o); }
                 Err(e) => {
-                    self.status = format!("Página {p}: {e}");
+                    self.status = trf!("Página {p}: {e}");
                     self.objetos.insert(p, ObjetosDaPagina { lista: vec![], caixa: [0.0; 4], giro: 0 });
                 }
             }
@@ -489,10 +489,10 @@ impl App {
                 // Alt+clique: o parágrafo inteiro, pelas tags do PDF ou pela geometria das linhas.
                 if let (true, Some(a)) = (self.modificadores.alt_key(), &self.aberto) {
                     match a.pdf.paragrafo(pagina, objeto) {
-                        Ok((linhas, _)) if linhas.is_empty() => self.status = "Alt+clique escolhe o parágrafo de uma linha de texto.".into(),
+                        Ok((linhas, _)) if linhas.is_empty() => self.status = tr("Alt+clique escolhe o parágrafo de uma linha de texto.").into(),
                         Ok((linhas, tags)) => {
-                            let fonte = if tags { "tags do PDF" } else { "pela posição das linhas" };
-                            self.status = format!("Parágrafo ({fonte}) · {} linha(s) · arraste ou use as setas para mover", linhas.len());
+                            let fonte = if tags { tr("tags do PDF") } else { tr("pela posição das linhas") };
+                            self.status = trf!("Parágrafo ({fonte}) · {} linha(s) · arraste ou use as setas para mover", linhas.len());
                             self.escolhidos = Some((pagina, linhas.into_iter().collect()));
                         }
                         Err(e) => self.status = e,
@@ -534,7 +534,7 @@ impl App {
                 let texto = texto.trim_end().to_string();
                 self.edicao = Some(Edicao { pagina, objeto, original: texto.clone(), texto });
                 self.escolhidos = Some((pagina, BTreeSet::from([objeto])));
-                self.status = "Enter grava · Esc desiste · a fonte do PDF precisa ter as letras".into();
+                self.status = tr("Enter grava · Esc desiste · a fonte do PDF precisa ter as letras").into();
                 return crate::focar(id_edicao());
             }
             Obj::Texto(t) => if let Some(e) = &mut self.edicao { e.texto = t },
@@ -550,7 +550,7 @@ impl App {
                 let indices: Vec<usize> = escolhidos.iter().copied().collect();
                 let tarefa = self.editar(move |pdf| {
                     let n = featherpdf_io::trocar_fonte_texto(pdf, pagina, &indices, familia.as_deref(), negrito, italico)?;
-                    Ok(format!("{n} texto(s) com a fonte nova (embutida). Ctrl+Z desfaz."))
+                    Ok(trf!("{n} texto(s) com a fonte nova (embutida). Ctrl+Z desfaz."))
                 });
                 self.escolhidos = Some((pagina, escolhidos));
                 self.ler_objetos_sempre(&[pagina]);
@@ -561,7 +561,7 @@ impl App {
                 let lista: Vec<usize> = s.into_iter().collect();
                 return self.editar(move |pdf| {
                     pdf.reordenar_objetos(pagina, &lista, frente)?;
-                    Ok(format!("{} objeto(s) {}.", lista.len(), if frente { "trazido(s) para a frente" } else { "mandado(s) para trás" }))
+                    Ok(trf!("{} objeto(s) {}.", lista.len(), if frente { tr("trazido(s) para a frente") } else { tr("mandado(s) para trás") }))
                 });
             }
             Obj::Excluir => {
@@ -569,7 +569,7 @@ impl App {
                 let lista: Vec<usize> = s.into_iter().collect();
                 return self.editar(|pdf| {
                     pdf.excluir_objetos(pagina, &lista)?;
-                    Ok(format!("{} objeto(s) apagado(s) da página {pagina}.", lista.len()))
+                    Ok(trf!("{} objeto(s) apagado(s) da página {pagina}.", lista.len()))
                 });
             }
         }
@@ -582,7 +582,7 @@ impl App {
         if !gravar || ed.texto == ed.original { return Task::none(); }
         let tarefa = self.editar(|pdf| {
             pdf.editar_texto(ed.pagina, ed.objeto, &ed.texto)?;
-            Ok("Texto trocado.".into())
+            Ok(tr("Texto trocado.").into())
         });
         if !self.ultima_edicao_ok {
             // Letra que a fonte não tem: a caixa volta com o texto, para corrigir.
@@ -599,7 +599,7 @@ impl App {
         let lista: Vec<usize> = s.iter().copied().collect();
         self.editar(|pdf| {
             pdf.mover_objetos(pagina, &lista, px, py)?;
-            Ok(format!("Movido {:.1} × {:.1} mm.", px / MM, py / MM))
+            Ok(trf!("Movido {:.1} × {:.1} mm.", px / MM, py / MM))
         })
     }
 
@@ -607,15 +607,15 @@ impl App {
         let Some((p, s)) = &self.escolhidos else { return };
         let Some(o) = self.objetos.get(p) else { return };
         self.status = if s.len() > 1 {
-            format!("{} objetos · arraste ou use as setas para mover · Delete apaga", s.len())
+            trf!("{} objetos · arraste ou use as setas para mover · Delete apaga", s.len())
         } else {
             match s.first().and_then(|&k| o.lista.get(k)).map(|o| &o.tipo) {
                 Some(TipoObjeto::Texto { fonte, tamanho, .. }) =>
-                    format!("Texto · {fonte} {tamanho:.0} pt · clique duplo edita · setas movem 1 mm"),
+                    trf!("Texto · {fonte} {tamanho:.0} pt · clique duplo edita · setas movem 1 mm"),
                 Some(TipoObjeto::Imagem { largura, altura }) =>
-                    format!("Imagem · {largura} × {altura} px · arraste para mover · Delete apaga"),
-                Some(TipoObjeto::Desenho) => "Desenho vetorial (borda, linha, forma) · arraste para mover · Estilo troca cor e espessura · Delete apaga".into(),
-                Some(TipoObjeto::Grupo) => "Desenho agrupado · arraste para mover · Delete apaga".into(),
+                    trf!("Imagem · {largura} × {altura} px · arraste para mover · Delete apaga"),
+                Some(TipoObjeto::Desenho) => tr("Desenho vetorial (borda, linha, forma) · arraste para mover · Estilo troca cor e espessura · Delete apaga").into(),
+                Some(TipoObjeto::Grupo) => tr("Desenho agrupado · arraste para mover · Delete apaga").into(),
                 None => String::new(),
             }
         };

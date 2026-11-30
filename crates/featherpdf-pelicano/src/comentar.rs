@@ -139,15 +139,15 @@ impl App {
                         // Clique numa palavra: a caixa vira um quadradinho em volta do ponto.
                         let r = if clique { [caixa[0] - 2.0, caixa[1] - 4.0, caixa[0] + 2.0, caixa[1] + 4.0] } else { caixa };
                         return match aberto.pdf.caixas_de_texto(pagina, r) {
-                            Ok((caixas, _)) if caixas.is_empty() => { self.status = "Arraste por cima do texto que quer marcar.".into(); Task::none() }
-                            Ok((caixas, texto)) => self.anotar(pagina, AnotacaoNova::Marcacao { tipo: tipo_m, caixas, texto }, "Marcado. Ctrl+Z desfaz."),
+                            Ok((caixas, _)) if caixas.is_empty() => { self.status = tr("Arraste por cima do texto que quer marcar.").into(); Task::none() }
+                            Ok((caixas, texto)) => self.anotar(pagina, AnotacaoNova::Marcacao { tipo: tipo_m, caixas, texto }, tr("Marcado. Ctrl+Z desfaz.")),
                             Err(e) => { self.status = e; Task::none() }
                         };
                     }
                     Anotador::Substituir => {
                         let Some(aberto) = &self.aberto else { return Task::none() };
                         if aberto.pdf.caixas_de_texto(pagina, caixa).is_ok_and(|(c, _)| c.is_empty()) {
-                            self.status = "Arraste por cima do texto que quer substituir.".into();
+                            self.status = tr("Arraste por cima do texto que quer substituir.").into();
                             return Task::none();
                         }
                         self.comentarios.pendente = Some(Pendente { pagina, tipo, caixa, texto: String::new(), detalhe: String::new() });
@@ -163,7 +163,7 @@ impl App {
             }
             Cm::Tinta { pagina, pontos } => {
                 let tracos: Vec<(f32, f32)> = pontos.iter().filter_map(|p| self.ponto_na_pagina(pagina, *p)).collect();
-                return self.anotar(pagina, AnotacaoNova::Tinta { tracos: vec![tracos] }, "Desenho anotado. Ctrl+Z desfaz.");
+                return self.anotar(pagina, AnotacaoNova::Tinta { tracos: vec![tracos] }, tr("Desenho anotado. Ctrl+Z desfaz."));
             }
             Cm::Texto(t) => if let Some(p) = &mut self.comentarios.pendente { p.texto = t },
             Cm::Detalhe(t) => if let Some(p) = &mut self.comentarios.pendente { p.detalhe = t },
@@ -175,7 +175,7 @@ impl App {
                     let quem = autor();
                     return self.editar(move |pdf| {
                         let (caixas, texto) = pdf.caixas_de_texto(p.pagina, p.caixa)?;
-                        pdf.substituir_texto(p.pagina, caixas, texto, &p.texto, &quem).map(|_| "Trecho riscado com o texto novo ao lado. Ctrl+Z desfaz.".into())
+                        pdf.substituir_texto(p.pagina, caixas, texto, &p.texto, &quem).map(|_| tr("Trecho riscado com o texto novo ao lado. Ctrl+Z desfaz.").into())
                     });
                 }
                 let nova = match p.tipo {
@@ -186,11 +186,11 @@ impl App {
                         AnotacaoNova::Carimbo { caixa: p.caixa, titulo, detalhe: p.detalhe }
                     }
                 };
-                return self.anotar(p.pagina, nova, "Comentário criado. Ctrl+Z desfaz.");
+                return self.anotar(p.pagina, nova, tr("Comentário criado. Ctrl+Z desfaz."));
             }
-            Cm::Apagar(pagina, i) => return self.editar(|pdf| pdf.apagar_anotacao(pagina, i).map(|_| "Comentário apagado. Ctrl+Z desfaz.".into())),
+            Cm::Apagar(pagina, i) => return self.editar(|pdf| pdf.apagar_anotacao(pagina, i).map(|_| tr("Comentário apagado. Ctrl+Z desfaz.").into())),
             Cm::EscolherImagem => return Task::perform(async {
-                rfd::AsyncFileDialog::new().add_filter("Imagem", &crate::juntar::EXTENSOES_IMAGEM).pick_file().await.map(|h| h.path().to_path_buf())
+                rfd::AsyncFileDialog::new().add_filter(tr("Imagem"), &crate::juntar::EXTENSOES_IMAGEM).pick_file().await.map(|h| h.path().to_path_buf())
             }, |c| Msg::Com(Cm::ImagemEscolhida(c))),
             Cm::ImagemEscolhida(None) => {}
             Cm::ImagemEscolhida(Some(caminho)) => {
@@ -200,10 +200,10 @@ impl App {
                 let nome = caminho.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 let quem = autor();
                 return self.editar(move |pdf| pdf.carimbo_imagem(p.pagina, p.caixa, std::sync::Arc::unwrap_or_clone(imagem), l, a, &nome, &quem)
-                    .map(|_| "Carimbo com imagem criado. Ctrl+Z desfaz.".into()));
+                    .map(|_| tr("Carimbo com imagem criado. Ctrl+Z desfaz.").into()));
             }
             Cm::Camada(id, v) => return self.editar(|pdf| pdf.mostrar_camada(id, v)
-                .map(|_| "Camada trocada; o PDF salvo abre assim em qualquer leitor.".into())),
+                .map(|_| tr("Camada trocada; o PDF salvo abre assim em qualquer leitor.").into())),
         }
         Task::none()
     }
@@ -231,31 +231,31 @@ impl App {
                 let atalho = |rotulo: &'static str, valor: String| button(text(rotulo).size(12)).padding([3, 8])
                     .style(tema::estilo_botao_pequeno(p.detalhe == valor)).on_press(Msg::Com(Cm::Detalhe(valor)));
                 let hoje = featherpdf_core::hoje();
-                ("Carimbo", "tag", column![
+                (tr("Carimbo"), "tag", column![
                     grade,
-                    campo("Ou escreva o seu (ex.: EM ANÁLISE)", &p.texto, Cm::Texto).id(id_texto()),
-                    text("Linha de baixo").size(12).color(muted),
+                    campo(tr("Ou escreva o seu (ex.: EM ANÁLISE)"), &p.texto, Cm::Texto).id(id_texto()),
+                    text(tr("Linha de baixo")).size(12).color(muted),
                     row![
-                        atalho("Nome e data", format!("{} · {hoje}", autor())),
-                        atalho("Só a data", hoje),
-                        atalho("Nenhuma", String::new()),
+                        atalho(tr("Nome e data"), format!("{} · {hoje}", autor())),
+                        atalho(tr("Só a data"), hoje),
+                        atalho(tr("Nenhuma"), String::new()),
                     ].spacing(6),
-                    campo("Texto da linha de baixo", &p.detalhe, Cm::Detalhe),
-                    row![button(text("Usar uma imagem (PNG/JPG)…").size(12)).padding([4, 10]).style(tema::estilo_botao_pequeno(false))
+                    campo(tr("Texto da linha de baixo"), &p.detalhe, Cm::Detalhe),
+                    row![button(text(tr("Usar uma imagem (PNG/JPG)…")).size(12)).padding([4, 10]).style(tema::estilo_botao_pequeno(false))
                         .on_press(Msg::Com(Cm::EscolherImagem)),
-                        text("logotipo, assinatura escaneada").size(12).color(muted)].spacing(8).align_y(Align::Center),
-                    text("Prévia").size(12).color(muted),
+                        text(tr("logotipo, assinatura escaneada")).size(12).color(muted)].spacing(8).align_y(Align::Center),
+                    text(tr("Prévia")).size(12).color(muted),
                     container(selo(&titulo, &p.detalhe, 22.0, false, Length::Shrink)).width(Length::FILL).center_x(Length::FILL),
                 ].spacing(10).into(), true)
             }
-            Anotador::Nota => ("Nota", "message-circle", campo("Escreva a nota", &p.texto, Cm::Texto).id(id_texto()).into(), !p.texto.trim().is_empty()),
-            Anotador::Substituir => ("Substituir texto", "edit", campo("Texto que entra no lugar", &p.texto, Cm::Texto).id(id_texto()).into(), !p.texto.trim().is_empty()),
-            _ => ("Caixa de texto", "text-box", campo("Texto da caixa", &p.texto, Cm::Texto).id(id_texto()).into(), !p.texto.trim().is_empty()),
+            Anotador::Nota => (tr("Nota"), "message-circle", campo(tr("Escreva a nota"), &p.texto, Cm::Texto).id(id_texto()).into(), !p.texto.trim().is_empty()),
+            Anotador::Substituir => (tr("Substituir texto"), "edit", campo(tr("Texto que entra no lugar"), &p.texto, Cm::Texto).id(id_texto()).into(), !p.texto.trim().is_empty()),
+            _ => (tr("Caixa de texto"), "text-box", campo(tr("Texto da caixa"), &p.texto, Cm::Texto).id(id_texto()).into(), !p.texto.trim().is_empty()),
         };
         let largura = if p.tipo == Anotador::Carimbo { 560.0 } else { 460.0 };
         Dialogo::new(titulo, corpo).icone(icone).largura(largura)
-            .subtitulo("Fica como comentário do PDF: aparece em qualquer leitor e sai no painel Comentários.")
-            .primario("Criar", pronto.then_some(Msg::Com(Cm::Gravar)))
+            .subtitulo(tr("Fica como comentário do PDF: aparece em qualquer leitor e sai no painel Comentários."))
+            .primario(tr("Criar"), pronto.then_some(Msg::Com(Cm::Gravar)))
             .ao_fechar(Msg::Com(Cm::Fechar)).topo(200.0).sobre(base)
     }
 }

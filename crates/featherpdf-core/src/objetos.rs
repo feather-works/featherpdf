@@ -83,6 +83,12 @@ pub(crate) fn conteudo_da_pagina(doc: &Document, id: ObjectId, teto: usize) -> R
 
 pub(crate) fn numero(o: &Object) -> f32 { o.as_float().unwrap_or(0.0) }
 
+/// Vetor de números resolvendo referências no vetor e em cada item (`/Rect 20 0 R`, `[0 0 9 0 R 100]`).
+pub(crate) fn vetor(doc: &lopdf::Document, o: Option<&Object>) -> Vec<f32> {
+    let Some(v) = o.and_then(|o| doc.dereference(o).ok()).and_then(|(_, o)| o.as_array().ok()) else { return vec![] };
+    v.iter().filter_map(|x| doc.dereference(x).ok()?.1.as_float().ok()).collect()
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum TipoObjeto {
     Texto { texto: String, fonte: String, tamanho: f32 },
@@ -710,11 +716,11 @@ impl DocumentoPdf {
                         (TipoObjeto::Imagem { largura: dim(b"Width"), altura: dim(b"Height") },
                          caixa_de(e.ctm, 0.0, 0.0, 1.0, 1.0))
                     } else {
-                        let v: Vec<f32> = s.dict.get(b"BBox").and_then(Object::as_array)
-                            .map(|v| v.iter().map(numero).collect()).unwrap_or_default();
-                        if v.len() != 4 { continue; }
-                        let mat: Vec<f32> = s.dict.get(b"Matrix").and_then(Object::as_array)
-                            .map(|v| v.iter().map(numero).collect()).unwrap_or_default();
+                        // /BBox e /Matrix podem vir por referência (`/BBox 9 0 R`); sem caixa legível, o grupo
+                        // vale pela página inteira, para a tarja tirá-lo em vez de deixá-lo no arquivo.
+                        let v = vetor(&self.documento, s.dict.get(b"BBox").ok());
+                        let v = if v.len() == 4 { v } else { vec![-1e6, -1e6, 1e6, 1e6] };
+                        let mat = vetor(&self.documento, s.dict.get(b"Matrix").ok());
                         let mat = if mat.len() == 6 { [mat[0], mat[1], mat[2], mat[3], mat[4], mat[5]] } else { IDENTIDADE };
                         (TipoObjeto::Grupo, caixa_de(mult(mat, e.ctm), v[0], v[1], v[2], v[3]))
                     };

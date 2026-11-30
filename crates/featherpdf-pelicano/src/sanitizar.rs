@@ -47,8 +47,8 @@ impl App {
                 let mut relatorio = Vec::new();
                 let tarefa = self.editar(|pdf| {
                     relatorio = pdf.sanitizar(opcoes)?;
-                    if relatorio.is_empty() { return Err("Nada a tirar: o arquivo já estava limpo nesses itens.".into()); }
-                    Ok(format!("{} item(ns) removido(s). Ctrl+Z desfaz.", relatorio.len()))
+                    if relatorio.is_empty() { return Err(tr("Nada a tirar: o arquivo já estava limpo nesses itens.").into()); }
+                    Ok(trf!("{} item(ns) removido(s). Ctrl+Z desfaz.", relatorio.len()))
                 });
                 self.sanitizar.relatorio = Some(relatorio);
                 return tarefa;
@@ -60,22 +60,22 @@ impl App {
     pub fn painel_sanitizar(&self) -> Element<'_, Msg> {
         let muted = tema::COR_TEXTO_MUTED();
         let mut corpo = column![
-            text("Tira do arquivo o que não aparece na página mas viaja junto. Salve depois com Salvar como para manter o original.").size(12.5),
-            dlg::secao("Remover"),
+            text(tr("Tira do arquivo o que não aparece na página mas viaja junto. Salve depois com Salvar como para manter o original.")).size(12.5),
+            dlg::secao(tr("Remover")),
         ].spacing(10);
         let mut opcoes = self.sanitizar.opcoes;
         for (i, (rotulo, explicacao)) in OPCOES.iter().enumerate() {
             let marcado = *campo(&mut opcoes, i);
             corpo = corpo.push(column![
-                checkbox(*rotulo, marcado).on_toggle(move |v| Msg::Sanitizar(Sz::Opcao(i, v))).size(16).text_size(13),
-                row![Space::with_width(26), text(*explicacao).size(11.5).color(muted)],
+                checkbox(tr(*rotulo), marcado).on_toggle(move |v| Msg::Sanitizar(Sz::Opcao(i, v))).size(16).text_size(13),
+                row![Space::with_width(26), text(tr(*explicacao)).size(11.5).color(muted)],
             ].spacing(2));
         }
         let algum = (0..OPCOES.len()).any(|i| *campo(&mut opcoes, i));
-        corpo = corpo.push(row![Space::with_width(Length::FILL), dlg::botao_primario("Limpar", algum.then_some(Msg::Sanitizar(Sz::Aplicar)))]);
+        corpo = corpo.push(row![Space::with_width(Length::FILL), dlg::botao_primario(tr("Limpar"), algum.then_some(Msg::Sanitizar(Sz::Aplicar)))]);
         if let Some(r) = &self.sanitizar.relatorio {
-            let mut lista = column![dlg::secao("Removido")].spacing(4);
-            if r.is_empty() { lista = lista.push(text("Nada: o arquivo já estava limpo nesses itens.").size(12.5).color(muted)); }
+            let mut lista = column![dlg::secao(tr("Removido"))].spacing(4);
+            if r.is_empty() { lista = lista.push(text(tr("Nada: o arquivo já estava limpo nesses itens.")).size(12.5).color(muted)); }
             for linha in r { lista = lista.push(text(format!("• {linha}")).size(12.5)); }
             corpo = corpo.push(container(lista).padding([8, 12]).width(Length::FILL).style(dlg::estilo_bloco));
         }

@@ -28,9 +28,7 @@ const RESERVA: usize = 16 * 1024;
 /// Reserva do /ByteRange: 10 dígitos sorteados a cada assinatura (um PDF de fora não adivinha o
 /// marcador para fazer os números caírem numa página).
 fn marca() -> Result<i64, String> {
-    let mut b = [0u8; 8];
-    getrandom::fill(&mut b).map_err(|e| format!("Sem fonte de números aleatórios: {e}"))?;
-    Ok(1_000_000_000 + (u64::from_le_bytes(b) % 9_000_000_000) as i64)
+    Ok(1_000_000_000 + (u64::from_le_bytes(crate::otimizar::aleatorio::<8>()?) % 9_000_000_000) as i64)
 }
 
 const OID_DATA: Oid = Oid::new_unwrap("1.2.840.113549.1.7.1");
@@ -97,7 +95,7 @@ pub struct OpcoesAssinatura {
     pub visivel: Option<u32>,
     /// Lugar da caixa na página, em pontos do PDF; `None` = canto inferior direito.
     pub caixa: Option<[f32; 4]>,
-    /// Dados do computador que a pessoa escolheu incluir ("IP … · MAC … · PC …"); vazio = nada.
+    /// Dados do computador que a pessoa escolheu incluir ("MAC … · PC …"; versões antigas também gravavam o IP); vazio = nada.
     pub dispositivo: String,
 }
 
@@ -112,9 +110,9 @@ pub fn assinar(base: &[u8], cert: &Certificado, op: &OpcoesAssinatura) -> Result
     if certificado_sem_mudancas(&anterior) {
         return Err("Documento certificado sem permissão para novas assinaturas: assinar quebraria a certificação.".into());
     }
-    let paginas = anterior.get_pages();
     let num = op.visivel.unwrap_or(1);
-    let pagina = *paginas.get(&num).ok_or_else(|| format!("Página {num} inexistente."))?;
+    // Sem repetir páginas, como a tela numera: `/Kids [A A B]` põe a "página 2" em B.
+    let pagina = *crate::paginas_unicas(&anterior).get((num as usize).wrapping_sub(1)).ok_or_else(|| format!("Página {num} inexistente."))?;
     let catalogo = anterior.trailer.get(b"Root").and_then(Object::as_reference)
         .map_err(|_| "PDF sem catálogo (/Root).".to_string())?;
     // Nome livre: dois campos com o mesmo nome os leitores tratam como um só.
@@ -333,7 +331,7 @@ pub struct AssinaturaLida {
     /// "dd/mm/aaaa hh:mm", da /M (declarada por quem assinou, sem carimbo de tempo).
     pub data: Option<String>,
     pub motivo: Option<String>,
-    /// Dados do computador gravados pelo FeatherPDF (IP, MAC, nome do PC), se a pessoa incluiu.
+    /// Dados do computador gravados pelo FeatherPDF (MAC e nome do PC; antes também o IP), se a pessoa incluiu.
     pub dispositivo: Option<String>,
     /// O resumo do /ByteRange bate com o assinado (o trecho coberto não mudou).
     pub integra: bool,

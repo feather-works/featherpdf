@@ -172,7 +172,7 @@ impl App {
             Sel::Marcar(tipo) => {
                 let Some((pagina, texto, caixas)) = self.selecionado() else { return Task::none() };
                 self.selecao_texto = None;
-                return self.anotar(pagina, AnotacaoNova::Marcacao { tipo, caixas, texto }, "Marcado. Ctrl+Z desfaz.");
+                return self.anotar(pagina, AnotacaoNova::Marcacao { tipo, caixas, texto }, tr("Marcado. Ctrl+Z desfaz."));
             }
             Sel::Tarjar => {
                 let Some((pagina, texto, caixas)) = self.selecionado() else { return Task::none() };
@@ -181,7 +181,7 @@ impl App {
             }
             Sel::Copiar => {
                 let Some((_, t, _)) = self.selecionado() else { return Task::none() };
-                self.status = format!("{} caractere(s) copiado(s).", t.chars().count());
+                self.status = trf!("{} caractere(s) copiado(s).", t.chars().count());
                 return Task::write_clipboard(t);
             }
         }

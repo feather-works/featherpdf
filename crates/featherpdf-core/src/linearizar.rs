@@ -72,7 +72,7 @@ impl DocumentoPdf {
         let mut doc = self.documento.clone();
         crate::podar(&mut doc);
         let raiz = doc.trailer.get(b"Root").and_then(Object::as_reference).map_err(|_| "PDF sem catálogo.")?;
-        let paginas: Vec<ObjectId> = doc.get_pages().into_values().collect();
+        let paginas: Vec<ObjectId> = crate::paginas_unicas(&doc);
 
         // Ordem do arquivo: catálogo, objetos da página 1, cada página com os seus, o resto.
         let mut dono = HashMap::new();

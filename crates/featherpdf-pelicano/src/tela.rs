@@ -60,7 +60,7 @@ pub fn janela(app: &App) -> Element<'_, Msg> {
     let corpo: Element<'_, Msg> = if app.apresentacao.is_some() {
         mesa(app)
     } else if app.leitura {
-        let sair = button(text("Sair da leitura (Esc)").size(12)).padding([5u16, 12]).style(estilo_botao_secundario).on_press(Msg::Leitura);
+        let sair = button(text(tr("Sair da leitura (Esc)")).size(12)).padding([5u16, 12]).style(estilo_botao_secundario).on_press(Msg::Leitura);
         column![barra_documento(app), stack![mesa(app), container(sair).width(Length::FILL).align_x(Align::End).padding(12u16)]].into()
     } else {
         let mut meio = row![].spacing(10).height(Length::FILL);
@@ -93,12 +93,12 @@ pub fn janela(app: &App) -> Element<'_, Msg> {
 /// Cartão no canto de baixo depois de gravar um arquivo: o que foi salvo, Abrir e Abrir pasta.
 fn cartao_salvo<'a>(texto: &'a str, alvo: &std::path::Path) -> Element<'a, Msg> {
     let mut botoes = row![].spacing(6);
-    if !alvo.is_dir() { botoes = botoes.push(button(text("Abrir").size(12.5)).padding([5u16, 12]).style(estilo_botao_pequeno(true)).on_press(Msg::AbrirSalvo(false))); }
-    botoes = botoes.push(button(text("Abrir pasta").size(12.5)).padding([5u16, 12]).style(estilo_botao_pequeno(false)).on_press(Msg::AbrirSalvo(true)));
+    if !alvo.is_dir() { botoes = botoes.push(button(text(tr("Abrir")).size(12.5)).padding([5u16, 12]).style(estilo_botao_pequeno(true)).on_press(Msg::AbrirSalvo(false))); }
+    botoes = botoes.push(button(text(tr("Abrir pasta")).size(12.5)).padding([5u16, 12]).style(estilo_botao_pequeno(false)).on_press(Msg::AbrirSalvo(true)));
     let cartao = container(row![
         icone_traco("circle-check", 22.).color(crate::inicio::texto_escuro(crate::inicio::VERDE)),
-        column![text("Salvo").size(13.5).font(Font::SEMIBOLD), text(texto).size(12).color(COR_TEXTO_MUTED()), botoes].spacing(4).width(Length::FILL),
-        botao_icone(icone("x", 14.), "Fechar", Some(Msg::FecharSalvo), false),
+        column![text(tr("Salvo")).size(13.5).font(Font::SEMIBOLD), text(texto).size(12).color(COR_TEXTO_MUTED()), botoes].spacing(4).width(Length::FILL),
+        botao_icone(icone("x", 14.), tr("Fechar"), Some(Msg::FecharSalvo), false),
     ].spacing(12))
         .padding(14).width(380)
         .style(|_| Style::default().background(COR_PAINEL()).border(Border::rounded(12.0).color(COR_BORDA(), 1.0)));
@@ -123,14 +123,14 @@ pub(crate) fn barra_documento(app: &App) -> Element<'_, Msg> {
             .on_press(Msg::FecharGuia(i));
         // Sem documento (página inicial): a aba é o "Início", sem × nem "salvo".
         let inicio = ativa && app.aberto.is_none();
-        let nome = if inicio { "Início".to_string() } else { encurtar(&app.nome_da_aba(i), if ativa { 34 } else { 24 }) };
+        let nome = if inicio { tr("Início").to_string() } else { encurtar(&app.nome_da_aba(i), if ativa { 34 } else { 24 }) };
         let mut conteudo = row![text(nome).size(13.5).font(if ativa { Font::SEMIBOLD } else { Font::DEFAULT }).no_wrap().ellipsis()]
             .spacing(8).align(Align::Center);
         if ativa && !inicio {
             let alterado = app.aberto.as_ref().is_some_and(|a| a.pdf.modificado() || a.pdf.origem().is_none());
-            conteudo = conteudo.push(text(if alterado { "• não salvo" } else { "salvo" }).size(11.5).color(COR_TEXTO_MUTED()).no_wrap());
+            conteudo = conteudo.push(text(tr(if alterado { "• não salvo" } else { "salvo" })).size(11.5).color(COR_TEXTO_MUTED()).no_wrap());
         }
-        if !inicio { conteudo = conteudo.push(Element::from(fechar).access_label("Fechar aba")); }
+        if !inicio { conteudo = conteudo.push(Element::from(fechar).access_label(tr("Fechar aba"))); }
         let aba = container(conteudo)
             .padding(Padding { top: 0.0, right: 8.0, bottom: 0.0, left: 18.0 }).height(36.0).max_width(if ativa { 400.0 } else { 240.0 }).align_y(Align::Center)
             .style(move |_| {
@@ -141,7 +141,7 @@ pub(crate) fn barra_documento(app: &App) -> Element<'_, Msg> {
     }
     let novo = Element::from(button(icone_traco("plus", 16.)).padding([7u16, 9])
         .style(|_, s| Style::default().background(if s == Status::Hovered { COR_HOVER() } else { COR_PAINEL() }).border(Border::rounded(8.0)).text_color(COR_TEXTO()))
-        .on_press(Msg::NovoA4)).access_label("Novo PDF A4");
+        .on_press(Msg::NovoA4)).access_label(tr("Novo PDF A4"));
     let esquerda = container(row![
         container(marca::pena_atual(26.)).padding([0u16, 10]),
         abas,
@@ -157,7 +157,7 @@ pub(crate) fn barra_documento(app: &App) -> Element<'_, Msg> {
                 container(Element::from(button(icone_traco("settings", 18.)).padding([6u16, 8])
                     .style(|_, s| Style::default().border(Border::rounded(8.0)).text_color(COR_TEXTO_MUTED())
                         .background(if matches!(s, Status::Hovered | Status::Pressed) { COR_HOVER() } else { Color::TRANSPARENT }))
-                    .on_press(Msg::AbrirConfiguracoes)).access_label("Configurações")).padding([0u16, 6])
+                    .on_press(Msg::AbrirConfiguracoes)).access_label(tr("Configurações"))).padding([0u16, 6])
             } else { container(Space::new(0.0, 0.0)) }),
             feather_ui::cromo::controles_janela(App::acoes_janela(WindowId::MAIN))].height(Length::FILL).align(Align::Center),
     ]).height(44.0).width(Length::FILL).style(|_| Style::default().background(COR_CROMO())).into()
@@ -165,12 +165,12 @@ pub(crate) fn barra_documento(app: &App) -> Element<'_, Msg> {
 
 /// Menu, abas da faixa, pesquisa de comandos, desfazer, tema e configurações.
 fn barra_abas(app: &App) -> Element<'_, Msg> {
-    let menu = button(row![icone("menu-2", 19.), text("Menu").size(13.5)].spacing(10).align(Align::Center))
+    let menu = button(row![icone("menu-2", 19.), text(tr("Menu")).size(13.5)].spacing(10).align(Align::Center))
         .padding([8u16, 12]).style(estilo_botao_pequeno(app.menu)).on_press(Msg::Menu);
     let mut abas = row![].spacing(2).align(Align::End);
     for (aba, rotulo) in ABAS {
         let ativa = app.aba == aba;
-        let b = button(text(rotulo).size(13.5).no_wrap().font(if ativa { Font::SEMIBOLD } else { Font::DEFAULT }))
+        let b = button(text(tr(rotulo)).size(13.5).no_wrap().font(if ativa { Font::SEMIBOLD } else { Font::DEFAULT }))
             .padding([8u16, 11])
             .style(move |_, status| {
                 let s = Style::default().border(Border { radius: [8.0, 8.0, 0.0, 0.0], ..Default::default() });
@@ -191,7 +191,7 @@ fn barra_abas(app: &App) -> Element<'_, Msg> {
     let pesquisa = container(row![
         icone("search", 17.),
         { let primeiro = comandos_achados(app).into_iter().next().map(|(_, _, m)| Msg::Comando(Box::new(m)));
-          let t = text_input("Pesquisar comandos…", app.busca_comandos.as_str()).on_input(Msg::BuscaComandos).on_submit_maybe(primeiro);
+          let t = text_input(tr("Pesquisar comandos…"), app.busca_comandos.as_str()).on_input(Msg::BuscaComandos).on_submit_maybe(primeiro);
           if app.foco_pesquisa > 0 { t.autofocus(app.foco_pesquisa) } else { t } }
             .size(12.5).padding([5u16, 2]).width(Length::FILL)
             .style(|_, _| Style::default().text_color(COR_TEXTO())).placeholder_color(COR_TEXTO_MUTED()),
@@ -199,7 +199,7 @@ fn barra_abas(app: &App) -> Element<'_, Msg> {
     ].spacing(8).align(Align::Center))
         .padding([3u16, 12]).width(236.0)
         .style(|_| Style::default().background(COR_PAINEL()).border(Border::rounded(8.0).color(COR_BORDA(), 1.0)));
-    let b = |nome: &str, dica: &str, msg: Option<Msg>| botao_icone(icone(nome, 20.), dica, msg, false);
+    let b = |nome: &str, dica: &str, msg: Option<Msg>| botao_icone(icone(nome, 20.), tr(dica), msg, false);
     container(row![
         // Janela estreita: as abas rolam de lado e os botões da direita continuam à vista.
         scrollable(row![menu, abas].spacing(6).align(Align::Center)).direction(Direction::Horizontal).scrollbar_width(3.0).width(Length::FILL).height(Length::Shrink),
@@ -221,13 +221,13 @@ fn desenho(nome: &str, cor: Option<&str>, tamanho: f32) -> SvgView {
 
 /// Botão alto da faixa: ícone grande em cima, rótulo embaixo. Sem mensagem, fica apagado.
 fn grande<'a>(nome: &str, cor: Option<&str>, rotulo: &'a str, msg: Option<Msg>, ativo: bool) -> Element<'a, Msg> {
-    button(column![desenho(nome, cor, 26.), text(rotulo).size(12.5).no_wrap()].spacing(7).align(Align::Center))
+    button(column![desenho(nome, cor, 26.), text(tr(rotulo)).size(12.5).no_wrap()].spacing(7).align(Align::Center))
         .padding([10u16, 10]).style(move |t, s| estilo_botao_grande(ativo)(t, s).border(Border::rounded(9.0)))
         .on_press_maybe(msg).into()
 }
 
 fn pequeno<'a>(nome: &str, cor: Option<&str>, rotulo: &'a str, msg: Option<Msg>, ativo: bool) -> Element<'a, Msg> {
-    button(row![desenho(nome, cor, 19.), text(rotulo).size(12.5).no_wrap()].spacing(10).align(Align::Center))
+    button(row![desenho(nome, cor, 19.), text(tr(rotulo)).size(12.5).no_wrap()].spacing(10).align(Align::Center))
         .padding([5u16, 10]).style(move |t, s| estilo_botao_pequeno(ativo)(t, s).border(Border::rounded(7.0)))
         .on_press_maybe(msg).into()
 }
@@ -241,7 +241,7 @@ fn estilo_suspenso(_: &Theme, status: Status) -> Style {
 /// Botão pequeno com ▾ que abre o menu suspenso `qual` embaixo dele.
 fn suspenso<'a>(app: &App, nome: &str, cor: Option<&str>, rotulo: &'static str, qual: Suspenso) -> Element<'a, Msg> {
     let aberto = app.suspenso.is_some_and(|s| s.0 == qual);
-    button(row![desenho(nome, cor, 19.), text(rotulo).size(12.5).no_wrap(), icone_traco(if aberto { "chevron-up" } else { "chevron-down" }, 13.)]
+    button(row![desenho(nome, cor, 19.), text(tr(rotulo)).size(12.5).no_wrap(), icone_traco(if aberto { "chevron-up" } else { "chevron-down" }, 13.)]
         .spacing(8).align(Align::Center))
         .padding([5u16, 10]).style(move |t, s| estilo_botao_pequeno(aberto)(t, s).border(Border::rounded(7.0)))
         .on_press(Msg::Suspenso(Some(qual))).into()
@@ -275,10 +275,10 @@ fn opcoes(qual: Suspenso) -> Vec<(&'static str, Msg)> {
 fn menu_suspenso<'a>(qual: Suspenso, canto: Point) -> Element<'a, Msg> {
     let opcoes = opcoes(qual);
     // Largura pelo rótulo mais longo (13 px de letra dão ~7 px por caractere).
-    let largura = opcoes.iter().map(|(r, _)| r.chars().count()).max().unwrap_or(10) as f32 * 7.2 + 40.0;
+    let largura = opcoes.iter().map(|(r, _)| tr(r).chars().count()).max().unwrap_or(10) as f32 * 7.2 + 40.0;
     let mut itens = column![].spacing(0).width(largura);
     for (rotulo, msg) in opcoes {
-        itens = itens.push(button(row![text(rotulo).size(13).no_wrap(), horizontal_space()].width(Length::FILL)).width(Length::FILL).padding([7u16, 12])
+        itens = itens.push(button(row![text(tr(rotulo)).size(13).no_wrap(), horizontal_space()].width(Length::FILL)).width(Length::FILL).padding([7u16, 12])
             .style(estilo_item_menu(false, true)).on_press(Msg::DoSuspenso(Box::new(msg))));
     }
     let menu = container(itens).padding(4u16).width(largura + 8.0).style(|_| Style::default().background(COR_PAINEL())
@@ -295,14 +295,14 @@ fn grupo<'a>(itens: impl Into<Element<'a, Msg>>, rotulo: &'static str) -> Elemen
     row![
         column![
             container(itens).height(Length::FILL).align_y(Align::Center),
-            text(rotulo).size(12).no_wrap().color(COR_TEXTO_MUTED()),
+            text(tr(rotulo)).size(12).no_wrap().color(COR_TEXTO_MUTED()),
         ].align(Align::Center).spacing(4).padding(Padding { top: 8.0, right: 12.0, bottom: 8.0, left: 12.0 }).height(Length::FILL),
         container(divisoria(84.0)).height(Length::FILL).align_y(Align::Center),
     ].height(Length::FILL).into()
 }
 
 fn grupo_zoom(app: &App) -> Element<'_, Msg> {
-    let botao = |nome: &str, rotulo: &str, msg: Msg| botao_icone(icone(nome, 19.), rotulo, Some(msg), false);
+    let botao = |nome: &str, rotulo: &str, msg: Msg| botao_icone(icone(nome, 19.), tr(rotulo), Some(msg), false);
     let caixa_zoom = container(row![
         botao("zoom-out", "Diminuir zoom (Ctrl+-)", Msg::ZoomMenos),
         divisoria(26.0),
@@ -312,7 +312,7 @@ fn grupo_zoom(app: &App) -> Element<'_, Msg> {
             .style(|_, _| Style::default().text_color(COR_TEXTO()))).width(50.0).align_x(Align::Center),
         text("%").size(13.5),
         divisoria(26.0),
-        botao_icone(icone_traco("plus", 19.), "Aumentar zoom (Ctrl++)", Some(Msg::ZoomMais), false),
+        botao_icone(icone_traco("plus", 19.), tr("Aumentar zoom (Ctrl++)"), Some(Msg::ZoomMais), false),
     ].align(Align::Center)).padding(2u16).width(Length::Shrink).style(caixa);
     let niveis = pick_list(&NIVEIS[..], None, |n: NivelZoom| Msg::Zoom(n.0 as f32 / 100.0)).placeholder("").width(34.0).padding([6u16, 6])
         .style(estilo_suspenso);
@@ -451,12 +451,12 @@ fn faixa_editar(app: &App) -> Vec<Element<'_, Msg>> {
     let ins = |i: Insercao| Some(Msg::Ins(Ins::Ferramenta(i)));
     let tipografia = |nome, rotulo, e: featherpdf_core::EstiloTexto| pequeno(nome, None, rotulo, app.tem_texto_escolhido().then_some(Msg::Obj(crate::edicao::Obj::Tipografia(e))), false);
     let estilo = |escala: Option<f32>, letras: Option<f32>| featherpdf_core::EstiloTexto { escala, letras, ..Default::default() };
-    let encaixe = |rotulo: &'static str, i: usize| checkbox(rotulo, app.ins.encaixe[i]).on_toggle(move |_| Msg::Ins(Ins::Encaixe(i))).size(14).text_size(12.5);
+    let encaixe = |rotulo: &'static str, i: usize| checkbox(tr(rotulo), app.ins.encaixe[i]).on_toggle(move |_| Msg::Ins(Ins::Encaixe(i))).size(14).text_size(12.5);
     // Escolher a família troca a fonte do texto escolhido (embutida no PDF); a lista fica vazia sem texto escolhido.
     // A lista já é estática: o `pick_list` direto, sem a cópia por quadro do `suspensa`.
     let fonte = pick_list(featherpdf_io::familias_do_sistema(), None::<String>, |f: String| Msg::Obj(crate::edicao::Obj::Fonte(Some(f), false, false)))
-        .placeholder("Fonte…").text_size(12).padding([1, 6]).width(140);
-    let fonte: Element<'_, Msg> = if app.tem_texto_escolhido() { fonte.into() } else { tooltip(fonte, "Escolha um texto com Selecionar", TooltipPosition::Bottom).into() };
+        .placeholder(tr("Fonte…")).text_size(12).padding([1, 6]).width(140);
+    let fonte: Element<'_, Msg> = if app.tem_texto_escolhido() { fonte.into() } else { tooltip(fonte, tr("Escolha um texto com Selecionar"), TooltipPosition::Bottom).into() };
     let rotulos: Vec<&'static str> = crate::edicao::PASSOS_GRADE.iter().map(|p| p.0).collect();
     let passo = crate::edicao::PASSOS_GRADE.iter().find(|p| (p.1 - app.ins.passo_grade).abs() < 0.01).map(|p| p.0);
     let grade = suspensa(rotulos.clone(), passo, move |r| Msg::Ins(Ins::PassoGrade(rotulos.iter().position(|x| *x == r).unwrap_or(1))))
@@ -496,14 +496,14 @@ fn faixa_editar(app: &App) -> Vec<Element<'_, Msg>> {
             ],
         ].spacing(4), "Texto"),
         grupo(column![
-            row![app.botao_alinhar("objeto_alinhar_esquerda", "Alinhar à esquerda", Ins::Alinhar(Alinhar::Esquerda)),
-                app.botao_alinhar("objeto_alinhar_centro", "Centralizar na horizontal", Ins::Alinhar(Alinhar::CentroHorizontal)),
-                app.botao_alinhar("objeto_alinhar_direita", "Alinhar à direita", Ins::Alinhar(Alinhar::Direita)),
-                app.botao_alinhar("distribuir_horizontal", "Distribuir na horizontal (3 ou mais)", Ins::Distribuir(Eixo::Horizontal))].spacing(2),
-            row![app.botao_alinhar("objeto_alinhar_topo", "Alinhar ao topo", Ins::Alinhar(Alinhar::Topo)),
-                app.botao_alinhar("objeto_alinhar_meio", "Centralizar na vertical", Ins::Alinhar(Alinhar::CentroVertical)),
-                app.botao_alinhar("objeto_alinhar_base", "Alinhar à base", Ins::Alinhar(Alinhar::Base)),
-                app.botao_alinhar("distribuir_vertical", "Distribuir na vertical (3 ou mais)", Ins::Distribuir(Eixo::Vertical))].spacing(2),
+            row![app.botao_alinhar("objeto_alinhar_esquerda", tr("Alinhar à esquerda"), Ins::Alinhar(Alinhar::Esquerda)),
+                app.botao_alinhar("objeto_alinhar_centro", tr("Centralizar na horizontal"), Ins::Alinhar(Alinhar::CentroHorizontal)),
+                app.botao_alinhar("objeto_alinhar_direita", tr("Alinhar à direita"), Ins::Alinhar(Alinhar::Direita)),
+                app.botao_alinhar("distribuir_horizontal", tr("Distribuir na horizontal (3 ou mais)"), Ins::Distribuir(Eixo::Horizontal))].spacing(2),
+            row![app.botao_alinhar("objeto_alinhar_topo", tr("Alinhar ao topo"), Ins::Alinhar(Alinhar::Topo)),
+                app.botao_alinhar("objeto_alinhar_meio", tr("Centralizar na vertical"), Ins::Alinhar(Alinhar::CentroVertical)),
+                app.botao_alinhar("objeto_alinhar_base", tr("Alinhar à base"), Ins::Alinhar(Alinhar::Base)),
+                app.botao_alinhar("distribuir_vertical", tr("Distribuir na vertical (3 ou mais)"), Ins::Distribuir(Eixo::Vertical))].spacing(2),
             row![
                 pequeno("file", None, "À página", Some(Msg::Ins(Ins::AlinharPagina(true))), app.ins.alinhar_pagina),
                 pequeno("pointer", None, "À seleção", Some(Msg::Ins(Ins::AlinharPagina(false))), !app.ins.alinhar_pagina),
@@ -515,8 +515,8 @@ fn faixa_editar(app: &App) -> Vec<Element<'_, Msg>> {
             row![encaixe("Grade", 2), grade].spacing(6).align(Align::Center),
         ].spacing(5), "Encaixe"),
         grupo(column![
-            checkbox("Réguas", app.ins.reguas).on_toggle(|_| Msg::Ins(Ins::Reguas)).size(14),
-            text(if app.ins.reguas { "Arraste da régua para criar guia" } else { "" }).size(11).color(COR_TEXTO_MUTED()),
+            checkbox(tr("Réguas"), app.ins.reguas).on_toggle(|_| Msg::Ins(Ins::Reguas)).size(14),
+            text(if app.ins.reguas { tr("Arraste da régua para criar guia") } else { "" }).size(11).color(COR_TEXTO_MUTED()),
             pequeno("trash", None, "Limpar guias", (!app.ins.guias.is_empty()).then_some(Msg::Ins(Ins::LimparGuias)), false),
         ].spacing(4), "Guias"),
     ]
@@ -717,14 +717,14 @@ fn itens_ferramentas(app: &App) -> Vec<Item> {
 }
 
 fn cabecalho_painel<'a>(titulo: &'a str, fechar: Msg) -> Element<'a, Msg> {
-    row![text(titulo).size(16).font(Font::SEMIBOLD), horizontal_space(),
-        botao_icone(icone("x", 17.), "Fechar painel", Some(fechar), false)].align(Align::Center).into()
+    row![text(tr(titulo)).size(16).font(Font::SEMIBOLD), horizontal_space(),
+        botao_icone(icone("x", 17.), tr("Fechar painel"), Some(fechar), false)].align(Align::Center).into()
 }
 
 fn painel_ferramentas(app: &App) -> Element<'_, Msg> {
     let filtro = container(row![
         icone("search", 16.),
-        text_input("Filtrar ferramentas…", app.filtro_ferramentas.as_str()).on_input(Msg::FiltroFerramentas).size(12.5).padding([6u16, 2]).width(Length::FILL)
+        text_input(tr("Filtrar ferramentas…"), app.filtro_ferramentas.as_str()).on_input(Msg::FiltroFerramentas).size(12.5).padding([6u16, 2]).width(Length::FILL)
             .style(|_, _| Style::default().text_color(COR_TEXTO())).placeholder_color(COR_TEXTO_MUTED()),
     ].spacing(8).align(Align::Center)).padding([2u16, 10])
         .style(|_| Style::default().border(Border::rounded(7.0).color(COR_BORDA(), 1.0)));
@@ -732,16 +732,16 @@ fn painel_ferramentas(app: &App) -> Element<'_, Msg> {
     let mut lista = column![].spacing(0);
     let mut secao_atual = "";
     for (secao, nome, cor, rotulo, msg, ativo) in itens_ferramentas(app) {
-        if !rotulo.to_lowercase().contains(&procura) { continue; }
+        if !tr(rotulo).to_lowercase().contains(&procura) { continue; }
         if secao != secao_atual {
             if !secao_atual.is_empty() {
                 lista = lista.push(container(container(Space::new(Length::FILL, 1.0)).width(Length::FILL).style(|_| Style::default().background(COR_BORDA_SUAVE())))
                     .padding(Padding { top: 8.0, bottom: 4.0, left: 8.0, right: 8.0 }));
             }
             secao_atual = secao;
-            lista = lista.push(container(text(secao).size(12).font(Font::SEMIBOLD).color(COR_TEXTO_MUTED())).padding(Padding { top: 8.0, bottom: 6.0, left: 10.0, right: 0.0 }));
+            lista = lista.push(container(text(tr(secao)).size(12).font(Font::SEMIBOLD).color(COR_TEXTO_MUTED())).padding(Padding { top: 8.0, bottom: 6.0, left: 10.0, right: 0.0 }));
         }
-        lista = lista.push(button(row![desenho(nome, cor, 22.), text(rotulo).size(13.5), horizontal_space()].spacing(16).align(Align::Center).width(Length::FILL))
+        lista = lista.push(button(row![desenho(nome, cor, 22.), text(tr(rotulo)).size(13.5), horizontal_space()].spacing(16).align(Align::Center).width(Length::FILL))
             .width(Length::FILL).padding([5u16, 10]).style(estilo_item_menu(ativo, true)).on_press(msg));
     }
     container(column![
@@ -777,8 +777,8 @@ fn painel_direito(app: &App, p: Painel) -> Element<'_, Msg> {
         Painel::Marcas => ("Cabeçalho, rodapé e marca d'água", app.painel_marcas()),
         Painel::Imagem => ("Imagem", app.painel_imagem()),
         Painel::Texto => ("Texto da página", column![
-            row![text(format!("Página {}", app.texto_da_pagina.0)).size(12).color(COR_TEXTO_MUTED()), horizontal_space(),
-                button(text("Copiar texto").size(12)).padding([4u16, 10]).style(estilo_botao_pequeno(false)).on_press(Msg::CopiarTexto)]
+            row![text(trf!("Página {}", app.texto_da_pagina.0)).size(12).color(COR_TEXTO_MUTED()), horizontal_space(),
+                button(text(tr("Copiar texto")).size(12)).padding([4u16, 10]).style(estilo_botao_pequeno(false)).on_press(Msg::CopiarTexto)]
                 .align(Align::Center),
             scrollable(text(app.texto_da_pagina.1.as_str()).size(13)).height(Length::FILL),
         ].spacing(8).into()),
@@ -894,7 +894,7 @@ fn paginas(app: &App, largura_visivel: f32) -> Element<'_, Msg> {
 fn trilho(app: &App) -> Element<'_, Msg> {
     let item = |nome: &str, rotulo: &'static str, p: Painel| {
         let ativo = app.painel == Some(p);
-        botao_icone(desenho(nome, ativo.then_some(VERMELHO), 20.), rotulo, Some(Msg::AlternarPainel(p)), ativo)
+        botao_icone(desenho(nome, ativo.then_some(VERMELHO), 20.), tr(rotulo), Some(Msg::AlternarPainel(p)), ativo)
     };
     let mut coluna = column![
         item("message-circle", "Comentários", Painel::Comentarios),
@@ -905,7 +905,7 @@ fn trilho(app: &App) -> Element<'_, Msg> {
         item("paperclip", "Anexos", Painel::Anexos),
     ].spacing(22).align(Align::Center);
     if !app.ferramentas_abertas {
-        coluna = coluna.push(botao_icone(icone("layout-sidebar", 20.), "Ferramentas", Some(Msg::AlternarFerramentas), false));
+        coluna = coluna.push(botao_icone(icone("layout-sidebar", 20.), tr("Ferramentas"), Some(Msg::AlternarFerramentas), false));
     }
     container(coluna).padding([20u16, 9]).height(Length::FILL).style(cartao).into()
 }
@@ -915,7 +915,7 @@ pub fn papel(l: f32, a: f32) -> String {
     let (l, a) = (l * 25.4 / 72.0, a * 25.4 / 72.0);
     let (menor, maior) = (l.min(a), l.max(a));
     let nome = [("A3", 297.0, 420.0), ("A4", 210.0, 297.0), ("A5", 148.0, 210.0), ("Carta", 215.9, 279.4), ("Ofício", 215.9, 355.6)]
-        .into_iter().find(|(_, x, y)| (menor - x).abs() < 2.0 && (maior - y).abs() < 2.0).map(|(n, ..)| n);
+        .into_iter().find(|(_, x, y)| (menor - x).abs() < 2.0 && (maior - y).abs() < 2.0).map(|(n, ..)| tr(n));
     let medida = format!("{:.0} × {:.0} mm", l, a);
     nome.map_or(medida.clone(), |n| format!("{n}  •  {medida}"))
 }
@@ -924,7 +924,7 @@ fn rodape(app: &App) -> Element<'_, Msg> {
     let atual = app.pagina;
     let total = app.total_paginas();
     let (l, a) = app.aberto.as_ref().and_then(|ab| ab.tamanhos.get(atual as usize - 1)).copied().unwrap_or((595.0, 842.0));
-    let nav = |nome: &str, dica_: &str, msg: Msg, pode: bool| botao_icone(icone(nome, 18.), dica_, pode.then_some(msg), false);
+    let nav = |nome: &str, dica_: &str, msg: Msg, pode: bool| botao_icone(icone(nome, 18.), tr(dica_), pode.then_some(msg), false);
     let pagina = app.campo_pagina.clone().unwrap_or_else(|| atual.to_string());
     let campo = container(text_input("", pagina).on_input(Msg::CampoPagina).on_submit(Msg::ConfirmarPagina)
         .size(13).padding([4u16, 8]).width(40.0).style(|_, _| Style::default().text_color(COR_TEXTO()))).style(caixa);
@@ -959,8 +959,8 @@ fn rodape(app: &App) -> Element<'_, Msg> {
         Space::new(8.0, 0.0),
         slider(ZOOM_MIN..=ZOOM_MAX, app.zoom, Msg::Zoom).width(140.0),
         Space::new(8.0, 0.0),
-        botao_icone(icone("arrows-horizontal", 18.), "Ajustar à largura", Some(Msg::AjustarLargura), false),
-        botao_icone(icone("maximize", 18.), "Tela cheia (F11)", Some(Msg::TelaCheia), false),
+        botao_icone(icone("arrows-horizontal", 18.), tr("Ajustar à largura"), Some(Msg::AjustarLargura), false),
+        botao_icone(icone("maximize", 18.), tr("Tela cheia (F11)"), Some(Msg::TelaCheia), false),
     ].spacing(4).align(Align::Center)).padding([6u16, 12]).width(Length::FILL).style(cartao).into()
 }
 
@@ -979,6 +979,7 @@ fn girar_vista(app: &App) -> Element<'_, Msg> {
 trait ComDica<'a> { fn into_dica(self, texto: &str) -> Element<'a, Msg>; }
 impl<'a> ComDica<'a> for Button<'a, Msg> {
     fn into_dica(self, texto: &str) -> Element<'a, Msg> {
+        let texto = tr(texto);
         Element::from(tooltip(self, texto.to_owned(), TooltipPosition::Top).padding([4, 8]).style(estilo_dica)).access_label(texto.to_owned())
     }
 }
@@ -1002,9 +1003,9 @@ fn itens_arquivo() -> [(&'static str, &'static str, &'static str, Msg); 9] {
 fn comandos_achados(app: &App) -> Vec<(&'static str, String, Msg)> {
     let procura = app.busca_comandos.trim().to_lowercase();
     if procura.is_empty() { return vec![]; }
-    itens_arquivo().into_iter().map(|(i, r, _, m)| (i, r.to_string(), m))
-        .chain(itens_ferramentas(app).into_iter().map(|(_, i, _, r, m, _)| (i, r.to_string(), m)))
-        .chain(ABAS.iter().map(|(a, r)| ("layout-columns", format!("Aba {r}"), Msg::MudarAba(*a))))
+    itens_arquivo().into_iter().map(|(i, r, _, m)| (i, tr(r).to_string(), m))
+        .chain(itens_ferramentas(app).into_iter().map(|(_, i, _, r, m, _)| (i, tr(r).to_string(), m)))
+        .chain(ABAS.iter().map(|(a, r)| ("layout-columns", trf!("Aba {r}", r = tr(r)), Msg::MudarAba(*a))))
         .filter(|(_, r, _)| r.to_lowercase().contains(&procura)).take(8).collect()
 }
 
@@ -1012,7 +1013,7 @@ fn comandos_achados(app: &App) -> Vec<(&'static str, String, Msg)> {
 fn resultados_comandos(app: &App) -> Element<'_, Msg> {
     let achados = comandos_achados(app);
     let mut lista = column![].spacing(2);
-    if achados.is_empty() { lista = lista.push(container(text("Nenhum comando encontrado").size(12.5).color(COR_TEXTO_MUTED())).padding([8u16, 10])); }
+    if achados.is_empty() { lista = lista.push(container(text(tr("Nenhum comando encontrado")).size(12.5).color(COR_TEXTO_MUTED())).padding([8u16, 10])); }
     for (i, r, m) in achados {
         lista = lista.push(button(row![icone(i, 17.), text(r).size(13).ellipsis(), horizontal_space()].spacing(12).align(Align::Center).width(Length::FILL))
             .width(Length::FILL).padding([7u16, 10]).style(estilo_item_menu(false, true)).on_press(Msg::Comando(Box::new(m))));
@@ -1033,14 +1034,14 @@ fn menu_arquivo(app: &App) -> Element<'_, Msg> {
         .width(Length::FILL).padding([8u16, 10]).style(estilo_item_menu(false, true)).on_press(msg);
     let mut itens = column![
         text("FeatherPDF").size(18).font(Font::SEMIBOLD),
-        text("Arquivos e ferramentas").size(12).color(COR_TEXTO_MUTED()),
+        text(tr("Arquivos e ferramentas")).size(12).color(COR_TEXTO_MUTED()),
         Space::new(0.0, 6.0),
     ].spacing(4);
     for (nome, rotulo, atalho, msg) in itens_arquivo() {
-        itens = itens.push(item(nome, rotulo.into(), atalho, msg));
+        itens = itens.push(item(nome, tr(rotulo).into(), atalho, msg));
     }
     if !app.recentes.itens.is_empty() {
-        itens = itens.push(container(text("RECENTES").size(11.5).font(Font::SEMIBOLD).color(COR_TEXTO_MUTED())).padding(Padding { top: 10.0, bottom: 4.0, left: 10.0, right: 0.0 }));
+        itens = itens.push(container(text(tr("RECENTES")).size(11.5).font(Font::SEMIBOLD).color(COR_TEXTO_MUTED())).padding(Padding { top: 10.0, bottom: 4.0, left: 10.0, right: 0.0 }));
         for r in app.recentes.itens.iter().take(6) {
             let nome = r.caminho.file_name().map_or_else(|| r.caminho.to_string_lossy().into_owned(), |n| n.to_string_lossy().into_owned());
             itens = itens.push(item("file", nome, "", Msg::AbrirCaminho(r.caminho.clone())));

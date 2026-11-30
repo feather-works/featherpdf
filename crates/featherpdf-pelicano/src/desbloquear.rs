@@ -4,6 +4,7 @@
 use std::path::PathBuf;
 
 use feather_ui::dialogo::Dialogo;
+use crate::idioma::tr;
 use feather_ui::tema;
 
 use pelicano::*;
@@ -38,7 +39,7 @@ impl App {
             }
             Sb::Texto(t) => if let Some(p) = &mut self.pedido_senha { p.senha = t },
             Sb::Abrir => if let Some(p) = self.pedido_senha.take().filter(|p| !p.senha.is_empty()) {
-                self.status = format!("Abrindo {}…", p.caminho.display());
+                self.status = trf!("Abrindo {}…", p.caminho.display());
                 return Self::abrir_caminho(p.caminho, Some(p.senha));
             },
             Sb::Fechar => self.pedido_senha = None,
@@ -50,15 +51,15 @@ impl App {
         let Some(p) = &self.pedido_senha else { return crate::inicio::sem_camada(base) };
         let nome = p.caminho.file_name().map_or(String::new(), |n| n.to_string_lossy().into_owned());
         let mut corpo = column![
-            text(format!("“{nome}” é protegido. Digite a senha de abrir (ou a do dono).")).size(13),
-            text_input("Senha", &p.senha).secure(true).id(id_campo()).on_input(|t| Msg::Senha(Sb::Texto(t)))
+            text(trf!("“{nome}” é protegido. Digite a senha de abrir (ou a do dono).")).size(13),
+            text_input(tr("Senha"), &p.senha).secure(true).id(id_campo()).on_input(|t| Msg::Senha(Sb::Texto(t)))
                 .on_submit(Msg::Senha(Sb::Abrir)).padding([7, 10]).size(13),
         ].spacing(10);
         if let Some(e) = &p.erro { corpo = corpo.push(text(e.clone()).size(12).color(tema::COR_ERRO())); }
-        corpo = corpo.push(text("Ao salvar, o arquivo continua com a mesma senha. Para tirá-la: Proteger → Senha.").size(12).color(tema::COR_TEXTO_MUTED()));
-        Dialogo::new("Senha do PDF", corpo).icone("lock").largura(440.0)
-            .secundario("Cancelar", Some(Msg::Senha(Sb::Fechar)))
-            .primario("Abrir", (!p.senha.is_empty()).then_some(Msg::Senha(Sb::Abrir)))
+        corpo = corpo.push(text(tr("Ao salvar, o arquivo continua com a mesma senha. Para tirá-la: Proteger → Senha.")).size(12).color(tema::COR_TEXTO_MUTED()));
+        Dialogo::new(tr("Senha do PDF"), corpo).icone("lock").largura(440.0)
+            .secundario(tr("Cancelar"), Some(Msg::Senha(Sb::Fechar)))
+            .primario(tr("Abrir"), (!p.senha.is_empty()).then_some(Msg::Senha(Sb::Abrir)))
             .ao_fechar(Msg::Senha(Sb::Fechar)).topo(160.0)
             .sobre(base)
     }

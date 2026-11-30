@@ -135,29 +135,18 @@ pub fn quando(aberto_em: u64, agora: u64) -> String {
     let dias_agora = agora / 86_400;
     let dias = aberto_em / 86_400;
     match dias_agora.saturating_sub(dias) {
-        0 => "hoje".into(),
-        1 => "ontem".into(),
-        n if n < 7 => format!("há {n} dias"),
+        0 => crate::idioma::tr("hoje").into(),
+        1 => crate::idioma::tr("ontem").into(),
+        n if n < 7 => trf!("há {n} dias"),
         _ => {
             let (a, m, d) = data_civil(dias as i64);
             let (a_agora, _, _) = data_civil(dias_agora as i64);
-            if a == a_agora { format!("{d:02}/{m:02}") } else { format!("{d:02}/{m:02}/{a}") }
+            if a == a_agora { trf!("{d:02}/{m:02}") } else { trf!("{d:02}/{m:02}/{a}") }
         }
     }
 }
 
-/// Dia desde 1970 para (ano, mês, dia) — algoritmo de Howard Hinnant.
-fn data_civil(z: i64) -> (i64, u32, u32) {
-    let z = z + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z.rem_euclid(146_097);
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
-    (yoe + era * 400 + i64::from(m <= 2), m, d)
-}
+use featherpdf_core::data_civil;
 
 #[cfg(test)]
 mod testes {

@@ -234,11 +234,22 @@ impl DocumentoPdf {
     /// página deixou: ler de novo não duplica o texto (o Ctrl+F achava cada palavra duas vezes).
     pub fn trocar_camada_ocr(&mut self, pagina: u32, linhas: &[(String, [f32; 4])]) -> Result<usize, String> {
         let id = self.id_pagina(pagina)?;
-        for s in self.documento.get_page_contents(id) {
-            let Ok(fluxo) = self.documento.get_object_mut(s).and_then(|o| o.as_stream_mut()) else { continue };
+        let fluxos = self.documento.get_page_contents(id);
+        let mut trocou = false;
+        let mut novos = Vec::with_capacity(fluxos.len());
+        for s in fluxos {
+            let Ok(fluxo) = self.documento.get_object(s).and_then(|o| o.as_stream()) else { novos.push(s); continue };
             let bytes = fluxo.decompressed_content_with_limit(crate::TETO_FLUXO).unwrap_or_else(|_| fluxo.content.clone());
-            // O fim que `acrescentar` grava ("Q" e a camada) com o texto invisível (3 Tr) da camada: volta a só "Q".
-            if bytes.starts_with(b"Q\nq ") && bytes.windows(13).any(|w| w == b" BT 3 Tr 0 g\n") { fluxo.set_plain_content(b"Q\n".to_vec()); }
+            // O fim que `acrescentar` grava ("Q" e a camada) com o texto invisível (3 Tr) da camada: volta a só "Q",
+            // num fluxo novo (a página duplicada divide o antigo e perderia a camada dela).
+            if bytes.starts_with(b"Q\nq ") && bytes.windows(13).any(|w| w == b" BT 3 Tr 0 g\n") {
+                novos.push(self.fluxo("Q\n".into()));
+                trocou = true;
+            } else { novos.push(s); }
+        }
+        if trocou {
+            let contents: Vec<Object> = novos.into_iter().map(Object::Reference).collect();
+            self.documento.get_dictionary_mut(id).map_err(|e| e.to_string())?.set("Contents", contents);
         }
         self.camada_de_texto(pagina, linhas, false, 0)
     }
@@ -370,6 +381,7 @@ impl DocumentoPdf {
     pub fn inserir_imagem(&mut self, pagina: u32, caixa: [f32; 4], imagem: ImagemNova) -> Result<(), String> {
         let (_, giro) = self.geometria(pagina)?;
         let (m, l, a) = em_pe(caixa, giro);
+        if l < 1.0 || a < 1.0 { return Err("A imagem ficou pequena demais.".into()); }
         let img = self.objeto_imagem(imagem)?;
         let nome = format!("FPi{}", img.0);
         self.acrescentar(pagina, format!("q {} {l:.3} 0 0 {a:.3} 0 0 cm /{nome} Do Q", cm(m)), &[("XObject", nome, img)])
@@ -477,6 +489,11 @@ mod testes {
         let mut de_novo = pdf.clone();
         de_novo.trocar_camada_ocr(1, &[("Certidão negativa".into(), [0.1, 0.1, 0.6, 0.13])]).unwrap();
         assert_eq!(de_novo.texto_pagina(1).unwrap().matches("Certid").count(), 1, "{}", de_novo.texto_pagina(1).unwrap());
+        // A cópia duplicada divide o fluxo da camada: refazer o OCR da original não tira a da cópia.
+        let mut duplicado = pdf.clone();
+        duplicado.duplicar_paginas(&[1]).unwrap();
+        duplicado.trocar_camada_ocr(1, &[("Outro".into(), [0.1, 0.1, 0.6, 0.13])]).unwrap();
+        assert!(duplicado.texto_pagina(2).unwrap().contains("Certid"), "{}", duplicado.texto_pagina(2).unwrap());
         let pdf = DocumentoPdf::de_bytes(&pdf.serializar().unwrap(), None).unwrap();
         assert!(pdf.texto_pagina(1).unwrap().contains("Αθήνα Москва"), "{}", pdf.texto_pagina(1).unwrap());
         // Trocar por texto: a página perde o desenho antigo e fica só com o texto, visível.

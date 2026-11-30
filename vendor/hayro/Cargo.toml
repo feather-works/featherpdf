@@ -82,6 +82,10 @@ default-features = false
 [dependencies.rustc-hash]
 version = "2"
 
+# FeatherPDF: chave do cache de imagens com semente aleatória (image.rs).
+[dependencies.foldhash]
+version = "0.2"
+
 [dependencies.vello_cpu]
 version = "0.3"
 features = [

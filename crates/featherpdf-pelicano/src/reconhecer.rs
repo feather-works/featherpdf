@@ -58,7 +58,7 @@ impl App {
             Rc::Lido(r) => {
                 if let Ok((l, _)) = &r {
                     let brancos = l.iter().filter(|(_, a)| !a).count();
-                    self.status = if l.is_empty() { "Nenhum lugar de assinatura achado.".into() } else { format!("{} lugar(es) de assinatura, {brancos} em branco.", l.len()) };
+                    self.status = if l.is_empty() { tr("Nenhum lugar de assinatura achado.").into() } else { trf!("{} lugar(es) de assinatura, {brancos} em branco.", l.len()) };
                 }
                 self.reconhecer.resultado = Some(r);
             }
@@ -69,24 +69,24 @@ impl App {
     pub fn painel_reconhecer(&self) -> Element<'_, Msg> {
         let muted = tema::COR_TEXTO_MUTED();
         let (locais, sem_rubrica) = match &self.reconhecer.resultado {
-            None => return text("Procurando assinaturas…").size(13).color(muted).into(),
+            None => return text(tr("Procurando assinaturas…")).size(13).color(muted).into(),
             Some(Err(e)) => return text(e.clone()).size(13).color(muted).into(),
             Some(Ok(r)) => r,
         };
         let mut corpo = column![].spacing(6);
         if locais.is_empty() {
-            corpo = corpo.push(text("Não achei linha de assinatura, rótulo “Assinatura”/“Rubrica” nem campo de assinatura. Em página escaneada, rode o OCR antes.").size(13).color(muted));
+            corpo = corpo.push(text(tr("Não achei linha de assinatura, rótulo “Assinatura”/“Rubrica” nem campo de assinatura. Em página escaneada, rode o OCR antes.")).size(13).color(muted));
         }
         for (l, assinado) in locais {
             let (rotulo, cor, fundo) = if *assinado {
-                ("Assinado", Color::rgb8(0x1e, 0x5c, 0x35), Color::rgb8(0xe6, 0xf1, 0xea))
+                (tr("Assinado"), Color::rgb8(0x1e, 0x5c, 0x35), Color::rgb8(0xe6, 0xf1, 0xea))
             } else {
-                ("Em branco", Color::rgb8(0x8f, 0x22, 0x19), Color::rgb8(0xfd, 0xec, 0xeb))
+                (tr("Em branco"), Color::rgb8(0x8f, 0x22, 0x19), Color::rgb8(0xfd, 0xec, 0xeb))
             };
             let (cor, fundo) = (crate::inicio::texto_escuro(cor), crate::inicio::fundo_claro(fundo));
-            let tipo = if l.digital.is_some() { "assinatura digital" } else { "à mão" };
+            let tipo = if l.digital.is_some() { tr("assinatura digital") } else { tr("à mão") };
             corpo = corpo.push(button(column![
-                row![text(rotulo).size(11).color(cor), Space::with_width(Length::FILL), text(format!("p. {}", l.pagina)).size(11).color(muted)],
+                row![text(rotulo).size(11).color(cor), Space::with_width(Length::FILL), text(trf!("p. {}", l.pagina)).size(11).color(muted)],
                 text(l.rotulo.clone()).size(12.5),
                 text(tipo).size(11).color(muted),
             ].spacing(2)).width(Length::FILL).padding([6, 8]).style(move |_, _| Style {
@@ -95,9 +95,9 @@ impl App {
         }
         if !sem_rubrica.is_empty() {
             let lista = sem_rubrica.iter().map(|p| p.to_string()).collect::<Vec<_>>().join(", ");
-            corpo = corpo.push(dlg::aviso("alert-triangle", format!("Pode faltar rubrica na(s) página(s) {lista}: as outras têm marca no canto de baixo.")));
+            corpo = corpo.push(dlg::aviso("alert-triangle", trf!("Pode faltar rubrica na(s) página(s) {lista}: as outras têm marca no canto de baixo.")));
         }
-        corpo = corpo.push(text("A tinta é medida na área em cima da linha ou do rótulo; confira na página antes de dar por assinado.").size(11.5).color(muted));
+        corpo = corpo.push(text(tr("A tinta é medida na área em cima da linha ou do rótulo; confira na página antes de dar por assinado.")).size(11.5).color(muted));
         scrollable(corpo.padding([0, 4])).height(Length::FILL).into()
     }
 }

@@ -29,8 +29,7 @@ fn retangulo_de(o: &Object) -> Option<[f32; 4]> {
 }
 
 fn agora_pdf() -> Object {
-    let (a, m, d, s) = crate::anotacoes::agora();
-    Object::string_literal(format!("D:{a:04}{m:02}{d:02}{:02}{:02}{:02}Z", s / 3600, s / 60 % 60, s % 60))
+    Object::string_literal(crate::anotacoes::data_pdf())
 }
 
 impl DocumentoPdf {

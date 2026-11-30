@@ -106,13 +106,27 @@ impl Ocr {
 
     /// Reconhece a imagem inteira: linhas de cima para baixo, da esquerda para a direita.
     pub fn reconhecer(&self, img: &Imagem<'_>) -> Result<Vec<Linha>, String> {
+        self.reconhecer_parando(img, &std::sync::atomic::AtomicBool::new(false))
+    }
+
+    /// [`reconhecer`](Self::reconhecer) que para entre uma linha e outra quando `parar` liga
+    /// (página de 200 linhas leva segundos: o Cancelar não espera ela acabar).
+    pub fn reconhecer_parando(&self, img: &Imagem<'_>, parar: &std::sync::atomic::AtomicBool) -> Result<Vec<Linha>, String> {
         let mut linhas = Vec::new();
-        let caixas = self.detectar(img)?;
+        let mut caixas = self.detectar(img)?;
+        // Meio-tom ou pontilhado dá milhares de manchas, e cada uma roda o modelo (minutos por página):
+        // menos de 4 px de altura não é letra legível, e acima de 3000 ficam as maiores.
+        caixas.retain(|c| c[3] - c[1] >= 4.0);
+        if caixas.len() > 3000 {
+            caixas.sort_by(|a, b| ((b[2] - b[0]) * (b[3] - b[1])).total_cmp(&((a[2] - a[0]) * (a[3] - a[1]))));
+            caixas.truncate(3000);
+        }
         // Uma thread por núcleo, cada uma com um pedaço das linhas.
         let nucleos = std::thread::available_parallelism().map_or(4, |n| n.get());
         let pedaco = caixas.len().div_ceil(nucleos).max(1);
         let lidas: Vec<Result<Vec<Linha>, String>> = std::thread::scope(|e| {
             let tarefas: Vec<_> = caixas.chunks(pedaco).map(|parte| e.spawn(move || parte.iter().map(|&caixa| {
+                if parar.load(std::sync::atomic::Ordering::Relaxed) { return Err("OCR cancelado.".to_string()); }
                 self.ler_linha(img, caixa).map(|(texto, confianca, palavras)| Linha { texto: texto.trim().to_string(), caixa, confianca, palavras })
             }).collect::<Result<Vec<_>, _>>())).collect();
             tarefas.into_iter().map(|t| t.join().unwrap_or_else(|_| Err("OCR travou numa linha.".into()))).collect()

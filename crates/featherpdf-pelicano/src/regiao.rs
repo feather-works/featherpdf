@@ -22,8 +22,8 @@ pub enum Uso { Ocr, Tabela, Grafico, Imagem, /** Zoom por área: o retângulo en
 pub enum Rr {
     Ferramenta(Uso),
     Area { pagina: u32, a: Point, b: Point },
-    /// Página, e as linhas com quanto a imagem girou para a leitura ficar em pé.
-    Lida(u32, Result<(Vec<(String, [f32; 4])>, u32), String>),
+    /// (Documento, rodada das edições) do pedido, página, e as linhas com quanto a imagem girou para a leitura ficar em pé.
+    Lida((u64, u64), u32, Result<(Vec<(String, [f32; 4])>, u32), String>),
     Tabelas(Result<Vec<TabelaPdf>, String>),
     Salvar(Vec<TabelaPdf>, Option<PathBuf>),
     Copiar,
@@ -37,6 +37,8 @@ pub enum Rr {
 pub struct Regiao {
     pub lida: Option<(u32, Vec<(String, [f32; 4])>, u32)>,
     pub lendo: bool,
+    /// (Documento, rodada das edições) da leitura: trocar de aba ou editar a deixa velha para "Tornar pesquisável".
+    pub quando: (u64, u64),
     /// A leitura já virou texto no PDF: um segundo clique somaria outra camada igual (Ctrl+F acharia em dobro).
     pub pesquisavel: bool,
 }
@@ -55,11 +57,11 @@ impl App {
                 let f = if ligar { Ferramenta::Regiao(u) } else { Ferramenta::Selecionar };
                 if ligar {
                     self.status = match u {
-                        Uso::Ocr => "Arraste um retângulo em volta do texto escaneado que quer ler.",
-                        Uso::Tabela => "Arraste um retângulo em volta da tabela escaneada.",
-                        Uso::Grafico => "Arraste um retângulo em volta do gráfico, incluindo os números dos eixos.",
-                        Uso::Imagem => "Arraste um retângulo em volta do que quer copiar como imagem.",
-                        Uso::Zoom => "Arraste um retângulo: ele passa a encher a tela. Clique de novo em Área para sair.",
+                        Uso::Ocr => tr("Arraste um retângulo em volta do texto escaneado que quer ler."),
+                        Uso::Tabela => tr("Arraste um retângulo em volta da tabela escaneada."),
+                        Uso::Grafico => tr("Arraste um retângulo em volta do gráfico, incluindo os números dos eixos."),
+                        Uso::Imagem => tr("Arraste um retângulo em volta do que quer copiar como imagem."),
+                        Uso::Zoom => tr("Arraste um retângulo: ele passa a encher a tela. Clique de novo em Área para sair."),
                     }.into();
                 }
                 return self.update_interno(Msg::Ferramenta(f));
@@ -82,7 +84,7 @@ impl App {
                 if uso == Uso::Imagem {
                     let vis = aberto.vis.girado(aberto.giro_vista);
                     let escala = escala_da_copia(((f[2] - f[0]) * pl, (f[3] - f[1]) * pa), self.zoom);
-                    self.status = "Copiando a área…".into();
+                    self.status = tr("Copiando a área…").into();
                     return Task::perform(async move {
                         tokio::task::spawn_blocking(move || copiar_area(&vis, pagina, (pl, pa), f, escala))
                             .await.unwrap_or_else(|e| Err(e.to_string()))
@@ -90,25 +92,27 @@ impl App {
                 }
                 let Ok((geometria, giro)) = aberto.geometria_vista(pagina) else { return Task::none() };
                 let vis = aberto.vis.girado(aberto.giro_vista);
+                let quando = (aberto.id, self.scripts.rodada);
                 self.regiao.lendo = true;
-                self.status = "Lendo a área…".into();
+                self.status = tr("Lendo a área…").into();
                 return Task::perform(async move {
                     tokio::task::spawn_blocking(move || ler_area(&vis, pagina, (pl, pa), f, (geometria, giro), uso == Uso::Tabela))
                         .await.unwrap_or_else(|e| Err(e.to_string()))
                 }, move |r| Msg::Regiao(if uso == Uso::Tabela {
                     Rr::Tabelas(r.and_then(|(palavras, _)| {
                         let t = featherpdf_core::tabelas_da_pagina(pagina, &palavras);
-                        if t.is_empty() { Err("Não achei linhas e colunas alinhadas nessa área. Inclua o cabeçalho e pelo menos duas linhas.".into()) } else { Ok(t) }
+                        if t.is_empty() { Err(tr("Não achei linhas e colunas alinhadas nessa área. Inclua o cabeçalho e pelo menos duas linhas.").into()) } else { Ok(t) }
                     }))
-                } else { Rr::Lida(pagina, r) }));
+                } else { Rr::Lida(quando, pagina, r) }));
             }
-            Rr::Lida(pagina, r) => {
+            Rr::Lida(quando, pagina, r) => {
                 self.regiao.lendo = false;
                 match r {
-                    Ok((v, _)) if v.is_empty() => self.status = "Nenhum texto na área.".into(),
+                    Ok((v, _)) if v.is_empty() => self.status = tr("Nenhum texto na área.").into(),
                     Ok((v, giro)) => {
-                        self.status = format!("{} linha(s) lidas na página {pagina}{}.", v.len(), if giro == 0 { "" } else { " (texto deitado)" });
+                        self.status = if giro == 0 { trf!("{} linha(s) lidas na página {pagina}.", v.len()) } else { trf!("{} linha(s) lidas na página {pagina} (texto deitado).", v.len()) };
                         self.regiao.lida = Some((pagina, v, giro));
+                        self.regiao.quando = quando;
                         self.regiao.pesquisavel = false;
                         self.painel = Some(Painel::Regiao);
                     }
@@ -134,22 +138,25 @@ impl App {
             Rr::Salvar(t, Some(destino)) => {
                 let linhas: usize = t.iter().map(|x| x.linhas.len()).sum();
                 match featherpdf_io::gravar_tabelas_xlsx(&t, false, &destino) {
-                    Ok(()) => self.avisar_salvo(format!("{} tabela(s), {linhas} linha(s), salvas em {} — abre no FeatherSheet.", t.len(), destino.display()), destino),
+                    Ok(()) => self.avisar_salvo(trf!("{} tabela(s), {linhas} linha(s), salvas em {} — abre no FeatherSheet.", t.len(), destino.display()), destino),
                     Err(e) => self.status = e,
                 }
             }
             Rr::Copiar => if let Some((_, v, _)) = &self.regiao.lida {
-                self.status = "Texto da área copiado.".into();
+                self.status = tr("Texto da área copiado.").into();
                 return Task::write_clipboard(v.iter().map(|x| x.0.as_str()).collect::<Vec<_>>().join("\n"));
             },
             Rr::ImagemCopiada(r) => self.status = match r {
-                Ok((l, a)) => format!("Área copiada como imagem ({l} × {a} pixels): cole com Ctrl+V."),
+                Ok((l, a)) => trf!("Área copiada como imagem ({l} × {a} pixels): cole com Ctrl+V."),
                 Err(e) => e,
             },
+            Rr::Pesquisavel if self.id_aberto().map(|id| (id, self.scripts.rodada)) != Some(self.regiao.quando) => {
+                self.status = tr("O documento mudou depois da leitura: leia a área de novo.").into();
+            }
             Rr::Pesquisavel => if let Some((pagina, v, giro)) = self.regiao.lida.clone().filter(|_| !self.regiao.pesquisavel) {
                 let tarefa = self.editar(move |pdf| {
                     let n = pdf.inserir_camada_ocr_girada(pagina, &v, giro)?;
-                    Ok(format!("{n} linha(s) da área agora podem ser buscadas e copiadas no PDF (Ctrl+Z desfaz)."))
+                    Ok(trf!("{n} linha(s) da área agora podem ser buscadas e copiadas no PDF (Ctrl+Z desfaz)."))
                 });
                 self.regiao.pesquisavel = self.ultima_edicao_ok;
                 return tarefa;
@@ -161,20 +168,20 @@ impl App {
     pub fn painel_regiao(&self) -> Element<'_, Msg> {
         let muted = tema::COR_TEXTO_MUTED();
         let Some((pagina, linhas, _)) = &self.regiao.lida else {
-            return text(if self.regiao.lendo { "Lendo…" } else { "Use Converter → OCR da área e arraste em volta do texto." }).size(13).color(muted).into();
+            return text(if self.regiao.lendo { tr("Lendo…") } else { tr("Use Converter → OCR da área e arraste em volta do texto.") }).size(13).color(muted).into();
         };
         let mut texto = column![].spacing(2);
         for (t, _) in linhas { texto = texto.push(text(t.clone()).size(13)); }
         let corpo = column![
-            text(format!("Página {pagina}, {} linha(s)", linhas.len())).size(12).color(muted),
+            text(trf!("Página {pagina}, {} linha(s)", linhas.len())).size(12).color(muted),
             container(texto).padding([8, 10]).width(Length::FILL).style(dlg::estilo_bloco),
             row![
-                button(text("Copiar").size(12)).padding([4, 10]).style(tema::estilo_botao_pequeno(false)).on_press(Msg::Regiao(Rr::Copiar)),
+                button(text(tr("Copiar")).size(12)).padding([4, 10]).style(tema::estilo_botao_pequeno(false)).on_press(Msg::Regiao(Rr::Copiar)),
                 Space::with_width(Length::FILL),
-                button(text(if self.regiao.pesquisavel { "Já pesquisável" } else { "Tornar pesquisável" }).size(12)).padding([4, 10]).style(tema::estilo_botao_pequeno(false))
+                button(text(if self.regiao.pesquisavel { tr("Já pesquisável") } else { tr("Tornar pesquisável") }).size(12)).padding([4, 10]).style(tema::estilo_botao_pequeno(false))
                     .on_press_maybe((!self.regiao.pesquisavel).then_some(Msg::Regiao(Rr::Pesquisavel))),
             ],
-            text("Tornar pesquisável põe o texto lido, invisível, por cima da área: a busca e o copiar passam a achar.").size(11.5).color(muted),
+            text(tr("Tornar pesquisável põe o texto lido, invisível, por cima da área: a busca e o copiar passam a achar.")).size(11.5).color(muted),
         ].spacing(10);
         scrollable(corpo.padding([0, 4])).height(Length::FILL).into()
     }
@@ -195,9 +202,9 @@ fn copiar_area(vis: &featherpdf_io::Visualizador, pagina: u32, (pl, pa): (f32, f
     // No Linux o conteúdo some quando o `Clipboard` é solto: este fica vivo até a próxima cópia.
     static AREA: std::sync::Mutex<Option<arboard::Clipboard>> = std::sync::Mutex::new(None);
     let mut area = AREA.lock().unwrap_or_else(|e| e.into_inner());
-    if area.is_none() { *area = Some(arboard::Clipboard::new().map_err(|e| format!("Área de transferência indisponível: {e}"))?); }
+    if area.is_none() { *area = Some(arboard::Clipboard::new().map_err(|e| trf!("Área de transferência indisponível: {e}"))?); }
     let imagem = arboard::ImageData { width: r.largura as usize, height: r.altura as usize, bytes: r.rgba.into() };
-    area.as_mut().expect("criado acima").set_image(imagem).map_err(|e| format!("Não consegui copiar a imagem: {e}"))?;
+    area.as_mut().expect("criado acima").set_image(imagem).map_err(|e| trf!("Não consegui copiar a imagem: {e}"))?;
     Ok((r.largura, r.altura))
 }
 

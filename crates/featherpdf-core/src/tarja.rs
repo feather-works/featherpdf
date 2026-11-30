@@ -161,8 +161,8 @@ fn trechos(t: &[char], busca: &str, padroes: &[Padrao]) -> Vec<(usize, usize, Op
     v
 }
 
-fn retangulo(o: &Object) -> Option<[f32; 4]> {
-    let v: Vec<f32> = o.as_array().ok()?.iter().filter_map(|x| x.as_float().ok()).collect();
+fn retangulo(doc: &lopdf::Document, o: Option<&Object>) -> Option<[f32; 4]> {
+    let v = crate::objetos::vetor(doc, o);
     (v.len() == 4).then(|| [v[0].min(v[2]), v[1].min(v[3]), v[0].max(v[2]), v[1].max(v[3])])
 }
 
@@ -193,7 +193,7 @@ impl DocumentoPdf {
             for o in self.lista_anotacoes(id) {
                 let d = match &o { Object::Reference(r) => self.documento.get_dictionary(*r).ok(), Object::Dictionary(d) => Some(d), _ => None };
                 let Some(d) = d else { continue };
-                let (Some(texto), Some(caixa)) = (d.get(b"Contents").ok().and_then(|c| lopdf::decode_text_string(c).ok()), d.get(b"Rect").ok().and_then(retangulo)) else { continue };
+                let (Some(texto), Some(caixa)) = (d.get(b"Contents").ok().and_then(|c| lopdf::decode_text_string(c).ok()), retangulo(&self.documento, d.get(b"Rect").ok())) else { continue };
                 let t: Vec<char> = texto.chars().collect();
                 for (i, f, tipo) in trechos(&t, busca, padroes) { achados.push(Achado { pagina, texto: t[i..f].iter().collect(), caixa, tipo }); }
             }
@@ -421,9 +421,8 @@ impl DocumentoPdf {
             match o { Object::Reference(r) => doc.get_dictionary(*r).ok(), o => o.as_dict().ok() }
         }
         let toca = |o: &Object| -> bool {
-            let Some(r) = dicionario(doc, o).and_then(|d| d.get(b"Rect").ok()).and_then(|r| r.as_array().ok()) else { return false };
-            let n: Vec<f32> = r.iter().filter_map(|x| x.as_float().ok()).collect();
-            n.len() == 4 && caixas.iter().any(|c| cruza([n[0].min(n[2]), n[1].min(n[3]), n[0].max(n[2]), n[1].max(n[3])], *c))
+            let Some(r) = dicionario(doc, o).and_then(|d| retangulo(doc, d.get(b"Rect").ok())) else { return false };
+            caixas.iter().any(|c| cruza(r, *c))
         };
         let (mut saem, mut ficam): (Vec<Object>, Vec<Object>) = anotacoes.into_iter().partition(|o| toca(o));
         // O popup (na margem) e as respostas guardam o texto do comentário tarjado: saem junto.
@@ -463,8 +462,7 @@ impl DocumentoPdf {
         let xmp = self.documento.catalog().ok().and_then(|c| c.get(b"Metadata").ok()).and_then(|m| m.as_reference().ok())
             .and_then(|r| self.documento.get_object(r).ok()).and_then(|o| o.as_stream().ok())
             .map(|s| String::from_utf8_lossy(&s.decompressed_content_with_limit(crate::TETO_FLUXO).unwrap_or_else(|_| s.content.clone())).into_owned());
-        let xml = |t: &str| t.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
-        if xmp.is_some_and(|x| textos.iter().any(|t| x.contains(t.as_str()) || x.contains(&xml(t)))) {
+        if xmp.is_some_and(|x| { let x = crate::sem_entidades(&x); textos.iter().any(|t| x.contains(t.as_str())) }) {
             if let Ok(c) = self.documento.catalog_mut() { c.remove(b"Metadata"); }
             n += 1;
         }
@@ -639,6 +637,23 @@ mod testes {
         pdf.tarjar(&[(1, [60.0, 690.0, 200.0, 720.0])], "", &|_, _| None).unwrap();
         assert!(!pdf.documento.objects.values().any(tem), "o segredo ficou no arquivo");
         assert!(pdf.lista_anotacoes(id).is_empty());
+    }
+
+    #[test]
+    fn tarja_tira_grupo_e_anotacao_com_caixa_por_referencia() {
+        let mut pdf = pdf_com("q /Fx Do Q");
+        let id = pdf.id_pagina(1).unwrap();
+        let doc = &mut pdf.documento;
+        // `/BBox 9 0 R` e `/Rect 20 0 R`: os leitores resolvem e desenham; a tarja tem de tirar também.
+        let caixa = doc.add_object(vec![60.into(), 690.into(), 200.into(), 720.into()]);
+        let grupo = doc.add_object(Stream::new(dictionary! { "Type" => "XObject", "Subtype" => "Form", "BBox" => caixa }, b"% SEGREDO no grupo\n".to_vec()));
+        let rect = doc.add_object(vec![70.into(), 695.into(), 90.into(), 715.into()]);
+        let nota = doc.add_object(dictionary! { "Type" => "Annot", "Subtype" => "FreeText", "Rect" => rect, "Contents" => Object::string_literal("SEGREDO na nota") });
+        let pagina = doc.get_dictionary_mut(id).unwrap();
+        pagina.set("Annots", vec![Object::Reference(nota)]);
+        pagina.get_mut(b"Resources").unwrap().as_dict_mut().unwrap().set("XObject", dictionary! { "Fx" => grupo });
+        pdf.tarjar(&[(1, [60.0, 690.0, 200.0, 720.0])], "", &|_, _| None).unwrap();
+        assert!(!pdf.documento.objects.values().any(tem), "o segredo ficou no arquivo");
     }
 
     #[test]

@@ -84,7 +84,7 @@ impl App {
         f(&mut r);
         self.editar(move |pdf| {
             pdf.definir_regras(&c, r.0, r.1, r.2)?;
-            Ok(format!("Regras de “{}” gravadas (Ctrl+Z desfaz).", c.nome))
+            Ok(trf!("Regras de “{}” gravadas (Ctrl+Z desfaz).", c.nome))
         })
     }
 
@@ -94,7 +94,7 @@ impl App {
         let (o, l) = (obrigatorio.unwrap_or(c.obrigatorio), so_leitura.unwrap_or(c.so_leitura));
         self.editar(move |pdf| {
             pdf.definir_comportamento(&c, o, l, padrao.as_deref())?;
-            Ok(format!("“{}” gravado (Ctrl+Z desfaz).", c.nome))
+            Ok(trf!("“{}” gravado (Ctrl+Z desfaz).", c.nome))
         })
     }
 
@@ -123,11 +123,11 @@ impl App {
                 let pagina = self.pagina;
                 return self.editar(move |pdf| {
                     let mut ids: Vec<ObjectId> = pdf.ordem_tab(pagina)?.iter().map(|c| c.widget).collect();
-                    let i = ids.iter().position(|x| *x == w).ok_or("Campo fora desta página.")?;
+                    let i = ids.iter().position(|x| *x == w).ok_or(tr("Campo fora desta página."))?;
                     let j = (i as i32 + passo).clamp(0, ids.len() as i32 - 1) as usize;
                     ids.swap(i, j);
                     pdf.definir_ordem_tab(pagina, &ids)?;
-                    Ok("Ordem do Tab mudada (Ctrl+Z desfaz).".into())
+                    Ok(tr("Ordem do Tab mudada (Ctrl+Z desfaz).").into())
                 });
             }
             Rg::Obrigatorio(v) => return self.gravar_comportamento(Some(v), None, None),
@@ -137,7 +137,7 @@ impl App {
             Rg::PadraoMarcada(v) => return self.gravar_comportamento(None, None, Some(if v { "sim".into() } else { String::new() })),
             Rg::PorLinhas => {
                 let pagina = self.pagina;
-                return self.editar(move |pdf| { pdf.ordem_tab_por_linhas(pagina)?; Ok("Tab de cima para baixo, da esquerda para a direita.".into()) });
+                return self.editar(move |pdf| { pdf.ordem_tab_por_linhas(pagina)?; Ok(tr("Tab de cima para baixo, da esquerda para a direita.").into()) });
             }
         }
         Task::none()
@@ -155,42 +155,42 @@ impl App {
             .style(tema::estilo_botao_pequeno(ativo)).on_press(msg);
         let mut corpo = column![].spacing(10);
         if nomes.is_empty() {
-            corpo = corpo.push(text("Este PDF não tem campo de formulário. Crie um pela faixa (Campo de texto, Caixa…) e volte aqui.").size(13).color(muted));
+            corpo = corpo.push(text(tr("Este PDF não tem campo de formulário. Crie um pela faixa (Campo de texto, Caixa…) e volte aqui.")).size(13).color(muted));
         } else if let Some(c) = escolhido(&campos) {
-            corpo = corpo.push(dlg::secao("Campo"))
+            corpo = corpo.push(dlg::secao(tr("Campo")))
                 .push(suspensa(nomes, self.regras.campo.clone(), |n| Msg::Regras(Rg::Campo(n))).width(Length::FILL).text_size(13));
-            corpo = corpo.push(dlg::secao("Comportamento"))
-                .push(checkbox("Obrigatório", c.obrigatorio).on_toggle(|v| Msg::Regras(Rg::Obrigatorio(v))).size(15).text_size(13))
-                .push(checkbox("Somente leitura (não aceita digitação)", c.so_leitura).on_toggle(|v| Msg::Regras(Rg::SoLeitura(v))).size(15).text_size(13));
+            corpo = corpo.push(dlg::secao(tr("Comportamento")))
+                .push(checkbox(tr("Obrigatório"), c.obrigatorio).on_toggle(|v| Msg::Regras(Rg::Obrigatorio(v))).size(15).text_size(13))
+                .push(checkbox(tr("Somente leitura (não aceita digitação)"), c.so_leitura).on_toggle(|v| Msg::Regras(Rg::SoLeitura(v))).size(15).text_size(13));
             corpo = match c.tipo {
-                TipoCampo::Caixa | TipoCampo::Opcao => corpo.push(checkbox("Marcada por padrão", !c.padrao.is_empty())
+                TipoCampo::Caixa | TipoCampo::Opcao => corpo.push(checkbox(tr("Marcada por padrão"), !c.padrao.is_empty())
                     .on_toggle(|v| Msg::Regras(Rg::PadraoMarcada(v))).size(15).text_size(13)),
                 _ => corpo.push(row![
-                    text("Valor padrão").size(13).width(100),
-                    text_input("vazio", &self.regras.padrao).on_input(|t| Msg::Regras(Rg::Padrao(t))).on_submit(Msg::Regras(Rg::AplicarPadrao)).width(Length::FILL).padding([4, 8]).size(13),
-                    button(text("Aplicar").size(12)).padding([4, 10]).style(tema::estilo_botao_pequeno(false)).on_press(Msg::Regras(Rg::AplicarPadrao)),
+                    text(tr("Valor padrão")).size(13).width(100),
+                    text_input(tr("vazio"), &self.regras.padrao).on_input(|t| Msg::Regras(Rg::Padrao(t))).on_submit(Msg::Regras(Rg::AplicarPadrao)).width(Length::FILL).padding([4, 8]).size(13),
+                    button(text(tr("Aplicar")).size(12)).padding([4, 10]).style(tema::estilo_botao_pequeno(false)).on_press(Msg::Regras(Rg::AplicarPadrao)),
                 ].spacing(6).align_y(Align::Center)),
             };
-            corpo = corpo.push(text("Limpar campos volta cada campo ao valor padrão.").size(11.5).color(muted));
+            corpo = corpo.push(text(tr("Limpar campos volta cada campo ao valor padrão.")).size(11.5).color(muted));
             let faltam = featherpdf_core::obrigatorios_vazios_de(&campos);
             if !faltam.is_empty() {
-                corpo = corpo.push(dlg::aviso("alert-triangle", format!("Obrigatórios vazios: {}", faltam.join(", "))));
+                corpo = corpo.push(dlg::aviso("alert-triangle", trf!("Obrigatórios vazios: {}", faltam.join(", "))));
             }
         }
         if let Some(c) = escolhido(&campos).filter(|c| matches!(c.tipo, TipoCampo::Texto { .. })) {
             // Validação, dois por linha.
-            let mut regras = column![chip("Nenhuma".into(), c.regra.is_none(), Msg::Regras(Rg::Regra(None)))].spacing(4);
+            let mut regras = column![chip(tr("Nenhuma").into(), c.regra.is_none(), Msg::Regras(Rg::Regra(None)))].spacing(4);
             for par in Regra::TODAS.chunks(2) {
                 let mut r = row![].spacing(4);
-                for &x in par { r = r.push(chip(x.nome().into(), c.regra == Some(x), Msg::Regras(Rg::Regra(Some(x))))); }
+                for &x in par { r = r.push(chip(tr(x.nome()).into(), c.regra == Some(x), Msg::Regras(Rg::Regra(Some(x))))); }
                 if par.len() == 1 { r = r.push(Space::with_width(Length::FILL)); }
                 regras = regras.push(r);
             }
-            corpo = corpo.push(dlg::secao("Validação")).push(regras)
-                .push(text("Ao terminar de digitar, o valor ganha a máscara (CPF e CNPJ conferem os dígitos). No Acrobat vale o mesmo script.").size(11.5).color(muted));
-            corpo = corpo.push(dlg::secao("Limite de caracteres")).push(row![
-                text_input("sem limite", &self.regras.limite).on_input(|t| Msg::Regras(Rg::Limite(t))).on_submit(Msg::Regras(Rg::AplicarLimite)).width(100).padding([4, 8]).size(13),
-                button(text("Aplicar").size(12)).padding([4, 10]).style(tema::estilo_botao_pequeno(false)).on_press(Msg::Regras(Rg::AplicarLimite)),
+            corpo = corpo.push(dlg::secao(tr("Validação"))).push(regras)
+                .push(text(tr("Ao terminar de digitar, o valor ganha a máscara (CPF e CNPJ conferem os dígitos). No Acrobat vale o mesmo script.")).size(11.5).color(muted));
+            corpo = corpo.push(dlg::secao(tr("Limite de caracteres"))).push(row![
+                text_input(tr("sem limite"), &self.regras.limite).on_input(|t| Msg::Regras(Rg::Limite(t))).on_submit(Msg::Regras(Rg::AplicarLimite)).width(100).padding([4, 8]).size(13),
+                button(text(tr("Aplicar")).size(12)).padding([4, 10]).style(tema::estilo_botao_pequeno(false)).on_press(Msg::Regras(Rg::AplicarLimite)),
             ].spacing(6).align_y(Align::Center));
             // Cálculo.
             let tipos = [TipoCalc::Nenhum, TipoCalc::Op(OpCalculo::Soma), TipoCalc::Op(OpCalculo::Media), TipoCalc::Op(OpCalculo::Produto),
@@ -198,37 +198,37 @@ impl App {
             let mut grade = column![].spacing(4);
             for linha in tipos.chunks(3) {
                 let mut r = row![].spacing(4);
-                for &t in linha { r = r.push(chip(t.nome().into(), self.regras.calc == t, Msg::Regras(Rg::Calc(t)))); }
+                for &t in linha { r = r.push(chip(tr(t.nome()).into(), self.regras.calc == t, Msg::Regras(Rg::Calc(t)))); }
                 for _ in linha.len()..3 { r = r.push(Space::with_width(Length::FILL)); }
                 grade = grade.push(r);
             }
-            corpo = corpo.push(dlg::secao("Cálculo")).push(grade);
+            corpo = corpo.push(dlg::secao(tr("Cálculo"))).push(grade);
             if self.regras.calc != TipoCalc::Nenhum {
-                let dica = if self.regras.calc == TipoCalc::Formula { "Qtd * [Valor unitário] - Desconto" } else { "Campo1; Campo2; Campo3" };
+                let dica = if self.regras.calc == TipoCalc::Formula { tr("Qtd * [Valor unitário] - Desconto") } else { tr("Campo1; Campo2; Campo3") };
                 corpo = corpo.push(text_input(dica, &self.regras.texto).on_input(|t| Msg::Regras(Rg::Texto(t))).on_submit(Msg::Regras(Rg::AplicarCalc)).padding([5, 8]).size(13));
                 let k = self.regras.calculo();
                 let conferido = k.as_ref().map(|k| k.conferir().and_then(|_| {
                     let faltam: Vec<String> = k.entradas().into_iter().filter(|n| !campos.iter().any(|c| &c.nome == n)).collect();
-                    if faltam.is_empty() { Ok(()) } else { Err(format!("Campo que não existe: {}", faltam.join(", "))) }
+                    if faltam.is_empty() { Ok(()) } else { Err(trf!("Campo que não existe: {}", faltam.join(", "))) }
                 }));
                 match conferido {
                     Some(Err(e)) => corpo = corpo.push(dlg::aviso("alert-triangle", e)),
                     _ => {
                         let numero = |n: &str| campos.iter().find(|c| c.nome == n).and_then(|c| featherpdf_core::ler_numero(&c.valor)).unwrap_or(0.0);
                         if let Some(Ok(x)) = k.as_ref().map(|k| k.resultado(&numero)) {
-                            corpo = corpo.push(text(format!("Com os valores de agora: {}", featherpdf_core::escrever_numero(x, 2))).size(12).color(muted));
+                            corpo = corpo.push(text(trf!("Com os valores de agora: {}", featherpdf_core::escrever_numero(x, 2))).size(12).color(muted));
                         }
                     }
                 }
-                corpo = corpo.push(row![Space::with_width(Length::FILL), dlg::botao_primario("Aplicar cálculo", Some(Msg::Regras(Rg::AplicarCalc)))])
-                    .push(text("Nomes com espaço vão entre colchetes. O campo calculado não aceita digitação e se atualiza sozinho.").size(11.5).color(muted));
+                corpo = corpo.push(row![Space::with_width(Length::FILL), dlg::botao_primario(tr("Aplicar cálculo"), Some(Msg::Regras(Rg::AplicarCalc)))])
+                    .push(text(tr("Nomes com espaço vão entre colchetes. O campo calculado não aceita digitação e se atualiza sozinho.")).size(11.5).color(muted));
             }
         }
         // Ordem do Tab da página atual.
         let ordem = a.pdf.ordem_tab(self.pagina).unwrap_or_default();
-        corpo = corpo.push(dlg::secao(&format!("Ordem do Tab — página {}", self.pagina)));
+        corpo = corpo.push(dlg::secao(&trf!("Ordem do Tab — página {}", self.pagina)));
         if ordem.is_empty() {
-            corpo = corpo.push(text("Nenhum campo nesta página.").size(12).color(muted));
+            corpo = corpo.push(text(tr("Nenhum campo nesta página.")).size(12).color(muted));
         } else {
             let seta = |icone: &'static str, msg: Option<Msg>| button(feather_ui::icones::icone_traco(icone, 13.0)).padding(3).style(tema::estilo_botao_pequeno(false)).on_press_maybe(msg);
             let mut lista = column![].spacing(2);
@@ -240,7 +240,7 @@ impl App {
                     seta("chevron-down", (i + 1 < ordem.len()).then_some(Msg::Regras(Rg::Mover(c.widget, 1)))),
                 ].spacing(4).align_y(Align::Center));
             }
-            corpo = corpo.push(lista).push(button(text("Por linhas (de cima para baixo)").size(12)).padding([4, 10]).width(Length::FILL)
+            corpo = corpo.push(lista).push(button(text(tr("Por linhas (de cima para baixo)")).size(12)).padding([4, 10]).width(Length::FILL)
                 .style(tema::estilo_botao_pequeno(false)).on_press(Msg::Regras(Rg::PorLinhas)));
         }
         scrollable(corpo.padding([0, 4])).height(Length::FILL).into()

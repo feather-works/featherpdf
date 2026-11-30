@@ -8,10 +8,10 @@ description: |
   fill forms, sign, merge and split pages, run OCR on scans and print.
   Everything runs on your machine: no account, no login, no telemetry.
 license: GPL-3.0-only
-website: https://github.com/feather-works/featherpdf
+website: https://maragon.dev
 issues: https://github.com/feather-works/featherpdf/issues
 source-code: https://github.com/feather-works/featherpdf
-contact: https://github.com/feather-works/featherpdf/issues
+contact: mailto:contato@maragon.dev
 icon: pacote/icones/featherpdf-512.png
 grade: stable
 confinement: strict

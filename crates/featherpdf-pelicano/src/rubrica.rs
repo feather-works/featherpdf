@@ -156,7 +156,7 @@ fn alca(img: &RgbaImage) -> Image { imagem_rgba(img.width(), img.height(), img.a
 
 impl Rubrica {
     fn refazer_previas(&mut self) {
-        let nome = if self.nome.trim().is_empty() { "Sua assinatura" } else { self.nome.trim() };
+        let nome = if self.nome.trim().is_empty() { tr("Sua assinatura") } else { self.nome.trim() };
         self.previas = (0..FONTES.len()).filter_map(|i| escrever(nome, i, CORES[self.cor].1, 44.0).and_then(cortar).map(|img| alca(&img))).collect();
     }
 
@@ -176,17 +176,17 @@ impl Rubrica {
     /// A assinatura pronta, cortada no que tem tinta.
     fn gerar(&self) -> Result<RgbaImage, String> {
         let img = match self.modo {
-            Modo::Desenhar if self.tracos.is_empty() => return Err("Desenhe a assinatura no quadro.".into()),
+            Modo::Desenhar if self.tracos.is_empty() => return Err(tr("Desenhe a assinatura no quadro.").into()),
             Modo::Desenhar => tracos_em_imagem(&self.tracos, CORES[self.cor].1),
-            Modo::Digitar if self.nome.trim().is_empty() => return Err("Digite o nome.".into()),
+            Modo::Digitar if self.nome.trim().is_empty() => return Err(tr("Digite o nome.").into()),
             Modo::Digitar => escrever(self.nome.trim(), self.fonte, CORES[self.cor].1, 140.0),
             Modo::Imagem => self.imagem.clone().map(|img| if self.tirar_fundo { sem_fundo(img) } else { img }),
             Modo::Salvas => {
-                let p = self.salva.and_then(|i| self.salvas.get(i)).ok_or("Escolha uma das assinaturas guardadas.")?;
-                Some(::image::open(p).map_err(|e| format!("Não consegui abrir {}: {e}", p.display()))?.to_rgba8())
+                let p = self.salva.and_then(|i| self.salvas.get(i)).ok_or(tr("Escolha uma das assinaturas guardadas."))?;
+                Some(::image::open(p).map_err(|e| trf!("Não consegui abrir {}: {e}", p.display()))?.to_rgba8())
             }
         };
-        img.and_then(cortar).ok_or_else(|| "A assinatura está vazia.".into())
+        img.and_then(cortar).ok_or_else(|| tr("A assinatura está vazia.").into())
     }
 
     fn pronta(&self) -> bool {
@@ -208,21 +208,21 @@ impl App {
             Rb::Cor(c) => { r.cor = c; r.refazer_previas(); }
             Rb::Traco(t) => if !t.is_empty() { r.tracos.push(t) },
             Rb::Limpar => r.tracos.clear(),
-            Rb::Nome(t) => { r.nome = t; r.refazer_previas(); }
+            // Cada tecla redesenha 3 prévias na thread da janela; 10 mil letras coladas davam uma imagem de 700 MB.
+            Rb::Nome(t) => { r.nome = t.chars().take(80).collect(); r.refazer_previas(); }
             Rb::Fonte(i) => r.fonte = i,
             Rb::EscolherImagem => return Task::perform(async {
-                let arquivo = rfd::AsyncFileDialog::new().add_filter("Imagem", &["png", "jpg", "jpeg", "PNG", "JPG", "JPEG"]).pick_file().await?;
+                let arquivo = rfd::AsyncFileDialog::new().add_filter(tr("Imagem"), &["png", "jpg", "jpeg", "PNG", "JPG", "JPEG"]).pick_file().await?;
                 let bytes = arquivo.read().await;
-                Some(tokio::task::spawn_blocking(move || ::image::load_from_memory(&bytes).map(|i| i.to_rgba8())
-                    .map_err(|e| format!("Não consegui ler a imagem: {e}"))).await.unwrap_or_else(|e| Err(e.to_string())))
+                // Reduz antes de passar a RGBA: um PNG cinza de 22000×22000 viraria ~2 GB em RGBA.
+                // Foto de celular tem 12 Mpx: 1600 px de largura sobram para uma assinatura.
+                Some(tokio::task::spawn_blocking(move || ::image::load_from_memory(&bytes)
+                    .map(|i| if i.width() > 1600 { i.resize(1600, u32::MAX, ::image::imageops::FilterType::Triangle) } else { i }.to_rgba8())
+                    .map_err(|e| trf!("Não consegui ler a imagem: {e}"))).await.unwrap_or_else(|e| Err(e.to_string())))
             }, |r| Msg::Rub(Rb::ImagemLida(r))),
             Rb::ImagemLida(None) => {}
             Rb::ImagemLida(Some(Ok(img))) => {
-                // Foto de celular tem 12 Mpx: 1600 px de largura sobram para uma assinatura.
-                r.imagem = Some(if img.width() > 1600 {
-                    let h = img.height() * 1600 / img.width();
-                    ::image::imageops::resize(&img, 1600, h.max(1), ::image::imageops::FilterType::Triangle)
-                } else { img });
+                r.imagem = Some(img);
                 r.refazer_previa_imagem();
             }
             Rb::ImagemLida(Some(Err(e))) => r.erro = Some(e),
@@ -230,7 +230,7 @@ impl App {
             Rb::Guardar(v) => r.guardar = v,
             Rb::Salva(i) => r.salva = Some(i),
             Rb::ApagarSalva(i) => if let Some(p) = r.salvas.get(i) {
-                if let Err(e) = std::fs::remove_file(p) { r.erro = Some(format!("Não consegui apagar: {e}")); }
+                if let Err(e) = std::fs::remove_file(p) { r.erro = Some(trf!("Não consegui apagar: {e}")); }
                 r.salva = None;
                 r.ler_salvas();
             },
@@ -238,11 +238,11 @@ impl App {
                 let img = match r.gerar() { Ok(i) => i, Err(e) => { r.erro = Some(e); return Task::none() } };
                 if r.guardar && r.modo != Modo::Salvas {
                     let quando = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis());
-                    let gravado = pasta().ok_or("Sem pasta de configuração.".to_string()).and_then(|p| {
+                    let gravado = pasta().ok_or(tr("Sem pasta de configuração.").to_string()).and_then(|p| {
                         std::fs::create_dir_all(&p).map_err(|e| e.to_string())?;
                         img.save(p.join(format!("assinatura-{quando}.png"))).map_err(|e| e.to_string())
                     });
-                    if let Err(e) = gravado { r.erro = Some(format!("Não consegui guardar a assinatura: {e}")); }
+                    if let Err(e) = gravado { r.erro = Some(trf!("Não consegui guardar a assinatura: {e}")); }
                 }
                 let (w, h) = img.dimensions();
                 let mut rgb = Vec::with_capacity((w * h * 3) as usize);
@@ -252,7 +252,7 @@ impl App {
                 self.ins.largura_imagem = Some(LARGURA_PT);
                 self.escolhidos = None;
                 self.ferramenta = Ferramenta::Inserir(Insercao::Imagem);
-                self.status = "Clique onde vai a assinatura, ou arraste para escolher o tamanho. Esc cancela.".into();
+                self.status = tr("Clique onde vai a assinatura, ou arraste para escolher o tamanho. Esc cancela.").into();
             }
         }
         Task::none()
@@ -272,7 +272,7 @@ impl App {
                 border: Border { color: if ativa { tema::COR_AZUL_ACENTO() } else { Color::TRANSPARENT }, width: 2.0, radius: [9.0; 4] },
                 ..Default::default()
             });
-            tooltip(amostra, *nome, TooltipPosition::Bottom).into()
+            tooltip(amostra, tr(nome), TooltipPosition::Bottom).into()
         })).spacing(8).align_y(Align::Center);
         let moldura = |e: Element<'static, Msg>| container(e).width(Length::FILL).style(|_| Style {
             background: Some(Background::Color(Color::WHITE)),
@@ -282,11 +282,11 @@ impl App {
             Modo::Desenhar => column![
                 container(canvas::Canvas::new(Quadro { tracos: &r.tracos, cor: CORES[r.cor].1 }).width(QUADRO.0).height(QUADRO.1)),
                 row![cores, Space::with_width(Length::FILL),
-                    button(text("Limpar").size(12)).padding([4, 10]).style(tema::estilo_botao_pequeno(false))
+                    button(text(tr("Limpar")).size(12)).padding([4, 10]).style(tema::estilo_botao_pequeno(false))
                         .on_press_maybe((!r.tracos.is_empty()).then_some(Msg::Rub(Rb::Limpar)))].align_y(Align::Center),
             ].spacing(8).into(),
             Modo::Digitar => {
-                let mut c = column![text_input("Seu nome", &r.nome).on_input(|t| Msg::Rub(Rb::Nome(t))).padding([6, 8]).size(13)].spacing(6);
+                let mut c = column![text_input(tr("Seu nome"), &r.nome).on_input(|t| Msg::Rub(Rb::Nome(t))).padding([6, 8]).size(13)].spacing(6);
                 for (i, p) in r.previas.iter().enumerate() {
                     let ativa = r.fonte == i;
                     c = c.push(button(container(image(p.clone()).height(34)).center_x(Length::FILL)).width(Length::FILL).padding(6)
@@ -300,15 +300,15 @@ impl App {
             }
             Modo::Imagem => {
                 let mut c = column![row![
-                    button(text("Escolher imagem…").size(12)).padding([5, 10]).style(tema::estilo_botao_pequeno(false)).on_press(Msg::Rub(Rb::EscolherImagem)),
+                    button(text(tr("Escolher imagem…")).size(12)).padding([5, 10]).style(tema::estilo_botao_pequeno(false)).on_press(Msg::Rub(Rb::EscolherImagem)),
                 ]].spacing(8);
                 match &r.previa_imagem {
                     Some(p) => c = c.push(moldura(container(image(p.clone()).height(90)).center_x(Length::FILL).padding(6).into())),
-                    None => c = c.push(text("Foto ou digitalização da assinatura no papel (PNG ou JPG).").size(12).color(muted)),
+                    None => c = c.push(text(tr("Foto ou digitalização da assinatura no papel (PNG ou JPG).")).size(12).color(muted)),
                 }
-                c.push(checkbox("Tirar o fundo branco", r.tirar_fundo).on_toggle(|v| Msg::Rub(Rb::TirarFundo(v))).size(16).text_size(13)).into()
+                c.push(checkbox(tr("Tirar o fundo branco"), r.tirar_fundo).on_toggle(|v| Msg::Rub(Rb::TirarFundo(v))).size(16).text_size(13)).into()
             }
-            Modo::Salvas if r.salvas.is_empty() => dlg::aviso_vazio("Nenhuma guardada. Marque “Guardar para a próxima” ao colocar uma assinatura."),
+            Modo::Salvas if r.salvas.is_empty() => dlg::aviso_vazio(tr("Nenhuma guardada. Marque “Guardar para a próxima” ao colocar uma assinatura.")),
             Modo::Salvas => column(r.salvas.iter().enumerate().map(|(i, p)| {
                 let ativa = r.salva == Some(i);
                 row![
@@ -323,16 +323,16 @@ impl App {
             })).spacing(6).into(),
         };
         let mut c = column![
-            text("Sua assinatura").size(13),
-            row![aba("Desenhar", Modo::Desenhar), aba("Digitar", Modo::Digitar), aba("Imagem", Modo::Imagem), aba("Salvas", Modo::Salvas)].spacing(4),
+            text(tr("Sua assinatura")).size(13),
+            row![aba(tr("Desenhar"), Modo::Desenhar), aba(tr("Digitar"), Modo::Digitar), aba(tr("Imagem"), Modo::Imagem), aba(tr("Salvas"), Modo::Salvas)].spacing(4),
             corpo,
         ].spacing(10);
         if r.modo != Modo::Salvas {
-            c = c.push(checkbox("Guardar para a próxima", r.guardar).on_toggle(|v| Msg::Rub(Rb::Guardar(v))).size(16).text_size(13));
+            c = c.push(checkbox(tr("Guardar para a próxima"), r.guardar).on_toggle(|v| Msg::Rub(Rb::Guardar(v))).size(16).text_size(13));
         }
         if let Some(e) = &r.erro { c = c.push(text(e).size(12).color(tema::COR_ERRO())); }
         let colocando = self.ferramenta == Ferramenta::Inserir(Insercao::Imagem) && self.ins.largura_imagem.is_some();
-        c.push(button(text(if colocando { "Clique na página…" } else { "Colocar na página" }).size(13)).padding([6, 14]).width(Length::FILL)
+        c.push(button(text(if colocando { tr("Clique na página…") } else { tr("Colocar na página") }).size(13)).padding([6, 14]).width(Length::FILL)
             .style(tema::estilo_botao_primario).on_press_maybe((r.pronta() && self.aberto.is_some() && !colocando).then_some(Msg::Rub(Rb::Colocar))))
             .into()
     }
@@ -372,7 +372,7 @@ impl canvas::Program<Msg> for Quadro<'_> {
         let y = limites.height * 0.75;
         f.stroke(&Path::line(Point::new(16.0, y), Point::new(limites.width - 16.0, y)), Stroke::default().with_color(Color::rgb8(0xc8, 0xcc, 0xd2)).with_width(1.0));
         if self.tracos.is_empty() && atual.is_none() {
-            f.fill_text(canvas::Text { content: "Assine aqui".into(), position: Point::new(16.0, y - 22.0), color: Color::rgb8(0xa0, 0xa4, 0xaa), size: 13.0, ..Default::default() });
+            f.fill_text(canvas::Text { content: tr("Assine aqui").into(), position: Point::new(16.0, y - 22.0), color: Color::rgb8(0xa0, 0xa4, 0xaa), size: 13.0, ..Default::default() });
         }
         let cor = Color::rgb8(self.cor[0], self.cor[1], self.cor[2]);
         let caneta = Stroke { line_cap: canvas::LineCap::Round, line_join: canvas::LineJoin::Round, ..Stroke::default().with_color(cor).with_width(2.4) };

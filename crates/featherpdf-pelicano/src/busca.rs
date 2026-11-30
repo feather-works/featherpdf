@@ -117,11 +117,11 @@ impl App {
         let tem = |t: &str| !achar(t, &b.termo, b.opcoes).is_empty();
         let mut outros = Vec::new();
         for (nome, valor, pagina) in &b.campos {
-            if tem(nome) || tem(valor) { outros.push((format!("Campo “{nome}”: {valor}"), Some(*pagina))); }
+            if tem(nome) || tem(valor) { outros.push((trf!("Campo “{nome}”: {valor}"), Some(*pagina))); }
         }
         for (nome, texto) in &b.anexos {
-            if tem(nome) { outros.push((format!("Anexo “{nome}” (nome)"), None)); }
-            else if texto.as_deref().is_some_and(tem) { outros.push((format!("Anexo “{nome}” (conteúdo)"), None)); }
+            if tem(nome) { outros.push((trf!("Anexo “{nome}” (nome)"), None)); }
+            else if texto.as_deref().is_some_and(tem) { outros.push((trf!("Anexo “{nome}” (conteúdo)"), None)); }
         }
         b.outros = outros;
         let mut paginas: Vec<&u32> = self.objetos.keys().collect();
@@ -181,7 +181,7 @@ impl App {
                     let o = match r {
                         Ok((lista, caixa, giro)) => ObjetosDaPagina { lista: lista.clone(), caixa: *caixa, giro: (giro + giro_vista).rem_euclid(360) },
                         Err(e) => {
-                            self.status = format!("Página {p}: {e}");
+                            self.status = trf!("Página {p}: {e}");
                             ObjetosDaPagina { lista: vec![], caixa: [0.0; 4], giro: 0 }
                         }
                     };
@@ -213,13 +213,13 @@ impl App {
                 let csv = self.achados_csv();
                 let nome = format!("{} — busca.csv", self.base_nome());
                 return Task::perform(async move {
-                    rfd::AsyncFileDialog::new().add_filter("CSV (separado por ;)", &["csv"]).set_file_name(nome).save_file().await.map(|h| h.path().to_path_buf())
+                    rfd::AsyncFileDialog::new().add_filter(tr("CSV (separado por ;)"), &["csv"]).set_file_name(nome).save_file().await.map(|h| h.path().to_path_buf())
                 }, move |d| Msg::Busca(Busca::Gravar(csv.clone(), d)));
             }
             Busca::Gravar(_, None) => {}
             Busca::Gravar(csv, Some(destino)) => match featherpdf_io::gravar_atomico(&destino, csv.as_bytes()) {
-                Ok(()) => self.avisar_salvo(format!("{} achado(s) salvos em {}", self.busca.achados.len(), destino.display()), destino),
-                Err(e) => self.status = format!("Não consegui salvar: {e}"),
+                Ok(()) => self.avisar_salvo(trf!("{} achado(s) salvos em {}", self.busca.achados.len(), destino.display()), destino),
+                Err(e) => self.status = trf!("Não consegui salvar: {e}"),
             },
             Busca::Proximo | Busca::Anterior => {
                 let n = self.busca.achados.len();
@@ -243,13 +243,13 @@ impl App {
                 let tarefa = self.editar(|pdf| {
                     if !refluxo {
                         let n = pdf.trocar_texto_com(&alvos, &termo, &novo, op)?;
-                        return Ok(format!("{n} troca(s) feita(s)."));
+                        return Ok(trf!("{n} troca(s) feita(s)."));
                     }
                     // De trás para a frente: refazer um parágrafo pode tirar linhas e mudar os índices seguintes.
                     let mut alvos = alvos;
                     alvos.sort_unstable_by(|a, b| b.cmp(a));
                     let mut ultimo = String::new();
-                    for (pagina, objeto) in alvos { ultimo = pdf.substituir_com_refluxo_com(pagina, objeto, &termo, &novo, op).map_err(|e| format!("Página {pagina}: {e}"))?; }
+                    for (pagina, objeto) in alvos { ultimo = pdf.substituir_com_refluxo_com(pagina, objeto, &termo, &novo, op).map_err(|e| trf!("Página {pagina}: {e}"))?; }
                     Ok(ultimo)
                 });
                 // `editar` esvaziou os objetos: lê de novo (fora da janela) e volta à mesma posição na lista.
@@ -286,51 +286,51 @@ impl App {
         let b = &self.busca;
         let muted = tema::COR_TEXTO_MUTED();
         let contagem = if b.termo.is_empty() { String::new() }
-            else if b.achados.is_empty() { "nada".into() }
-            else { format!("{} de {}", b.atual + 1, b.achados.len()) };
+            else if b.achados.is_empty() { tr("nada").into() }
+            else { trf!("{} de {}", b.atual + 1, b.achados.len()) };
         let icone = |nome: &str, dica: &str, msg: Option<Msg>| feather_ui::componentes::botao_icone(icones::icone_traco(nome, 16.), dica, msg, false);
         let alternar = feather_ui::componentes::botao_icone(icones::icone_traco("edit", 16.),
-            if b.trocar { "Só localizar (Ctrl+F)" } else { "Trocar (Ctrl+H)" }, Some(Msg::Busca(Busca::Abrir(!b.trocar))), b.trocar);
+            if b.trocar { tr("Só localizar (Ctrl+F)") } else { tr("Trocar (Ctrl+H)") }, Some(Msg::Busca(Busca::Abrir(!b.trocar))), b.trocar);
         let tem = !b.achados.is_empty();
         let mut corpo = column![row![
-            text_input("Localizar no documento", &b.termo).id(id_localizar())
+            text_input(tr("Localizar no documento"), &b.termo).id(id_localizar())
                 .on_input(|t| Msg::Busca(Busca::Termo(t))).on_submit(Msg::Busca(Busca::Proximo))
                 .width(220).padding([5, 8]).size(13),
             text(contagem).size(12).color(muted).width(64).align_x(Align::Center),
-            icone("chevron-up", "Anterior (Shift+Enter)", tem.then_some(Msg::Busca(Busca::Anterior))),
-            icone("chevron-down", "Próximo (Enter)", tem.then_some(Msg::Busca(Busca::Proximo))),
+            icone("chevron-up", tr("Anterior (Shift+Enter)"), tem.then_some(Msg::Busca(Busca::Anterior))),
+            icone("chevron-down", tr("Próximo (Enter)"), tem.then_some(Msg::Busca(Busca::Proximo))),
             alternar,
-            icone("x", "Fechar (Esc)", Some(Msg::Busca(Busca::Fechar))),
+            icone("x", tr("Fechar (Esc)"), Some(Msg::Busca(Busca::Fechar))),
         ].spacing(4).align_y(Align::Center)].spacing(6);
         corpo = corpo.push(row![
-            checkbox("Maiúsculas/minúsculas", b.opcoes.maiusculas).on_toggle(|v| Msg::Busca(Busca::Maiusculas(v))).size(14).text_size(12),
-            checkbox("Palavra inteira", b.opcoes.palavra).on_toggle(|v| Msg::Busca(Busca::Palavra(v))).size(14).text_size(12),
+            checkbox(tr("Maiúsculas/minúsculas"), b.opcoes.maiusculas).on_toggle(|v| Msg::Busca(Busca::Maiusculas(v))).size(14).text_size(12),
+            checkbox(tr("Palavra inteira"), b.opcoes.palavra).on_toggle(|v| Msg::Busca(Busca::Palavra(v))).size(14).text_size(12),
             Space::with_width(Length::FILL),
-            icone("file-export", "Salvar os achados em CSV (página e linha)", tem.then_some(Msg::Busca(Busca::Exportar))),
+            icone("file-export", tr("Salvar os achados em CSV (página e linha)"), tem.then_some(Msg::Busca(Busca::Exportar))),
         ].spacing(10).align_y(Align::Center));
         if !b.outros.is_empty() {
-            let mut outros = column![text(format!("Também em {} campo(s) ou anexo(s):", b.outros.len())).size(11.5).color(muted)].spacing(2);
+            let mut outros = column![text(trf!("Também em {} campo(s) ou anexo(s):", b.outros.len())).size(11.5).color(muted)].spacing(2);
             for (rotulo, pagina) in b.outros.iter().take(8) {
                 let t = text(rotulo.clone()).size(12);
                 outros = outros.push(match pagina {
-                    Some(p) => Element::from(button(row![t, text(format!("p. {p}")).size(11).color(muted)].spacing(6)).padding([2, 6])
+                    Some(p) => Element::from(button(row![t, text(trf!("p. {p}")).size(11).color(muted)].spacing(6)).padding([2, 6])
                         .style(tema::estilo_botao_pequeno(false)).on_press(Msg::IrPagina(*p))),
                     None => t.into(),
                 });
             }
-            if b.outros.len() > 8 { outros = outros.push(text(format!("e mais {}.", b.outros.len() - 8)).size(11.5).color(muted)); }
+            if b.outros.len() > 8 { outros = outros.push(text(trf!("e mais {}.", b.outros.len() - 8)).size(11.5).color(muted)); }
             corpo = corpo.push(outros);
         }
         if b.trocar {
             let botao = |r: &'static str, msg: Option<Msg>| button(text(r).size(12)).padding([5, 10])
                 .style(tema::estilo_botao_pequeno(false)).on_press_maybe(msg);
             corpo = corpo.push(row![
-                text_input("Trocar por", &b.novo).id(id_trocar())
+                text_input(tr("Trocar por"), &b.novo).id(id_trocar())
                     .on_input(|t| Msg::Busca(Busca::Novo(t))).on_submit(Msg::Busca(Busca::Trocar))
                     .width(220).padding([5, 8]).size(13),
-                botao("Trocar", tem.then_some(Msg::Busca(Busca::Trocar))),
-                botao("Trocar tudo", tem.then_some(Msg::Busca(Busca::TrocarTudo))),
-                checkbox("Refazer o parágrafo", b.refluxo).on_toggle(|_| Msg::Busca(Busca::Refluxo)).size(14).text_size(12),
+                botao(tr("Trocar"), tem.then_some(Msg::Busca(Busca::Trocar))),
+                botao(tr("Trocar tudo"), tem.then_some(Msg::Busca(Busca::TrocarTudo))),
+                checkbox(tr("Refazer o parágrafo"), b.refluxo).on_toggle(|_| Msg::Busca(Busca::Refluxo)).size(14).text_size(12),
             ].spacing(6).align_y(Align::Center));
         }
         container(corpo).padding([8, 10]).style(|_| Style {

@@ -118,11 +118,11 @@ pub enum Pego { Novo(Passo), Cartao(usize), Pasta, Aberto, Saida }
 impl Pego {
     fn nome(&self, passos: &[Passo]) -> String {
         match self {
-            Pego::Novo(p) => p.nome().into(),
-            Pego::Cartao(i) => passos.get(*i).map_or("Bloco", |p| p.nome()).into(),
-            Pego::Pasta => "Pasta de arquivos".into(),
-            Pego::Aberto => "Arquivo aberto".into(),
-            Pego::Saida => "Salvar PDF em pasta".into(),
+            Pego::Novo(p) => tr(p.nome()).into(),
+            Pego::Cartao(i) => passos.get(*i).map_or(tr("Bloco"), |p| tr(p.nome())).into(),
+            Pego::Pasta => tr("Pasta de arquivos").into(),
+            Pego::Aberto => tr("Arquivo aberto").into(),
+            Pego::Saida => tr("Salvar PDF em pasta").into(),
         }
     }
 }
@@ -194,28 +194,32 @@ impl Passo {
     /// As duas linhas do cartão.
     fn resumo(&self) -> String {
         match self.clone() {
-            Passo::Bloco(Bloco::Girar { graus, quais }) => format!("{graus}° no sentido horário\n{}",
-                PAGINAS_GIRAR[(quais as usize).min(PAGINAS_GIRAR.len() - 1)].to_lowercase().replace("todas", "todas as páginas")),
-            Passo::Bloco(Bloco::Numerar) => "“Página N de T”\nrodapé, centro".into(),
-            Passo::Bloco(Bloco::TirarBrancas) => "páginas sem nada\nsaem do arquivo".into(),
+            Passo::Bloco(Bloco::Girar { graus, quais }) => {
+                let q = PAGINAS_GIRAR[(quais as usize).min(PAGINAS_GIRAR.len() - 1)];
+                let q = if q == "Todas" { tr("todas as páginas").to_string() } else { tr(q).to_lowercase() };
+                trf!("{graus}° no sentido horário\n{q}")
+            }
+            Passo::Bloco(Bloco::Numerar) => tr("“Página N de T”\nrodapé, centro").into(),
+            Passo::Bloco(Bloco::TirarBrancas) => tr("páginas sem nada\nsaem do arquivo").into(),
             Passo::Bloco(Bloco::TarjarPadroes(q)) => {
-                let n: Vec<&str> = Padrao::TODOS.iter().zip(q).filter(|(_, q)| *q).map(|(p, _)| p.nome()).collect();
-                if n.is_empty() { "nenhum padrão".into() } else { format!("{}\napaga o texto embaixo", n.join(", ")) }
+                let n: Vec<&str> = Padrao::TODOS.iter().zip(q).filter(|(_, q)| *q).map(|(p, _)| tr(p.nome())).collect();
+                if n.is_empty() { tr("nenhum padrão").into() } else { trf!("{}\napaga o texto embaixo", n.join(", ")) }
             }
             Passo::Bloco(Bloco::Comprimir(n)) => {
                 let (nome, dpi, q) = NIVEIS_COMPRESSAO[(n as usize).min(2)];
-                format!("{nome}: fotos a {dpi:.0} dpi\nqualidade {q}")
+                let nome = tr(nome);
+                trf!("{nome}: fotos a {dpi:.0} dpi\nqualidade {q}")
             }
-            Passo::Bloco(Bloco::Normalizar(t)) => format!("todas as páginas em {}\nconteúdo ajustado", TAMANHOS_PAGINA[(t as usize).min(3)].0),
-            Passo::Bloco(Bloco::PdfA) => "PDF/A-2b, para arquivar\nembute as fontes".into(),
-            Passo::Bloco(Bloco::MarcaDagua(t)) => format!("“{t}”\nna diagonal, translúcida"),
-            Passo::Bloco(Bloco::Cabecalho { cabecalho, rodape }) => format!("alto: {cabecalho}\npé: {rodape}"),
-            Passo::Senha(s) => format!("{}\nAES-256 · vai no fim", if s.is_empty() { "falta a senha" } else { "senha definida" }),
-            Passo::Assinar { certificado, .. } => format!("{}\nvai sempre por último",
-                certificado.as_deref().map_or_else(|| "escolha o certificado".into(), nome)),
-            Passo::Ocr { so_sem_texto } => format!("{}\nportuguês",
-                if so_sem_texto { "Só páginas sem texto" } else { "Todas as páginas" }),
-            Passo::Bloco(b) => format!("{}\n", b.nome()),
+            Passo::Bloco(Bloco::Normalizar(t)) => trf!("todas as páginas em {}\nconteúdo ajustado", tr(TAMANHOS_PAGINA[(t as usize).min(3)].0)),
+            Passo::Bloco(Bloco::PdfA) => tr("PDF/A-2b, para arquivar\nembute as fontes").into(),
+            Passo::Bloco(Bloco::MarcaDagua(t)) => trf!("“{t}”\nna diagonal, translúcida"),
+            Passo::Bloco(Bloco::Cabecalho { cabecalho, rodape }) => trf!("alto: {cabecalho}\npé: {rodape}"),
+            Passo::Senha(s) => trf!("{}\nAES-256 · vai no fim", if s.is_empty() { tr("falta a senha") } else { tr("senha definida") }),
+            Passo::Assinar { certificado, .. } => trf!("{}\nvai sempre por último",
+                certificado.as_deref().map_or_else(|| tr("escolha o certificado").into(), nome)),
+            Passo::Ocr { so_sem_texto } => trf!("{}\nportuguês",
+                if so_sem_texto { tr("Só páginas sem texto") } else { tr("Todas as páginas") }),
+            Passo::Bloco(b) => format!("{}\n", tr(b.nome())),
         }
     }
     fn cor_cabeca(&self) -> Color {
@@ -240,13 +244,13 @@ fn aviso_ordem(passos: &[Passo], i: usize) -> Option<&'static str> {
 fn impedimento(passos: &[Passo], modo: Modo) -> Option<String> {
     let senha = passos.iter().find_map(|p| match p { Passo::Senha(s) => Some(s), _ => None });
     let assinar = passos.iter().find_map(|p| match p { Passo::Assinar { certificado, senha } => Some((certificado, senha)), _ => None });
-    if senha.is_some() && assinar.is_some() { return Some("Senha e assinatura juntas não dá: o PDF com senha não pode ser assinado. Tire um dos dois.".into()); }
-    if senha.is_some_and(|s| s.is_empty()) { return Some("Digite a senha do bloco “Proteger com senha”.".into()); }
+    if senha.is_some() && assinar.is_some() { return Some(tr("Senha e assinatura juntas não dá: o PDF com senha não pode ser assinado. Tire um dos dois.").into()); }
+    if senha.is_some_and(|s| s.is_empty()) { return Some(tr("Digite a senha do bloco “Proteger com senha”.").into()); }
     if let Some((c, s)) = assinar {
-        if c.is_none() { return Some("Escolha o certificado (.pfx/.p12): sem certificado a assinatura não tem validade.".into()); }
-        if s.is_empty() { return Some("Digite a senha do certificado.".into()); }
+        if c.is_none() { return Some(tr("Escolha o certificado (.pfx/.p12): sem certificado a assinatura não tem validade.").into()); }
+        if s.is_empty() { return Some(tr("Digite a senha do certificado.").into()); }
     }
-    if (senha.is_some() || assinar.is_some()) && !modo.pdf() { return Some("Senha e assinatura só valem com saída em PDF.".into()); }
+    if (senha.is_some() || assinar.is_some()) && !modo.pdf() { return Some(tr("Senha e assinatura só valem com saída em PDF.").into()); }
     None
 }
 
@@ -292,7 +296,7 @@ impl App {
             Fx::TirarEscolhido => if let Sel::Passo(i) = f.sel { return self.update_fluxos(Fx::Tirar(i)) },
             Fx::UsarAberto => { f.pasta = None; f.arquivos.clear(); f.sel = Sel::Entrada; f.previa = None; }
             Fx::EscolherPasta => return Task::perform(async {
-                rfd::AsyncFileDialog::new().set_title("Pasta com os PDFs").pick_folder().await.map(|h| h.path().to_path_buf())
+                rfd::AsyncFileDialog::new().set_title(tr("Pasta com os PDFs")).pick_folder().await.map(|h| h.path().to_path_buf())
             }, |p| Msg::Fluxos(Fx::Pasta(p))),
             Fx::Pasta(Some(p)) => { f.arquivos = arquivos_da_pasta(&p); f.pasta = Some(p); f.sel = Sel::Entrada; f.previa = None; }
             Fx::Solto(p) => if p.is_dir() { return self.update_fluxos(Fx::Pasta(Some(p))) } else if serve(&p) {
@@ -304,7 +308,7 @@ impl App {
             },
             Fx::Modo(m) => { f.modo = m; f.previa = None; }
             Fx::EscolherCertificado(i) => return Task::perform(async {
-                rfd::AsyncFileDialog::new().set_title("Certificado A1").add_filter("Certificado", &["pfx", "p12"]).pick_file().await
+                rfd::AsyncFileDialog::new().set_title(tr("Certificado A1")).add_filter(tr("Certificado"), &["pfx", "p12"]).pick_file().await
                     .map(|h| h.path().to_path_buf())
             }, move |c| Msg::Fluxos(Fx::Certificado(i, c))),
             Fx::Certificado(i, Some(c)) => if let Some(Passo::Assinar { certificado, .. }) = f.passos.get_mut(i) { *certificado = Some(c); f.previa = None; },
@@ -340,7 +344,7 @@ impl App {
                         f.previa = None;
                         if finais_no_fim(&mut f.passos) {
                             f.sel = Sel::Passo(f.passos.iter().position(|x| *x == p).unwrap_or(0));
-                            f.resultado = Some(Ok("Senha e assinatura vão sempre no fim: o resto entra antes.".into()));
+                            f.resultado = Some(Ok(tr("Senha e assinatura vão sempre no fim: o resto entra antes.").into()));
                         }
                     },
                     Pego::Cartao(i) => match a.alvo.filter(|_| a.moveu) {
@@ -352,7 +356,7 @@ impl App {
                             f.previa = None;
                             if finais_no_fim(&mut f.passos) {
                                 f.sel = Sel::Passo(f.passos.iter().position(|x| *x == p).unwrap_or(0));
-                                f.resultado = Some(Ok("Senha e assinatura vão sempre no fim.".into()));
+                                f.resultado = Some(Ok(tr("Senha e assinatura vão sempre no fim.").into()));
                             }
                         }
                         // Solto fora do meio (na paleta, por exemplo): sai do fluxo.
@@ -362,7 +366,7 @@ impl App {
                 }
             },
             Fx::EscolherSaida => return Task::perform(async {
-                rfd::AsyncFileDialog::new().set_title("Onde salvar os PDFs prontos").pick_folder().await.map(|h| h.path().to_path_buf())
+                rfd::AsyncFileDialog::new().set_title(tr("Onde salvar os PDFs prontos")).pick_folder().await.map(|h| h.path().to_path_buf())
             }, |p| Msg::Fluxos(Fx::Saida(p))),
             Fx::Saida(Some(p)) => { f.saida = Some(p); f.sel = Sel::Saida; }
             Fx::Pasta(None) | Fx::Saida(None) => {}
@@ -398,7 +402,7 @@ impl App {
                         let (bytes, mut relato) = processar(abrir()?, &passos, &rotulo)?;
                         let paginas = DocumentoPdf::de_bytes(&bytes, None)?.total_paginas();
                         let bytes = finais.aplicar(bytes, &mut relato)?;
-                        Ok((format!("{rotulo} → {paginas} página(s), {}", featherpdf_core::tamanho(bytes.len())), relato))
+                        Ok((trf!("{rotulo} → {paginas} página(s), {}", featherpdf_core::tamanho(bytes.len())), relato))
                     }).await.unwrap_or_else(|e| Err(e.to_string()))
                 }, |r| Msg::Fluxos(Fx::Testado(r)));
             }
@@ -408,7 +412,7 @@ impl App {
                 let passos = self.fluxos.passos.clone();
                 let modo = self.fluxos.modo;
                 let Some(saida) = self.pasta_saida() else {
-                    self.fluxos.resultado = Some(Err("Escolha a pasta de saída: o PDF aberto ainda não foi salvo.".into()));
+                    self.fluxos.resultado = Some(Err(tr("Escolha a pasta de saída: o PDF aberto ainda não foi salvo.").into()));
                     return Task::none();
                 };
                 let trabalho: Vec<(String, Fonte)> = match &self.fluxos.pasta {
@@ -420,7 +424,7 @@ impl App {
                         None => vec![],
                     },
                 };
-                if trabalho.is_empty() { self.fluxos.resultado = Some(Err("Nenhum PDF ou imagem na entrada.".into())); return Task::none(); }
+                if trabalho.is_empty() { self.fluxos.resultado = Some(Err(tr("Nenhum PDF ou imagem na entrada.").into())); return Task::none(); }
                 self.fluxos.rodando = true;
                 self.fluxos.resultado = None;
                 return Task::perform(async move {
@@ -439,7 +443,7 @@ impl App {
             Some(_) if self.fluxos.modo == Modo::Juntar => {
                 let todos = self.fluxos.arquivos.clone();
                 if todos.is_empty() { return None; }
-                Some((format!("{} arquivo(s) juntados", todos.len()), Box::new(move || crate::juntar::juntar_arquivos(&todos))))
+                Some((trf!("{} arquivo(s) juntados", todos.len()), Box::new(move || crate::juntar::juntar_arquivos(&todos))))
             }
             Some(_) => {
                 let p = self.fluxos.arquivos.first()?.clone();
@@ -468,7 +472,7 @@ impl App {
         let negrito = Font::SEMIBOLD;
 
         // Esquerda: os blocos que dá para usar.
-        let titulo_grupo = |t: &'static str| container(text(t.to_uppercase()).size(11).font(negrito).color(muted)).padding([6, 2]);
+        let titulo_grupo = |t: &'static str| container(text(tr(t).to_uppercase()).size(11).font(negrito).color(muted)).padding([6, 2]);
         let item = |rotulo: String, msg: Msg, verde: bool| -> Element<'_, Msg> {
             button(text(rotulo).size(12.5).width(Length::FILL)).width(Length::FILL).padding([6, 8]).on_press(msg)
                 .style(move |_, status| {
@@ -483,25 +487,25 @@ impl App {
                 .style(move |_| Style::default().background(tema::COR_PAINEL()).border(Border::rounded(6.0).color(if verde { VERDE } else { tema::COR_BORDA_SUAVE() }, 1.0))))
                 .on_press(Msg::Fluxos(Fx::Pegar(pego))).cursor_icon(CursorIcon::Grab).into()
         };
-        let pegavel = |p: Passo| pegavel_de(p.nome().into(), Pego::Novo(p), false);
-        let mut esquerda = column![text("Modelos prontos").size(13).font(negrito)].spacing(4);
-        for (i, (nome, _, _)) in modelos().into_iter().enumerate() { esquerda = esquerda.push(item(nome.into(), Msg::Fluxos(Fx::Modelo(i)), false)); }
-        esquerda = esquerda.push(Space::with_height(8)).push(text("Blocos").size(13).font(negrito)).push(titulo_grupo("Entrada"))
-            .push(pegavel_de("Pasta de arquivos".into(), Pego::Pasta, false))
-            .push(pegavel_de("Arquivo aberto".into(), Pego::Aberto, false));
+        let pegavel = |p: Passo| pegavel_de(tr(p.nome()).into(), Pego::Novo(p), false);
+        let mut esquerda = column![text(tr("Modelos prontos")).size(13).font(negrito)].spacing(4);
+        for (i, (nome, _, _)) in modelos().into_iter().enumerate() { esquerda = esquerda.push(item(tr(nome).into(), Msg::Fluxos(Fx::Modelo(i)), false)); }
+        esquerda = esquerda.push(Space::with_height(8)).push(text(tr("Blocos")).size(13).font(negrito)).push(titulo_grupo("Entrada"))
+            .push(pegavel_de(tr("Pasta de arquivos").into(), Pego::Pasta, false))
+            .push(pegavel_de(tr("Arquivo aberto").into(), Pego::Aberto, false));
         for (grupo, passos) in paleta() {
             if grupo.is_empty() { continue; }
             esquerda = esquerda.push(titulo_grupo(grupo));
             for p in passos { esquerda = esquerda.push(pegavel(p)); }
         }
-        esquerda = esquerda.push(titulo_grupo("Saída")).push(pegavel_de("Salvar PDF em pasta".into(), Pego::Saida, true));
+        esquerda = esquerda.push(titulo_grupo("Saída")).push(pegavel_de(tr("Salvar PDF em pasta").into(), Pego::Saida, true));
         let esquerda = container(scrollable(esquerda).height(Length::FILL)).width(232).height(Length::FILL).padding(12)
             .style(|_| Style::default().background(tema::COR_PAINEL()));
 
         // Meio: os cartões ligados em duas colunas, sobre a mesa pontilhada.
-        let mut cartoes: Vec<(Sel, String, String, Option<&str>, Color)> = vec![(Sel::Entrada, "Entrada".into(), self.resumo_entrada(), None, crate::inicio::fundo_claro(Color::rgb8(0xf1, 0xf3, 0xf4)))];
-        for (i, p) in f.passos.iter().enumerate() { cartoes.push((Sel::Passo(i), p.nome().into(), p.resumo(), aviso_ordem(&f.passos, i), p.cor_cabeca())); }
-        cartoes.push((Sel::Saida, "Saída".into(), self.resumo_saida(), None, crate::inicio::fundo_claro(Color::rgb8(0xe6, 0xf1, 0xea))));
+        let mut cartoes: Vec<(Sel, String, String, Option<&str>, Color)> = vec![(Sel::Entrada, tr("Entrada").into(), self.resumo_entrada(), None, crate::inicio::fundo_claro(Color::rgb8(0xf1, 0xf3, 0xf4)))];
+        for (i, p) in f.passos.iter().enumerate() { cartoes.push((Sel::Passo(i), tr(p.nome()).into(), p.resumo(), aviso_ordem(&f.passos, i), p.cor_cabeca())); }
+        cartoes.push((Sel::Saida, tr("Saída").into(), self.resumo_saida(), None, crate::inicio::fundo_claro(Color::rgb8(0xe6, 0xf1, 0xea))));
         let linhas = cartoes.len().div_ceil(2) as f32;
         let altura = MARGEM.1 * 2.0 + (linhas - 1.0) * PASSO.1 + CARTAO.1;
         let mut pilha = Stack::new().width(Length::FILL).height(altura)
@@ -526,7 +530,7 @@ impl App {
             // Com aviso de ordem, a segunda linha do resumo dá lugar a ele, em âmbar.
             let corpo: Element<'_, Msg> = match aviso {
                 Some(a) => column![text(corpo.lines().next().unwrap_or_default().to_string()).size(12).color(muted),
-                    text(format!("⚠ {a}")).size(12).color(crate::inicio::texto_escuro(Color::rgb8(0xb0, 0x7d, 0x0b)))].into(),
+                    text(format!("⚠ {}", tr(a))).size(12).color(crate::inicio::texto_escuro(Color::rgb8(0xb0, 0x7d, 0x0b)))].into(),
                 None => text(corpo).size(12).color(muted).into(),
             };
             let cartao = column![cabeca, container(corpo).padding([6, 10])];
@@ -540,7 +544,7 @@ impl App {
             pilha = pilha.push(container(cartao).padding(Padding { top: y, left: x, ..Padding::ZERO }));
         }
         if f.passos.is_empty() {
-            pilha = pilha.push(container(text("Arraste blocos da esquerda para cá — ou escolha um modelo pronto.").size(12.5).color(muted))
+            pilha = pilha.push(container(text(tr("Arraste blocos da esquerda para cá — ou escolha um modelo pronto.")).size(12.5).color(muted))
                 .padding(Padding { top: altura - 22.0, left: MARGEM.0, ..Padding::ZERO }));
         }
         let mesa = mouse_area(scrollable(container(pilha).width(Length::FILL)).height(Length::FILL))
@@ -555,15 +559,15 @@ impl App {
 
         let total = match &f.pasta { Some(_) => f.arquivos.len(), None => self.aberto.is_some() as usize };
         let barra = row![
-            text("Fluxo em blocos").size(13).font(negrito),
-            text(format!("{} bloco(s) · {}", f.passos.len(), if total == 1 { "1 arquivo".to_string() } else { format!("{total} arquivos") })).size(12).color(muted),
+            text(tr("Fluxo em blocos")).size(13).font(negrito),
+            text(trf!("{} bloco(s) · {}", f.passos.len(), if total == 1 { tr("1 arquivo").to_string() } else { trf!("{total} arquivos") })).size(12).color(muted),
             text(match f.arrasto.as_ref().filter(|a| a.moveu) {
                 Some(a) => match (&a.pego, a.alvo) {
-                    (Pego::Novo(p), Some(_)) => format!("Solte para pôr “{}” no ponto destacado em azul", p.nome()),
-                    (Pego::Novo(p), None) => format!("Solte no meio para pôr “{}” no fim", p.nome()),
-                    (Pego::Cartao(_), _) => "Solte em cima de outro bloco para mudar a ordem — ou fora do meio para tirar".into(),
-                    (Pego::Pasta | Pego::Aberto, _) => "Solte no meio para usar como entrada".into(),
-                    (Pego::Saida, _) => "Solte no meio para escolher onde salvar".into(),
+                    (Pego::Novo(p), Some(_)) => trf!("Solte para pôr “{}” no ponto destacado em azul", tr(p.nome())),
+                    (Pego::Novo(p), None) => trf!("Solte no meio para pôr “{}” no fim", tr(p.nome())),
+                    (Pego::Cartao(_), _) => tr("Solte em cima de outro bloco para mudar a ordem — ou fora do meio para tirar").into(),
+                    (Pego::Pasta | Pego::Aberto, _) => tr("Solte no meio para usar como entrada").into(),
+                    (Pego::Saida, _) => tr("Solte no meio para escolher onde salvar").into(),
                 },
                 None => String::new(),
             }).size(12).color(AZUL),
@@ -573,17 +577,17 @@ impl App {
             crate::inicio::linha_horizontal(),
             row![esquerda, crate::inicio::linha_vertical(), meio, crate::inicio::linha_vertical(), direita].height(Length::FILL),
         ];
-        let janela = cromo::janela_com_barra("Fluxos em blocos", corpo.into(), Self::acoes_janela(id));
+        let janela = cromo::janela_com_barra(tr("Fluxos em blocos"), corpo.into(), Self::acoes_janela(id));
         if let Some((i, p)) = f.menu {
             let n = f.passos.len();
             let fixo = f.passos.get(i).is_some_and(|p| p.ordem_final() != 0);
             let opcao = |rotulo: &'static str, msg: Option<Fx>| button(text(rotulo).size(12.5).width(Length::FILL)).width(Length::FILL).padding([6, 12])
                 .style(tema::estilo_botao_pequeno(false)).on_press_maybe(msg.map(Msg::Fluxos));
             let menu = container(column![
-                opcao("Subir", (i > 0 && !fixo).then_some(Fx::Mover(i, true))),
-                opcao("Descer", (i + 1 < n && !fixo).then_some(Fx::Mover(i, false))),
-                opcao("Duplicar", Some(Fx::Duplicar(i))),
-                opcao("Remover", Some(Fx::Tirar(i))),
+                opcao(tr("Subir"), (i > 0 && !fixo).then_some(Fx::Mover(i, true))),
+                opcao(tr("Descer"), (i + 1 < n && !fixo).then_some(Fx::Mover(i, false))),
+                opcao(tr("Duplicar"), Some(Fx::Duplicar(i))),
+                opcao(tr("Remover"), Some(Fx::Tirar(i))),
             ].spacing(2)).width(160).padding(4).style(|_| Style::default().background(tema::COR_PAINEL())
                 .border(Border::rounded(6.0).color(tema::COR_BORDA(), 1.0))
                 .shadow(Shadow { color: Color { a: 0.2, ..Color::BLACK }, offset: Point::new(0.0, 4.0), blur: 12.0 }));
@@ -605,35 +609,35 @@ impl App {
 
     fn resumo_entrada(&self) -> String {
         match &self.fluxos.pasta {
-            Some(p) => format!("{}\nPDFs e fotos · {} arquivo(s)", nome(p), self.fluxos.arquivos.len()),
-            None => format!("Arquivo aberto\n{}", self.nome_documento().unwrap_or_else(|| "nenhum".into())),
+            Some(p) => trf!("{}\nPDFs e fotos · {} arquivo(s)", nome(p), self.fluxos.arquivos.len()),
+            None => trf!("Arquivo aberto\n{}", self.nome_documento().unwrap_or_else(|| tr("nenhum").into())),
         }
     }
 
     fn resumo_saida(&self) -> String {
-        let modo = match self.fluxos.modo {
+        let modo = tr(match self.fluxos.modo {
             Modo::Juntar if self.fluxos.pasta.is_some() => "tudo num PDF só",
             Modo::Juntar | Modo::PorArquivo => "um PDF por arquivo",
             Modo::Dividir => "uma página por PDF",
             Modo::Png => "PNG por página",
             Modo::Word => "Word (.docx)",
             Modo::Planilha => "planilha (.xlsx)",
-        };
+        });
         match (&self.fluxos.saida, self.pasta_saida()) {
             (Some(p), _) => format!("{}\n{modo}", nome(p)),
             (None, Some(p)) => format!("…/{}\n{modo}", nome(&p)),
-            (None, None) => "escolha a pasta\no PDF não foi salvo".into(),
+            (None, None) => tr("escolha a pasta\no PDF não foi salvo").into(),
         }
     }
 
     fn caixa_previa(&self) -> Element<'_, Msg> {
         let muted = tema::COR_TEXTO_MUTED();
         let primeiro = self.primeiro().map(|(n, _)| n).unwrap_or_default();
-        let mut c = column![row![text("Prévia do resultado").size(13).font(Font::SEMIBOLD),
-            text(if primeiro.is_empty() { String::new() } else { format!("1º arquivo · {primeiro}") }).size(12).color(muted)].spacing(12)].spacing(6);
+        let mut c = column![row![text(tr("Prévia do resultado")).size(13).font(Font::SEMIBOLD),
+            text(if primeiro.is_empty() { String::new() } else { trf!("1º arquivo · {primeiro}") }).size(12).color(muted)].spacing(12)].spacing(6);
         c = match &self.fluxos.previa {
-            None if self.fluxos.rodando => c.push(text("Rodando…").size(12).color(muted)),
-            None => c.push(text("“Testar com 1” roda o fluxo no primeiro arquivo sem gravar nada.").size(12).color(muted)),
+            None if self.fluxos.rodando => c.push(text(tr("Rodando…")).size(12).color(muted)),
+            None => c.push(text(tr("“Testar com 1” roda o fluxo no primeiro arquivo sem gravar nada.")).size(12).color(muted)),
             Some(Err(e)) => c.push(text(e.clone()).size(12).color(tema::COR_ERRO())),
             Some(Ok((resumo, relato))) => {
                 let mut c = c.push(text(resumo.clone()).size(12.5));
@@ -653,86 +657,86 @@ impl App {
         let mut c = column![].spacing(10);
         match f.sel {
             Sel::Entrada => {
-                c = c.push(titulo("1 · Entrada".into()));
-                c = c.push(text(match &f.pasta { Some(p) => p.display().to_string(), None => "O PDF aberto agora.".into() }).size(12.5).color(muted));
-                if f.pasta.is_some() { c = c.push(text(format!("{} PDF(s) e foto(s) na pasta", f.arquivos.len())).size(12.5)); }
-                c = c.push(row![botao("Escolher pasta…", Some(Msg::Fluxos(Fx::EscolherPasta))),
-                    botao("Usar o aberto", f.pasta.is_some().then_some(Msg::Fluxos(Fx::UsarAberto)))].spacing(6));
+                c = c.push(titulo(tr("1 · Entrada").into()));
+                c = c.push(text(match &f.pasta { Some(p) => p.display().to_string(), None => tr("O PDF aberto agora.").into() }).size(12.5).color(muted));
+                if f.pasta.is_some() { c = c.push(text(trf!("{} PDF(s) e foto(s) na pasta", f.arquivos.len())).size(12.5)); }
+                c = c.push(row![botao(tr("Escolher pasta…"), Some(Msg::Fluxos(Fx::EscolherPasta))),
+                    botao(tr("Usar o aberto"), f.pasta.is_some().then_some(Msg::Fluxos(Fx::UsarAberto)))].spacing(6));
             }
             Sel::Saida => {
-                c = c.push(titulo(format!("{} · Saída", f.passos.len() + 2)));
-                c = c.push(text(self.pasta_saida().map_or_else(|| "Escolha onde salvar.".into(), |p| p.display().to_string())).size(12.5).color(muted));
+                c = c.push(titulo(trf!("{} · Saída", f.passos.len() + 2)));
+                c = c.push(text(self.pasta_saida().map_or_else(|| tr("Escolha onde salvar.").into(), |p| p.display().to_string())).size(12.5).color(muted));
                 // Juntar só faz sentido com uma pasta de entrada.
                 for m in Modo::TODOS.into_iter().filter(|&m| m != Modo::Juntar || f.pasta.is_some()) {
-                    c = c.push(radio(m.nome(), m, Some(f.modo), |v| Msg::Fluxos(Fx::Modo(v))).size(15).text_size(12.5));
+                    c = c.push(radio(tr(m.nome()), m, Some(f.modo), |v| Msg::Fluxos(Fx::Modo(v))).size(15).text_size(12.5));
                 }
                 if f.modo == Modo::Juntar && f.pasta.is_some() {
-                    c = c.push(text(format!("Fotos entram uma por página. Sai como “{}.pdf”.", f.pasta.as_deref().map(nome).unwrap_or_default())).size(12).color(muted));
+                    c = c.push(text(trf!("Fotos entram uma por página. Sai como “{}.pdf”.", f.pasta.as_deref().map(nome).unwrap_or_default())).size(12).color(muted));
                 }
-                c = c.push(text("Os originais não mudam.").size(12).color(muted));
-                c = c.push(botao("Escolher pasta…", Some(Msg::Fluxos(Fx::EscolherSaida))));
+                c = c.push(text(tr("Os originais não mudam.")).size(12).color(muted));
+                c = c.push(botao(tr("Escolher pasta…"), Some(Msg::Fluxos(Fx::EscolherSaida))));
             }
             Sel::Passo(i) => if let Some(p) = f.passos.get(i).cloned() {
                 let p_movel = p.ordem_final() == 0;
-                c = c.push(titulo(format!("{} · {}", i + 2, p.nome())));
+                c = c.push(titulo(format!("{} · {}", i + 2, tr(p.nome()))));
                 let mudar = move |novo: Passo| Msg::Fluxos(Fx::Mudar(i, novo));
                 match p {
                     Passo::Bloco(Bloco::Girar { graus: g, quais }) => {
                         for graus in [90, 180, 270] {
-                            c = c.push(radio(format!("{graus}° no sentido horário"), graus, Some(g), move |v| mudar(Passo::Bloco(Bloco::Girar { graus: v, quais }))).size(15).text_size(12.5));
+                            c = c.push(radio(trf!("{graus}° no sentido horário"), graus, Some(g), move |v| mudar(Passo::Bloco(Bloco::Girar { graus: v, quais }))).size(15).text_size(12.5));
                         }
-                        c = c.push(text("Quais páginas").size(12.5).color(muted));
+                        c = c.push(text(tr("Quais páginas")).size(12.5).color(muted));
                         for (k, rotulo) in PAGINAS_GIRAR.iter().enumerate() {
-                            c = c.push(radio(*rotulo, k as u8, Some(quais), move |v| mudar(Passo::Bloco(Bloco::Girar { graus: g, quais: v }))).size(15).text_size(12.5));
+                            c = c.push(radio(tr(*rotulo), k as u8, Some(quais), move |v| mudar(Passo::Bloco(Bloco::Girar { graus: g, quais: v }))).size(15).text_size(12.5));
                         }
-                        c = c.push(text("Em pé e deitada: como a página aparece na tela.").size(12).color(muted));
+                        c = c.push(text(tr("Em pé e deitada: como a página aparece na tela.")).size(12).color(muted));
                     }
                     Passo::Bloco(Bloco::TarjarPadroes(q)) => {
                         for (k, padrao) in Padrao::TODOS.iter().enumerate() {
-                            c = c.push(checkbox(padrao.nome(), q[k]).on_toggle(move |v| { let mut q = q; q[k] = v; mudar(Passo::Bloco(Bloco::TarjarPadroes(q))) }).size(15).text_size(12.5));
+                            c = c.push(checkbox(tr(padrao.nome()), q[k]).on_toggle(move |v| { let mut q = q; q[k] = v; mudar(Passo::Bloco(Bloco::TarjarPadroes(q))) }).size(15).text_size(12.5));
                         }
-                        c = c.push(text("Apaga o texto e a imagem embaixo, não só cobre.").size(12).color(muted));
+                        c = c.push(text(tr("Apaga o texto e a imagem embaixo, não só cobre.")).size(12).color(muted));
                     }
                     Passo::Ocr { so_sem_texto } => {
-                        c = c.push(checkbox("Só páginas sem texto", so_sem_texto).on_toggle(move |v| mudar(Passo::Ocr { so_sem_texto: v })).size(15).text_size(12.5));
-                        c = c.push(text("Português, no computador. Põe o texto invisível atrás da imagem.").size(12).color(muted));
+                        c = c.push(checkbox(tr("Só páginas sem texto"), so_sem_texto).on_toggle(move |v| mudar(Passo::Ocr { so_sem_texto: v })).size(15).text_size(12.5));
+                        c = c.push(text(tr("Português, no computador. Põe o texto invisível atrás da imagem.")).size(12).color(muted));
                     }
                     Passo::Bloco(Bloco::Comprimir(n)) => for (k, (nome, dpi, q)) in NIVEIS_COMPRESSAO.iter().enumerate() {
-                        c = c.push(radio(format!("{nome} — fotos a {dpi:.0} dpi, qualidade {q}"), k as u8, Some(n), move |v| mudar(Passo::Bloco(Bloco::Comprimir(v)))).size(15).text_size(12.5));
+                        c = c.push(radio({ let nome = tr(nome); trf!("{nome} — fotos a {dpi:.0} dpi, qualidade {q}") }, k as u8, Some(n), move |v| mudar(Passo::Bloco(Bloco::Comprimir(v)))).size(15).text_size(12.5));
                     },
                     Passo::Bloco(Bloco::Normalizar(t)) => for (k, (nome, l, a)) in TAMANHOS_PAGINA.iter().enumerate() {
-                        c = c.push(radio(format!("{nome} ({:.0} × {:.0} mm)", l / 72.0 * 25.4, a / 72.0 * 25.4), k as u8, Some(t), move |v| mudar(Passo::Bloco(Bloco::Normalizar(v)))).size(15).text_size(12.5));
+                        c = c.push(radio(format!("{} ({:.0} × {:.0} mm)", tr(nome), l / 72.0 * 25.4, a / 72.0 * 25.4), k as u8, Some(t), move |v| mudar(Passo::Bloco(Bloco::Normalizar(v)))).size(15).text_size(12.5));
                     },
                     Passo::Bloco(Bloco::MarcaDagua(t)) => {
-                        c = c.push(text_input("Texto da marca d'água", t).on_input(move |v| mudar(Passo::Bloco(Bloco::MarcaDagua(v)))).size(13).padding([5, 8]));
-                        c = c.push(text("Cinza, na diagonal, numa camada que o leitor pode esconder. {arquivo} vira o nome do arquivo.").size(12).color(muted));
+                        c = c.push(text_input(tr("Texto da marca d'água"), t).on_input(move |v| mudar(Passo::Bloco(Bloco::MarcaDagua(v)))).size(13).padding([5, 8]));
+                        c = c.push(text(tr("Cinza, na diagonal, numa camada que o leitor pode esconder. {arquivo} vira o nome do arquivo.")).size(12).color(muted));
                     }
                     Passo::Bloco(Bloco::Cabecalho { cabecalho, rodape }) => {
                         let (r, cab) = (rodape.clone(), cabecalho.clone());
-                        c = c.push(text_input("Cabeçalho", cabecalho).on_input(move |v| mudar(Passo::Bloco(Bloco::Cabecalho { cabecalho: v, rodape: r.clone() }))).size(13).padding([5, 8]));
-                        c = c.push(text_input("Rodapé", rodape).on_input(move |v| mudar(Passo::Bloco(Bloco::Cabecalho { cabecalho: cab.clone(), rodape: v }))).size(13).padding([5, 8]));
-                        c = c.push(text("Use {pagina}, {total}, {data} e {arquivo}.").size(12).color(muted));
+                        c = c.push(text_input(tr("Cabeçalho"), cabecalho).on_input(move |v| mudar(Passo::Bloco(Bloco::Cabecalho { cabecalho: v, rodape: r.clone() }))).size(13).padding([5, 8]));
+                        c = c.push(text_input(tr("Rodapé"), rodape).on_input(move |v| mudar(Passo::Bloco(Bloco::Cabecalho { cabecalho: cab.clone(), rodape: v }))).size(13).padding([5, 8]));
+                        c = c.push(text(tr("Use {pagina}, {total}, {data} e {arquivo}.")).size(12).color(muted));
                     }
                     Passo::Senha(senha) => {
-                        c = c.push(text_input("Senha para abrir", senha).secure(true).on_input(move |v| mudar(Passo::Senha(v))).size(13).padding([5, 8]));
-                        c = c.push(text("AES-256. A senha fica só na memória: não é gravada em lugar nenhum. Vai sempre no fim do fluxo.").size(12).color(muted));
+                        c = c.push(text_input(tr("Senha para abrir"), senha).secure(true).on_input(move |v| mudar(Passo::Senha(v))).size(13).padding([5, 8]));
+                        c = c.push(text(tr("AES-256. A senha fica só na memória: não é gravada em lugar nenhum. Vai sempre no fim do fluxo.")).size(12).color(muted));
                     }
                     Passo::Assinar { certificado, senha } => {
                         let cert = certificado.clone();
-                        c = c.push(text(certificado.as_deref().map_or_else(|| "Nenhum certificado escolhido.".into(), |p| p.display().to_string())).size(12.5)
+                        c = c.push(text(certificado.as_deref().map_or_else(|| tr("Nenhum certificado escolhido.").into(), |p| p.display().to_string())).size(12.5)
                             .color(if certificado.is_some() { tema::COR_TEXTO() } else { tema::COR_ERRO() }));
-                        c = c.push(botao("Escolher certificado…", Some(Msg::Fluxos(Fx::EscolherCertificado(i)))));
-                        c = c.push(text_input("Senha do certificado", senha).secure(true)
+                        c = c.push(botao(tr("Escolher certificado…"), Some(Msg::Fluxos(Fx::EscolherCertificado(i)))));
+                        c = c.push(text_input(tr("Senha do certificado"), senha).secure(true)
                             .on_input(move |v| mudar(Passo::Assinar { certificado: cert.clone(), senha: v })).size(13).padding([5, 8]));
-                        c = c.push(text("Só com certificado A1 (.pfx/.p12): sem ele a assinatura não tem validade. Assina por último, sem desfazer as assinaturas anteriores; a senha fica só na memória.").size(12).color(muted));
+                        c = c.push(text(tr("Só com certificado A1 (.pfx/.p12): sem ele a assinatura não tem validade. Assina por último, sem desfazer as assinaturas anteriores; a senha fica só na memória.")).size(12).color(muted));
                     }
                     p => c = c.push(text(p.resumo().replace('\n', " · ")).size(12.5).color(muted)),
                 }
-                if let Some(a) = aviso_ordem(&f.passos, i) { c = c.push(text(format!("⚠ {a}")).size(12).color(crate::inicio::texto_escuro(Color::rgb8(0xb0, 0x7d, 0x0b)))); }
+                if let Some(a) = aviso_ordem(&f.passos, i) { c = c.push(text(format!("⚠ {}", tr(a))).size(12).color(crate::inicio::texto_escuro(Color::rgb8(0xb0, 0x7d, 0x0b)))); }
                 let movel = |j: usize| f.passos.get(j).is_some_and(|x| x.ordem_final() == 0) && p_movel;
                 c = c.push(row![botao("↑", (i > 0 && movel(i - 1)).then_some(Msg::Fluxos(Fx::Mover(i, true)))),
                     botao("↓", movel(i + 1).then_some(Msg::Fluxos(Fx::Mover(i, false)))),
-                    Space::with_width(Length::FILL), botao("Tirar do fluxo", Some(Msg::Fluxos(Fx::Tirar(i))))].spacing(6));
+                    Space::with_width(Length::FILL), botao(tr("Tirar do fluxo"), Some(Msg::Fluxos(Fx::Tirar(i))))].spacing(6));
             },
         }
         match &f.resultado {
@@ -744,10 +748,10 @@ impl App {
         let impede = impedimento(&f.passos, f.modo);
         if let Some(e) = &impede { c = c.push(text(e.clone()).size(12).color(tema::COR_ERRO())); }
         let pode = total > 0 && !f.rodando && impede.is_none();
-        let rodar = if f.rodando { "Rodando…".to_string() } else if f.pasta.is_some() { format!("Rodar nos {total}") } else { "Rodar".into() };
+        let rodar = if f.rodando { tr("Rodando…").to_string() } else if f.pasta.is_some() { trf!("Rodar nos {total}") } else { tr("Rodar").into() };
         c.push(Space::with_height(Length::FILL))
             .push(row![
-                button(text("Testar com 1").size(13).width(Length::FILL).align_x(Align::Center)).width(Length::FILL).padding([8, 10])
+                button(text(tr("Testar com 1")).size(13).width(Length::FILL).align_x(Align::Center)).width(Length::FILL).padding([8, 10])
                     .style(tema::estilo_botao_pequeno(false)).on_press_maybe(pode.then_some(Msg::Fluxos(Fx::Testar))),
                 button(text(rodar).size(13).width(Length::FILL).align_x(Align::Center)).width(Length::FILL).padding([8, 10])
                     .style(tema::estilo_botao_primario).on_press_maybe(pode.then_some(Msg::Fluxos(Fx::Rodar))),
@@ -802,7 +806,7 @@ impl Finais {
                     let bytes = featherpdf_io::ler_bytes(c)?;
                     f.certificado = Some(featherpdf_core::assinatura::ler_certificado(&bytes, senha)?);
                 }
-                Passo::Assinar { certificado: None, .. } => return Err("Escolha o certificado: sem ele a assinatura não tem validade.".into()),
+                Passo::Assinar { certificado: None, .. } => return Err(tr("Escolha o certificado: sem ele a assinatura não tem validade.").into()),
                 _ => {}
             }
         }
@@ -813,11 +817,11 @@ impl Finais {
         if let Some(s) = &self.senha {
             let p = featherpdf_core::Protecao { senha_abrir: s.clone(), limitar: None, aes256: true };
             bytes = DocumentoPdf::de_bytes(&bytes, None)?.protegido(&p)?;
-            relato.push("protegido com senha (AES-256)".into());
+            relato.push(tr("protegido com senha (AES-256)").into());
         }
         if let Some(c) = &self.certificado {
             bytes = featherpdf_core::assinatura::assinar(&bytes, c, &featherpdf_core::assinatura::OpcoesAssinatura::default())?;
-            relato.push(format!("assinado por {}", c.titular()));
+            relato.push(trf!("assinado por {}", c.titular()));
         }
         Ok(bytes)
     }
@@ -855,7 +859,7 @@ fn processar(mut pdf: DocumentoPdf, passos: &[Passo], nome: &str) -> Result<(Vec
                     )).filter(|(t, _)| !t.is_empty()).collect();
                     if pdf.trocar_camada_ocr(n, &linhas)? > 0 { lidas += 1; }
                 }
-                relato.push(format!("OCR em {lidas} página(s)"));
+                relato.push(trf!("OCR em {lidas} página(s)"));
             }
         }
     }
@@ -886,7 +890,7 @@ fn gravar_saida(modo: Modo, nome: &str, bytes: Vec<u8>, saida: &Caminho, finais:
             for n in 1..=total {
                 // ~150 dpi: legível na tela sem arquivo enorme.
                 let r = vis.desenhar(n, 150.0 / 72.0)?;
-                let img = image::RgbaImage::from_raw(r.largura, r.altura, r.rgba).ok_or("Página com tamanho incoerente.")?;
+                let img = image::RgbaImage::from_raw(r.largura, r.altura, r.rgba).ok_or(tr("Página com tamanho incoerente."))?;
                 let mut png = std::io::Cursor::new(Vec::new());
                 img.write_to(&mut png, image::ImageFormat::Png).map_err(|e| e.to_string())?;
                 featherpdf_io::gravar_atomico(&saida.join(format!("{base} - página {n}.png")), png.get_ref())?;
@@ -901,7 +905,7 @@ fn gravar_saida(modo: Modo, nome: &str, bytes: Vec<u8>, saida: &Caminho, finais:
         Modo::Planilha => {
             let pdf = DocumentoPdf::de_bytes(&bytes, None)?;
             let grade = pdf.paginas_em_grade()?;
-            if grade.is_empty() { return Err("sem texto para a planilha (é imagem? ponha um bloco de OCR antes)".into()); }
+            if grade.is_empty() { return Err(tr("sem texto para a planilha (é imagem? ponha um bloco de OCR antes)").into()); }
             featherpdf_io::gravar_xlsx(&pdf, &grade, &saida.join(format!("{base}.xlsx")))?;
             Ok(1)
         }
@@ -914,13 +918,19 @@ fn rodar(trabalho: Vec<(String, Fonte)>, passos: &[Passo], modo: Modo, saida: &C
     let mut arquivos = 0;
     let (mut ok, mut falhas) = (0, Vec::new());
     let total = trabalho.len();
+    // Nunca grava por cima de uma entrada: nem da própria, nem da de outro item
+    // (`relatorio.jpg` vira `relatorio.pdf` ao lado de `relatorio.pdf`), nem do PDF aberto.
+    let entradas: std::collections::HashSet<PathBuf> = trabalho.iter().flat_map(|(_, f)| match f {
+        Fonte::Arquivo(p) => vec![p.clone()],
+        Fonte::Juntar(v) => v.clone(),
+        Fonte::Pdf(pdf) => pdf.origem().map(Caminho::to_path_buf).into_iter().collect(),
+    }).filter_map(|p| std::fs::canonicalize(p).ok()).collect();
     for (nome, fonte) in trabalho {
-        // A foto sai como PDF com o mesmo nome.
-        let destino = saida.join(Caminho::new(&nome).with_extension("pdf"));
-        let feito = match &fonte { Fonte::Arquivo(p) => Ok(p.clone()), _ => Err(()) };
-        // Nunca grava por cima da própria entrada.
-        if feito.as_ref().is_ok_and(|p| std::fs::canonicalize(p).ok() == std::fs::canonicalize(&destino).ok()) {
-            falhas.push(format!("{nome}: a saída é a mesma pasta da entrada"));
+        // A saída tem o nome da entrada com a extensão do modo (a foto sai como PDF); Dividir e PNG
+        // acrescentam " - página N", que não cai numa entrada.
+        let ext = match modo { Modo::PorArquivo | Modo::Juntar => Some("pdf"), Modo::Word => Some("docx"), Modo::Planilha => Some("xlsx"), Modo::Dividir | Modo::Png => None };
+        if ext.and_then(|e| std::fs::canonicalize(saida.join(Caminho::new(&nome).with_extension(e))).ok()).is_some_and(|d| entradas.contains(&d)) {
+            falhas.push(trf!("{nome}: gravaria por cima de um arquivo de entrada; escolha outra pasta de saída"));
             continue;
         }
         let pdf = match fonte {
@@ -933,8 +943,8 @@ fn rodar(trabalho: Vec<(String, Fonte)>, passos: &[Passo], modo: Modo, saida: &C
             Err(e) => falhas.push(format!("{nome}: {e}")),
         }
     }
-    let mut r = format!("{ok} de {total} prontos ({arquivos} arquivo(s)) em {}.", saida.display());
-    if !falhas.is_empty() { r += &format!(" Falharam: {}", falhas.join("; ")); }
+    let mut r = trf!("{ok} de {total} prontos ({arquivos} arquivo(s)) em {}.", saida.display());
+    if !falhas.is_empty() { r += &trf!(" Falharam: {}", falhas.join("; ")); }
     Ok(r)
 }
 

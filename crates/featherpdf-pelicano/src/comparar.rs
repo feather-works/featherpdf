@@ -20,10 +20,11 @@ pub enum Cmp {
     Escolher,
     Escolhido(Option<PathBuf>),
     /// Caminho, bytes da antiga (o desenhador nasce na thread da janela) e as diferenças.
-    Lido(Result<(PathBuf, Vec<u8>, Vec<Trecho>), String>),
+    /// O primeiro número é o documento do pedido: chegando depois de trocar de aba, é jogado fora.
+    Lido(u64, Result<(PathBuf, Vec<u8>, Vec<Trecho>), String>),
     Modo(bool),
     Sobrepor,
-    Sobreposta(u32, Result<(u32, u32, Vec<u8>, (i32, i32)), String>),
+    Sobreposta(u64, u32, Result<(u32, u32, Vec<u8>, (i32, i32)), String>),
 }
 
 #[derive(Default)]
@@ -44,28 +45,30 @@ impl App {
                 if self.painel.is_some() && self.comparar.outro.is_none() { return self.update_comparar(Cmp::Escolher); }
             }
             Cmp::Escolher => return Task::perform(async {
-                rfd::AsyncFileDialog::new().set_title("Versão antiga para comparar").add_filter("PDF", &["pdf", "PDF"]).pick_file().await.map(|h| h.path().to_path_buf())
+                rfd::AsyncFileDialog::new().set_title(tr("Versão antiga para comparar")).add_filter("PDF", &["pdf", "PDF"]).pick_file().await.map(|h| h.path().to_path_buf())
             }, |p| Msg::Comparar(Cmp::Escolhido(p))),
             Cmp::Escolhido(None) => {}
             Cmp::Escolhido(Some(p)) => if let Some(a) = &self.aberto {
-                let nova = a.pdf.clone();
+                let (nova, id) = (a.pdf.clone(), a.id);
                 self.comparar.lendo = true;
-                self.status = "Comparando…".into();
+                self.status = tr("Comparando…").into();
                 return Task::perform(async move {
                     tokio::task::spawn_blocking(move || {
                         let antiga = featherpdf_io::abrir(&p)?;
                         let trechos = featherpdf_core::comparar_texto(&antiga, &nova);
                         Ok((p, antiga.serializar()?, trechos))
                     }).await.unwrap_or_else(|e| Err(e.to_string()))
-                }, |r| Msg::Comparar(Cmp::Lido(r)));
+                }, move |r| Msg::Comparar(Cmp::Lido(id, r)));
             },
-            Cmp::Lido(r) => {
+            Cmp::Lido(id, _) if Some(id) != self.id_aberto() => self.comparar.lendo = false,
+            Cmp::Sobreposta(id, _, _) if Some(id) != self.id_aberto() => {}
+            Cmp::Lido(_, r) => {
                 self.comparar.lendo = false;
                 match r {
                     Ok((p, bytes, trechos)) => {
                         let vis = match Visualizador::novo(bytes) { Ok(v) => v, Err(e) => { self.status = e; return Task::none() } };
                         let (saiu, entrou) = (trechos.iter().filter(|t| t.mudanca == Mudanca::Saiu).count(), trechos.iter().filter(|t| t.mudanca == Mudanca::Entrou).count());
-                        self.status = format!("{saiu} trecho(s) saíram e {entrou} entraram em relação a {}.", p.file_name().map_or(String::new(), |n| n.to_string_lossy().into_owned()));
+                        self.status = trf!("{saiu} trecho(s) saíram e {entrou} entraram em relação a {}.", p.file_name().map_or(String::new(), |n| n.to_string_lossy().into_owned()));
                         self.comparar.outro = Some((p, vis));
                         self.comparar.trechos = trechos;
                         self.comparar.imagem = None;
@@ -77,12 +80,12 @@ impl App {
             Cmp::Modo(s) => { self.comparar.sobrepor = s; if s { return self.update_comparar(Cmp::Sobrepor); } }
             Cmp::Sobrepor => {
                 let (Some(a), Some((_, outro))) = (&self.aberto, &self.comparar.outro) else { return Task::none() };
-                let (nova, antiga, pagina) = (a.vis.clone(), outro.clone(), self.pagina);
-                if pagina > antiga.total_paginas() { self.comparar.imagem = None; self.status = format!("A versão antiga não tem a página {pagina}."); return Task::none(); }
+                let (nova, antiga, pagina, id) = (a.vis.clone(), outro.clone(), self.pagina, a.id);
+                if pagina > antiga.total_paginas() { self.comparar.imagem = None; self.status = trf!("A versão antiga não tem a página {pagina}."); return Task::none(); }
                 return Task::perform(async move {
                     tokio::task::spawn_blocking(move || {
                         // A mesma escala para as duas: a largura da nova em 900 px.
-                        let (l, _) = nova.tamanhos()[pagina as usize - 1];
+                        let (l, _) = *nova.tamanhos().get(pagina as usize - 1).ok_or(tr("Página fora do documento."))?;
                         let escala = 900.0 / l.max(1.0);
                         let b = nova.desenhar(pagina, escala)?;
                         let a = antiga.desenhar(pagina, escala)?;
@@ -96,10 +99,10 @@ impl App {
                         let (img, desl) = featherpdf_core::sobrepor(&a2, &b.rgba, b.largura, b.altura);
                         Ok((b.largura, b.altura, img, desl))
                     }).await.unwrap_or_else(|e| Err(e.to_string()))
-                }, move |r| Msg::Comparar(Cmp::Sobreposta(pagina, r)));
+                }, move |r| Msg::Comparar(Cmp::Sobreposta(id, pagina, r)));
             }
-            Cmp::Sobreposta(p, Ok((l, h, img, d))) => self.comparar.imagem = Some((p, imagem_rgba(l, h, img), d)),
-            Cmp::Sobreposta(_, Err(e)) => self.status = e,
+            Cmp::Sobreposta(_, p, Ok((l, h, img, d))) => self.comparar.imagem = Some((p, imagem_rgba(l, h, img), d)),
+            Cmp::Sobreposta(_, _, Err(e)) => self.status = e,
         }
         Task::none()
     }
@@ -109,36 +112,36 @@ impl App {
         let c = &self.comparar;
         let Some((caminho, _)) = &c.outro else {
             return column![
-                text(if c.lendo { "Comparando…" } else { "Escolha a versão antiga do mesmo documento. O aberto é tratado como a nova." }).size(13).color(muted),
-                button(text("Escolher a versão antiga…").size(13)).padding([6, 12]).style(tema::estilo_botao_pequeno(false)).on_press(Msg::Comparar(Cmp::Escolher)),
+                text(if c.lendo { tr("Comparando…") } else { tr("Escolha a versão antiga do mesmo documento. O aberto é tratado como a nova.") }).size(13).color(muted),
+                button(text(tr("Escolher a versão antiga…")).size(13)).padding([6, 12]).style(tema::estilo_botao_pequeno(false)).on_press(Msg::Comparar(Cmp::Escolher)),
             ].spacing(10).into();
         };
         let modo = |rotulo: &'static str, s: bool| button(text(rotulo).size(12).center()).width(Length::FILL).padding([5, 4])
             .style(tema::estilo_botao_pequeno(c.sobrepor == s)).on_press(Msg::Comparar(Cmp::Modo(s)));
         let nome = caminho.file_name().map_or(String::new(), |n| n.to_string_lossy().into_owned());
         let mut corpo = column![
-            row![text(format!("Contra: {nome}")).size(12).color(muted).width(Length::FILL),
-                button(text("Trocar").size(12)).padding([2, 8]).style(tema::estilo_botao_pequeno(false)).on_press(Msg::Comparar(Cmp::Escolher))].align_y(Align::Center),
-            row![modo("Texto", false), modo("Sobrepor", true)].spacing(4),
+            row![text(trf!("Contra: {nome}")).size(12).color(muted).width(Length::FILL),
+                button(text(tr("Trocar")).size(12)).padding([2, 8]).style(tema::estilo_botao_pequeno(false)).on_press(Msg::Comparar(Cmp::Escolher))].align_y(Align::Center),
+            row![modo(tr("Texto"), false), modo(tr("Sobrepor"), true)].spacing(4),
         ].spacing(10);
         if c.sobrepor {
             let legenda = |cor: Color, t: &'static str| row![container(Space::new(10, 10)).style(move |_| Style { background: Some(Background::Color(cor)), ..Default::default() }), text(t).size(11.5)].spacing(4).align_y(Align::Center);
-            corpo = corpo.push(row![legenda(Color::rgb8(0xd0, 0x30, 0x30), "só na antiga"), legenda(Color::rgb8(0x30, 0x50, 0xd0), "só na nova"), legenda(Color::rgb8(0x60, 0x60, 0x60), "igual")].spacing(10));
+            corpo = corpo.push(row![legenda(Color::rgb8(0xd0, 0x30, 0x30), tr("só na antiga")), legenda(Color::rgb8(0x30, 0x50, 0xd0), tr("só na nova")), legenda(Color::rgb8(0x60, 0x60, 0x60), tr("igual"))].spacing(10));
             match &c.imagem {
                 Some((p, h, d)) if *p == self.pagina => {
                     corpo = corpo.push(image(h.clone()).width(Length::FILL));
-                    if *d != (0, 0) { corpo = corpo.push(text(format!("A nova foi alinhada {} px na horizontal e {} px na vertical.", d.0, d.1)).size(11.5).color(muted)); }
+                    if *d != (0, 0) { corpo = corpo.push(text(trf!("A nova foi alinhada {} px na horizontal e {} px na vertical.", d.0, d.1)).size(11.5).color(muted)); }
                 }
-                _ => corpo = corpo.push(button(text(format!("Sobrepor a página {}", self.pagina)).size(12)).padding([5, 10]).width(Length::FILL)
+                _ => corpo = corpo.push(button(text(trf!("Sobrepor a página {}", self.pagina)).size(12)).padding([5, 10]).width(Length::FILL)
                     .style(tema::estilo_botao_pequeno(false)).on_press(Msg::Comparar(Cmp::Sobrepor))),
             }
         } else {
             let mudancas: Vec<(usize, &Trecho)> = c.trechos.iter().enumerate().filter(|(_, t)| t.mudanca != Mudanca::Igual).collect();
-            if mudancas.is_empty() { corpo = corpo.push(dlg::aviso("circle-check", "O texto é o mesmo nas duas versões.")); }
+            if mudancas.is_empty() { corpo = corpo.push(dlg::aviso("circle-check", tr("O texto é o mesmo nas duas versões."))); }
             for (i, t) in mudancas.into_iter().take(300) {
                 let (cor, fundo, rotulo) = match t.mudanca {
-                    Mudanca::Saiu => (Color::rgb8(0x8f, 0x22, 0x19), Color::rgb8(0xfd, 0xec, 0xeb), "Saiu"),
-                    _ => (Color::rgb8(0x1e, 0x5c, 0x35), Color::rgb8(0xe6, 0xf1, 0xea), "Entrou"),
+                    Mudanca::Saiu => (Color::rgb8(0x8f, 0x22, 0x19), Color::rgb8(0xfd, 0xec, 0xeb), tr("Saiu")),
+                    _ => (Color::rgb8(0x1e, 0x5c, 0x35), Color::rgb8(0xe6, 0xf1, 0xea), tr("Entrou")),
                 };
                 let (cor, fundo) = (crate::inicio::texto_escuro(cor), crate::inicio::fundo_claro(fundo));
                 // Um pouco do texto igual em volta, para achar o lugar.
@@ -147,7 +150,7 @@ impl App {
                 let mut texto: String = t.texto.chars().take(240).collect();
                 if t.texto.chars().count() > 240 { texto.push('…'); }
                 corpo = corpo.push(button(column![
-                    row![text(rotulo).size(11).color(cor), Space::with_width(Length::FILL), text(format!("p. {pagina}")).size(11).color(muted)],
+                    row![text(rotulo).size(11).color(cor), Space::with_width(Length::FILL), text(trf!("p. {pagina}")).size(11).color(muted)],
                     text(format!("…{antes}")).size(11.5).color(muted),
                     text(texto).size(12.5).color(cor),
                 ].spacing(2)).width(Length::FILL).padding([6, 8]).style(move |_, _| Style {

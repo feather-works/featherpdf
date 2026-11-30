@@ -61,13 +61,13 @@ impl App {
     /// O PDF como está no disco (o que vale para a assinatura); sem arquivo ou com
     /// mudanças não salvas, o documento atual serializado.
     fn bytes_para_assinar(&self) -> Result<Vec<u8>, String> {
-        let a = self.aberto.as_ref().ok_or("Nenhum documento aberto.")?;
+        let a = self.aberto.as_ref().ok_or(tr("Nenhum documento aberto."))?;
         match a.pdf.origem() {
             Some(p) if !a.pdf.modificado() => featherpdf_io::ler_bytes(p),
             // Serializar sairia sem a senha e regravaria o arquivo, quebrando quem já assinou.
-            _ if a.pdf.tem_senha() => Err("O PDF tem senha e mudanças não salvas: salve (ou tire a senha) antes de assinar.".into()),
-            _ if tem_assinatura(&a.pdf) => Err("O PDF já está assinado e tem mudanças: assinar agora quebraria a assinatura anterior. \
-                Desfaça as mudanças para acrescentar sua assinatura.".into()),
+            _ if a.pdf.tem_senha() => Err(tr("O PDF tem senha e mudanças não salvas: salve (ou tire a senha) antes de assinar.").into()),
+            _ if tem_assinatura(&a.pdf) => Err(tr("O PDF já está assinado e tem mudanças: assinar agora quebraria a assinatura anterior. \
+                Desfaça as mudanças para acrescentar sua assinatura.").into()),
             _ => a.pdf.serializar(),
         }
     }
@@ -144,7 +144,7 @@ impl App {
                         self.assinatura = None;
                         if self.painel == Some(Painel::Assinar) { self.painel = None; }
                         let tarefa = self.update_protecao(Pr::Pronto(Ok(bytes), None, "assinado", self.nome_documento()));
-                        self.status = format!("Assinado por {titular}. Escolha onde salvar a cópia.");
+                        self.status = trf!("Assinado por {titular}. Escolha onde salvar a cópia.");
                         return tarefa;
                     }
                     Err(e) => if let Some(s) = &mut self.assinatura { s.erro = Some(e) },
@@ -156,28 +156,28 @@ impl App {
 
     pub fn painel_assinar<'a>(&'a self) -> Element<'a, Msg> {
         let Some(s) = &self.assinatura else {
-            return text("Abra um documento e use Proteger → Assinar.").size(13).color(tema::COR_TEXTO_MUTED()).into();
+            return text(tr("Abra um documento e use Proteger → Assinar.")).size(13).color(tema::COR_TEXTO_MUTED()).into();
         };
         let muted = tema::COR_TEXTO_MUTED();
-        let campo = |dica: &'static str, valor: &'a str, c: Campo| text_input(dica, valor)
+        let campo = |dica: &'static str, valor: &'a str, c: Campo| text_input(tr(dica), valor)
             .on_input(move |t| Msg::Assin(As::Campo(c, t))).on_submit(Msg::Assin(As::Confirmar)).padding([6, 8]).size(13);
         let mut topo = column![
             self.painel_rubrica(),
             crate::inicio::linha_horizontal(),
-            checkbox("Assinar com certificado digital", s.certificado).on_toggle(|v| Msg::Assin(As::UsarCertificado(v))).size(16).text_size(13),
+            checkbox(tr("Assinar com certificado digital"), s.certificado).on_toggle(|v| Msg::Assin(As::UsarCertificado(v))).size(16).text_size(13),
         ].spacing(12);
         if !s.certificado {
-            topo = topo.push(text("Com o certificado A1 (.pfx), o PDF sai travado e com validade jurídica; \
-                sem ele, a assinatura é só a imagem na página.").size(12).color(muted));
+            topo = topo.push(text(tr("Com o certificado A1 (.pfx), o PDF sai travado e com validade jurídica; \
+                sem ele, a assinatura é só a imagem na página.")).size(12).color(muted));
             return scrollable(topo).height(Length::FILL).into();
         }
         let nome = s.arquivo.as_ref().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_else(|| "nenhum escolhido".into());
+            .unwrap_or_else(|| tr("nenhum escolhido").into());
         let mut corpo = column![
             topo,
-            text("Certificado A1 (.pfx ou .p12)").size(13),
+            text(tr("Certificado A1 (.pfx ou .p12)")).size(13),
             row![
-                button(text("Escolher…").size(13)).padding([5, 10]).style(tema::estilo_botao_pequeno(false))
+                button(text(tr("Escolher…")).size(13)).padding([5, 10]).style(tema::estilo_botao_pequeno(false))
                     .on_press(Msg::Assin(As::EscolherCertificado)),
                 text(nome).size(13).color(if s.arquivo.is_some() { tema::COR_TEXTO() } else { muted }),
             ].spacing(8).align_y(Align::Center),
@@ -185,63 +185,63 @@ impl App {
         ].spacing(10);
         corpo = match &s.conferido {
             Some(Ok((titular, emissor, validade, vencido))) => corpo.push(column![
-                text(format!("✓ Senha correta · {titular}")).size(13).color(VERDE),
-                text(if emissor == titular { "Certificado pessoal (autoassinado): identidade não confirmada".into() }
-                    else { format!("Emitido por {emissor}") }).size(12).color(if emissor == titular { AMBAR } else { muted }),
-                text(if *vencido { format!("Venceu em {validade}: quem conferir vai recusar a assinatura.") }
-                    else { format!("Válido até {validade}") }).size(12).color(if *vencido { AMBAR } else { muted }),
+                text(trf!("✓ Senha correta · {titular}")).size(13).color(VERDE),
+                text(if emissor == titular { tr("Certificado pessoal (autoassinado): identidade não confirmada").into() }
+                    else { trf!("Emitido por {emissor}") }).size(12).color(if emissor == titular { AMBAR } else { muted }),
+                text(if *vencido { trf!("Venceu em {validade}: quem conferir vai recusar a assinatura.") }
+                    else { trf!("Válido até {validade}") }).size(12).color(if *vencido { AMBAR } else { muted }),
             ].spacing(2)),
             Some(Err(e)) => corpo.push(text(e).size(13).color(tema::COR_ERRO())),
-            None => corpo.push(text("A senha é a que você definiu ao emitir ou exportar o certificado \
-                (na certificadora, ou ao exportar o .pfx do navegador ou do Windows). Ela não fica guardada no FeatherPDF.")
+            None => corpo.push(text(tr("A senha é a que você definiu ao emitir ou exportar o certificado \
+                (na certificadora, ou ao exportar o .pfx do navegador ou do Windows). Ela não fica guardada no FeatherPDF."))
                 .size(12).color(muted)),
         };
         corpo = corpo.push(campo("Motivo (opcional)", &s.motivo, Campo::Motivo))
             .push(campo("Local (opcional)", &s.local, Campo::Local))
-            .push(checkbox("Mostrar a assinatura na página", s.visivel).on_toggle(|v| Msg::Assin(As::Visivel(v))).size(16).text_size(13));
+            .push(checkbox(tr("Mostrar a assinatura na página"), s.visivel).on_toggle(|v| Msg::Assin(As::Visivel(v))).size(16).text_size(13));
         if s.visivel {
             let (onde, botao) = match (s.marcando, s.lugar) {
-                (true, _) => ("Arraste na página o lugar da caixa (ou clique no ponto de início). Esc cancela.".to_string(), None),
-                (false, Some((p, _))) => (format!("No lugar marcado na página {p}."), Some(("Voltar ao canto", false))),
-                (false, None) => (format!("Canto inferior direito da página {}.", self.pagina), Some(("Marcar na página", true))),
+                (true, _) => (tr("Arraste na página o lugar da caixa (ou clique no ponto de início). Esc cancela.").to_string(), None),
+                (false, Some((p, _))) => (trf!("No lugar marcado na página {p}."), Some(("Voltar ao canto", false))),
+                (false, None) => (trf!("Canto inferior direito da página {}.", self.pagina), Some(("Marcar na página", true))),
             };
             let mut linha = column![text(onde).size(12).color(muted)].spacing(4);
             if let Some((rotulo, marcar)) = botao {
-                linha = linha.push(button(text(rotulo).size(12)).padding([4, 8]).style(tema::estilo_botao_pequeno(false))
+                linha = linha.push(button(text(tr(rotulo)).size(12)).padding([4, 8]).style(tema::estilo_botao_pequeno(false))
                     .on_press(Msg::Assin(As::Marcar(marcar))));
             }
             corpo = corpo.push(linha);
         }
-        corpo = corpo.push(checkbox("Incluir dados do computador (IP público, MAC e nome do PC)", s.dispositivo.is_some())
+        corpo = corpo.push(checkbox(tr("Incluir dados do computador (MAC e nome do PC)"), s.dispositivo.is_some())
             .on_toggle(|v| Msg::Assin(As::Dispositivo(v))).size(16).text_size(13));
         if let Some(d) = &s.dispositivo {
-            corpo = corpo.push(text(if d.is_empty() { "Coletando…".to_string() }
-                else { format!("{d}\nVai na caixa visível e dentro da assinatura: quem abrir o PDF vê.") }).size(12).color(muted));
+            corpo = corpo.push(text(if d.is_empty() { tr("Coletando…").to_string() }
+                else { trf!("{d}\nVai na caixa visível e dentro da assinatura: quem abrir o PDF vê.") }).size(12).color(muted));
         }
         if self.aberto.as_ref().is_some_and(|a| a.pdf.modificado() && a.pdf.origem().is_some()) {
             corpo = corpo.push(dlg::aviso("info-circle",
-                "Há mudanças não salvas: a cópia assinada sai com elas, regravada, e assinaturas anteriores deixam de valer."));
+                tr("Há mudanças não salvas: a cópia assinada sai com elas, regravada, e assinaturas anteriores deixam de valer.")));
         }
         if let Some(e) = &s.erro { corpo = corpo.push(text(e).size(13).color(tema::COR_ERRO())); }
         let pronto = matches!(s.conferido, Some(Ok(_))) && s.dispositivo.as_ref().is_none_or(|d| !d.is_empty());
-        corpo = corpo.push(button(text("Assinar e salvar").size(13)).padding([6, 14]).style(tema::estilo_botao_primario)
+        corpo = corpo.push(button(text(tr("Assinar e salvar")).size(13)).padding([6, 14]).style(tema::estilo_botao_primario)
                 .on_press_maybe(pronto.then_some(Msg::Assin(As::Confirmar))))
-            .push(text("Trava o documento: qualquer mudança depois invalida a assinatura. \
-                O arquivo aberto não muda; a assinatura vai numa cópia “— assinado.pdf”.").size(12).color(muted));
+            .push(text(tr("Trava o documento: qualquer mudança depois invalida a assinatura. \
+                O arquivo aberto não muda; a assinatura vai numa cópia “— assinado.pdf”.")).size(12).color(muted));
         scrollable(corpo).height(Length::FILL).into()
     }
 
     pub fn painel_assinaturas(&self) -> Element<'_, Msg> {
         let mut corpo = column![].spacing(8);
         match &self.validacao {
-            None => corpo = corpo.push(text("Use Proteger → Validar.").size(13).color(tema::COR_TEXTO_MUTED())),
+            None => corpo = corpo.push(text(tr("Use Proteger → Validar.")).size(13).color(tema::COR_TEXTO_MUTED())),
             Some(Err(e)) => corpo = corpo.push(text(e).size(13).color(tema::COR_ERRO())),
-            Some(Ok(v)) if v.is_empty() => corpo = corpo.push(dlg::aviso_vazio("Este PDF não tem assinaturas digitais.")),
+            Some(Ok(v)) if v.is_empty() => corpo = corpo.push(dlg::aviso_vazio(tr("Este PDF não tem assinaturas digitais."))),
             Some(Ok(v)) => for a in v { corpo = corpo.push(cartao(a)) },
         }
-        corpo = corpo.push(text("Confere se o trecho assinado mudou e se a assinatura bate com o certificado embutido. \
+        corpo = corpo.push(text(tr("Confere se o trecho assinado mudou e se a assinatura bate com o certificado embutido. \
             Não verifica a cadeia até a raiz ICP-Brasil nem a revogação (CRL/OCSP), e a hora é a declarada por quem assinou \
-            (sem carimbo de tempo). Para validade jurídica, confira também em validar.iti.gov.br.")
+            (sem carimbo de tempo). Para validade jurídica, confira também em validar.iti.gov.br."))
             .size(12).color(tema::COR_TEXTO_MUTED()));
         scrollable(corpo).height(Length::FILL).into()
     }
@@ -259,7 +259,7 @@ impl App {
         let r = crate::edicao::na_tela(caixa, pag, giro, self.zoom);
         Some(Stack::new().width(l).height(a).push(column![
             Space::with_height(r.y),
-            row![Space::with_width(r.x), container(text("Assinatura").size(12).color(tema::COR_AZUL_ACENTO()))
+            row![Space::with_width(r.x), container(text(tr("Assinatura")).size(12).color(tema::COR_AZUL_ACENTO()))
                 .width(r.width).height(r.height).padding(4).style(|_| Style {
                     background: Some(Background::Color(Color { a: 0.08, ..tema::COR_AZUL_ACENTO() })),
                     border: Border { color: tema::COR_AZUL_ACENTO(), width: 1.5, radius: [2.0; 4] }, ..Default::default()
@@ -285,16 +285,16 @@ pub(crate) fn tem_assinatura(pdf: &featherpdf_core::DocumentoPdf) -> bool {
 
 fn cartao(a: &AssinaturaLida) -> Element<'_, Msg> {
         let (situacao, cor) = match (&a.problema, a.integra, a.confere) {
-        (Some(p), _, _) => (format!("Não foi possível conferir: {p}"), AMBAR),
-        (None, false, _) => ("O documento foi alterado depois da assinatura".to_string(), tema::COR_ERRO()),
-        (None, true, false) => ("A assinatura não confere com o certificado".to_string(), tema::COR_ERRO()),
+        (Some(p), _, _) => (trf!("Não foi possível conferir: {p}"), AMBAR),
+        (None, false, _) => (tr("O documento foi alterado depois da assinatura").to_string(), tema::COR_ERRO()),
+        (None, true, false) => (tr("A assinatura não confere com o certificado").to_string(), tema::COR_ERRO()),
         // Mudança depois da assinatura (atualização incremental) pode trocar o que aparece na tela: não fica verde.
-        (None, true, true) if !a.cobre_tudo => ("Há mudanças depois desta assinatura: o trecho assinado não mudou, o resto do arquivo sim".to_string(), AMBAR),
+        (None, true, true) if !a.cobre_tudo => (tr("Há mudanças depois desta assinatura: o trecho assinado não mudou, o resto do arquivo sim").to_string(), AMBAR),
         // Nunca verde: sem conferir a cadeia até uma certificadora, uma "AC" de mentira com o nome certo passaria.
-        (None, true, true) => ("Conteúdo íntegro; quem assinou não foi verificado".to_string(), AMBAR),
+        (None, true, true) => (tr("Conteúdo íntegro; quem assinou não foi verificado").to_string(), AMBAR),
     };
     let mut detalhes = vec![];
-    if !a.emissor.is_empty() { detalhes.push(format!("emitido por {}", a.emissor)); }
+    if !a.emissor.is_empty() { detalhes.push(trf!("emitido por {}", a.emissor)); }
     if let Some(d) = &a.data { detalhes.push(d.clone()); }
     if let Some(m) = &a.motivo { detalhes.push(m.clone()); }
     if let Some(d) = &a.dispositivo { detalhes.push(d.clone()); }
@@ -306,11 +306,11 @@ fn cartao(a: &AssinaturaLida) -> Element<'_, Msg> {
     ].spacing(3);
     // Íntegra diz que o conteúdo não mudou; quem assinou só uma cadeia até uma raiz confiável confirmaria.
     if a.valida() {
-        c = c.push(text(if a.autoassinado { "Certificado autoassinado: qualquer um gera um com esse nome. Identidade não verificada." }
-            else { "Identidade não verificada: o FeatherPDF não confere a cadeia até uma certificadora confiável." }).size(12).color(AMBAR));
+        c = c.push(text(if a.autoassinado { tr("Certificado autoassinado: qualquer um gera um com esse nome. Identidade não verificada.") }
+            else { tr("Identidade não verificada: o FeatherPDF não confere a cadeia até uma certificadora confiável.") }).size(12).color(AMBAR));
     }
     if a.valida() && !a.cobre_tudo {
-        c = c.push(text("O arquivo recebeu mudanças depois desta assinatura (pode ser outra assinatura).")
+        c = c.push(text(tr("O arquivo recebeu mudanças depois desta assinatura (pode ser outra assinatura)."))
             .size(12).color(AMBAR));
     }
     container(c).padding(10).width(Length::FILL).style(move |_| Style {

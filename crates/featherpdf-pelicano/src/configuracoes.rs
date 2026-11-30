@@ -26,14 +26,16 @@ pub struct Config {
     pub faixa: bool,
     /// Clicar num link de site do PDF abre o navegador; desligado, só mostra o endereço.
     pub abrir_sites: bool,
+    /// Código do idioma da interface ("pt-BR", "en-US", "es-ES"); vazio = segue o sistema.
+    pub idioma: String,
 }
 
 impl Default for Config {
-    fn default() -> Self { Self { tema: Tema::Automatico, zoom: ZoomInicial::Manter, ferramentas: true, faixa: true, abrir_sites: true } }
+    fn default() -> Self { Self { tema: Tema::Automatico, zoom: ZoomInicial::Manter, ferramentas: true, faixa: true, abrir_sites: true, idioma: String::new() } }
 }
 
 #[derive(Debug, Clone)]
-pub enum Cf { Tema(Tema), Zoom(ZoomInicial), LimparRecentes, LeitorPadrao, AbrirSites(bool) }
+pub enum Cf { Tema(Tema), Idioma(&'static str), Zoom(ZoomInicial), LimparRecentes, LeitorPadrao, AbrirSites(bool) }
 
 fn arquivo() -> Option<PathBuf> { crate::recentes::pasta_config().map(|p| p.join("config.txt")) }
 
@@ -54,6 +56,7 @@ impl Config {
                 ("ferramentas", v) => c.ferramentas = v != "0",
                 ("faixa", v) => c.faixa = v != "0",
                 ("sites", v) => c.abrir_sites = v != "0",
+                ("idioma", v) if crate::idioma::IDIOMAS.iter().any(|(cod, _)| *cod == v) => c.idioma = v.to_owned(),
                 _ => {}
             }
         }
@@ -63,7 +66,7 @@ impl Config {
     fn texto(&self) -> String {
         let tema = match self.tema { Tema::Automatico => "auto", Tema::Claro => "claro", Tema::Escuro => "escuro" };
         let zoom = match self.zoom { ZoomInicial::Largura => "largura", ZoomInicial::Inteira => "inteira", ZoomInicial::Cem => "100", ZoomInicial::Manter => "manter" };
-        format!("tema={tema}\nzoom={zoom}\nferramentas={}\nfaixa={}\nsites={}\n", self.ferramentas as u8, self.faixa as u8, self.abrir_sites as u8)
+        format!("tema={tema}\nzoom={zoom}\nferramentas={}\nfaixa={}\nsites={}\nidioma={}\n", self.ferramentas as u8, self.faixa as u8, self.abrir_sites as u8, self.idioma)
     }
 
     /// Falha ao gravar não atrapalha o uso: só a preferência não volta na próxima abertura.
@@ -74,6 +77,9 @@ impl Config {
             let _ = featherpdf_io::gravar_atomico(&a, self.texto().as_bytes());
         }
     }
+
+    /// O idioma da interface: o escolhido ou, sem escolha, o do sistema.
+    pub fn idioma(&self) -> &str { if self.idioma.is_empty() { crate::idioma::do_sistema() } else { &self.idioma } }
 
     /// O tema escuro vale agora? (Automático segue o sistema.)
     pub fn escuro(&self) -> bool {
@@ -89,6 +95,7 @@ impl App {
                 self.tema_escuro = self.config.escuro();
                 tema::definir_tema(self.tema_escuro, crate::ACENTO_PDF);
             }
+            Cf::Idioma(i) => { self.config.idioma = i.to_owned(); crate::idioma::definir(i); }
             Cf::Zoom(z) => self.config.zoom = z,
             Cf::AbrirSites(v) => self.config.abrir_sites = v,
             Cf::LimparRecentes => { self.recentes.limpar(); return Task::none(); }
@@ -117,57 +124,59 @@ impl App {
         let secoes = ["Aparência", "Exibição", "Documentos", "Atalhos", "Sobre"];
         let muted = tema::COR_TEXTO_MUTED();
         // Como no FeatherDocs: a opção escolhida fica acesa, e nenhuma fica desativada (desativada some no tema claro).
-        let opcao = |nome: &'static str, ativo: bool, msg: Msg| button(text(nome).size(12.5)).padding([6u16, 13])
+        let opcao = |nome: &'static str, ativo: bool, msg: Msg| button(text(tr(nome)).size(12.5)).padding([6u16, 13])
             .style(tema::estilo_botao_pequeno(ativo)).on_press(msg);
         let c = &self.config;
         let corpo: Element<'_, Msg> = match self.config_secao {
             0 => column![
-                linha("Tema", "Automático segue a aparência do sistema na abertura.", row![
+                linha(tr("Tema"), tr("Automático segue a aparência do sistema na abertura."), row![
                     opcao("Automático", c.tema == Tema::Automatico, Msg::Config(Cf::Tema(Tema::Automatico))),
                     opcao("Claro", c.tema == Tema::Claro, Msg::Config(Cf::Tema(Tema::Claro))),
                     opcao("Escuro", c.tema == Tema::Escuro, Msg::Config(Cf::Tema(Tema::Escuro))),
                 ].spacing(4)),
-                linha("Página escura", "Inverte o papel e o texto na tela, sem mudar o arquivo. Só nesta sessão.",
+                linha(tr("Idioma"), tr("Idioma dos menus, botões e mensagens. Sem escolha, segue o do sistema."), row(
+                    crate::idioma::IDIOMAS.iter().map(|&(cod, nome)| opcao(nome, c.idioma() == cod, Msg::Config(Cf::Idioma(cod))).into())).spacing(4)),
+                linha(tr("Página escura"), tr("Inverte o papel e o texto na tela, sem mudar o arquivo. Só nesta sessão."),
                     toggler("", self.modo_escuro).on_toggle(|_| Msg::ModoEscuro)),
             ].into(),
             1 => column![
-                linha("Zoom ao abrir", "Como a página aparece quando um PDF é aberto.", row![
+                linha(tr("Zoom ao abrir"), tr("Como a página aparece quando um PDF é aberto."), row![
                     opcao("Largura", c.zoom == ZoomInicial::Largura, Msg::Config(Cf::Zoom(ZoomInicial::Largura))),
                     opcao("Inteira", c.zoom == ZoomInicial::Inteira, Msg::Config(Cf::Zoom(ZoomInicial::Inteira))),
                     opcao("100%", c.zoom == ZoomInicial::Cem, Msg::Config(Cf::Zoom(ZoomInicial::Cem))),
                     opcao("Manter", c.zoom == ZoomInicial::Manter, Msg::Config(Cf::Zoom(ZoomInicial::Manter))),
                 ].spacing(4)),
-                linha("Painel Ferramentas", "A lista de ferramentas à esquerda. Fica como você deixar.",
+                linha(tr("Painel Ferramentas"), tr("A lista de ferramentas à esquerda. Fica como você deixar."),
                     toggler("", self.ferramentas_abertas).on_toggle(|_| Msg::AlternarFerramentas)),
-                linha("Faixa de opções", "Ctrl+F1 mostra ou recolhe a faixa. Fica como você deixar.",
+                linha(tr("Faixa de opções"), tr("Ctrl+F1 mostra ou recolhe a faixa. Fica como você deixar."),
                     toggler("", self.faixa_aberta).on_toggle(|_| Msg::AlternarFaixa)),
             ].into(),
             2 => {
                 column![
-                    linha("Leitor de PDF padrão", "Dois cliques num PDF abrem no FeatherPDF.", row![
-                        button(text("Tornar padrão").size(12.5))
+                    linha(tr("Leitor de PDF padrão"), tr("Dois cliques num PDF abrem no FeatherPDF."), row![
+                        button(text(tr("Tornar padrão")).size(12.5))
                             .padding([6u16, 13]).style(tema::estilo_botao_pequeno(false))
                             .on_press(Msg::Config(Cf::LeitorPadrao)),
                         text(self.leitor_padrao.clone().unwrap_or_default()).size(12.5).color(muted),
                     ].spacing(10).align_y(Align::Center)),
-                    linha("PDFs recentes", "A lista da tela inicial e do menu Arquivo.", row![
-                        text(format!("{} na lista", self.recentes.itens.len())).size(12.5).color(muted),
-                        button(text("Limpar lista").size(12.5)).padding([6u16, 13]).style(tema::estilo_botao_pequeno(false))
+                    linha(tr("PDFs recentes"), tr("A lista da tela inicial e do menu Arquivo."), row![
+                        text(trf!("{} na lista", self.recentes.itens.len())).size(12.5).color(muted),
+                        button(text(tr("Limpar lista")).size(12.5)).padding([6u16, 13]).style(tema::estilo_botao_pequeno(false))
                             .on_press_maybe((!self.recentes.itens.is_empty()).then_some(Msg::Config(Cf::LimparRecentes))),
                     ].spacing(10).align_y(Align::Center)),
-                    linha("Links de sites", "Clicar num link do PDF abre o navegador. Desligado, só mostra o endereço (para PDF de origem duvidosa).",
+                    linha(tr("Links de sites"), tr("Clicar num link do PDF abre o navegador. Desligado, só mostra o endereço (para PDF de origem duvidosa)."),
                         toggler("", c.abrir_sites).on_toggle(|v| Msg::Config(Cf::AbrirSites(v)))),
-                    linha("Motor de visualização", "Desenha as páginas na tela e nas miniaturas, sem PDFium nem MuPDF.",
-                        text("Hayro (Rust puro)").size(12.5).color(muted)),
-                    linha("Gravação", "Salvar grava num arquivo temporário e troca no fim: uma queda no meio não corrompe o PDF.",
-                        text("Atômica").size(12.5).color(muted)),
+                    linha(tr("Motor de visualização"), tr("Desenha as páginas na tela e nas miniaturas, sem PDFium nem MuPDF."),
+                        text(tr("Hayro (Rust puro)")).size(12.5).color(muted)),
+                    linha(tr("Gravação"), tr("Salvar grava num arquivo temporário e troca no fim: uma queda no meio não corrompe o PDF."),
+                        text(tr("Atômica")).size(12.5).color(muted)),
                 ].into()
             }
             3 => {
                 let atalho = |tecla: &'static str, o_que: &'static str| row![
-                    container(text(tecla).size(12)).width(150), text(o_que).size(12.5)].spacing(12);
+                    container(text(tecla).size(12)).width(150), text(tr(o_que)).size(12.5)].spacing(12);
                 column![
-                    text("Atalhos de teclado").size(17),
+                    text(tr("Atalhos de teclado")).size(17),
                     atalho("Ctrl+N", "Novo PDF"), atalho("Ctrl+O", "Abrir"), atalho("Ctrl+S", "Salvar"),
                     atalho("Ctrl+Shift+S", "Salvar como"), atalho("Ctrl+P", "Imprimir"), atalho("Ctrl+W", "Fechar documento"),
                     atalho("Ctrl+Z / Ctrl+Y", "Desfazer / refazer"), atalho("Ctrl+K", "Pesquisar comandos"),
@@ -178,16 +187,16 @@ impl App {
             }
             _ => column![
                 text(format!("FeatherPDF {}", env!("CARGO_PKG_VERSION"))).size(22),
-                text("Leitor e editor de PDF nativo da suíte FeatherWorks, em Rust.").size(12.5),
-                text("Os arquivos são abertos e processados no computador: sem conta, sem telemetria, sem envio de conteúdo. O OCR roda localmente.").size(12.5),
-                text("Tema, botões, menus e esta janela vêm da biblioteca feather-ui.").size(12).color(muted),
+                text(tr("Leitor e editor de PDF nativo da suíte FeatherWorks, em Rust.")).size(12.5),
+                text(tr("Os arquivos são abertos e processados no computador: sem conta, sem telemetria, sem envio de conteúdo. O OCR roda localmente.")).size(12.5),
+                text(tr("Tema, botões, menus e esta janela vêm da biblioteca feather-ui.")).size(12).color(muted),
                 feather_ui::creditos::colaboradores(),
             ].spacing(12).into(),
         };
-        let menu = menu("Configurações", secoes.iter().enumerate()
-            .map(|(i, nome)| (nome.to_string(), i == self.config_secao, Msg::SecaoConfig(i))));
-        cromo::janela_com_barra("Configurações · FeatherPDF",
-            tela(menu, secoes[self.config_secao.min(secoes.len() - 1)], corpo, None), Self::acoes_janela(id))
+        let menu = menu(tr("Configurações"), secoes.iter().enumerate()
+            .map(|(i, nome)| (tr(nome).to_string(), i == self.config_secao, Msg::SecaoConfig(i))));
+        cromo::janela_com_barra(tr("Configurações · FeatherPDF"),
+            tela(menu, tr(secoes[self.config_secao.min(secoes.len() - 1)]), corpo, None), Self::acoes_janela(id))
     }
 }
 
@@ -198,7 +207,7 @@ mod testes {
     #[test]
     fn grava_e_le_de_volta() {
         let a = std::env::temp_dir().join(format!("featherpdf-config-{}.txt", std::process::id()));
-        let c = Config { tema: Tema::Escuro, zoom: ZoomInicial::Largura, ferramentas: false, faixa: false, abrir_sites: false };
+        let c = Config { tema: Tema::Escuro, zoom: ZoomInicial::Largura, ferramentas: false, faixa: false, abrir_sites: false, idioma: "en-US".into() };
         std::fs::write(&a, c.texto()).unwrap();
         assert_eq!(Config::carregar_de(&a), c);
         // Arquivo estranho: o que não se entende fica no padrão.

@@ -92,7 +92,7 @@ fn painel(_: &Theme) -> Style {
 }
 
 fn vazio<'a>(titulo: &'a str, detalhe: &'a str) -> Element<'a, Msg> {
-    container(column![text(titulo).size(16), text(detalhe).size(12).color(tema::COR_TEXTO_MUTED())].spacing(6).align_x(Align::Center))
+    container(column![text(tr(titulo)).size(16), text(tr(detalhe)).size(12).color(tema::COR_TEXTO_MUTED())].spacing(6).align_x(Align::Center))
         .width(Length::FILL).height(Length::FILL).center().into()
 }
 
@@ -190,15 +190,15 @@ impl App {
         let muted = tema::COR_TEXTO_MUTED();
         let resumo = insp.leitura.as_ref().map(|l| {
             let r = &l.resumo;
-            format!("PDF {} · {} páginas · {} objetos · {}", r.versao, r.paginas, r.objetos,
-                if r.xref_comprimido { "xref comprimido" } else { "tabela xref" })
+            trf!("PDF {} · {} páginas · {} objetos · {}", r.versao, r.paginas, r.objetos,
+                if r.xref_comprimido { tr("xref comprimido") } else { tr("tabela xref") })
         }).unwrap_or_default();
         let problemas = insp.leitura.as_ref().map_or(0, |l| l.problemas.len());
         let mut abas = row![].spacing(3).align_y(Align::Center);
         for (aba, rotulo) in [
-            (AbaInsp::Desempenho, "Desempenho".to_string()), (AbaInsp::Objetos, "Objetos".into()), (AbaInsp::Fontes, "Fontes".into()),
-            (AbaInsp::Imagens, "Imagens".into()), (AbaInsp::Estrutura, "Estrutura (tags)".into()),
-            (AbaInsp::Problemas, format!("Problemas {problemas}")), (AbaInsp::Console, "Console".into()),
+            (AbaInsp::Desempenho, tr("Desempenho").to_string()), (AbaInsp::Objetos, tr("Objetos").into()), (AbaInsp::Fontes, tr("Fontes").into()),
+            (AbaInsp::Imagens, tr("Imagens").into()), (AbaInsp::Estrutura, tr("Estrutura (tags)").into()),
+            (AbaInsp::Problemas, trf!("Problemas {problemas}")), (AbaInsp::Console, tr("Console").into()),
         ] {
             abas = abas.push(feather_ui::ribbon::aba(&AbaRibbon::nova(aba, rotulo), &insp.aba, |a| msg(Ins::Aba(a))));
         }
@@ -209,7 +209,7 @@ impl App {
         let corpo: Element<'_, Msg> = match (insp.aba, &insp.leitura) {
             (AbaInsp::Desempenho, _) => row![
                 container(self.monitor.tela.view_memoria_com(Msg::MonitorEvento, self.extras_recursos(),
-                    (!self.desenhadas.is_empty()).then(|| ("Liberar cache de páginas".to_string(), msg(Ins::LiberarCache))))).width(Length::Fill(3)),
+                    (!self.desenhadas.is_empty()).then(|| (tr("Liberar cache de páginas").to_string(), msg(Ins::LiberarCache))))).width(Length::Fill(3)),
                 container(self.monitor.tela.view_metricas(self.metricas_monitor())).width(Length::Fill(2)),
             ].spacing(14).into(),
             (AbaInsp::Console, _) => self.monitor.tela.view_console(Msg::MonitorEvento),
@@ -225,7 +225,7 @@ impl App {
             (AbaInsp::Problemas, Some(l)) if l.problemas.is_empty() => vazio("Nenhum problema encontrado", "Fontes, imagens e referências parecem em ordem."),
             (AbaInsp::Problemas, Some(l)) => scrollable(column(l.problemas.iter().map(cartao_problema)).spacing(6)).height(Length::FILL).into(),
         };
-        let rodape = row![Space::with_width(Length::FILL), text("F12 abre e fecha. Só leitura.").size(11).color(muted)].padding([4, 14]);
+        let rodape = row![Space::with_width(Length::FILL), text(tr("F12 abre e fecha. Só leitura.")).size(11).color(muted)].padding([4, 14]);
         let tela = column![
             cromo::barra_integrada(barra.into(), Self::acoes_janela(id)),
             container(corpo).padding([10, 12]).width(Length::FILL).height(Length::FILL),
@@ -238,7 +238,7 @@ impl App {
     fn coluna_arvore(&self) -> Element<'_, Msg> {
         let insp = &self.monitor.insp;
         let muted = tema::COR_TEXTO_MUTED();
-        let filtro = text_input("Filtrar (ex.: /Type /Font)", &insp.filtro)
+        let filtro = text_input(tr("Filtrar (ex.: /Type /Font)"), &insp.filtro)
             .on_input(|t| msg(Ins::Filtro(t))).size(12).padding([6, 8]).style(tema::estilo_entrada_suspensa);
         let mut linhas = column![].spacing(0);
         // A janela do F12 é refeita a cada mensagem do app (zoom, rolagem): milhares de linhas
@@ -267,10 +267,10 @@ impl App {
             linhas = linhas.push(row![Space::with_width(l.nivel as f32 * 14.0), alternar, linha].align_y(Align::Center));
         }
         if insp.arvore.len() > MAX_LINHAS_VISTAS {
-            linhas = linhas.push(text(format!("… mais {} linhas: use o filtro.", insp.arvore.len() - MAX_LINHAS_VISTAS)).size(11).color(muted));
+            linhas = linhas.push(text(trf!("… mais {} linhas: use o filtro.", insp.arvore.len() - MAX_LINHAS_VISTAS)).size(11).color(muted));
         }
         if insp.arvore.is_empty() {
-            linhas = linhas.push(text("Nenhum objeto bate com o filtro.").size(12).color(muted));
+            linhas = linhas.push(text(tr("Nenhum objeto bate com o filtro.")).size(12).color(muted));
         }
         column![filtro, container(scrollable(linhas.padding(6)).height(Length::FILL)).style(painel).height(Length::FILL)]
             .spacing(8).into()
@@ -283,14 +283,14 @@ impl App {
             return vazio("Nenhum objeto escolhido", "Clique num objeto da árvore.");
         };
         let total = self.total_paginas();
-        let subtitulo = match d.pagina { Some(p) => format!("{} · página {p} de {total}", d.tipo), None => d.tipo.clone() };
+        let subtitulo = match d.pagina { Some(p) => trf!("{} · página {p} de {total}", d.tipo), None => d.tipo.clone() };
         let cabecalho = row![
             text(format!("{} {} obj", d.id.0, d.id.1)).font(Font::MONO).size(14),
             text(subtitulo).size(12).color(muted),
             Space::with_width(Length::FILL),
-            button(text("Mostrar na página").size(12)).padding([5, 10]).style(tema::estilo_botao_secundario)
+            button(text(tr("Mostrar na página")).size(12)).padding([5, 10]).style(tema::estilo_botao_secundario)
                 .on_press_maybe(d.pagina.map(|_| msg(Ins::MostrarPagina))),
-            button(text("Copiar").size(12)).padding([5, 10]).style(tema::estilo_botao_secundario).on_press(msg(Ins::Copiar)),
+            button(text(tr("Copiar")).size(12)).padding([5, 10]).style(tema::estilo_botao_secundario).on_press(msg(Ins::Copiar)),
         ].spacing(10).align_y(Align::Center);
         let mut linhas = column![].spacing(1);
         for l in d.linhas.iter().take(MAX_LINHAS_VISTAS) {
@@ -312,7 +312,7 @@ impl App {
         ].spacing(8);
         if let Some(((n, g), fluxo)) = &d.fluxo {
             coluna = coluna
-                .push(text(format!("Fluxo de conteúdo ({n} {g} R) — decodificado")).size(12).color(muted))
+                .push(text(trf!("Fluxo de conteúdo ({n} {g} R) — decodificado")).size(12).color(muted))
                 .push(container(scrollable(mono(fluxo.clone()).size(11)).height(Length::FILL)).padding(10)
                     .style(painel).width(Length::FILL).height(Length::Fill(2)));
         }
@@ -323,11 +323,11 @@ impl App {
     fn extras_recursos(&self) -> Vec<(String, String)> {
         let m = &self.monitor;
         let cache: usize = self.desenhadas.values().map(|d| d.largura as usize * d.altura as usize * 4).sum();
-        let mut v = vec![("Páginas desenhadas".to_string(), format!("{} · {}", self.desenhadas.len(), tamanho(cache)))];
-        if let Some((ms, p)) = m.ultimo { v.push((format!("Desenhar p. {p}"), format!("{ms} ms"))); }
-        if let Some(t) = m.abrir { v.push(("Abrir o arquivo".into(), crate::monitor::tempo(t))); }
+        let mut v = vec![(tr("Páginas desenhadas").to_string(), format!("{} · {}", self.desenhadas.len(), tamanho(cache)))];
+        if let Some((ms, p)) = m.ultimo { v.push((trf!("Desenhar p. {p}"), format!("{ms} ms"))); }
+        if let Some(t) = m.abrir { v.push((tr("Abrir o arquivo").into(), crate::monitor::tempo(t))); }
         if let Some((lido, gravado)) = m.sistema.disco {
-            v.push(("Disco lido / gravado".into(), format!("{} / {}", tamanho(lido as usize), tamanho(gravado as usize))));
+            v.push((tr("Disco lido / gravado").into(), format!("{} / {}", tamanho(lido as usize), tamanho(gravado as usize))));
         }
         v
     }
@@ -335,11 +335,11 @@ impl App {
     fn coluna_recursos<'a>(&'a self, l: &'a Inspecao) -> Element<'a, Msg> {
         let muted = tema::COR_TEXTO_MUTED();
         let mut c = column![].spacing(6);
-        c = c.push(text(format!("Problemas ({})", l.problemas.len())).size(14));
-        if l.problemas.is_empty() { c = c.push(text("Nenhum encontrado.").size(11).color(muted)); }
+        c = c.push(text(trf!("Problemas ({})", l.problemas.len())).size(14));
+        if l.problemas.is_empty() { c = c.push(text(tr("Nenhum encontrado.")).size(11).color(muted)); }
         for p in l.problemas.iter().take(4) { c = c.push(cartao_problema(p)); }
         if l.problemas.len() > 4 {
-            c = c.push(button(text(format!("Ver todos ({})", l.problemas.len())).size(11).color(tema::COR_AZUL_ACENTO()))
+            c = c.push(button(text(trf!("Ver todos ({})", l.problemas.len())).size(11).color(tema::COR_AZUL_ACENTO()))
                 .padding(0).style(botao_texto).on_press(msg(Ins::Aba(AbaInsp::Problemas))));
         }
         scrollable(c.padding([0, 6])).height(Length::FILL).into()
@@ -349,7 +349,7 @@ impl App {
 /// Tabela simples: cabeçalho e linhas clicáveis (levam ao objeto na aba Objetos).
 fn tabela<'a>(colunas: &[(&'a str, f32)], linhas: Vec<(Id, Vec<String>)>) -> Element<'a, Msg> {
     let largura = |w: f32| if w > 0.0 { Length::Fixed(w) } else { Length::FILL };
-    let cabecalho = row(colunas.iter().map(|&(t, w)| text(t).size(11).color(tema::COR_TEXTO_MUTED()).width(largura(w)).into())).spacing(10);
+    let cabecalho = row(colunas.iter().map(|&(t, w)| text(tr(t)).size(11).color(tema::COR_TEXTO_MUTED()).width(largura(w)).into())).spacing(10);
     let mut corpo = column![].spacing(0);
     for (id, valores) in linhas {
         let celulas = row(valores.into_iter().zip(colunas).map(|(v, &(_, w))| mono(v).width(largura(w)).into())).spacing(10);
@@ -361,7 +361,7 @@ fn tabela<'a>(colunas: &[(&'a str, f32)], linhas: Vec<(Id, Vec<String>)>) -> Ele
     ].spacing(6).into()
 }
 
-fn sim(b: bool) -> String { if b { "sim".into() } else { "não".into() } }
+fn sim(b: bool) -> String { if b { tr("sim").into() } else { tr("não").into() } }
 
 fn tabela_fontes(l: &Inspecao) -> Element<'_, Msg> {
     if l.fontes.is_empty() { return vazio("Nenhuma fonte", "Este PDF não tem fontes (é só imagem ou desenho?)."); }

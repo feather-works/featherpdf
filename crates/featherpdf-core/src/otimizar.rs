@@ -61,7 +61,7 @@ pub struct Protecao {
     pub aes256: bool,
 }
 
-fn aleatorio<const N: usize>() -> Result<[u8; N], String> {
+pub(crate) fn aleatorio<const N: usize>() -> Result<[u8; N], String> {
     let mut b = [0u8; N];
     getrandom::fill(&mut b).map_err(|e| format!("Sem fonte de números aleatórios: {e}"))?;
     Ok(b)
@@ -235,7 +235,7 @@ pub(crate) fn exibicoes(doc: &Document) -> HashMap<ObjectId, ((f32, f32), BTreeS
     }
     let mut saida = Saida::new();
     let mut orcamento = 10_000;
-    for (pagina, id) in doc.get_pages() {
+    for (pagina, id) in crate::paginas_numeradas(doc) {
         let (recursos, herdados) = doc.get_page_resources(id).unwrap_or((None, vec![]));
         let mut nomes = xobjetos(doc, recursos.map(|r| Object::Dictionary(r.clone())).as_ref());
         for h in herdados { for (k, v) in xobjetos(doc, Some(&Object::Reference(h))) { nomes.entry(k).or_insert(v); } }
@@ -281,16 +281,22 @@ fn reduzir_imagens(doc: &mut Document, dpi: f32, qualidade: u8, reamostrar: Ream
 /// Recomprime com o zopfli os streams que não são imagem (conteúdo de página, formas, fontes),
 /// os maiores primeiro, uma thread por núcleo. Fica só o que encolheu.
 fn recomprimir_zopfli(doc: &mut Document) {
+    // Tetos: o zopfli leva ~1 s por MB e a fila fica toda na memória; um PDF de 5 MB com 20 fluxos que
+    // inflam a 256 MB cada pedia 5 GB e horas. O que passa fica com o Flate que já tinha.
+    const MAX_FLUXO: usize = 16 << 20;
+    let mut orcamento: usize = 256 << 20;
     let mut fila: Vec<(ObjectId, Vec<u8>, usize)> = doc.objects.iter().filter_map(|(id, o)| {
         let Object::Stream(s) = o else { return None };
         if eh_imagem(o) || s.dict.has(b"DecodeParms") { return None; }
         let filtros = s.filters().unwrap_or_default();
         let cru = match filtros.as_slice() {
             [] => s.content.clone(),
-            [f] if *f == b"FlateDecode" => s.decompressed_content_with_limit(crate::TETO_FLUXO).ok()?,
+            [f] if *f == b"FlateDecode" => s.decompressed_content_with_limit(MAX_FLUXO).ok()?,
             _ => return None,
         };
-        (cru.len() > 64).then_some((*id, cru, s.content.len()))
+        if cru.len() <= 64 || cru.len() > MAX_FLUXO || cru.len() > orcamento { return None; }
+        orcamento -= cru.len();
+        Some((*id, cru, s.content.len()))
     }).collect();
     fila.sort_by_key(|(_, cru, _)| std::cmp::Reverse(cru.len()));
     let proximo = std::sync::atomic::AtomicUsize::new(0);

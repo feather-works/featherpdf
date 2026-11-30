@@ -21,7 +21,13 @@ pub fn gravar_pptx(destino: &Path, paginas: &[u32], mut desenhar: impl FnMut(u32
     for (i, &n) in paginas.iter().enumerate() {
         let (l, a, rgba, (pl, pa)) = desenhar(n)?;
         let (pl, pa) = (pl as f64 * EMU_PT, pa as f64 * EMU_PT);
-        if i == 0 { slide = (pl.round() as i64, pa.round() as i64); }
+        if i == 0 {
+            // O PowerPoint só aceita slide de 1 a 56 polegadas (914400 a 51206400 EMU): planta e banner encolhem,
+            // etiqueta cresce, na mesma proporção (só uma proporção acima de 56:1 sai achatada no limite).
+            let (min, max) = (914_400.0, 51_206_400.0);
+            let f = if pl.max(pa) > max { max / pl.max(pa) } else if pl.min(pa) < min { min / pl.min(pa) } else { 1.0 };
+            slide = ((pl * f).round().clamp(min, max) as i64, (pa * f).round().clamp(min, max) as i64);
+        }
         let escala = (slide.0 as f64 / pl).min(slide.1 as f64 / pa);
         let (w, h) = ((pl * escala) as i64, (pa * escala) as i64);
         let (x, y) = ((slide.0 - w) / 2, (slide.1 - h) / 2);

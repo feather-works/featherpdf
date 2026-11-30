@@ -98,7 +98,7 @@ fn usa_cmyk(doc: &Document) -> bool {
         _ => false,
     };
     let pinta_cmyk = |bytes: &[u8]| crate::objetos::decodificar(bytes)
-        .map_or(true, |c| c.operations.iter().any(|op| op.operator == "k" || op.operator == "K"));
+        .map_or(true, |c| c.operations.iter().any(pinta_em_cmyk));
     let nos_objetos = doc.objects.values().any(|o| {
         let d = match o { Object::Stream(s) => &s.dict, Object::Dictionary(d) => d, _ => return false };
         d.get(b"ColorSpace").is_ok_and(em_espaco) || d.get(b"CS").is_ok_and(em_espaco)
@@ -110,8 +110,17 @@ fn usa_cmyk(doc: &Document) -> bool {
     nos_objetos || doc.get_pages().into_values().any(|p| {
         // Página que não dá para ler conta como CMYK: não se promete PDF/A sem olhar.
         crate::objetos::conteudo_da_pagina(doc, p, crate::TETO_FLUXO)
-            .map_or(true, |c| c.operations.iter().any(|op| op.operator == "k" || op.operator == "K"))
+            .map_or(true, |c| c.operations.iter().any(pinta_em_cmyk))
     })
+}
+
+/// `k`/`K`, ou `cs`/`CS` com `/DeviceCMYK` direto (o nome nos recursos já é visto no /ColorSpace).
+fn pinta_em_cmyk(op: &lopdf::content::Operation) -> bool {
+    match op.operator.as_str() {
+        "k" | "K" => true,
+        "cs" | "CS" => op.operands.first().and_then(|o| o.as_name().ok()) == Some(b"DeviceCMYK"),
+        _ => false,
+    }
 }
 
 fn anotacoes(doc: &Document) -> Vec<ObjectId> {
@@ -150,14 +159,9 @@ fn data_iso(pdf: &str) -> Option<String> {
     Some(format!("{}-{}-{}T{}:{}:{}{fuso}", num(0, 4, "0000"), num(4, 6, "01"), num(6, 8, "01"), num(8, 10, "00"), num(10, 12, "00"), num(12, 14, "00")))
 }
 
-fn texto_pdf(o: &Object) -> Option<String> {
-    let Object::String(b, _) = o else { return None };
-    Some(if b.starts_with(&[0xFE, 0xFF]) {
-        String::from_utf16_lossy(&b[2..].chunks_exact(2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect::<Vec<_>>())
-    } else { b.iter().map(|&c| c as char).collect() })
-}
+use crate::propriedades::{objeto_texto, texto as texto_pdf};
+use crate::xml;
 
-fn xml(t: &str) -> String { t.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;") }
 
 impl DocumentoPdf {
     pub fn verificar_pdfa(&self) -> Vec<ItemPdfa> {
@@ -237,7 +241,7 @@ impl DocumentoPdf {
         for o in doc.objects.values_mut() {
             if let Object::Stream(s) = o {
                 if s.filters().is_ok_and(|f| f.iter().any(|x| x == b"LZWDecode")) {
-                    s.decompress().map_err(|e| format!("Fluxo LZW: {e}"))?;
+                    s.decompress_with_limit(crate::TETO_FLUXO).map_err(|e| format!("Fluxo LZW: {e}"))?;
                     s.compress().map_err(|e| format!("Fluxo LZW: {e}"))?;
                 }
             }
@@ -296,8 +300,7 @@ impl DocumentoPdf {
         let campo = |k: &[u8]| info.get(k).ok().and_then(texto_pdf).filter(|t| !t.trim().is_empty());
         let (titulo, autor, assunto) = (campo(b"Title"), campo(b"Author"), campo(b"Subject"));
         let criado = campo(b"CreationDate").and_then(|d| data_iso(&d).map(|iso| (d, iso)));
-        let (a, m, d, s) = crate::anotacoes::agora();
-        let agora_pdf = format!("D:{a:04}{m:02}{d:02}{:02}{:02}{:02}Z", s / 3600, s / 60 % 60, s % 60);
+        let agora_pdf = crate::anotacoes::data_pdf();
         let agora_iso = data_iso(&agora_pdf).unwrap_or_default();
         let produtor = "FeatherPDF";
         let mut novo = Dictionary::new();
@@ -310,11 +313,7 @@ impl DocumentoPdf {
         novo.set("Producer", Object::string_literal(produtor));
         // Texto não-ASCII no Info precisa ir em UTF-16 para casar com o XMP.
         for (_, v) in novo.iter_mut() {
-            if let Some(t) = texto_pdf(v).filter(|t| !t.is_ascii()) {
-                let mut b = vec![0xFE, 0xFF];
-                b.extend(t.encode_utf16().flat_map(u16::to_be_bytes));
-                *v = Object::String(b, lopdf::StringFormat::Hexadecimal);
-            }
+            if let Some(t) = texto_pdf(v).filter(|t| !t.is_ascii()) { *v = objeto_texto(&t); }
         }
         let xmp = format!(concat!(
             "<?xpacket begin=\"\u{feff}\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?><x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">",
@@ -412,5 +411,12 @@ mod testes {
         let i = pdf.verificar_pdfa();
         let impede = |r: &str| i.iter().any(|x| x.regra == r && x.situacao == Situacao::Impede);
         assert!(impede("Cores com perfil") && impede("Sem vídeo, som nem 3D"), "{i:?}");
+    }
+
+    #[test]
+    fn cmyk_escolhido_com_cs_tambem_impede() {
+        let mut pdf = crate::testes::pdf_teste();
+        pdf.documento.add_object(lopdf::Stream::new(dictionary! { "Type" => "XObject", "Subtype" => "Form" }, b"/DeviceCMYK cs 0 0 0 1 sc 0 0 10 10 re f".to_vec()));
+        assert!(super::usa_cmyk(&pdf.documento));
     }
 }

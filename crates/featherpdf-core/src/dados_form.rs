@@ -35,9 +35,7 @@ fn json_texto(t: &str) -> String {
     s + "\""
 }
 
-fn xml(t: &str) -> String {
-    t.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
-}
+use crate::xml;
 
 /// "sim", "x", "1", "true", "verdadeiro" ou qualquer texto marca; vazio, "não", "0", "off" e "falso" desmarcam.
 fn marcado(v: &str) -> bool {

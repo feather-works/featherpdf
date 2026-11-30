@@ -28,7 +28,7 @@ impl App {
             Vs::Abrir => {
                 self.painel = if self.painel == Some(Painel::Versoes) { None } else { Some(Painel::Versoes) };
                 let Some(caminho) = self.aberto.as_ref().and_then(|a| a.pdf.origem()).map(|p| p.to_path_buf()) else {
-                    self.versoes.lista = Some(Err("O documento ainda não foi salvo: as versões ficam no arquivo.".into()));
+                    self.versoes.lista = Some(Err(tr("O documento ainda não foi salvo: as versões ficam no arquivo.").into()));
                     return Task::none();
                 };
                 self.versoes.lista = None;
@@ -50,7 +50,7 @@ impl App {
                 match aberto {
                     Ok((pdf, vis)) => {
                         let tarefa = self.entrar(pdf, vis);
-                        self.status = format!("Versão {} aberta como documento novo (o arquivo não muda). Salve à parte com Ctrl+Shift+S.", i + 1);
+                        self.status = trf!("Versão {} aberta como documento novo (o arquivo não muda). Salve à parte com Ctrl+Shift+S.", i + 1);
                         return tarefa;
                     }
                     Err(e) => self.status = e,
@@ -63,22 +63,22 @@ impl App {
     pub fn painel_versoes(&self) -> Element<'_, Msg> {
         let muted = tema::COR_TEXTO_MUTED();
         let corpo = match &self.versoes.lista {
-            None => column![text("Lendo o arquivo…").size(13).color(muted)],
+            None => column![text(tr("Lendo o arquivo…")).size(13).color(muted)],
             Some(Err(e)) => column![text(e.clone()).size(13).color(muted)],
-            Some(Ok(v)) if v.len() <= 1 => column![text("Este arquivo tem uma versão só: ninguém o assinou nem salvou por cima com atualização incremental.").size(13).color(muted)],
+            Some(Ok(v)) if v.len() <= 1 => column![text(tr("Este arquivo tem uma versão só: ninguém o assinou nem salvou por cima com atualização incremental.")).size(13).color(muted)],
             Some(Ok(v)) => {
-                let mut c = column![text(format!("{} versões guardadas no arquivo, da mais nova para a mais antiga.", v.len())).size(12.5).color(muted)].spacing(6);
+                let mut c = column![text(trf!("{} versões guardadas no arquivo, da mais nova para a mais antiga.", v.len())).size(12.5).color(muted)].spacing(6);
                 for (i, ver) in v.iter().enumerate().rev() {
                     let atual = i + 1 == v.len();
-                    let mut detalhe = format!("{} página(s) · {}", ver.paginas, featherpdf_core::tamanho(ver.fim));
-                    if ver.assinaturas > 0 { detalhe += &format!(" · {} assinatura(s)", ver.assinaturas); }
+                    let mut detalhe = trf!("{} página(s) · {}", ver.paginas, featherpdf_core::tamanho(ver.fim));
+                    if ver.assinaturas > 0 { detalhe += &trf!(" · {} assinatura(s)", ver.assinaturas); }
                     let mut linha = row![column![
-                        text(format!("Versão {}{}", i + 1, if atual { " (atual)" } else { "" })).size(13),
-                        text(ver.data.clone().unwrap_or_else(|| "sem data".into())).size(11.5).color(muted),
+                        text(format!("{}{}", trf!("Versão {}", i + 1), if atual { tr(" (atual)") } else { "" })).size(13),
+                        text(ver.data.clone().unwrap_or_else(|| tr("sem data").into())).size(11.5).color(muted),
                         text(detalhe).size(11.5).color(muted),
                     ].spacing(1), Space::with_width(Length::FILL)].align_y(Align::Center);
                     if !atual {
-                        linha = linha.push(button(text("Abrir").size(12)).padding([3, 10]).style(tema::estilo_botao_pequeno(false)).on_press(Msg::Versoes(Vs::AbrirVersao(i))));
+                        linha = linha.push(button(text(tr("Abrir")).size(12)).padding([3, 10]).style(tema::estilo_botao_pequeno(false)).on_press(Msg::Versoes(Vs::AbrirVersao(i))));
                     }
                     c = c.push(container(linha).padding([8, 10]).width(Length::FILL).style(|_| Style {
                         background: Some(Background::Color(tema::COR_PAINEL())),
@@ -86,8 +86,8 @@ impl App {
                         ..Default::default()
                     }));
                 }
-                c.push(text("Uma versão antiga mostra o documento como era antes das mudanças seguintes — útil para ver o que mudou depois de uma assinatura. \
-                    Salvar por cima (Ctrl+S) grava o arquivo inteiro de novo e as versões antigas saem dele: guarde uma cópia antes, se precisar delas.").size(11.5).color(muted))
+                c.push(text(tr("Uma versão antiga mostra o documento como era antes das mudanças seguintes — útil para ver o que mudou depois de uma assinatura. \
+                    Salvar por cima (Ctrl+S) grava o arquivo inteiro de novo e as versões antigas saem dele: guarde uma cópia antes, se precisar delas.")).size(11.5).color(muted))
             }
         };
         scrollable(corpo.spacing(8).padding([0, 4])).height(Length::FILL).into()

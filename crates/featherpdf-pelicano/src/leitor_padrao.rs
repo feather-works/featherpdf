@@ -23,19 +23,19 @@ fn eh_padrao() -> Option<bool> {
 pub fn pedir() -> Result<String, String> {
     if cfg!(target_os = "windows") {
         std::process::Command::new("explorer.exe").arg("ms-settings:defaultapps?registeredAppMachine=FeatherPDF")
-            .spawn().map_err(|e| format!("Não abriu as configurações do Windows: {e}"))?;
-        return Ok("Na janela do Windows, escolha o FeatherPDF para .pdf.".into());
+            .spawn().map_err(|e| trf!("Não abriu as configurações do Windows: {e}"))?;
+        return Ok(crate::idioma::tr("Na janela do Windows, escolha o FeatherPDF para .pdf.").into());
     }
     if cfg!(target_os = "macos") {
-        return Err("No macOS: botão direito num PDF ▸ Obter Informações ▸ Abrir com: FeatherPDF ▸ Alterar Tudo.".into());
+        return Err(crate::idioma::tr("No macOS: botão direito num PDF ▸ Obter Informações ▸ Abrir com: FeatherPDF ▸ Alterar Tudo.").into());
     }
     let Some(arquivo) = desktop() else {
-        return Err("No Flatpak a escolha é do sistema: Configurações ▸ Aplicativos padrão ▸ PDF.".into());
+        return Err(crate::idioma::tr("No Flatpak a escolha é do sistema: Configurações ▸ Aplicativos padrão ▸ PDF.").into());
     };
-    xdg(&["default", arquivo, "application/pdf"]).ok_or("O xdg-mime não está disponível neste sistema.")?;
+    xdg(&["default", arquivo, "application/pdf"]).ok_or(crate::idioma::tr("O xdg-mime não está disponível neste sistema."))?;
     match eh_padrao() {
-        Some(true) => Ok("Pronto: os PDFs passam a abrir no FeatherPDF.".into()),
-        _ => Err("O sistema não aceitou a troca. Escolha em Configurações ▸ Aplicativos padrão.".into()),
+        Some(true) => Ok(crate::idioma::tr("Pronto: os PDFs passam a abrir no FeatherPDF.").into()),
+        _ => Err(crate::idioma::tr("O sistema não aceitou a troca. Escolha em Configurações ▸ Aplicativos padrão.").into()),
     }
 }
 

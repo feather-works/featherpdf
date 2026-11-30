@@ -71,7 +71,7 @@ impl App {
     /// Marca para tarjar o texto selecionado na página (uma caixa por linha).
     pub(crate) fn tarjar_selecao(&mut self, pagina: u32, caixas: Vec<[f32; 4]>, texto: String) {
         let novas = self.marcar(caixas.into_iter().map(|caixa| Marca { pagina, caixa, texto: texto.clone(), origem: "seleção".into(), ativa: true }));
-        self.status = format!("{novas} trecho(s) marcado(s) para tarjar. Aplicar no painel Tarjar.");
+        self.status = trf!("{novas} trecho(s) marcado(s) para tarjar. Aplicar no painel Tarjar.");
     }
 
     /// Lê o documento todo (pode levar segundos num PDF grande): roda fora da thread da janela.
@@ -80,7 +80,7 @@ impl App {
         let pdf = a.pdf.clone();
         let (busca, padroes) = (busca.to_string(), padroes.to_vec());
         let quando = (self.ativa, self.scripts.rodada);
-        self.status = "Procurando…".into();
+        self.status = tr("Procurando…").into();
         Task::perform(async move {
             tokio::task::spawn_blocking(move || pdf.achar_para_tarja(&busca, &padroes)).await.unwrap_or_default()
         }, move |achados| Msg::Tarja(Tj::Achados(quando, achados)))
@@ -93,12 +93,12 @@ impl App {
             origem: x.tipo.map_or("busca", Padrao::nome).into(), ativa: true,
         }));
         self.status = match total {
-            0 => "Nada encontrado para tarjar.".into(),
-            _ => format!("{total} encontrado(s), {novas} marcado(s) agora."),
+            0 => tr("Nada encontrado para tarjar.").into(),
+            _ => trf!("{total} encontrado(s), {novas} marcado(s) agora."),
         };
         if !ilegiveis.is_empty() {
             let lista: Vec<String> = ilegiveis.iter().map(u32::to_string).collect();
-            self.status = format!("{} Página(s) {} com conteúdo que não sei ler: não foram procuradas, marque a área à mão.", self.status, lista.join(", "));
+            self.status = trf!("{} Página(s) {} com conteúdo que não sei ler: não foram procuradas, marque a área à mão.", self.status, lista.join(", "));
         }
     }
 
@@ -108,7 +108,7 @@ impl App {
                 let (Some(p), Some(q)) = (self.ponto_na_pagina(pagina, a), self.ponto_na_pagina(pagina, b)) else { return Task::none() };
                 let caixa = [p.0.min(q.0), p.1.min(q.1), p.0.max(q.0), p.1.max(q.1)];
                 if caixa[2] - caixa[0] < 2.0 || caixa[3] - caixa[1] < 2.0 { return Task::none(); }
-                self.marcar([Marca { pagina, caixa, texto: "Área marcada".into(), origem: "área".into(), ativa: true }]);
+                self.marcar([Marca { pagina, caixa, texto: tr("Área marcada").into(), origem: "área".into(), ativa: true }]);
             }
             Tj::Busca(t) => self.tarjas.busca = t,
             Tj::Buscar => {
@@ -122,7 +122,7 @@ impl App {
             Tj::Padroes => return self.achar("", &Padrao::TODOS),
             // Caixas de outra aba ou de antes de uma edição cairiam no lugar errado: busca de novo.
             Tj::Achados(quando, _) if quando != (self.ativa, self.scripts.rodada) =>
-                self.status = "O documento mudou durante a busca; busque de novo.".into(),
+                self.status = tr("O documento mudou durante a busca; busque de novo.").into(),
             Tj::Achados(_, achados) => self.achados(achados),
             Tj::Ativar(i, v) => if let Some(m) = self.tarjas.marcas.get_mut(i) { m.ativa = v },
             Tj::Apagar(i) => if i < self.tarjas.marcas.len() { self.tarjas.marcas.remove(i); },
@@ -139,7 +139,7 @@ impl App {
                 // A tarja vai numa cópia: o documento aberto continua como estava.
                 let mut copia = a.pdf.clone();
                 let (rotulo, metadados) = (self.tarjas.rotulo.clone(), self.tarjas.metadados);
-                self.status = "Tarjando…".into();
+                self.status = tr("Tarjando…").into();
                 let nome = self.nome_documento();
                 return Task::perform(async move {
                     tokio::task::spawn_blocking(move || copia.tarjar(&marcas, &rotulo, &featherpdf_io::apagar_pixels_jpeg).and_then(|_| {
@@ -147,13 +147,13 @@ impl App {
                         if metadados { copia.limpar_metadados(); }
                         // Com senha, a cópia tarjada sai com a mesma senha.
                         copia.bytes_para_gravar()
-                    })).await.unwrap_or_else(|e| Err(format!("Falha ao tarjar: {e}")))
+                    })).await.unwrap_or_else(|e| Err(trf!("Falha ao tarjar: {e}")))
                 }, move |r| Msg::Tarja(Tj::Aplicado(r, assinado, nome.clone())));
             }
             Tj::Aplicado(r, assinado, nome) => {
                 let ok = r.is_ok();
                 let tarefa = self.update_protecao(Pr::Pronto(r, None, "tarjado", nome));
-                if ok && assinado { self.status = "A cópia tarjada é regravada inteira: as assinaturas do PDF não valem nela.".into(); }
+                if ok && assinado { self.status = tr("A cópia tarjada é regravada inteira: as assinaturas do PDF não valem nela.").into(); }
                 return tarefa;
             }
         }
@@ -185,7 +185,7 @@ impl App {
         }
         let mut chips = row![].spacing(6);
         for (o, n) in origens {
-            chips = chips.push(container(text(format!("{o} · {n}")).size(12).color(crate::inicio::vermelho_texto())).padding([3, 9])
+            chips = chips.push(container(text(format!("{} · {n}", tr(o))).size(12).color(crate::inicio::vermelho_texto())).padding([3, 9])
                 .style(|_| Style { background: Some(Background::Color(Color { a: 0.10, ..VERMELHO })), border: Border { radius: [999.0; 4], ..Default::default() }, ..Default::default() }));
         }
         let mut lista = column![].spacing(0);
@@ -194,36 +194,36 @@ impl App {
                 checkbox("", m.ativa).on_toggle(move |v| Msg::Tarja(Tj::Ativar(i, v))).size(15),
                 button(text(m.texto.clone()).size(13)).padding(0).style(tema::estilo_botao_pequeno(false))
                     .on_press(Msg::IrPagina(m.pagina)).width(Length::FILL),
-                text(format!("{} · p. {}", m.origem, m.pagina)).size(11).color(muted),
+                text(trf!("{} · p. {}", tr(&m.origem), m.pagina)).size(11).color(muted),
                 button(ic::icone("trash", 13.0)).padding(3).style(tema::estilo_botao_pequeno(false)).on_press(Msg::Tarja(Tj::Apagar(i))),
             ].spacing(6).align_y(Align::Center)).padding([5, 8]));
         }
         if t.marcas.is_empty() {
-            lista = lista.push(text("Arraste na página com Marcar área, busque um texto ou use Padrões.").size(13).color(muted));
+            lista = lista.push(text(tr("Arraste na página com Marcar área, busque um texto ou use Padrões.")).size(13).color(muted));
         }
         let busca = row![
-            text_input("Buscar texto para tarjar", &t.busca).id(id_busca()).on_input(|s| Msg::Tarja(Tj::Busca(s)))
+            text_input(tr("Buscar texto para tarjar"), &t.busca).id(id_busca()).on_input(|s| Msg::Tarja(Tj::Busca(s)))
                 .on_submit(Msg::Tarja(Tj::Buscar)).padding([5, 8]).size(13),
             button(ic::icone("search", 14.0)).padding(6).style(tema::estilo_botao_pequeno(false))
                 .on_press_maybe((!t.busca.trim().is_empty()).then_some(Msg::Tarja(Tj::Buscar))),
         ].spacing(6).align_y(Align::Center);
-        let aplicar = match ativas { 0 => "Nada marcado".to_string(), 1 => "Aplicar 1 tarja e salvar cópia".into(), n => format!("Aplicar {n} tarjas e salvar cópia") };
+        let aplicar = match ativas { 0 => tr("Nada marcado").to_string(), 1 => tr("Aplicar 1 tarja e salvar cópia").into(), n => trf!("Aplicar {n} tarjas e salvar cópia") };
         column![
             busca,
-            button(text("Achar CPF, CNPJ, e-mail, telefone, CEP e nomes").size(12)).padding([5, 10]).style(tema::estilo_botao_pequeno(false)).on_press(Msg::Tarja(Tj::Padroes)),
+            button(text(tr("Achar CPF, CNPJ, e-mail, telefone, CEP e nomes")).size(12)).padding([5, 10]).style(tema::estilo_botao_pequeno(false)).on_press(Msg::Tarja(Tj::Padroes)),
             chips,
             container(scrollable(lista)).height(Length::FILL)
                 .style(|_| Style { border: Border { color: tema::COR_BORDA(), width: 1.0, radius: [6.0; 4] }, ..Default::default() }),
-            row![text("Texto sobre a tarja").size(12), Space::with_width(Length::FILL),
-                button(text("Limpar lista").size(12)).padding([3, 8]).style(tema::estilo_botao_pequeno(false))
+            row![text(tr("Texto sobre a tarja")).size(12), Space::with_width(Length::FILL),
+                button(text(tr("Limpar lista")).size(12)).padding([3, 8]).style(tema::estilo_botao_pequeno(false))
                     .on_press_maybe((!t.marcas.is_empty()).then_some(Msg::Tarja(Tj::Limpar)))].align_y(Align::Center),
-            text_input("nada (preto liso)", &t.rotulo).on_input(|s| Msg::Tarja(Tj::Rotulo(s))).padding([5, 8]).size(13),
-            checkbox("Também tirar metadados e anexos", t.metadados).on_toggle(|v| Msg::Tarja(Tj::Metadados(v))).size(15).text_size(13),
-            container(text(format!("Aplicar apaga o texto e a imagem debaixo da tarja — não é um retângulo preto por cima. \
-                O arquivo sai como cópia \u{201c}— tarjado.pdf\u{201d}; o aberto fica como está.{}",
+            text_input(tr("nada (preto liso)"), &t.rotulo).on_input(|s| Msg::Tarja(Tj::Rotulo(s))).padding([5, 8]).size(13),
+            checkbox(tr("Também tirar metadados e anexos"), t.metadados).on_toggle(|v| Msg::Tarja(Tj::Metadados(v))).size(15).text_size(13),
+            container(text(trf!("Aplicar apaga o texto e a imagem debaixo da tarja — não é um retângulo preto por cima. \
+                O arquivo sai como cópia “— tarjado.pdf”; o aberto fica como está.{}",
                 // Título de marcador (gerado dos títulos do Word) não passa pela tarja.
                 if self.aberto.as_ref().is_some_and(|a| !a.pdf.marcadores().is_empty()) {
-                    " Este PDF tem marcadores: os títulos deles não são tarjados, confira no painel Marcadores."
+                    tr(" Este PDF tem marcadores: os títulos deles não são tarjados, confira no painel Marcadores.")
                 } else { "" })).size(12))
                 .padding([8, 10]).style(|_| Style {
                     background: Some(Background::Color(crate::inicio::fundo_claro(Color::rgb8(0xfb, 0xf3, 0xdc)))),

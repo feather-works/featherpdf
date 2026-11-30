@@ -93,15 +93,8 @@ fn dias_de(ano: i32, mes: u32, dia: u32) -> i64 {
 }
 
 fn data_de(dias: i64) -> (i32, u32, u32) {
-    let z = dias + 719_468;
-    let era = z.div_euclid(146_097);
-    let de = z - era * 146_097;
-    let ae = (de - de / 1460 + de / 36_524 - de / 146_096) / 365;
-    let dda = de - (365 * ae + ae / 4 - ae / 100);
-    let mp = (5 * dda + 2) / 153;
-    let dia = (dda - (153 * mp + 2) / 5 + 1) as u32;
-    let mes = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
-    ((ae + era * 400 + i64::from(mes <= 2)) as i32, mes, dia)
+    let (a, m, d) = featherpdf_core::data_civil(dias);
+    (a as i32, m, d)
 }
 
 fn hoje() -> (i32, u32, u32) {
@@ -163,11 +156,11 @@ pub(crate) fn para_sheet(linhas: &[(String, Vec<(String, String)>)], base: &str)
         for n in &cabecalho[1..] { celulas.push(csv_campo(l.iter().find(|(k, _)| k == n).map_or("", |(_, v)| v.as_str()))); }
         csv += &(celulas.join(",") + "\n");
     }
-    let pasta = crate::recentes::pasta_temporaria().map_err(|e| format!("Não consegui gravar os dados: {e}"))?;
+    let pasta = crate::recentes::pasta_temporaria().map_err(|e| trf!("Não consegui gravar os dados: {e}"))?;
     let destino = pasta.join(format!("{base} — campos.csv"));
-    featherpdf_io::gravar_atomico(&destino, csv.as_bytes()).map_err(|e| format!("Não consegui gravar os dados: {e}"))?;
+    featherpdf_io::gravar_atomico(&destino, csv.as_bytes()).map_err(|e| trf!("Não consegui gravar os dados: {e}"))?;
     crate::abrir_no("feathersheet", "FeatherSheet", &destino)
-        .map(|_| format!("{} linha(s) e {} coluna(s) abertas no FeatherSheet.", linhas.len(), cabecalho.len()))
+        .map(|_| trf!("{} linha(s) e {} coluna(s) abertas no FeatherSheet.", linhas.len(), cabecalho.len()))
 }
 
 fn ler_pasta(pasta: &Path) -> Vec<(String, Vec<(String, String)>)> {
@@ -202,7 +195,7 @@ impl App {
             Novo::Data => CampoNovo::Data,
             Novo::Assinatura => CampoNovo::Assinatura,
         };
-        self.editar(move |pdf| pdf.criar_campo(c.pagina, c.caixa, &tipo, &c.nome).map(|n| format!("Campo \u{201c}{n}\u{201d} criado. Ctrl+Z desfaz.")))
+        self.editar(move |pdf| pdf.criar_campo(c.pagina, c.caixa, &tipo, &c.nome).map(|n| trf!("Campo “{n}” criado. Ctrl+Z desfaz.")))
     }
 
     fn campo(&self, i: usize) -> Option<Campo> { self.form.campos.as_ref()?.get(i).cloned() }
@@ -319,11 +312,11 @@ impl App {
                             n += 1;
                         }
                     }
-                    if n == 0 { return Err("Não achei linhas ____, traços nem quadradinhos para virar campo.".into()); }
-                    Ok(format!("{n} campo(s) criados. Confira na página; Ctrl+Z desfaz."))
+                    if n == 0 { return Err(tr("Não achei linhas ____, traços nem quadradinhos para virar campo.").into()); }
+                    Ok(trf!("{n} campo(s) criados. Confira na página; Ctrl+Z desfaz."))
                 });
             }
-            Fm::Limpar => return self.editar(|pdf| pdf.limpar_campos().map(|n| format!("{n} campo(s) esvaziados. Ctrl+Z desfaz."))),
+            Fm::Limpar => return self.editar(|pdf| pdf.limpar_campos().map(|n| trf!("{n} campo(s) esvaziados. Ctrl+Z desfaz."))),
             Fm::ParaSheet => {
                 let Some(campos) = &self.form.campos else { return Task::none() };
                 let nome = self.nome_documento().unwrap_or_default();
@@ -331,7 +324,7 @@ impl App {
                 self.status = para_sheet(&[(nome.clone(), linha(campos))], &base).unwrap_or_else(|e| e);
             }
             Fm::Pasta => return Task::perform(async {
-                rfd::AsyncFileDialog::new().set_title("Pasta com as fichas em PDF").pick_folder().await.map(|h| h.path().to_path_buf())
+                rfd::AsyncFileDialog::new().set_title(tr("Pasta com as fichas em PDF")).pick_folder().await.map(|h| h.path().to_path_buf())
             }, |p| Msg::Form(Fm::PastaEscolhida(p))),
             Fm::Modelo(m) => {
                 let novo = featherpdf_io::criar_a4().and_then(|mut pdf| {
@@ -341,7 +334,7 @@ impl App {
                 match novo {
                     Ok((vis, pdf, n)) => {
                         let tarefa = self.entrar(pdf, vis);
-                        self.status = format!("{m}: {n} campos prontos para preencher. Salve com Ctrl+S.");
+                        self.status = trf!("{m}: {n} campos prontos para preencher. Salve com Ctrl+S.");
                         return tarefa;
                     }
                     Err(e) => self.status = e,
@@ -351,7 +344,7 @@ impl App {
             Fm::PastaEscolhida(Some(pasta)) => {
                 let linhas = ler_pasta(&pasta);
                 let base = pasta.file_name().map_or("Pasta".into(), |n| n.to_string_lossy().into_owned());
-                self.status = if linhas.is_empty() { format!("Nenhum PDF com campos preenchíveis em {}.", pasta.display()) }
+                self.status = if linhas.is_empty() { trf!("Nenhum PDF com campos preenchíveis em {}.", pasta.display()) }
                     else { para_sheet(&linhas, &base).unwrap_or_else(|e| e) };
             }
         }
@@ -449,9 +442,9 @@ impl App {
         let agora = hoje();
         let negrito = Font::SEMIBOLD;
         let seta = |nome: &'static str, passo: i32| button(feather_ui::icones::icone(nome, 14.0)).padding(4).style(botao_texto).on_press(Msg::Form(Fm::Mes(passo)));
-        let topo = row![seta("chevron-left", -1), text(format!("{} de {ano}", MESES[mes as usize - 1])).size(13).font(negrito)
+        let topo = row![seta("chevron-left", -1), text(trf!("{} de {ano}", tr(MESES[mes as usize - 1]))).size(13).font(negrito)
             .width(Length::FILL).align_x(Align::Center), seta("chevron-right", 1)].align_y(Align::Center);
-        let mut grade = column![row(["D", "S", "T", "Q", "Q", "S", "S"].map(|d| text(d).size(11).color(Color::rgb8(0x80, 0x80, 0x80))
+        let mut grade = column![row(tr("D S T Q Q S S").split(' ').map(|d| text(d).size(11).color(Color::rgb8(0x80, 0x80, 0x80))
             .width(30).align_x(Align::Center).into()))].spacing(2);
         let inicio = (dias_de(ano, mes, 1) + 4).rem_euclid(7) as u32; // 1/1/1970 foi quinta-feira
         let total = dias_no_mes(ano, mes);
@@ -477,9 +470,9 @@ impl App {
         }
         let (ha, hm, hd) = agora;
         let rodape = row![
-            button(text("Hoje").size(12)).padding([4, 8]).style(botao_texto).on_press(Msg::Form(Fm::Dia(ha, hm, hd))),
+            button(text(tr("Hoje")).size(12)).padding([4, 8]).style(botao_texto).on_press(Msg::Form(Fm::Dia(ha, hm, hd))),
             Space::with_width(Length::FILL),
-            button(text("Fechar").size(12)).padding([4, 8]).style(botao_texto).on_press(Msg::Form(Fm::Calendario(i))),
+            button(text(tr("Fechar")).size(12)).padding([4, 8]).style(botao_texto).on_press(Msg::Form(Fm::Calendario(i))),
         ];
         container(column![topo, grade, rodape].spacing(6)).width(238).padding(8)
             // Cores do tema: com branco fixo, no escuro o mês (texto do tema, claro) sumia no fundo.
@@ -496,25 +489,25 @@ impl App {
     pub fn com_dialogo_campo<'a>(&'a self, base: Element<'a, Msg>) -> Element<'a, Msg> {
         let Some(c) = &self.form.criando else { return crate::inicio::sem_camada(base) };
         let mut corpo = column![
-            text(if c.tipo == Novo::Opcao { "Nome do grupo (opções com o mesmo nome se excluem)" } else { "Nome do campo (vira a coluna na planilha)" }).size(12),
-            text_input("Nome", &c.nome).id(id_nome()).on_input(|t| Msg::Form(Fm::Nome(t))).on_submit(Msg::Form(Fm::Criar)).padding([6, 8]).size(13),
+            text(if c.tipo == Novo::Opcao { tr("Nome do grupo (opções com o mesmo nome se excluem)") } else { tr("Nome do campo (vira a coluna na planilha)") }).size(12),
+            text_input(tr("Nome"), &c.nome).id(id_nome()).on_input(|t| Msg::Form(Fm::Nome(t))).on_submit(Msg::Form(Fm::Criar)).padding([6, 8]).size(13),
         ].spacing(8);
         if c.tipo == Novo::Lista {
-            corpo = corpo.push(text("Opções, separadas por ;").size(12)).push(
-                text_input("Transformador; Disjuntor; Seccionadora", &c.opcoes).on_input(|t| Msg::Form(Fm::Opcoes(t)))
+            corpo = corpo.push(text(tr("Opções, separadas por ;")).size(12)).push(
+                text_input(tr("Transformador; Disjuntor; Seccionadora"), &c.opcoes).on_input(|t| Msg::Form(Fm::Opcoes(t)))
                     .on_submit(Msg::Form(Fm::Criar)).padding([6, 8]).size(13));
         }
         let pronto = !c.nome.trim().is_empty() && (c.tipo != Novo::Lista || c.opcoes.split(';').any(|o| !o.trim().is_empty()));
         if c.tipo == Novo::Assinatura {
-            corpo = corpo.push(dlg::aviso("info-circle", "Campo vazio onde alguém vai assinar depois (Proteger › Assinar)."));
+            corpo = corpo.push(dlg::aviso("info-circle", tr("Campo vazio onde alguém vai assinar depois (Proteger › Assinar).")));
         }
-        Dialogo::new(c.tipo.nome(), corpo).icone("forms")
-            .primario("Criar campo", pronto.then_some(Msg::Form(Fm::Criar)))
+        Dialogo::new(tr(c.tipo.nome()), corpo).icone("forms")
+            .primario(tr("Criar campo"), pronto.then_some(Msg::Form(Fm::Criar)))
             .ao_fechar(Msg::Form(Fm::Fechar)).topo(200.0).sobre(base)
     }
 
     pub fn faixa_campos(&self) -> Vec<(&'static str, &'static str, Novo)> {
-        vec![("input", "Texto", Novo::Texto), ("checkbox", "Caixa", Novo::Caixa), ("circle-dot", "Opção", Novo::Opcao),
-             ("list-select", "Lista", Novo::Lista), ("clock", "Data", Novo::Data), ("signature", "Assinatura", Novo::Assinatura)]
+        vec![("input", tr("Texto"), Novo::Texto), ("checkbox", tr("Caixa"), Novo::Caixa), ("circle-dot", tr("Opção"), Novo::Opcao),
+             ("list-select", tr("Lista"), Novo::Lista), ("clock", tr("Data"), Novo::Data), ("signature", tr("Assinatura"), Novo::Assinatura)]
     }
 }

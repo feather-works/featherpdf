@@ -144,8 +144,8 @@ impl App {
                     Err(erro) => { self.status = erro; return Task::none(); }
                 };
                 return self.editar(move |pdf| pdf.tirar_cabecalho_rodape(&paginas).and_then(|n| if n == 0 {
-                    Err("Nenhum cabeçalho ou rodapé do FeatherPDF nessas páginas.".into())
-                } else { Ok(format!("Cabeçalho e rodapé tirados de {n} página(s). Ctrl+Z desfaz.")) }));
+                    Err(tr("Nenhum cabeçalho ou rodapé do FeatherPDF nessas páginas.").into())
+                } else { Ok(trf!("Cabeçalho e rodapé tirados de {n} página(s). Ctrl+Z desfaz.")) }));
             }
             Mc::Aplicar => {
                 let paginas = match paginas_do_texto(&e.paginas, total) {
@@ -157,7 +157,7 @@ impl App {
                     Modo::Marca => {
                         let m = MarcaDagua { texto: e.texto.clone(), tamanho: numero(&e.tamanho).unwrap_or(0.0), cor: CORES[e.cor].1,
                             opacidade: e.opacidade, angulo: e.angulo, paginas, em_camada: e.em_camada };
-                        self.editar(move |pdf| pdf.marca_dagua(&m).map(|n| format!("Marca d'água em {n} página(s). Ctrl+Z desfaz.")))
+                        self.editar(move |pdf| pdf.marca_dagua(&m).map(|n| trf!("Marca d'água em {n} página(s). Ctrl+Z desfaz.")))
                     }
                     Modo::Cabecalho => {
                         let l = &e.lugares;
@@ -166,7 +166,7 @@ impl App {
                             tamanho: numero(&e.tamanho_cr).unwrap_or(0.0), margem: 28.0, cor: CORES[e.cor_cr].1, paginas,
                             arquivo: self.nome_documento().unwrap_or_default(), data: featherpdf_core::hoje(),
                         };
-                        self.editar(move |pdf| pdf.cabecalho_rodape(&op).map(|n| format!("Cabeçalho e rodapé em {n} página(s). Ctrl+Z desfaz.")))
+                        self.editar(move |pdf| pdf.cabecalho_rodape(&op).map(|n| trf!("Cabeçalho e rodapé em {n} página(s). Ctrl+Z desfaz.")))
                     }
                 };
             }
@@ -190,8 +190,8 @@ impl App {
         let total = self.total_paginas();
         let mc = |m: Mc| Msg::Marca(m);
         let mut corpo = column![row![
-            escolha("Marca d'água", e.modo == Modo::Marca, mc(Mc::Modo(Modo::Marca))),
-            escolha("Cabeçalho e rodapé", e.modo == Modo::Cabecalho, mc(Mc::Modo(Modo::Cabecalho))),
+            escolha(tr("Marca d'água"), e.modo == Modo::Marca, mc(Mc::Modo(Modo::Marca))),
+            escolha(tr("Cabeçalho e rodapé"), e.modo == Modo::Cabecalho, mc(Mc::Modo(Modo::Cabecalho))),
         ].spacing(6)].spacing(10);
         let campo_num = |rotulo: &'static str, valor: &str, f: fn(String) -> Mc| -> Element<'_, Msg> {
             row![text(rotulo).size(13).width(Length::FILL), text_input("", valor.to_owned()).on_input(move |t| Msg::Marca(f(t))).width(70).padding([4, 8]).size(13)]
@@ -200,18 +200,18 @@ impl App {
         let (pronto, previa): (bool, Element<'_, Msg>) = match e.modo {
             Modo::Marca => {
                 let tamanho_ok = numero(&e.tamanho).is_some_and(|t| (4.0..=400.0).contains(&t));
-                corpo = corpo.push(dlg::secao("Texto"))
-                    .push(text_input("Ex.: CONFIDENCIAL, RASCUNHO, CÓPIA", &e.texto).on_input(|t| Msg::Marca(Mc::Texto(t))).padding([6, 8]).size(13))
-                    .push(campo_num("Tamanho (pt)", &e.tamanho, Mc::Tamanho))
-                    .push(dlg::secao("Cor"))
+                corpo = corpo.push(dlg::secao(tr("Texto")))
+                    .push(text_input(tr("Ex.: CONFIDENCIAL, RASCUNHO, CÓPIA"), &e.texto).on_input(|t| Msg::Marca(Mc::Texto(t))).padding([6, 8]).size(13))
+                    .push(campo_num(tr("Tamanho (pt)"), &e.tamanho, Mc::Tamanho))
+                    .push(dlg::secao(tr("Cor")))
                     .push(row(CORES.iter().enumerate().map(|(i, (_, c))| amostra(*c, i == e.cor, mc(Mc::Cor(i))))).spacing(8))
-                    .push(row![text("Opacidade").size(13).width(Length::FILL), text(format!("{:.0}%", e.opacidade * 100.0)).size(13)])
+                    .push(row![text(tr("Opacidade")).size(13).width(Length::FILL), text(format!("{:.0}%", e.opacidade * 100.0)).size(13)])
                     .push(slider(0.05..=1.0, e.opacidade, |v| Msg::Marca(Mc::Opacidade(v))).step(0.05f32))
-                    .push(row![text("Ângulo").size(13).width(Length::FILL), text(format!("{:.0}°", e.angulo)).size(13)])
+                    .push(row![text(tr("Ângulo")).size(13).width(Length::FILL), text(format!("{:.0}°", e.angulo)).size(13)])
                     .push(slider(-90.0..=90.0, e.angulo, |v| Msg::Marca(Mc::Angulo(v))).step(5.0f32))
                     .push([0.0f32, 45.0, 90.0].into_iter().map(|a| escolha(format!("{a:.0}°"), e.angulo == a, mc(Mc::Angulo(a))))
                         .fold(row![].spacing(6), |r, b| r.push(b)))
-                    .push(checkbox("Em camada própria (dá para esconder no painel Camadas)", e.em_camada)
+                    .push(checkbox(tr("Em camada própria (dá para esconder no painel Camadas)"), e.em_camada)
                         .on_toggle(|v| Msg::Marca(Mc::EmCamada(v))).size(15).text_size(12.5));
                 let [r, g, b] = CORES[e.cor].1;
                 let amostra_txt = text(e.texto.clone()).size(20).font(NEGRITO).color(Color::rgba(r, g, b, e.opacidade.max(0.15)));
@@ -219,36 +219,36 @@ impl App {
                     container(amostra_txt).width(Length::FILL).height(64).center_x(Length::FILL).center_y(64).style(dlg::estilo_bloco).into())
             }
             Modo::Cabecalho => {
-                corpo = corpo.push(dlg::secao("Textos"));
+                corpo = corpo.push(dlg::secao(tr("Textos")));
                 for (i, lugar) in LUGARES.iter().enumerate() {
                     corpo = corpo.push(column![
-                        text(*lugar).size(12).color(if i == e.ultimo { tema::COR_AZUL_ACENTO() } else { muted }),
+                        text(tr(lugar)).size(12).color(if i == e.ultimo { tema::COR_AZUL_ACENTO() } else { muted }),
                         text_input("", &e.lugares[i]).on_input(move |t| Msg::Marca(Mc::Lugar(i, t))).padding([5, 8]).size(13),
                     ].spacing(3));
                 }
                 let mut campos = row![].spacing(4);
-                for (rotulo, c) in CAMPOS { campos = campos.push(button(text(rotulo).size(11.5)).padding([3, 7]).style(tema::estilo_botao_pequeno(false)).on_press(mc(Mc::Campo(c)))); }
-                corpo = corpo.push(text(format!("Inserir campo em \"{}\":", LUGARES[e.ultimo])).size(12).color(muted))
+                for (rotulo, c) in CAMPOS { campos = campos.push(button(text(tr(rotulo)).size(11.5)).padding([3, 7]).style(tema::estilo_botao_pequeno(false)).on_press(mc(Mc::Campo(c)))); }
+                corpo = corpo.push(text(trf!("Inserir campo em \"{}\":", tr(LUGARES[e.ultimo]))).size(12).color(muted))
                     .push(scrollable(campos).direction(Direction::Horizontal))
-                    .push(campo_num("Tamanho (pt)", &e.tamanho_cr, Mc::TamanhoCr))
-                    .push(dlg::secao("Cor"))
+                    .push(campo_num(tr("Tamanho (pt)"), &e.tamanho_cr, Mc::TamanhoCr))
+                    .push(dlg::secao(tr("Cor")))
                     .push(row(CORES.iter().enumerate().map(|(i, (_, c))| amostra(*c, i == e.cor_cr, mc(Mc::CorCr(i))))).spacing(8));
                 let exemplo = featherpdf_core::expandir_campos(&e.lugares[4], 1, total, &featherpdf_core::hoje(), &self.nome_documento().unwrap_or_default());
                 let tamanho_ok = numero(&e.tamanho_cr).is_some_and(|t| (4.0..=72.0).contains(&t));
                 (tamanho_ok && e.lugares.iter().any(|l| !l.trim().is_empty()),
-                    text(if exemplo.trim().is_empty() { String::new() } else { format!("Rodapé da página 1: {exemplo}") }).size(12).color(muted).into())
+                    text(if exemplo.trim().is_empty() { String::new() } else { trf!("Rodapé da página 1: {exemplo}") }).size(12).color(muted).into())
             }
         };
         let paginas_ok = paginas_do_texto(&e.paginas, total).is_ok();
-        corpo = corpo.push(dlg::secao("Páginas"))
-            .push(text_input(format!("Todas (ou 1-3, 5…  de 1 a {total})"), &e.paginas).on_input(|t| Msg::Marca(Mc::Paginas(t))).padding([5, 8]).size(13));
-        if !paginas_ok { corpo = corpo.push(dlg::aviso("alert-triangle", format!("Use intervalos de 1 a {total}, como 1-3, 5."))); }
+        corpo = corpo.push(dlg::secao(tr("Páginas")))
+            .push(text_input(trf!("Todas (ou 1-3, 5…  de 1 a {total})"), &e.paginas).on_input(|t| Msg::Marca(Mc::Paginas(t))).padding([5, 8]).size(13));
+        if !paginas_ok { corpo = corpo.push(dlg::aviso("alert-triangle", trf!("Use intervalos de 1 a {total}, como 1-3, 5."))); }
         corpo = corpo.push(previa)
-            .push(text(if e.modo == Modo::Cabecalho { "Entra como texto da página, em Helvetica, no lugar do cabeçalho e rodapé que o FeatherPDF já tiver posto. Ctrl+Z desfaz." }
-                else { "Entra como texto da página, por cima do conteúdo, em Helvetica. Ctrl+Z desfaz." }).size(12).color(muted));
+            .push(text(if e.modo == Modo::Cabecalho { tr("Entra como texto da página, em Helvetica, no lugar do cabeçalho e rodapé que o FeatherPDF já tiver posto. Ctrl+Z desfaz.") }
+                else { tr("Entra como texto da página, por cima do conteúdo, em Helvetica. Ctrl+Z desfaz.") }).size(12).color(muted));
         let mut botoes = row![Space::with_width(Length::FILL)].spacing(8);
-        if e.modo == Modo::Cabecalho { botoes = botoes.push(dlg::botao_secundario("Remover", paginas_ok.then_some(mc(Mc::Remover)))); }
-        corpo = corpo.push(botoes.push(dlg::botao_primario("Aplicar", (pronto && paginas_ok).then_some(mc(Mc::Aplicar)))));
+        if e.modo == Modo::Cabecalho { botoes = botoes.push(dlg::botao_secundario(tr("Remover"), paginas_ok.then_some(mc(Mc::Remover)))); }
+        corpo = corpo.push(botoes.push(dlg::botao_primario(tr("Aplicar"), (pronto && paginas_ok).then_some(mc(Mc::Aplicar)))));
         scrollable(corpo.padding([0, 4])).height(Length::FILL).into()
     }
 }

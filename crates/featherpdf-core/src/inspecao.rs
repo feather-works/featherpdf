@@ -140,7 +140,7 @@ fn dicionario<'a>(doc: &'a Document, o: &'a Object) -> Option<&'a Dictionary> {
 }
 
 fn numeros_das_paginas(doc: &Document) -> HashMap<ObjectId, u32> {
-    doc.get_pages().into_iter().map(|(n, id)| (id, n)).collect()
+    crate::paginas_numeradas(doc).map(|(n, id)| (id, n)).collect()
 }
 
 /// Texto de string PDF: UTF-16 com BOM, ou byte a byte (PDFDocEncoding, aproximado).
@@ -414,7 +414,7 @@ impl Escritor<'_> {
 /// Nome do recurso e páginas de cada fonte citada no /Resources das páginas.
 fn usos_das_fontes(doc: &Document) -> HashMap<ObjectId, (String, BTreeSet<u32>)> {
     let mut usos: HashMap<ObjectId, (String, BTreeSet<u32>)> = HashMap::new();
-    for (n, pid) in doc.get_pages() {
+    for (n, pid) in crate::paginas_numeradas(doc) {
         let (recursos, herdados) = doc.get_page_resources(pid).unwrap_or((None, vec![]));
         let dicts = recursos.into_iter().chain(herdados.iter().filter_map(|h| doc.get_dictionary(*h).ok()));
         for r in dicts {

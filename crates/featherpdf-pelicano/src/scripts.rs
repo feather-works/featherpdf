@@ -16,6 +16,7 @@ use serde_json::{json, Value as Json};
 
 use pelicano::*;
 use pelicano::column;
+use crate::idioma::tr;
 use crate::{App, Msg, Painel};
 
 #[derive(Debug, Clone)]
@@ -73,7 +74,7 @@ impl HospedeiroMacros for Hospede {
             "fields" => json!(pdf.campos().into_iter().map(|c| json!({"name": c.nome, "value": c.valor, "page": c.pagina})).collect::<Vec<_>>()),
             "setField" => {
                 let (nome, valor) = (d.get(0).and_then(Json::as_str).unwrap_or_default(), d.get(1).and_then(Json::as_str).unwrap_or_default());
-                let campo = pdf.campos().into_iter().find(|c| c.nome == nome).ok_or_else(|| format!("Campo “{nome}” não existe"))?;
+                let campo = pdf.campos().into_iter().find(|c| c.nome == nome).ok_or_else(|| trf!("Campo “{nome}” não existe"))?;
                 pdf.preencher(&campo, valor)?;
                 Json::Null
             }
@@ -81,7 +82,7 @@ impl HospedeiroMacros for Hospede {
                 let termo = d.get(0).and_then(Json::as_str).unwrap_or_default().to_lowercase();
                 json!((1..=pdf.total_paginas()).filter(|&p| pdf.texto_pagina(p).is_ok_and(|t| t.to_lowercase().contains(&termo))).collect::<Vec<_>>())
             }
-            _ => return Err(format!("pdf não tem a operação “{op}”")),
+            _ => return Err(trf!("pdf não tem a operação “{op}”")),
         })
     }
 }
@@ -116,7 +117,7 @@ fn codificar(r: &Result<(Option<Vec<u8>>, Vec<String>), String>) -> Vec<u8> {
 }
 
 fn decodificar(v: &[u8]) -> Result<(Option<Vec<u8>>, Vec<String>), String> {
-    let quebrado = || "Resposta do script incompleta.".to_string();
+    let quebrado = || tr("Resposta do script incompleta.").to_string();
     let (tipo, resto) = v.split_first().ok_or_else(quebrado)?;
     if *tipo == b'E' { return Err(String::from_utf8_lossy(resto).into_owned()); }
     let mut i = 0;
@@ -158,14 +159,14 @@ fn rodar_isolado(pdf: &DocumentoPdf, codigo: &str, parar: &std::sync::atomic::At
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let mut filho = std::process::Command::new(exe).arg(ARG_SCRIPT)
         .stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null())
-        .spawn().map_err(|e| format!("Não consegui rodar o script: {e}"))?;
+        .spawn().map_err(|e| trf!("Não consegui rodar o script: {e}"))?;
     let mut pacote = (codigo.len() as u64).to_le_bytes().to_vec();
     pacote.extend_from_slice(codigo.as_bytes());
     pacote.extend_from_slice(&pdf.serializar()?);
     // Escrever e ler em threads: com tudo numa só, entrada e saída cheias se esperariam para sempre.
-    let mut entrada = filho.stdin.take().ok_or("sem entrada")?;
+    let mut entrada = filho.stdin.take().ok_or(tr("sem entrada"))?;
     let escritor = std::thread::spawn(move || entrada.write_all(&pacote));
-    let mut saida = filho.stdout.take().ok_or("sem saída")?;
+    let mut saida = filho.stdout.take().ok_or(tr("sem saída"))?;
     let leitor = std::thread::spawn(move || { let mut v = Vec::new(); saida.read_to_end(&mut v).map(|_| v) });
     let inicio = Instant::now();
     let estado = loop {
@@ -174,21 +175,21 @@ fn rodar_isolado(pdf: &DocumentoPdf, codigo: &str, parar: &std::sync::atomic::At
             Ok(None) if parar.load(std::sync::atomic::Ordering::Relaxed) => {
                 let _ = filho.kill();
                 let _ = filho.wait();
-                return Err("Script parado. O documento não mudou.".into());
+                return Err(tr("Script parado. O documento não mudou.").into());
             }
             Ok(None) if inicio.elapsed() > PRAZO => {
                 let _ = filho.kill();
                 let _ = filho.wait();
-                return Err(format!("O script passou de {} s e foi parado (laço sem fim?). O documento não mudou.", PRAZO.as_secs()));
+                return Err(trf!("O script passou de {} s e foi parado (laço sem fim?). O documento não mudou.", PRAZO.as_secs()));
             }
             Ok(None) => std::thread::sleep(Duration::from_millis(50)),
             Err(e) => return Err(e.to_string()),
         }
     };
     let _ = escritor.join();
-    let v = leitor.join().map_err(|_| "Falha ao ler o script.".to_string())?.map_err(|e| e.to_string())?;
+    let v = leitor.join().map_err(|_| tr("Falha ao ler o script.").to_string())?.map_err(|e| e.to_string())?;
     if !estado.success() || v.is_empty() {
-        return Err("O script parou sem terminar (memória demais?). O documento não mudou.".into());
+        return Err(tr("O script parou sem terminar (memória demais?). O documento não mudou.").into());
     }
     let (bytes, log) = decodificar(&v)?;
     let novo = bytes.map(|b| DocumentoPdf::de_bytes(&b, None)).transpose()?;
@@ -208,7 +209,7 @@ impl App {
                 self.scripts.rodando = true;
                 self.scripts.parar.store(false, std::sync::atomic::Ordering::Relaxed);
                 let parar = self.scripts.parar.clone();
-                self.status = "Rodando o script…".into();
+                self.status = tr("Rodando o script…").into();
                 return Task::perform(async move {
                     tokio::task::spawn_blocking(move || rodar_isolado(&pdf, &codigo, &parar)).await.unwrap_or_else(|e| Err(e.to_string()))
                 }, move |r| Msg::Scripts(Sc::Pronto(rodada, r)));
@@ -217,16 +218,16 @@ impl App {
             Sc::Pronto(rodada, r) => {
                 self.scripts.rodando = false;
                 if rodada != self.scripts.rodada {
-                    self.status = "O documento mudou enquanto o script rodava: nada foi aplicado. Rode de novo.".into();
+                    self.status = tr("O documento mudou enquanto o script rodava: nada foi aplicado. Rode de novo.").into();
                     return Task::none();
                 }
                 match r {
                     Err(e) => { self.status = e.clone(); self.scripts.saida = Some(Err(e)); }
                     Ok((novo, log)) => {
                         self.scripts.saida = Some(Ok(log));
-                        let Some(novo) = novo else { self.status = "Script rodou sem mudar o documento.".into(); return Task::none() };
+                        let Some(novo) = novo else { self.status = tr("Script rodou sem mudar o documento.").into(); return Task::none() };
                         // Só o conteúdo: o arquivo de origem e a senha continuam os do documento aberto.
-                        return self.editar(move |pdf| { pdf.trocar_conteudo(novo); Ok("Script rodou (Ctrl+Z desfaz o que ele fez).".into()) });
+                        return self.editar(move |pdf| { pdf.trocar_conteudo(novo); Ok(tr("Script rodou (Ctrl+Z desfaz o que ele fez).").into()) });
                     }
                 }
             }
@@ -238,9 +239,9 @@ impl App {
         let muted = tema::COR_TEXTO_MUTED();
         let mut corpo = column![
             text_editor(&self.scripts.codigo).on_change(Msg::Scripts(Sc::Editar)).font(Font::MONO).size(12.5),
-            button(text(if self.scripts.rodando { "Parar" } else { "Rodar" }).size(13)).width(Length::FILL).padding([6, 10]).style(tema::estilo_botao_pequeno(true))
+            button(text(if self.scripts.rodando { tr("Parar") } else { tr("Rodar") }).size(13)).width(Length::FILL).padding([6, 10]).style(tema::estilo_botao_pequeno(true))
                 .on_press(Msg::Scripts(if self.scripts.rodando { Sc::Parar } else { Sc::Rodar })),
-            text("pdf.pages(), pdf.text(p), pdf.find(termo), pdf.addText(p, x, y, texto, tamanho), pdf.rotate(páginas, graus), pdf.deletePages(páginas), pdf.fields(), pdf.setField(nome, valor), log(…). Sem acesso a arquivo nem rede.").size(11.5).color(muted),
+            text(tr("pdf.pages(), pdf.text(p), pdf.find(termo), pdf.addText(p, x, y, texto, tamanho), pdf.rotate(páginas, graus), pdf.deletePages(páginas), pdf.fields(), pdf.setField(nome, valor), log(…). Sem acesso a arquivo nem rede.")).size(11.5).color(muted),
         ].spacing(10);
         match &self.scripts.saida {
             Some(Ok(l)) if !l.is_empty() => corpo = corpo.push(column(l.iter().map(|x| text(x.clone()).size(12).font(Font::MONO).into())).spacing(2)),

@@ -55,7 +55,7 @@ fn autor() -> String {
 
 /// O comentário (ou alguma resposta dele) contém o texto do filtro.
 fn combina(lista: &[Anotacao], a: &Anotacao, filtro: &str) -> bool {
-    let tem = |x: &Anotacao| [x.tipo, &x.autor, &x.texto].iter().any(|t| t.to_lowercase().contains(filtro));
+    let tem = |x: &Anotacao| [x.tipo, tr(x.tipo), &x.autor, &x.texto].iter().any(|t| t.to_lowercase().contains(filtro));
     filtro.is_empty() || tem(a) || lista.iter().any(|r| r.pagina == a.pagina && r.responde_a == Some(a.indice) && tem(r))
 }
 
@@ -94,18 +94,18 @@ impl App {
             Rv::Enviar => {
                 let Some(((p, i), texto)) = r.respondendo.take() else { return Task::none() };
                 if std::mem::take(&mut r.editando) {
-                    return self.editar(move |pdf| pdf.editar_comentario(p, i, &texto).map(|_| "Comentário alterado. Ctrl+Z desfaz.".into()));
+                    return self.editar(move |pdf| pdf.editar_comentario(p, i, &texto).map(|_| tr("Comentário alterado. Ctrl+Z desfaz.").into()));
                 }
                 let quem = autor();
-                return self.editar(move |pdf| pdf.responder(p, i, &texto, &quem).map(|_| "Resposta gravada no comentário. Ctrl+Z desfaz.".into()));
+                return self.editar(move |pdf| pdf.responder(p, i, &texto, &quem).map(|_| tr("Resposta gravada no comentário. Ctrl+Z desfaz.").into()));
             }
             Rv::Marcar(p, i, estado) => {
                 let quem = autor();
                 return self.editar(move |pdf| pdf.marcar_estado(p, i, estado, &quem)
-                    .map(|_| if estado == "None" { "Estado removido.".into() } else { format!("Marcado como {}.", nome_estado(estado).to_lowercase()) }));
+                    .map(|_| if estado == "None" { tr("Estado removido.").into() } else { trf!("Marcado como {}.", tr(nome_estado(estado)).to_lowercase()) }));
             }
             Rv::Opacidade(p, i, v) => return self.editar(move |pdf| pdf.definir_opacidade(p, i, v)
-                .map(|_| format!("Comentário com {:.0}% de opacidade. Ctrl+Z desfaz.", v * 100.0))),
+                .map(|_| trf!("Comentário com {:.0}% de opacidade. Ctrl+Z desfaz.", v * 100.0))),
             Rv::Exportar => {
                 let nome = self.nome_documento().unwrap_or_else(|| "documento.pdf".into());
                 let sugestao = format!("{} - comentários.csv", nome.strip_suffix(".pdf").unwrap_or(&nome));
@@ -117,8 +117,8 @@ impl App {
             Rv::ExportarPara(Some(destino)) => {
                 let csv = self.aberto.as_ref().map(|a| comentarios_csv(&a.pdf.anotacoes())).unwrap_or_default();
                 match featherpdf_io::gravar_atomico(&destino, csv.as_bytes()) {
-                    Ok(()) => self.avisar_salvo(format!("Comentários salvos em {}", destino.display()), destino),
-                    Err(e) => self.status = format!("Não consegui gravar a lista: {e}"),
+                    Ok(()) => self.avisar_salvo(trf!("Comentários salvos em {}", destino.display()), destino),
+                    Err(e) => self.status = trf!("Não consegui gravar a lista: {e}"),
                 }
             }
             Rv::Resumo => {
@@ -134,7 +134,7 @@ impl App {
                 let texto = resumo(&nome_do_doc(&self.nome_documento()), &a.pdf.anotacoes());
                 // Destino igual ao arquivo aberto apagaria o documento: recusa.
                 if a.pdf.origem().is_some_and(|o| o == destino) {
-                    self.status = "Escolha outro nome: o resumo não pode ficar por cima do documento aberto.".into();
+                    self.status = tr("Escolha outro nome: o resumo não pode ficar por cima do documento aberto.").into();
                     return Task::none();
                 }
                 let feito = featherpdf_io::criar_a4().and_then(|mut pdf| {
@@ -142,16 +142,16 @@ impl App {
                     pdf.serializar()
                 }).and_then(|b| featherpdf_io::gravar_atomico(&destino, &b));
                 match feito {
-                    Ok(()) => self.avisar_salvo(format!("Resumo dos comentários salvo em {}", destino.display()), destino),
-                    Err(e) => self.status = format!("Não consegui gravar o resumo: {e}"),
+                    Ok(()) => self.avisar_salvo(trf!("Resumo dos comentários salvo em {}", destino.display()), destino),
+                    Err(e) => self.status = trf!("Não consegui gravar o resumo: {e}"),
                 }
             }
             Rv::ParaSheet => {
                 let csv = self.aberto.as_ref().map(|a| comentarios_csv(&a.pdf.anotacoes())).unwrap_or_default();
                 let destino = crate::recentes::pasta_temporaria().map(|p| p.join("comentarios.csv"));
-                self.status = destino.and_then(|destino| std::fs::write(&destino, csv).map(|_| destino)).map_err(|e| format!("Não consegui gravar a lista: {e}"))
+                self.status = destino.and_then(|destino| std::fs::write(&destino, csv).map(|_| destino)).map_err(|e| trf!("Não consegui gravar a lista: {e}"))
                     .and_then(|destino| crate::abrir_no("feathersheet", "FeatherSheet", &destino))
-                    .map_or_else(|e| e, |_| "Lista de comentários aberta no FeatherSheet.".into());
+                    .map_or_else(|e| e, |_| tr("Lista de comentários aberta no FeatherSheet.").into());
             }
         }
         Task::none()
@@ -170,21 +170,21 @@ impl App {
                 FiltroEstado::Estado(e) => estado_atual(&lista, a) == Some(e),
             }).collect();
 
-        let chip = |rotulo: &'static str, f: FiltroEstado| button(text(rotulo).size(11.5)).padding([3, 8])
+        let chip = |rotulo: &'static str, f: FiltroEstado| button(text(tr(rotulo)).size(11.5)).padding([3, 8])
             .style(tema::estilo_botao_pequeno(r.estado == f)).on_press(Msg::Rev(Rv::Estado(f)));
         let mut chips = row![chip("Todos", FiltroEstado::Todos), chip("Abertos", FiltroEstado::Abertos)].spacing(4);
         for (k, v) in ESTADOS.iter().take(3) { chips = chips.push(chip(v, FiltroEstado::Estado(k))); }
         let topo = column![
-            text_input("Filtrar por texto, autor ou tipo", &r.filtro).on_input(|t| Msg::Rev(Rv::Filtro(t))).padding([5, 8]).size(13),
+            text_input(tr("Filtrar por texto, autor ou tipo"), &r.filtro).on_input(|t| Msg::Rev(Rv::Filtro(t))).padding([5, 8]).size(13),
             scrollable(chips).direction(Direction::Horizontal),
             row![
-                text(format!("{} de {}", principais.len(), lista.iter().filter(|a| a.responde_a.is_none()).count())).size(12).color(muted),
+                text(trf!("{} de {}", principais.len(), lista.iter().filter(|a| a.responde_a.is_none()).count())).size(12).color(muted),
                 Space::with_width(Length::FILL),
-                button(text("CSV…").size(12)).padding([3, 8]).style(tema::estilo_botao_pequeno(false))
+                button(text(tr("CSV…")).size(12)).padding([3, 8]).style(tema::estilo_botao_pequeno(false))
                     .on_press_maybe((!lista.is_empty()).then_some(Msg::Rev(Rv::Exportar))),
-                button(text("Resumo PDF…").size(12)).padding([3, 8]).style(tema::estilo_botao_pequeno(false))
+                button(text(tr("Resumo PDF…")).size(12)).padding([3, 8]).style(tema::estilo_botao_pequeno(false))
                     .on_press_maybe((!lista.is_empty()).then_some(Msg::Rev(Rv::Resumo))),
-                button(text("Para o FeatherSheet").size(12)).padding([3, 8]).style(tema::estilo_botao_pequeno(false))
+                button(text(tr("Para o FeatherSheet")).size(12)).padding([3, 8]).style(tema::estilo_botao_pequeno(false))
                     .on_press_maybe((!lista.is_empty()).then_some(Msg::Rev(Rv::ParaSheet))),
             ].spacing(4).align_y(Align::Center),
         ].spacing(6);
@@ -193,12 +193,12 @@ impl App {
         for a in &principais {
             let (pagina, indice) = (a.pagina, a.indice);
             let estado = estado_atual(&lista, a);
-            let mut cab = row![text(a.tipo).size(12).color(muted)].spacing(6).align_y(Align::Center);
+            let mut cab = row![text(tr(a.tipo)).size(12).color(muted)].spacing(6).align_y(Align::Center);
             if let Some(e) = estado {
-                cab = cab.push(container(text(nome_estado(e).to_string()).size(10.5).color(tema::COR_AZUL_ACENTO())).padding([1, 6]).style(|_| Style {
+                cab = cab.push(container(text(tr(nome_estado(e)).to_string()).size(10.5).color(tema::COR_AZUL_ACENTO())).padding([1, 6]).style(|_| Style {
                     border: Border { color: tema::COR_AZUL_ACENTO(), width: 1.0, radius: [8.0; 4] }, ..Default::default() }));
             }
-            cab = cab.push(Space::with_width(Length::FILL)).push(text(format!("p. {pagina}")).size(11).color(muted));
+            cab = cab.push(Space::with_width(Length::FILL)).push(text(trf!("p. {pagina}")).size(11).color(muted));
             let mut info = column![cab].spacing(2);
             if !a.texto.is_empty() { info = info.push(text(a.texto.clone()).size(13)); }
             let assinatura = [a.autor.as_str(), a.data.as_str()].iter().filter(|t| !t.is_empty()).copied().collect::<Vec<_>>().join(" · ");
@@ -219,27 +219,27 @@ impl App {
             }
             match &r.respondendo {
                 Some(((p, i), texto)) if (*p, *i) == (pagina, indice) => {
-                    let (dica, rotulo) = if r.editando { ("Texto do comentário (Enter grava)", "Gravar") } else { ("Escreva a resposta e tecle Enter", "Responder") };
+                    let (dica, rotulo) = if r.editando { (tr("Texto do comentário (Enter grava)"), tr("Gravar")) } else { (tr("Escreva a resposta e tecle Enter"), tr("Responder")) };
                     // Editar pode esvaziar a nota (some o texto, fica o ícone); responder pede texto.
                     let pode = r.editando || !texto.trim().is_empty();
                     cartao = cartao.push(text_input(dica, texto).id(id_resposta())
                         .on_input(|t| Msg::Rev(Rv::Texto(t))).on_submit(Msg::Rev(Rv::Enviar)).padding([5, 8]).size(12.5))
                         .push(row![Space::with_width(Length::FILL),
-                            button(text("Cancelar").size(11.5)).padding([3, 8]).style(tema::estilo_botao_pequeno(false)).on_press(Msg::Rev(Rv::Cancelar)),
+                            button(text(tr("Cancelar")).size(11.5)).padding([3, 8]).style(tema::estilo_botao_pequeno(false)).on_press(Msg::Rev(Rv::Cancelar)),
                             button(text(rotulo).size(11.5)).padding([3, 8]).style(tema::estilo_botao_pequeno(true))
                                 .on_press_maybe(pode.then_some(Msg::Rev(Rv::Enviar))),
                         ].spacing(4));
                 }
                 _ => {
                     let mut acoes = row![
-                        button(text("Responder").size(11.5)).padding([3, 8]).style(tema::estilo_botao_pequeno(false))
+                        button(text(tr("Responder")).size(11.5)).padding([3, 8]).style(tema::estilo_botao_pequeno(false))
                             .on_press(Msg::Rev(Rv::Responder(pagina, indice))),
-                        button(text("Editar").size(11.5)).padding([3, 8]).style(tema::estilo_botao_pequeno(false))
+                        button(text(tr("Editar")).size(11.5)).padding([3, 8]).style(tema::estilo_botao_pequeno(false))
                             .on_press(Msg::Rev(Rv::Editar(pagina, indice, a.texto.clone()))),
                     ].spacing(3);
                     for (k, v) in ESTADOS.iter().take(3) {
                         let ativo = estado == Some(*k);
-                        acoes = acoes.push(button(text(*v).size(11.5)).padding([3, 6]).style(tema::estilo_botao_pequeno(ativo))
+                        acoes = acoes.push(button(text(tr(v)).size(11.5)).padding([3, 6]).style(tema::estilo_botao_pequeno(ativo))
                             .on_press(Msg::Rev(Rv::Marcar(pagina, indice, if ativo { "None" } else { k }))));
                     }
                     // Opacidade: três degraus (um passo de Ctrl+Z cada), o atual marcado.
@@ -257,9 +257,9 @@ impl App {
             }));
         }
         if lista.is_empty() {
-            col = col.push(text("Nenhum comentário. Use Destacar, Nota, Caixa de texto, Desenhar ou Carimbo na aba Comentar.").size(13).color(muted));
+            col = col.push(text(tr("Nenhum comentário. Use Destacar, Nota, Caixa de texto, Desenhar ou Carimbo na aba Comentar.")).size(13).color(muted));
         } else if principais.is_empty() {
-            col = col.push(text("Nenhum comentário com esse filtro.").size(13).color(muted));
+            col = col.push(text(tr("Nenhum comentário com esse filtro.")).size(13).color(muted));
         }
         column![topo, scrollable(col).height(Length::FILL)].spacing(10).into()
     }

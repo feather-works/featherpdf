@@ -27,3 +27,25 @@ fn le_o_texto_desenhado_e_grava_a_camada() {
     limpo.inserir_camada_ocr(1, &[("Αθήνα".into(), [0.1, 0.5, 0.4, 0.53])]).unwrap();
     featherpdf_io::Visualizador::novo(limpo.serializar().unwrap()).unwrap().desenhar(1, 1.0).unwrap();
 }
+
+#[test]
+fn cancelado_para_no_meio_da_pagina() {
+    let mut pdf = featherpdf_io::criar_a4().unwrap();
+    for i in 0..30 { pdf.inserir_texto(1, 72.0, 80.0 + i as f32 * 24.0, &format!("Linha {i} de teste"), 16.0, false, [0.0; 3]).unwrap(); }
+    let r = featherpdf_io::Visualizador::novo(pdf.serializar().unwrap()).unwrap().desenhar(1, 2.0).unwrap();
+    let rgb: Vec<u8> = r.rgba.as_chunks::<4>().0.iter().flat_map(|p| [p[0], p[1], p[2]]).collect();
+    let img = featherpdf_ocr::Imagem { largura: r.largura, altura: r.altura, rgb: &rgb };
+    let ocr = featherpdf_ocr::Ocr::embutido().unwrap();
+    let parar = std::sync::atomic::AtomicBool::new(false);
+    let t = std::time::Instant::now();
+    let inteiro = ocr.reconhecer_parando(&img, &parar).unwrap();
+    let cheio = t.elapsed();
+    assert!(inteiro.len() >= 25, "{}", inteiro.len());
+    // Liga no meio da leitura: volta com erro bem antes do tempo da página inteira.
+    std::thread::scope(|s| {
+        s.spawn(|| { std::thread::sleep(cheio / 4); parar.store(true, std::sync::atomic::Ordering::Relaxed); });
+        let t = std::time::Instant::now();
+        assert_eq!(ocr.reconhecer_parando(&img, &parar).unwrap_err(), "OCR cancelado.");
+        assert!(t.elapsed() < cheio * 3 / 4, "parou em {:?}, inteiro {cheio:?}", t.elapsed());
+    });
+}

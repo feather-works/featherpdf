@@ -111,25 +111,25 @@ impl App {
             Nv::Anexar => {
                 let Some(doc) = self.id_aberto() else { return Task::none() };
                 return Task::perform(async move {
-                    rfd::AsyncFileDialog::new().set_title("Anexar arquivo ao PDF").pick_file().await.map(|h| h.path().to_path_buf())
+                    rfd::AsyncFileDialog::new().set_title(tr("Anexar arquivo ao PDF")).pick_file().await.map(|h| h.path().to_path_buf())
                 }, move |c| Msg::Nav(Nv::Anexado(doc, c)));
             }
             Nv::Anexado(_, None) => {}
-            Nv::Anexado(doc, Some(_)) if Some(doc) != self.id_aberto() => self.status = "O documento mudou: nada foi anexado.".into(),
+            Nv::Anexado(doc, Some(_)) if Some(doc) != self.id_aberto() => self.status = tr("O documento mudou: nada foi anexado.").into(),
             Nv::Anexado(_, Some(caminho)) => {
                 // Lê e comprime fora da janela (até 256 MB).
-                return self.editar_fora("Anexando…", move |pdf| {
+                return self.editar_fora(tr("Anexando…"), move |pdf| {
                     // Teto: o anexo vai inteiro para a memória e para o arquivo salvo.
                     const TETO: u64 = 256 << 20;
-                    let m = std::fs::metadata(&caminho).map_err(|e| format!("Não consegui ler o arquivo: {e}"))?;
-                    if m.len() > TETO { return Err("Arquivo grande demais para anexar (mais de 256 MB).".into()); }
-                    let bytes = std::fs::read(&caminho).map_err(|e| format!("Não consegui ler o arquivo: {e}"))?;
+                    let m = std::fs::metadata(&caminho).map_err(|e| trf!("Não consegui ler o arquivo: {e}"))?;
+                    if m.len() > TETO { return Err(tr("Arquivo grande demais para anexar (mais de 256 MB).").into()); }
+                    let bytes = std::fs::read(&caminho).map_err(|e| trf!("Não consegui ler o arquivo: {e}"))?;
                     let nome = caminho.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "anexo".into());
-                    pdf.anexar(&nome, bytes).map(|n| format!("\"{n}\" anexado ao PDF. Ctrl+Z desfaz."))
+                    pdf.anexar(&nome, bytes).map(|n| trf!("\"{n}\" anexado ao PDF. Ctrl+Z desfaz."))
                 });
             }
             Nv::RemoverAnexo(i) => {
-                let tarefa = self.editar(move |pdf| pdf.remover_anexo(i).map(|()| "Anexo tirado do PDF. Ctrl+Z desfaz.".to_string()));
+                let tarefa = self.editar(move |pdf| pdf.remover_anexo(i).map(|()| tr("Anexo tirado do PDF. Ctrl+Z desfaz.").to_string()));
                 self.ler_navegacao();
                 return tarefa;
             }
@@ -139,23 +139,23 @@ impl App {
                 if let Some(p) = self.navegacao.marcadores.get(i).map(|m| m.pagina).filter(|&p| p > 0) {
                     return self.update_interno(Msg::IrPagina(p));
                 }
-                self.status = "Este marcador não aponta para uma página do documento.".into();
+                self.status = tr("Este marcador não aponta para uma página do documento.").into();
             }
-            Nv::Novo => self.navegacao.edicao = Some(EdicaoMarcador::Novo(format!("Página {}", self.pagina))),
+            Nv::Novo => self.navegacao.edicao = Some(EdicaoMarcador::Novo(trf!("Página {}", self.pagina))),
             Nv::NovoDentro => if let Some(i) = self.navegacao.escolhido {
-                self.navegacao.edicao = Some(EdicaoMarcador::Dentro(i, format!("Página {}", self.pagina)));
+                self.navegacao.edicao = Some(EdicaoMarcador::Dentro(i, trf!("Página {}", self.pagina)));
             },
             Nv::Mover(para) => if let Some(i) = self.navegacao.escolhido {
                 self.navegacao.edicao = None;
                 let mut novo = None;
-                let tarefa = self.editar(|pdf| pdf.mover_marcador(i, para).map(|n| { novo = Some(n); "Marcador movido. Ctrl+Z desfaz.".to_string() }));
+                let tarefa = self.editar(|pdf| pdf.mover_marcador(i, para).map(|n| { novo = Some(n); tr("Marcador movido. Ctrl+Z desfaz.").to_string() }));
                 if novo.is_some() { self.navegacao.escolhido = novo; }
                 return tarefa;
             },
             Nv::PaginaAtual => if let Some(i) = self.navegacao.escolhido {
                 let pagina = self.pagina;
                 return self.editar(move |pdf| pdf.trocar_pagina_marcador(i, pagina)
-                    .map(|()| format!("O marcador agora leva à página {pagina}. Ctrl+Z desfaz.")));
+                    .map(|()| trf!("O marcador agora leva à página {pagina}. Ctrl+Z desfaz.")));
             },
             Nv::Renomear => if let Some(i) = self.navegacao.escolhido {
                 let nome = self.navegacao.marcadores.get(i).map(|m| m.titulo.clone()).unwrap_or_default();
@@ -172,12 +172,12 @@ impl App {
             Nv::CancelarLink => self.navegacao.link = None,
             Nv::ConfirmarLink => if let Some((pagina, i, t)) = self.navegacao.link.take() {
                 let destino = destino_do_texto(&t);
-                return self.editar(move |pdf| pdf.trocar_destino_link(pagina, i, destino).map(|()| "Destino do link trocado. Ctrl+Z desfaz.".to_string()));
+                return self.editar(move |pdf| pdf.trocar_destino_link(pagina, i, destino).map(|()| tr("Destino do link trocado. Ctrl+Z desfaz.").to_string()));
             },
             Nv::ApagarLink(i) => {
                 self.navegacao.link = None;
                 let pagina = self.pagina;
-                return self.editar(move |pdf| pdf.apagar_link(pagina, i).map(|()| "Link apagado. Ctrl+Z desfaz.".to_string()));
+                return self.editar(move |pdf| pdf.apagar_link(pagina, i).map(|()| tr("Link apagado. Ctrl+Z desfaz.").to_string()));
             }
             Nv::Confirmar => {
                 let Some(edicao) = self.navegacao.edicao.take() else { return Task::none() };
@@ -186,7 +186,7 @@ impl App {
                         let (pagina, depois_de) = (self.pagina, self.navegacao.escolhido);
                         let mut criado = None;
                         let tarefa = self.editar(|pdf| pdf.criar_marcador(&nome, pagina, depois_de)
-                            .map(|i| { criado = Some(i); format!("Marcador \"{}\" criado na página {pagina}. Ctrl+Z desfaz.", nome.trim()) }));
+                            .map(|i| { criado = Some(i); trf!("Marcador \"{}\" criado na página {pagina}. Ctrl+Z desfaz.", nome.trim()) }));
                         if criado.is_some() { self.navegacao.escolhido = criado; }
                         tarefa
                     }
@@ -194,36 +194,36 @@ impl App {
                         let pagina = self.pagina;
                         let mut criado = None;
                         let tarefa = self.editar(|pdf| pdf.criar_marcador_dentro(&nome, pagina, pai)
-                            .map(|i| { criado = Some(i); format!("Marcador \"{}\" criado na página {pagina}, dentro do escolhido. Ctrl+Z desfaz.", nome.trim()) }));
+                            .map(|i| { criado = Some(i); trf!("Marcador \"{}\" criado na página {pagina}, dentro do escolhido. Ctrl+Z desfaz.", nome.trim()) }));
                         if criado.is_some() { self.navegacao.escolhido = criado; }
                         tarefa
                     }
                     EdicaoMarcador::Renomear(i, nome) => self.editar(move |pdf| pdf.renomear_marcador(i, &nome)
-                        .map(|()| "Marcador renomeado. Ctrl+Z desfaz.".to_string())),
+                        .map(|()| tr("Marcador renomeado. Ctrl+Z desfaz.").to_string())),
                 };
             }
             Nv::Excluir => if let Some(i) = self.navegacao.escolhido {
                 self.navegacao.edicao = None;
-                let tarefa = self.editar(move |pdf| pdf.excluir_marcador(i).map(|()| "Marcador excluído (com os de dentro). Ctrl+Z desfaz.".to_string()));
+                let tarefa = self.editar(move |pdf| pdf.excluir_marcador(i).map(|()| tr("Marcador excluído (com os de dentro). Ctrl+Z desfaz.").to_string()));
                 self.navegacao.escolhido = None;
                 return tarefa;
             },
             Nv::Destino(_, _, None) => {}
-            Nv::Destino(doc, _, Some(_)) if Some(doc) != self.id_aberto() => self.status = "O documento mudou: o anexo não foi salvo.".into(),
-            Nv::Site(url) if !self.config.abrir_sites => self.status = format!("Link para {url} (abrir sites está desligado nas Configurações)."),
+            Nv::Destino(doc, _, Some(_)) if Some(doc) != self.id_aberto() => self.status = tr("O documento mudou: o anexo não foi salvo.").into(),
+            Nv::Site(url) if !self.config.abrir_sites => self.status = trf!("Link para {url} (abrir sites está desligado nas Configurações)."),
             // O texto do link pode dizer um site e apontar outro: o primeiro clique mostra o domínio.
             Nv::Site(url) if self.navegacao.site_pedido.as_deref() != Some(url.as_str()) => {
-                self.status = format!("Abrir {} no navegador? Clique no link de novo para abrir.", dominio(&url));
+                self.status = trf!("Abrir {} no navegador? Clique no link de novo para abrir.", dominio(&url));
                 self.navegacao.site_pedido = Some(url);
             }
             Nv::Site(url) => self.status = match { self.navegacao.site_pedido = None; abrir_site(&url) } {
-                Ok(()) => format!("Abrindo {url} no navegador."),
-                Err(e) => format!("Não consegui abrir {url}: {e}"),
+                Ok(()) => trf!("Abrindo {url} no navegador."),
+                Err(e) => trf!("Não consegui abrir {url}: {e}"),
             },
             Nv::Destino(_, i, Some(destino)) => if let Some(a) = &self.aberto {
                 match a.pdf.anexo(i).and_then(|(_, b)| featherpdf_io::gravar_atomico(&destino, &b)) {
-                    Ok(()) => self.avisar_salvo(format!("Anexo salvo em {}", destino.display()), destino),
-                    Err(e) => self.status = format!("Não consegui salvar o anexo: {e}"),
+                    Ok(()) => self.avisar_salvo(trf!("Anexo salvo em {}", destino.display()), destino),
+                    Err(e) => self.status = trf!("Não consegui salvar o anexo: {e}"),
                 }
             },
         }
@@ -242,7 +242,7 @@ impl App {
         for (caixa, destino) in links {
             let r = crate::edicao::na_tela(caixa, pagina, giro, self.zoom);
             let (msg, dica) = match destino {
-                Destino::Pagina(p) => (Msg::IrPagina(p), format!("Ir para a página {p}")),
+                Destino::Pagina(p) => (Msg::IrPagina(p), trf!("Ir para a página {p}")),
                 Destino::Endereco(url) => (Msg::Nav(Nv::Site(url.clone())), url),
             };
             let area = mouse_area(Space::new(r.width.max(4.0), r.height.max(4.0))).on_press(msg).cursor_icon(CursorIcon::Pointer);
@@ -264,42 +264,42 @@ impl App {
         };
         let com_escolha = |msg: Msg| nv.escolhido.map(|_| msg);
         let barra = row![
-            acao("plus", "Novo marcador na página atual", tem_doc.then_some(Msg::Nav(Nv::Novo))),
-            acao("copy-plus", "Novo marcador dentro do escolhido", com_escolha(Msg::Nav(Nv::NovoDentro))),
-            acao("pencil", "Renomear o marcador escolhido", com_escolha(Msg::Nav(Nv::Renomear))),
-            acao("link", "O escolhido passa a levar à página atual", com_escolha(Msg::Nav(Nv::PaginaAtual))),
-            acao("trash", "Excluir o marcador escolhido (e os de dentro)", com_escolha(Msg::Nav(Nv::Excluir))),
+            acao("plus", tr("Novo marcador na página atual"), tem_doc.then_some(Msg::Nav(Nv::Novo))),
+            acao("copy-plus", tr("Novo marcador dentro do escolhido"), com_escolha(Msg::Nav(Nv::NovoDentro))),
+            acao("pencil", tr("Renomear o marcador escolhido"), com_escolha(Msg::Nav(Nv::Renomear))),
+            acao("link", tr("O escolhido passa a levar à página atual"), com_escolha(Msg::Nav(Nv::PaginaAtual))),
+            acao("trash", tr("Excluir o marcador escolhido (e os de dentro)"), com_escolha(Msg::Nav(Nv::Excluir))),
         ].spacing(4);
         let mover = row![
-            acao("chevron-up", "Subir", com_escolha(Msg::Nav(Nv::Mover(MoverMarcador::Subir)))),
-            acao("chevron-down", "Descer", com_escolha(Msg::Nav(Nv::Mover(MoverMarcador::Descer)))),
-            acao("indent-increase", "Pôr dentro do marcador de cima", com_escolha(Msg::Nav(Nv::Mover(MoverMarcador::Dentro)))),
-            acao("indent-decrease", "Tirar de dentro (sobe um nível)", com_escolha(Msg::Nav(Nv::Mover(MoverMarcador::Fora)))),
+            acao("chevron-up", tr("Subir"), com_escolha(Msg::Nav(Nv::Mover(MoverMarcador::Subir)))),
+            acao("chevron-down", tr("Descer"), com_escolha(Msg::Nav(Nv::Mover(MoverMarcador::Descer)))),
+            acao("indent-increase", tr("Pôr dentro do marcador de cima"), com_escolha(Msg::Nav(Nv::Mover(MoverMarcador::Dentro)))),
+            acao("indent-decrease", tr("Tirar de dentro (sobe um nível)"), com_escolha(Msg::Nav(Nv::Mover(MoverMarcador::Fora)))),
         ].spacing(4);
         let mut corpo = column![barra, mover].spacing(8);
         if let Some(edicao) = &nv.edicao {
             let (rotulo, nome) = match edicao {
-                EdicaoMarcador::Novo(n) => (format!("Marcador novo na página {}", self.pagina), n),
-                EdicaoMarcador::Dentro(_, n) => (format!("Marcador novo na página {}, dentro do escolhido", self.pagina), n),
-                EdicaoMarcador::Renomear(_, n) => ("Novo nome".to_string(), n),
+                EdicaoMarcador::Novo(n) => (trf!("Marcador novo na página {}", self.pagina), n),
+                EdicaoMarcador::Dentro(_, n) => (trf!("Marcador novo na página {}, dentro do escolhido", self.pagina), n),
+                EdicaoMarcador::Renomear(_, n) => (tr("Novo nome").to_string(), n),
             };
             corpo = corpo.push(column![
                 text(rotulo).size(12).color(muted),
-                text_input("Nome do marcador", nome).on_input(|t| Msg::Nav(Nv::Nome(t))).on_submit(Msg::Nav(Nv::Confirmar)).padding([5, 8]).size(13),
+                text_input(tr("Nome do marcador"), nome).on_input(|t| Msg::Nav(Nv::Nome(t))).on_submit(Msg::Nav(Nv::Confirmar)).padding([5, 8]).size(13),
                 row![
                     Space::with_width(Length::FILL),
-                    feather_ui::dialogo::botao_secundario("Cancelar", Some(Msg::Nav(Nv::Cancelar))),
+                    feather_ui::dialogo::botao_secundario(tr("Cancelar"), Some(Msg::Nav(Nv::Cancelar))),
                     feather_ui::dialogo::botao_primario("OK", (!nome.trim().is_empty()).then_some(Msg::Nav(Nv::Confirmar))),
                 ].spacing(6),
             ].spacing(4));
         }
         if nv.marcadores.is_empty() {
-            return corpo.push(text("Este PDF não tem marcadores (sumário). Use + para criar um na página atual.").size(13).color(muted)).into();
+            return corpo.push(text(tr("Este PDF não tem marcadores (sumário). Use + para criar um na página atual.")).size(13).color(muted)).into();
         }
         // Destaque: o escolhido; sem escolha, o último marcador que começa até a página atual.
         let atual_i = nv.escolhido.or_else(|| nv.marcadores.iter().enumerate().filter(|(_, m)| m.pagina > 0 && m.pagina <= self.pagina)
             .max_by_key(|(i, m)| (m.pagina, *i)).map(|(i, _)| i));
-        corpo = corpo.push(text_input("Procurar nos marcadores", &nv.filtro).on_input(|t| Msg::Nav(Nv::Filtro(t))).padding([5, 8]).size(13));
+        corpo = corpo.push(text_input(tr("Procurar nos marcadores"), &nv.filtro).on_input(|t| Msg::Nav(Nv::Filtro(t))).padding([5, 8]).size(13));
         let mut lista = column![].spacing(1);
         let mut mostrados = 0;
         for (i, m) in nv.marcadores.iter().enumerate() {
@@ -313,7 +313,7 @@ impl App {
             ].spacing(6).align_y(Align::Center)).width(Length::FILL).padding([4, 6])
                 .style(tema::estilo_botao_pequeno(atual)).on_press(Msg::Nav(Nv::Escolher(i))));
         }
-        if mostrados == 0 { lista = lista.push(text(format!("Nenhum marcador com “{}”.", nv.filtro.trim())).size(13).color(muted)); }
+        if mostrados == 0 { lista = lista.push(text(trf!("Nenhum marcador com “{}”.", nv.filtro.trim())).size(13).color(muted)); }
         corpo.push(scrollable(lista).height(Length::FILL)).into()
     }
 
@@ -333,15 +333,15 @@ impl App {
             }
         };
         if links.is_empty() {
-            return text(format!("A página {} não tem links. Crie um na aba Editar (Link).", self.pagina)).size(13).color(muted).into();
+            return text(trf!("A página {} não tem links. Crie um na aba Editar (Link).", self.pagina)).size(13).color(muted).into();
         }
         let botao = |nome: &'static str, msg: Option<Msg>| button(icones::icone(nome, 14.)).padding(4).style(tema::estilo_botao_pequeno(false)).on_press_maybe(msg);
-        let mut lista = column![text(format!("{} link(s) na página {}. Número leva à página; o resto vira endereço de site ou e-mail.", links.len(), self.pagina)).size(12).color(muted)].spacing(8);
+        let mut lista = column![text(trf!("{} link(s) na página {}. Número leva à página; o resto vira endereço de site ou e-mail.", links.len(), self.pagina)).size(12).color(muted)].spacing(8);
         for l in links.iter() {
             match &self.navegacao.link {
                 Some((p, i, t)) if *p == self.pagina && *i == l.indice => {
                     lista = lista.push(row![
-                        text_input("Página ou endereço", t).on_input(|t| Msg::Nav(Nv::TextoLink(t))).on_submit(Msg::Nav(Nv::ConfirmarLink)).padding([4, 8]).size(13),
+                        text_input(tr("Página ou endereço"), t).on_input(|t| Msg::Nav(Nv::TextoLink(t))).on_submit(Msg::Nav(Nv::ConfirmarLink)).padding([4, 8]).size(13),
                         botao("check", (!t.trim().is_empty()).then_some(Msg::Nav(Nv::ConfirmarLink))),
                         botao("x", Some(Msg::Nav(Nv::CancelarLink))),
                     ].spacing(4).align_y(Align::Center));
@@ -349,8 +349,8 @@ impl App {
                 _ => {
                     let rotulo = match &l.destino {
                         Some(Destino::Endereco(u)) => u.clone(),
-                        Some(Destino::Pagina(p)) => format!("Página {p}"),
-                        None => "Outra ação (arquivo, programa ou script): não abre aqui".into(),
+                        Some(Destino::Pagina(p)) => trf!("Página {p}"),
+                        None => tr("Outra ação (arquivo, programa ou script): não abre aqui").into(),
                     };
                     lista = lista.push(row![
                         icones::icone("link", 15.),
@@ -366,20 +366,20 @@ impl App {
 
     pub fn painel_anexos(&self) -> Element<'_, Msg> {
         let muted = tema::COR_TEXTO_MUTED();
-        let anexar = button(row![icones::icone("paperclip", 14.), text("Anexar arquivo…").size(12.5)].spacing(6).align_y(Align::Center))
+        let anexar = button(row![icones::icone("paperclip", 14.), text(tr("Anexar arquivo…")).size(12.5)].spacing(6).align_y(Align::Center))
             .padding([5, 10]).style(tema::estilo_botao_pequeno(false)).on_press_maybe(self.aberto.is_some().then_some(Msg::Nav(Nv::Anexar)));
         if self.navegacao.anexos.is_empty() {
-            return column![anexar, text("Este PDF não tem arquivos anexados.").size(13).color(muted)].spacing(10).into();
+            return column![anexar, text(tr("Este PDF não tem arquivos anexados.")).size(13).color(muted)].spacing(10).into();
         }
         let mut lista = column![anexar].spacing(8);
         for (i, a) in self.navegacao.anexos.iter().enumerate() {
             // `usize::MAX`: sem /Size e grande demais para medir (não é descomprimido só para isso).
-            let tamanho = if a.tamanho == usize::MAX { "tamanho não informado".to_string() } else if a.tamanho >= 1024 * 1024 { format!("{} MB", numero(a.tamanho as f64 / 1048576.0, 1)) }
+            let tamanho = if a.tamanho == usize::MAX { tr("tamanho não informado").to_string() } else if a.tamanho >= 1024 * 1024 { format!("{} MB", numero(a.tamanho as f64 / 1048576.0, 1)) }
                 else { format!("{} KB", numero((a.tamanho as f64 / 1024.0).ceil(), 0)) };
             lista = lista.push(row![
                 icones::icone("file-export", 16.),
                 column![text(a.nome.clone()).size(13), text(tamanho).size(11.5).color(muted)].spacing(2).width(Length::FILL),
-                button(text("Salvar…").size(12)).padding([4, 8]).style(tema::estilo_botao_pequeno(false)).on_press(Msg::Nav(Nv::Salvar(i))),
+                button(text(tr("Salvar…")).size(12)).padding([4, 8]).style(tema::estilo_botao_pequeno(false)).on_press(Msg::Nav(Nv::Salvar(i))),
                 button(icones::icone("trash", 14.)).padding([4, 6]).style(tema::estilo_botao_pequeno(false)).on_press(Msg::Nav(Nv::RemoverAnexo(i))),
             ].spacing(8).align_y(Align::Center));
         }
@@ -390,7 +390,7 @@ impl App {
 /// Abre o endereço no navegador padrão. Só http, https e mailto: link de PDF não abre arquivo nem programa.
 fn abrir_site(url: &str) -> Result<(), String> {
     let minusculo = url.to_ascii_lowercase();
-    if !["http://", "https://", "mailto:"].iter().any(|e| minusculo.starts_with(e)) { return Err("endereço não é de site".into()); }
+    if !["http://", "https://", "mailto:"].iter().any(|e| minusculo.starts_with(e)) { return Err(tr("endereço não é de site").into()); }
     let url = &so_assunto_e_texto(url);
     // O rundll32 recebe o endereço inteiro como um argumento (o `cmd /c start` quebraria no `&`).
     let mut comando = if cfg!(windows) {

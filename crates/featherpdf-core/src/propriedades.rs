@@ -25,7 +25,7 @@ pub struct Propriedades {
 }
 
 /// Texto de um `String` do PDF: UTF-16 com BOM ou PDFDocEncoding (≈ Latin-1).
-fn texto(o: &Object) -> Option<String> {
+pub(crate) fn texto(o: &Object) -> Option<String> {
     let Object::String(b, _) = o else { return None };
     Some(if b.starts_with(&[0xFE, 0xFF]) {
         String::from_utf16_lossy(&b[2..].chunks_exact(2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect::<Vec<_>>())
@@ -35,7 +35,7 @@ fn texto(o: &Object) -> Option<String> {
 }
 
 /// Texto para gravar: ASCII como está, o resto em UTF-16 (acentos aparecem em qualquer leitor).
-fn objeto_texto(t: &str) -> Object {
+pub(crate) fn objeto_texto(t: &str) -> Object {
     if t.is_ascii() { return Object::string_literal(t); }
     let mut b = vec![0xFE, 0xFF];
     b.extend(t.encode_utf16().flat_map(u16::to_be_bytes));
@@ -101,8 +101,7 @@ impl DocumentoPdf {
             _ => doc.add_object(Dictionary::new()),
         };
         doc.trailer.set("Info", id);
-        let (a, m, d, s) = crate::anotacoes::agora();
-        let agora = format!("D:{a:04}{m:02}{d:02}{:02}{:02}{:02}Z", s / 3600, s / 60 % 60, s % 60);
+        let agora = crate::anotacoes::data_pdf();
         let info = doc.get_dictionary_mut(id).map_err(|e| e.to_string())?;
         for (chave, valor) in [("Title", titulo), ("Author", autor), ("Subject", assunto), ("Keywords", palavras)] {
             let v = valor.trim();

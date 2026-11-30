@@ -2069,6 +2069,7 @@ dependencies = [
  "pelicano",
  "rfd",
  "serde_json",
+ "sys-locale",
  "tiff",
  "tiny-skia",
  "tokio",
@@ -2618,6 +2619,7 @@ version = "0.8.0"
 dependencies = [
  "bytemuck",
  "fearless_simd 1.1.0",
+ "foldhash 0.2.0",
  "hayro-interpret",
  "image",
  "kurbo 0.13.1",

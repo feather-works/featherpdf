@@ -6,6 +6,7 @@ use std::path::PathBuf;
 
 use pelicano::*;
 use crate::{App, Msg};
+use crate::idioma::tr;
 
 #[derive(Debug, Clone)]
 pub enum Fd {
@@ -19,11 +20,11 @@ impl App {
     pub fn update_form_dados(&mut self, m: Fd) -> Task<Msg> {
         match m {
             Fd::Importar => return Task::perform(async {
-                rfd::AsyncFileDialog::new().add_filter("CSV ou JSON", &["csv", "json", "CSV", "JSON"]).pick_file().await.map(|h| h.path().to_path_buf())
+                rfd::AsyncFileDialog::new().add_filter(tr("CSV ou JSON"), &["csv", "json", "CSV", "JSON"]).pick_file().await.map(|h| h.path().to_path_buf())
             }, |c| Msg::FormDados(Fd::ImportarDe(c))),
             Fd::ExportarPara(None) | Fd::ImportarDe(None) => {}
             Fd::ImportarDe(Some(origem)) => {
-                let lido = std::fs::read(&origem).map_err(|e| format!("Não consegui ler {}: {e}", origem.display()))
+                let lido = std::fs::read(&origem).map_err(|e| trf!("Não consegui ler {}: {e}", origem.display()))
                     .map(|b| String::from_utf8_lossy(&b).into_owned())
                     .and_then(|t| if origem.extension().is_some_and(|e| e.eq_ignore_ascii_case("json")) {
                         featherpdf_core::ler_json_formulario(&t)
@@ -31,9 +32,9 @@ impl App {
                 let pares = match lido { Ok(p) => p, Err(e) => { self.status = e; return Task::none(); } };
                 return self.editar(move |pdf| {
                     let (n, faltam) = pdf.importar_dados(&pares)?;
-                    if n == 0 { return Err("Nenhum nome do arquivo bate com um campo deste PDF.".into()); }
-                    Ok(if faltam.is_empty() { format!("{n} campo(s) preenchido(s). Ctrl+Z desfaz.") }
-                        else { format!("{n} campo(s) preenchido(s); sem campo com esse nome: {}.", faltam.join(", ")) })
+                    if n == 0 { return Err(tr("Nenhum nome do arquivo bate com um campo deste PDF.").into()); }
+                    Ok(if faltam.is_empty() { trf!("{n} campo(s) preenchido(s). Ctrl+Z desfaz.") }
+                        else { trf!("{n} campo(s) preenchido(s); sem campo com esse nome: {}.", faltam.join(", ")) })
                 });
             }
             Fd::Exportar => {
@@ -48,8 +49,8 @@ impl App {
                 let xfdf = destino.extension().is_some_and(|e| e.eq_ignore_ascii_case("xfdf"));
                 let conteudo = if xfdf { a.pdf.formulario_xfdf(&self.nome_documento().unwrap_or_default()) } else { a.pdf.formulario_json() };
                 match featherpdf_io::gravar_atomico(&destino, conteudo.as_ref()) {
-                    Ok(()) => self.avisar_salvo(format!("Dados do formulário salvos em {}", destino.display()), destino),
-                    Err(e) => self.status = format!("Não consegui gravar os dados: {e}"),
+                    Ok(()) => self.avisar_salvo(trf!("Dados do formulário salvos em {}", destino.display()), destino),
+                    Err(e) => self.status = trf!("Não consegui gravar os dados: {e}"),
                 }
             },
         }

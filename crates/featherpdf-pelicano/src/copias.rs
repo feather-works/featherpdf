@@ -39,15 +39,15 @@ impl App {
                 }, move |d| Msg::Copia(Cp::Destino(doc, c, d)));
             }
             Cp::Destino(_, _, None) => {}
-            Cp::Destino(doc, _, Some(_)) if Some(doc) != self.id_aberto() => self.status = "O documento mudou: a cópia não foi gerada.".into(),
+            Cp::Destino(doc, _, Some(_)) if Some(doc) != self.id_aberto() => self.status = crate::idioma::tr("O documento mudou: a cópia não foi gerada.").into(),
             Cp::Destino(_, c, Some(destino)) => if let Some(a) = &self.aberto {
                 let pdf = a.pdf.clone();
-                self.status = format!("Gerando {}…", destino.display());
+                self.status = trf!("Gerando {}…", destino.display());
                 return Task::perform(async move {
                     tokio::task::spawn_blocking(move || {
                         let bytes = match c { Copia::Web => pdf.linearizado()? };
                         featherpdf_io::gravar_pdf(&destino, &bytes)?;
-                        Ok((match c { Copia::Web => format!("Cópia para a web (abre a página 1 antes de baixar tudo) salva em {}", destino.display()) }, destino))
+                        Ok((match c { Copia::Web => trf!("Cópia para a web (abre a página 1 antes de baixar tudo) salva em {}", destino.display()) }, destino))
                     }).await.unwrap_or_else(|e| Err(e.to_string()))
                 }, |r| Msg::Copia(Cp::Feita(r)));
             },

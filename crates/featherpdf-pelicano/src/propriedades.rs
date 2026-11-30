@@ -43,7 +43,7 @@ impl App {
                     j.lidas.assunto.as_str(), j.lidas.palavras.as_str()) { return Task::none(); }
                 return self.editar(move |pdf| {
                     pdf.definir_propriedades(&t, &a, &s, &k)?;
-                    Ok("Propriedades do documento gravadas (Ctrl+Z desfaz).".into())
+                    Ok(crate::idioma::tr("Propriedades do documento gravadas (Ctrl+Z desfaz).").into())
                 });
             },
             Pp::Fechar => self.propriedades = None,
@@ -54,7 +54,7 @@ impl App {
     pub fn com_propriedades<'a>(&'a self, base: Element<'a, Msg>) -> Element<'a, Msg> {
         let Some(j) = &self.propriedades else { return base };
         let linha = |rotulo: &str, valor: Element<'a, Msg>| row![
-            text(rotulo.to_owned()).size(13).color(tema::COR_TEXTO_MUTED()).width(120.0), valor,
+            text(crate::idioma::tr(rotulo).to_owned()).size(13).color(tema::COR_TEXTO_MUTED()).width(120.0), valor,
         ].spacing(10).align(Align::Center);
         let mut corpo = column![].spacing(8);
         for (i, rotulo) in ROTULOS.iter().enumerate() {
@@ -76,16 +76,16 @@ impl App {
             corpo = corpo.push(linha("Arquivo", ler(caminho))).push(linha("Tamanho", ler(tamanho)));
         }
         corpo = corpo
-            .push(linha("Páginas", ler(format!("{} · primeira com {}", p.paginas,
+            .push(linha("Páginas", ler(trf!("{} · primeira com {}", p.paginas,
                 p.tamanho_mm.map_or("—".into(), |(l, a)| format!("{l:.0} × {a:.0} mm"))))))
-            .push(linha("Versão do PDF", ler(format!("{}{}", p.versao, if p.marcado { " · marcado (acessível)" } else { "" }))))
+            .push(linha("Versão do PDF", ler(format!("{}{}", p.versao, if p.marcado { crate::idioma::tr(" · marcado (acessível)") } else { "" }))))
             .push(linha("Criado em", ler(p.criado.clone())))
             .push(linha("Modificado em", ler(p.modificado.clone())))
             .push(linha("Aplicativo", ler(p.criador.clone())))
             .push(linha("Gerador do PDF", ler(p.produtor.clone())));
-        Dialogo::new("Propriedades do documento", corpo).icone("info-circle").largura(560.0)
-            .secundario("Cancelar", Some(Msg::Prop(Pp::Fechar)))
-            .primario("Gravar", Some(Msg::Prop(Pp::Salvar)))
+        Dialogo::new(crate::idioma::tr("Propriedades do documento"), corpo).icone("info-circle").largura(560.0)
+            .secundario(crate::idioma::tr("Cancelar"), Some(Msg::Prop(Pp::Fechar)))
+            .primario(crate::idioma::tr("Gravar"), Some(Msg::Prop(Pp::Salvar)))
             .ao_fechar(Msg::Prop(Pp::Fechar)).topo(110.0)
             .sobre(base)
     }

@@ -53,6 +53,10 @@ pub fn escutar() {
     let Ok(porta) = ouvinte.local_addr().map(|a| a.port()) else { return };
     let senha = senha_aleatoria();
     let _ = destino.parent().map(std::fs::create_dir_all);
+    // O temporário da gravação atômica nasce 0644 e só vira 0600 depois: com a pasta 0700 outra conta
+    // não lê a senha nem nesse instante.
+    #[cfg(unix)]
+    { use std::os::unix::fs::PermissionsExt; if let Some(p) = destino.parent() { if std::fs::set_permissions(p, std::fs::Permissions::from_mode(0o700)).is_err() { return; } } }
     let linha = format!("{porta} {senha}\n");
     if featherpdf_io::gravar_atomico(&destino, linha.as_bytes()).is_err() { return; }
     let _ = GRAVADO.set(linha);

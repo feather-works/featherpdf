@@ -82,6 +82,8 @@ impl RenderImageData {
 
 impl Renderer<'_> {
     fn draw_image_with_alpha_mask(&mut self, image_data: RenderImageData, alpha_data: LumaData) {
+        // FeatherPDF: o draw_image daqui desenha só a cor; guardada no cache, a imagem voltaria sem transparência.
+        self.guardar_como = None;
         let img_width = image_data.width();
         let img_height = image_data.height();
         let image_transform = *self.ctx.transform();
@@ -627,17 +629,22 @@ impl Renderer<'_> {
                 let (dx, dy) = (degrau(target_width as f32 / r.width() as f32), degrau(target_height as f32 / r.height() as f32));
                 let (target_width, target_height) = ((r.width() as f32 * dx).ceil() as u32, (r.height() as f32 * dy).ceil() as u32);
                 let chave = chave_da_imagem(&r, target_width, target_height);
+                // Imagem embutida (BI) resolve `/CS /Cs1` nos recursos de cada página: o mesmo BI em páginas
+                // de paletas diferentes teria a mesma chave. Fica fora do cache (costuma ser pequena).
+                let embutida = r.stream().dict().obj_id().is_none();
                 let tela = Rect::new(0.0, 0.0, self.ctx.width() as f64, self.ctx.height() as f64);
-                let pronta = pegar_pronta(chave).or_else(|| ler_pedaco(chave, transform, tela));
+                let pronta = if embutida { None } else { pegar_pronta(chave).or_else(|| ler_pedaco(chave, transform, tela)) };
                 if let Some((pixmap, quality, extra)) = pronta {
                     self.draw_pixmap(pixmap, quality, transform * extra);
-                } else if let Some((mut image, mut alpha)) = nativa(&r) {
+                } else if let Some((mut image, mut alpha)) = nativa(&r, (target_width, target_height), embutida) {
                     let (sx, sy) = image.scale_factors();
                     let mut escala = Affine::scale_non_uniform(sx as f64, sy as f64);
                     // Os degraus são metades: reduz por média de blocos f×f numa passada, antes do draw_image
                     // (que então só converte), em vez do filtro dele.
                     let (ax, ay) = x_y_advances(&(transform * escala));
-                    let k = degrau(ax.length().min(ay.length()) as f32).recip().log2().round() as u32;
+                    // O eixo que menos reduz manda (o outro o draw_image termina): com `min`, 1000×1000 desenhada em
+                    // 1000×125 caía para 125×125 e esticava 8× na horizontal. `min(30)`: escala quase zero não estoura o `<<`.
+                    let k = (degrau(ax.length().max(ay.length()) as f32).recip().log2().round() as u32).min(30);
                     let f = (1usize << k).min(image.width().min(image.height()) as usize).max(1);
                     if f > 1 {
                         let antes = (image.width() as f64, image.height() as f64);
@@ -647,7 +654,7 @@ impl Renderer<'_> {
                     }
                     transform *= escala;
                     self.ctx.set_transform(transform);
-                    self.guardar_como = Some((chave, escala));
+                    self.guardar_como = (!embutida).then_some((chave, escala));
                     self.draw_image(image, alpha);
                     self.guardar_como = None;
                 }
@@ -677,12 +684,36 @@ pub fn liberar_caches() {
 
 fn chave_da_imagem(r: &hayro_interpret::RasterImage<'_>, largura: u32, altura: u32) -> u64 {
     use std::hash::{Hash, Hasher};
-    // Pelo conteúdo, não pelo endereço: o endereço se repete entre documentos.
-    let mut h = rustc_hash::FxHasher::default();
+    // Pelo conteúdo, não pelo endereço: o endereço se repete entre documentos. Semente aleatória por
+    // processo: com o FxHash um PDF montado colidia de propósito com a imagem de outra aba.
+    static SEMENTE: std::sync::OnceLock<foldhash::fast::RandomState> = std::sync::OnceLock::new();
+    let mut h = std::hash::BuildHasher::build_hasher(SEMENTE.get_or_init(Default::default));
     r.stream().raw_data().hash(&mut h);
-    r.stream().dict().data().hash(&mut h);
+    let dict = r.stream().dict();
+    dict.data().hash(&mut h);
+    // `/SMask 12 0 R` entra no texto do dicionário só como "12 0 R": duas versões do mesmo PDF abertas
+    // em abas trocariam máscara ou paleta. Entra o conteúdo para onde a referência aponta.
+    // A imagem embutida (BI) nem entra no cache: o `/CS` dela é um nome dos recursos de cada página.
+    for k in [&b"SMask"[..], b"Mask", b"ColorSpace", b"CS"] {
+        if let Some(o) = dict.get::<hayro_interpret::hayro_syntax::object::Object<'_>>(k) { hash_resolvido(&o, &mut h, 0); }
+    }
     (largura, altura).hash(&mut h);
     h.finish()
+}
+
+fn hash_resolvido(o: &hayro_interpret::hayro_syntax::object::Object<'_>, h: &mut foldhash::fast::FoldHasher<'_>, nivel: u8) {
+    use hayro_interpret::hayro_syntax::object::Object;
+    use std::hash::Hash;
+    match o {
+        Object::Stream(s) => { s.raw_data().hash(h); s.dict().data().hash(h); }
+        Object::Dict(d) => d.data().hash(h),
+        // [/Indexed /DeviceRGB 255 8 0 R] e [/ICCBased 9 0 R]: a paleta e o perfil estão nos itens.
+        Object::Array(a) => {
+            a.data().hash(h);
+            if nivel < 2 { for x in a.iter::<Object<'_>>() { hash_resolvido(&x, h, nivel + 1); } }
+        }
+        _ => {}
+    }
 }
 
 /// A menor potência de 2 (1, ½, ¼…) que não fica abaixo de `escala`; ampliar não muda nada (1).
@@ -716,9 +747,12 @@ fn comprimir(chave: u64, pronta: &Pronta) {
     }
     let nova = Arc::new(Comprimida { largura: w as u16, altura: h as u16, transparente: pronta.0.may_have_transparency(),
         qualidade: pronta.1, extra: pronta.2, blocos });
+    let bytes = |c: &Comprimida| c.blocos.iter().map(Vec::len).sum::<usize>();
+    // A última fica mesmo acima do teto (sem ela cada trecho decodificaria o escaneado de novo), mas não
+    // uma acima de 4× o teto: essa prenderia centenas de MB até a próxima imagem.
+    if bytes(&nova) > 4 * TETO_COMPRIMIDAS { return; }
     let Ok(mut cache) = COMPRIMIDAS.lock() else { return };
     cache.push((chave, nova));
-    let bytes = |c: &Comprimida| c.blocos.iter().map(Vec::len).sum::<usize>();
     while cache.len() > 1 && cache.iter().map(|(_, c)| bytes(c)).sum::<usize>() > TETO_COMPRIMIDAS { cache.remove(0); }
 }
 
@@ -783,9 +817,13 @@ struct Bruta { cor: (bool, u32, u32, bool, (f32, f32), Vec<u8>), alfa: Option<(u
 static BRUTAS: std::sync::Mutex<Vec<(u64, Arc<Bruta>)>> = std::sync::Mutex::new(Vec::new());
 const TETO_BRUTAS: usize = 96 << 20;
 
-fn nativa(r: &hayro_interpret::RasterImage<'_>) -> Option<(ImageData, Option<LumaData>)> {
-    let chave = chave_da_imagem(r, 0, 0);
-    let achada = {
+fn nativa(r: &hayro_interpret::RasterImage<'_>, alvo: (u32, u32), embutida: bool) -> Option<(ImageData, Option<LumaData>)> {
+    // O JPEG2000 decodifica direto num nível menor: pedir o tamanho cheio dava ~1,2 GB num JPX de
+    // 20000×20000 mostrado em miniatura. Ele entra no cache por zoom; os outros, uma cópia para todos.
+    let jpx = r.stream().filters().iter().any(|f| matches!(f, hayro_interpret::hayro_syntax::Filter::JpxDecode));
+    let pedido = if jpx { alvo } else { (r.width(), r.height()) };
+    let chave = chave_da_imagem(r, if jpx { alvo.0 } else { 0 }, if jpx { alvo.1 } else { 0 });
+    let achada = if embutida { None } else {
         let mut cache = BRUTAS.lock().ok()?;
         cache.iter().position(|e| e.0 == chave).map(|i| { let e = cache.remove(i); let b = e.1.clone(); cache.push(e); b })
     };
@@ -793,7 +831,7 @@ fn nativa(r: &hayro_interpret::RasterImage<'_>) -> Option<(ImageData, Option<Lum
         Some(b) => b,
         None => {
             let mut lida = None;
-            r.with_rgba(|i, a| lida = Some((i, a)), Some((r.width(), r.height())));
+            r.with_rgba(|i, a| lida = Some((i, a)), Some(pedido));
             let (img, alfa) = lida?;
             let cor = match &img {
                 ImageData::Rgb(d) => (true, d.width, d.height, d.interpolate, d.scale_factors, lz4_flex::block::compress(&d.data)),
@@ -801,9 +839,12 @@ fn nativa(r: &hayro_interpret::RasterImage<'_>) -> Option<(ImageData, Option<Lum
             };
             let alfa_c = alfa.as_ref().map(|a| (a.width, a.height, a.interpolate, a.scale_factors, lz4_flex::block::compress(&a.data)));
             let b = Arc::new(Bruta { cor, alfa: alfa_c });
-            if let Ok(mut cache) = BRUTAS.lock() {
+            let bytes = |b: &Bruta| b.cor.5.len() + b.alfa.as_ref().map_or(0, |a| a.4.len());
+            // A última fica mesmo acima do teto (sem ela cada trecho decodificaria o escaneado de novo), mas não
+            // uma acima de 4× o teto: essa prenderia centenas de MB até a próxima imagem.
+            let guardar = !embutida && bytes(&b) <= 4 * TETO_BRUTAS;
+            if let Some(mut cache) = guardar.then(|| BRUTAS.lock().ok()).flatten() {
                 cache.push((chave, b.clone()));
-                let bytes = |b: &Bruta| b.cor.5.len() + b.alfa.as_ref().map_or(0, |a| a.4.len());
                 while cache.len() > 1 && cache.iter().map(|(_, b)| bytes(b)).sum::<usize>() > TETO_BRUTAS { cache.remove(0); }
             }
             // Já aberta: usa direto, sem descomprimir o que acabou de comprimir.

@@ -100,7 +100,9 @@ pub(crate) fn gravar_em(pasta: &Path, docs: Vec<(u64, DocumentoPdf)>) -> Result<
         // Um documento que falha não deixa os outros sem cópia.
         let feito = pdf.bytes_para_gravar().and_then(|bytes| {
             let temporario = pasta.join(format!(".{nome}.tmp"));
-            let r = std::fs::write(&temporario, bytes).and_then(|()| std::fs::rename(&temporario, pasta.join(&nome)));
+            // sync antes do rename: numa queda de energia a cópia não fica vazia no lugar da anterior.
+            let r = File::create(&temporario).and_then(|mut f| { std::io::Write::write_all(&mut f, &bytes)?; f.sync_all() })
+                .and_then(|()| std::fs::rename(&temporario, pasta.join(&nome)));
             // Disco cheio: o .tmp pela metade (centenas de MB) não fica até a janela fechar.
             if r.is_err() { let _ = std::fs::remove_file(&temporario); }
             r.map_err(|e| e.to_string())
@@ -179,7 +181,7 @@ pub(crate) fn recolher_de(base: &Path) -> (Vec<DocumentoPdf>, Vec<(PathBuf, File
             };
             let original = nome.split_once('-').map_or(nome.as_str(), |(_, resto)| resto);
             let sem_extensao = original.strip_suffix(".pdf").or_else(|| original.strip_suffix(".PDF")).unwrap_or(original);
-            pdf.sugerir_nome(format!("{sem_extensao} (recuperado).pdf"));
+            pdf.sugerir_nome(trf!("{sem_extensao} (recuperado).pdf"));
             docs.push(pdf);
         }
         // A pasta vai para as recolhidas mesmo com uma cópia ruim: senão as boas voltariam a cada abertura.
@@ -222,6 +224,22 @@ mod testes {
         drop(pastas);
         assert!(caiu.join("3-relatorio.pdf").exists(), "lida, a cópia fica até a nova existir");
         drop(trava_viva);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn copia_corrompida_conta_e_nao_segura_as_boas() {
+        let base = std::env::temp_dir().join(format!("featherpdf-recuperacao-ruim-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let pasta = base.join("1-caiu");
+        std::fs::create_dir_all(&pasta).unwrap();
+        drop(File::create(pasta.join(TRAVA)).unwrap());
+        std::fs::write(pasta.join("1-a.pdf"), pdf_de_teste().serializar().unwrap()).unwrap();
+        std::fs::write(pasta.join("2-b.pdf"), b"lixo").unwrap();
+        std::fs::write(pasta.join("3-c.pdf.tmp"), b"meio gravado").unwrap();
+        let (docs, pastas, perdidas) = recolher_de(&base);
+        assert_eq!((docs.len(), perdidas, pastas.len()), (1, 1, 1), "a boa volta, a ruim é contada, o .tmp é ignorado e a pasta sai");
+        drop(pastas);
         let _ = std::fs::remove_dir_all(&base);
     }
 
