@@ -1,4 +1,4 @@
-//! Painel do preflight: escolhe o destino (gráfica, escritório, tela) e lista o que atrapalha,
+//! Painel do preflight: escolhe o destino (gráfica, escritório, tela, leitor de tela) e lista o que atrapalha,
 //! no mesmo desenho da lista do PDF/A. Clicar numa página leva até ela.
 
 use feather_ui::{icones, tema};
@@ -10,7 +10,8 @@ use crate::compat::*;
 use crate::{App, Msg, Painel};
 
 #[derive(Debug, Clone)]
-pub enum Pf { Abrir, Destino(Destino) }
+/// `Acessibilidade`: abre (ou fecha) o painel já no destino "Leitor de tela".
+pub enum Pf { Abrir, Acessibilidade, Destino(Destino) }
 
 pub struct Preflight { pub destino: Destino, pub itens: Vec<ItemPreflight> }
 
@@ -31,6 +32,11 @@ impl App {
     pub fn update_preflight(&mut self, m: Pf) {
         match m {
             Pf::Abrir => self.painel = if self.painel == Some(Painel::Preflight) { None } else { Some(Painel::Preflight) },
+            Pf::Acessibilidade => {
+                let aberto = self.painel == Some(Painel::Preflight) && self.preflight.destino == Destino::LeitorDeTela;
+                self.painel = if aberto { None } else { Some(Painel::Preflight) };
+                self.preflight.destino = Destino::LeitorDeTela;
+            }
             Pf::Destino(d) => self.preflight.destino = d,
         }
         if let Some(a) = &self.aberto { self.preflight.itens = a.pdf.preflight(self.preflight.destino); }
@@ -51,7 +57,7 @@ impl App {
         for i in &p.itens {
             let (nome, cor, escura) = cores(i.nivel);
             let mut t = column![text(tr(i.regra)).size(13).font(negrito)].spacing(3);
-            if i.nivel != N::Ok || !i.detalhe.is_empty() { t = t.push(text(i.detalhe.clone()).size(12).color(if i.nivel == N::Ok { muted } else { escura })); }
+            if i.nivel != N::Ok || !i.detalhe.is_empty() { t = t.push(text(crate::idioma::tr_erro(&i.detalhe)).size(12).color(if i.nivel == N::Ok { muted } else { escura })); }
             if !i.paginas.is_empty() {
                 let mut pags = row![text(tr("Páginas:")).size(11).color(muted)].spacing(4).align_y(Align::Center);
                 for &n in i.paginas.iter().take(8) {
@@ -69,12 +75,14 @@ impl App {
         }
         column![
             text(tr("Para onde vai o PDF?")).size(12).color(muted),
-            row![escolha("Gráfica", Destino::Grafica), escolha("Escritório", Destino::Escritorio), escolha("Tela", Destino::Tela)].spacing(4),
+            row![escolha("Gráfica", Destino::Grafica), escolha("Escritório", Destino::Escritorio)].spacing(4),
+            row![escolha("Tela", Destino::Tela), escolha("Leitor de tela", Destino::LeitorDeTela)].spacing(4),
             row![text(resumo).size(13).font(negrito), Space::with_width(Length::FILL),
                 button(text(tr("Verificar de novo")).size(12)).padding([3, 8]).style(tema::estilo_botao_pequeno(false)).on_press(Msg::Preflight(Pf::Destino(p.destino)))]
                 .align_y(Align::Center),
             lista,
-            text(tr("Só confere; nada muda no arquivo. Fontes e imagens: Converter → Comprimir; comentários: Proteger → Achatar.")).size(11).color(muted),
+            text(if p.destino == Destino::LeitorDeTela { tr("Só confere; nada muda no arquivo. Título: Propriedades (Ctrl+D); páginas sem texto: OCR.") }
+                else { tr("Só confere; nada muda no arquivo. Fontes e imagens: Converter → Comprimir; comentários: Proteger → Achatar.") }).size(11).color(muted),
         ].spacing(10).into()
     }
 }

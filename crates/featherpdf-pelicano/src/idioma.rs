@@ -280,6 +280,9 @@ mod testes {
         // O modelo da interface com o erro do core dentro: os dois saem em inglês.
         assert_eq!(erro_em(1, "Não consegui abrir x.pdf: Página 7 inexistente."), "Couldn't open x.pdf: Page 7 does not exist.");
         assert_eq!(erro_em(1, "relatório.pdf"), "relatório.pdf", "o que não casa fica");
+        // Detalhe da verificação de acessibilidade (o painel do preflight passa por aqui).
+        assert_eq!(erro_em(2, "Sem descrição (/Alt) em 2 de 5 figura(s): o leitor de tela só diz “imagem”."),
+            "Sin descripción (/Alt) en 2 de 5 figura(s): el lector de pantalla solo dice “imagen”.");
         // Caminho, " de " e data entram como vieram (os modelos de data e de mês não casam com eles).
         assert_eq!(erro_em(1, "/home/ana/x.pdf"), "/home/ana/x.pdf");
         assert_eq!(erro_em(1, "Contrato de aluguel.pdf"), "Contrato de aluguel.pdf");

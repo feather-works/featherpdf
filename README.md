@@ -19,6 +19,10 @@ The interface is in English, Portuguese and Spanish: it follows the system langu
 
 Every version and the `SHA256SUMS` are on the [releases page](https://github.com/feather-works/featherpdf/releases).
 
+### In the next version
+
+- **Accessibility check:** Optimize ▸ *Accessibility* (or *Screen reader* in Preflight) lists what a screen reader needs and the PDF lacks: tags, language, title, real text (not scanned), alternate text for figures, descriptions for fields and links, tab order and bookmarks, with the pages of each problem.
+
 ### New in 0.1.11
 
 - **Search in a folder:** in the search bar (Ctrl+F), *Search in a folder…* looks for the term in every PDF of a folder and its subfolders and lists file, page and line; a click opens the file on that page.

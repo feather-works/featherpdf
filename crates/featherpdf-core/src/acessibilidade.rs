@@ -1,0 +1,230 @@
+//! Verificação de acessibilidade (o destino "Leitor de tela" do preflight): o que um leitor de
+//! tela precisa para ler o PDF direito. As regras são as do verificador do Acrobat que dá para
+//! conferir sem pessoa olhando (tags, idioma, título, texto de verdade, texto alternativo,
+//! campos, links, ordem de tabulação e marcadores). Só lê.
+
+use std::collections::{BTreeSet, HashMap, HashSet};
+
+use lopdf::{Document, Object, ObjectId};
+
+use crate::{DocumentoPdf, ItemPreflight, NivelPreflight};
+
+fn resolver<'a>(doc: &'a Document, o: &'a Object) -> &'a Object {
+    match o { Object::Reference(r) => doc.get_object(*r).unwrap_or(o), _ => o }
+}
+
+fn texto(doc: &Document, o: Option<&Object>) -> String {
+    o.map(|o| resolver(doc, o)).and_then(|o| lopdf::decode_text_string(o).ok()).unwrap_or_default().trim().to_string()
+}
+
+/// A página escreve texto (operador de texto no conteúdo dela ou de um Form XObject dentro, até 8 níveis)?
+fn tem_texto(doc: &Document, conteudo: &[u8], recursos: Option<&lopdf::Dictionary>, nivel: u8, vistos: &mut HashSet<ObjectId>) -> bool {
+    let Ok(c) = lopdf::content::Content::decode(conteudo) else { return false };
+    let formas = recursos.and_then(|r| r.get(b"XObject").ok()).and_then(|x| resolver(doc, x).as_dict().ok());
+    c.operations.iter().any(|op| match op.operator.as_str() {
+        "Tj" | "TJ" | "'" | "\"" => true,
+        "Do" if nivel < 8 => {
+            let Some(Object::Reference(r)) = op.operands.first().and_then(|n| n.as_name().ok()).and_then(|n| formas?.get(n).ok()) else { return false };
+            if !vistos.insert(*r) { return false; }
+            let Ok(Object::Stream(s)) = doc.get_object(*r) else { return false };
+            if s.dict.get(b"Subtype").and_then(Object::as_name).ok() != Some(b"Form") { return false; }
+            let dados = s.decompressed_content().unwrap_or_else(|_| s.content.clone());
+            let res = s.dict.get(b"Resources").ok().and_then(|r| resolver(doc, r).as_dict().ok()).or(recursos);
+            tem_texto(doc, &dados, res, nivel + 1, vistos)
+        }
+        _ => false,
+    })
+}
+
+/// Elementos /Figure (também os que o /RoleMap leva a Figure) sem /Alt nem /ActualText, com a página de cada um.
+fn figuras_sem_alt(doc: &Document, raiz: &lopdf::Dictionary, paginas: &HashMap<ObjectId, u32>) -> (usize, usize, BTreeSet<u32>) {
+    let mapa = raiz.get(b"RoleMap").ok().and_then(|m| resolver(doc, m).as_dict().ok());
+    let e_figura = |s: &[u8]| s == b"Figure" || mapa.and_then(|m| m.get(s).ok()).and_then(|o| o.as_name().ok()) == Some(b"Figure");
+    let (mut total, mut sem, mut pags) = (0, 0, BTreeSet::new());
+    let mut pilha: Vec<&Object> = raiz.get(b"K").ok().into_iter().collect();
+    let mut vistos = HashSet::new();
+    let mut passos = 0;
+    while let Some(o) = pilha.pop() {
+        passos += 1;
+        if passos > 200_000 { break; }
+        if let Object::Reference(r) = o { if !vistos.insert(*r) { continue; } }
+        match resolver(doc, o) {
+            Object::Array(a) => pilha.extend(a.iter()),
+            Object::Dictionary(d) if d.has(b"S") => {
+                if d.get(b"S").and_then(Object::as_name).is_ok_and(e_figura) {
+                    total += 1;
+                    if texto(doc, d.get(b"Alt").ok()).is_empty() && texto(doc, d.get(b"ActualText").ok()).is_empty() {
+                        sem += 1;
+                        if let Some(n) = d.get(b"Pg").ok().and_then(|p| p.as_reference().ok()).and_then(|p| paginas.get(&p)) { pags.insert(*n); }
+                    }
+                }
+                if let Ok(k) = d.get(b"K") { pilha.push(k); }
+            }
+            _ => {}
+        }
+    }
+    (total, sem, pags)
+}
+
+impl DocumentoPdf {
+    /// Regras de acessibilidade, na mesma forma do preflight (erros primeiro).
+    pub(crate) fn itens_acessibilidade(&self) -> Vec<ItemPreflight> {
+        use NivelPreflight::*;
+        let doc = &self.documento;
+        let mut v = Vec::new();
+        let mut item = |regra, nivel, detalhe: String, paginas: Vec<u32>| v.push(ItemPreflight { regra, nivel, detalhe, paginas });
+        let catalogo = doc.catalog().ok();
+        let do_catalogo = |k: &[u8]| catalogo.and_then(|c| c.get(k).ok()).map(|o| resolver(doc, o));
+        let numeros: HashMap<ObjectId, u32> = self.ids_paginas().into_iter().zip(1..).collect();
+        let total = numeros.len();
+
+        // Tags: sem elas o leitor de tela lê na ordem em que o texto foi gravado.
+        let raiz = do_catalogo(b"StructTreeRoot").and_then(|r| r.as_dict().ok());
+        let marcado = do_catalogo(b"MarkInfo").and_then(|m| m.as_dict().ok())
+            .and_then(|m| m.get(b"Marked").ok()).and_then(|b| b.as_bool().ok()) == Some(true);
+        item("Marcado com tags", if raiz.is_some() && marcado { Ok } else { Erro },
+            match (raiz.is_some(), marcado) {
+                (true, true) => "O PDF diz o que é título, parágrafo, lista, tabela e figura.".into(),
+                (true, false) => "Tem a árvore de tags, mas não se declara marcado (/MarkInfo /Marked): alguns leitores ignoram as tags.".into(),
+                _ => "Sem tags: o leitor de tela lê na ordem em que o texto foi gravado, sem títulos, listas nem tabelas.".into(),
+            }, vec![]);
+
+        let idioma = do_catalogo(b"Lang").map(|l| texto(doc, Some(l))).unwrap_or_default();
+        item("Idioma do documento", if idioma.is_empty() { Erro } else { Ok },
+            if idioma.is_empty() { "Sem idioma: o leitor de tela pode ler com a pronúncia de outra língua.".into() } else { idioma }, vec![]);
+
+        let titulo = self.propriedades().titulo;
+        let mostra_titulo = do_catalogo(b"ViewerPreferences").and_then(|p| p.as_dict().ok())
+            .and_then(|p| p.get(b"DisplayDocTitle").ok()).and_then(|b| b.as_bool().ok()) == Some(true);
+        item("Título", if titulo.trim().is_empty() { Erro } else if !mostra_titulo { Aviso } else { Ok },
+            if titulo.trim().is_empty() { "Sem título: o leitor de tela anuncia só o nome do arquivo.".into() }
+            else if !mostra_titulo { format!("“{}”, mas a janela mostra o nome do arquivo (falta /DisplayDocTitle).", titulo.trim()) }
+            else { titulo.trim().to_string() }, vec![]);
+
+        // Página que só desenha (digitalizada): não há o que ler.
+        let mut sem_texto = Vec::new();
+        for (&id, &n) in &numeros {
+            let conteudo = doc.get_page_content_with_limit(id, crate::TETO_FLUXO).unwrap_or_default();
+            let recursos = doc.get_page_resources(id).ok().and_then(|(r, ids)| r.cloned().or_else(|| ids.first().and_then(|i| doc.get_dictionary(*i).ok().cloned())));
+            if !tem_texto(doc, &conteudo, recursos.as_ref(), 0, &mut HashSet::new()) { sem_texto.push(n); }
+        }
+        sem_texto.sort_unstable();
+        item("Texto de verdade", if sem_texto.is_empty() { Ok } else { Erro },
+            if sem_texto.is_empty() { "Todas as páginas têm texto que dá para ler.".into() }
+            else { format!("Sem texto em {} página(s) (digitalizada ou em branco): o leitor de tela não tem o que ler. OCR resolve.", sem_texto.len()) },
+            sem_texto);
+
+        if let Some(raiz) = raiz {
+            let (figuras, sem, pags) = figuras_sem_alt(doc, raiz, &numeros);
+            if figuras > 0 {
+                item("Texto alternativo das figuras", if sem == 0 { Ok } else { Erro },
+                    if sem == 0 { format!("As {figuras} figura(s) têm descrição.") }
+                    else { format!("Sem descrição (/Alt) em {sem} de {figuras} figura(s): o leitor de tela só diz “imagem”.") },
+                    pags.into_iter().collect());
+            }
+        }
+
+        let campos = self.campos();
+        if !campos.is_empty() {
+            let dica = |id: ObjectId| doc.get_dictionary(id).ok().map(|d| texto(doc, d.get(b"TU").ok())).unwrap_or_default();
+            let sem: Vec<_> = campos.iter().filter(|c| dica(c.campo).is_empty() && dica(c.widget).is_empty()).collect();
+            item("Descrição dos campos", if sem.is_empty() { Ok } else { Aviso },
+                if sem.is_empty() { format!("Os {} campo(s) têm descrição.", campos.len()) }
+                else { format!("Sem descrição (/TU) em {} de {} campo(s): o leitor de tela diz só o nome interno, como “{}”.", sem.len(), campos.len(), sem[0].nome) },
+                sem.iter().map(|c| c.pagina).collect::<BTreeSet<_>>().into_iter().collect());
+        }
+
+        // Links sem /Contents e páginas com anotações sem ordem de tabulação pela estrutura.
+        let (mut links, mut links_sem, mut pags_links, mut sem_tabs) = (0, 0, BTreeSet::new(), Vec::new());
+        for (&id, &n) in &numeros {
+            let anotacoes = self.lista_anotacoes(id);
+            if anotacoes.is_empty() { continue; }
+            if doc.get_dictionary(id).ok().and_then(|p| p.get(b"Tabs").ok()).and_then(|t| t.as_name().ok()) != Some(b"S") { sem_tabs.push(n); }
+            for a in &anotacoes {
+                let Some(d) = resolver(doc, a).as_dict().ok() else { continue };
+                if d.get(b"Subtype").and_then(Object::as_name).ok() != Some(b"Link") { continue; }
+                links += 1;
+                if texto(doc, d.get(b"Contents").ok()).is_empty() { links_sem += 1; pags_links.insert(n); }
+            }
+        }
+        sem_tabs.sort_unstable();
+        if links > 0 {
+            item("Descrição dos links", if links_sem == 0 { Ok } else { Aviso },
+                if links_sem == 0 { format!("Os {links} link(s) dizem para onde vão.") }
+                else { format!("Sem descrição (/Contents) em {links_sem} de {links} link(s): o leitor de tela não diz para onde vão.") },
+                pags_links.into_iter().collect());
+        }
+        if !sem_tabs.is_empty() || links > 0 || !campos.is_empty() {
+            item("Ordem de tabulação", if sem_tabs.is_empty() { Ok } else { Aviso },
+                if sem_tabs.is_empty() { "O Tab segue a estrutura do documento.".into() }
+                else { "Nessas páginas o Tab não segue a estrutura (/Tabs /S): pode pular de um campo ou link para outro fora de ordem.".into() },
+                sem_tabs);
+        }
+
+        if total > 20 {
+            let tem = !self.marcadores().is_empty();
+            item("Marcadores", if tem { Ok } else { Aviso },
+                if tem { "Tem sumário para navegar.".into() } else { format!("Sem marcadores em {total} páginas: quem usa leitor de tela não tem como pular de seção em seção.") }, vec![]);
+        }
+
+        v.sort_by_key(|i| i.nivel);
+        v
+    }
+}
+
+#[cfg(test)]
+mod testes {
+    use lopdf::{dictionary, Object};
+
+    use crate::NivelPreflight::*;
+
+    fn nivel(pdf: &crate::DocumentoPdf, regra: &str) -> Option<crate::NivelPreflight> {
+        pdf.itens_acessibilidade().into_iter().find(|i| i.regra == regra).map(|i| i.nivel)
+    }
+
+    #[test]
+    fn pdf_sem_nada_falha_e_com_tags_idioma_titulo_e_alt_passa() {
+        let mut pdf = crate::testes::pdf_teste();
+        // A página 1 escreve texto; a 2, em branco, não.
+        pdf.acrescentar(1, "BT /F1 12 Tf 10 10 Td (oi) Tj ET".into(), &[]).unwrap();
+        pdf.inserir_em_branco(2).unwrap();
+        assert_eq!(nivel(&pdf, "Marcado com tags"), Some(Erro));
+        assert_eq!(nivel(&pdf, "Idioma do documento"), Some(Erro));
+        assert_eq!(nivel(&pdf, "Título"), Some(Erro));
+        let sem_texto = pdf.itens_acessibilidade().into_iter().find(|i| i.regra == "Texto de verdade").unwrap();
+        assert_eq!((sem_texto.nivel, sem_texto.paginas.clone()), (Erro, vec![2]), "{sem_texto:?}");
+        assert_eq!(nivel(&pdf, "Texto alternativo das figuras"), None, "sem tags, a regra não aparece");
+
+        let p1 = pdf.id_pagina(1).unwrap();
+        let doc = &mut pdf.documento;
+        let figura = doc.add_object(dictionary! { "S" => "Imagem", "Pg" => p1, "K" => 0 });
+        let com_alt = doc.add_object(dictionary! { "S" => "Figure", "Alt" => Object::string_literal("Gráfico de vendas"), "K" => 1 });
+        let raiz = doc.add_object(dictionary! { "Type" => "StructTreeRoot", "RoleMap" => dictionary! { "Imagem" => "Figure" },
+            "K" => dictionary! { "S" => "Document", "K" => vec![figura.into(), com_alt.into()] } });
+        let c = doc.catalog_mut().unwrap();
+        c.set("StructTreeRoot", raiz);
+        c.set("MarkInfo", dictionary! { "Marked" => true });
+        c.set("Lang", Object::string_literal("pt-BR"));
+        c.set("ViewerPreferences", dictionary! { "DisplayDocTitle" => true });
+        pdf.definir_propriedades("Relatório", "", "", "").unwrap();
+        assert_eq!(nivel(&pdf, "Marcado com tags"), Some(Ok));
+        assert_eq!(nivel(&pdf, "Idioma do documento"), Some(Ok));
+        assert_eq!(nivel(&pdf, "Título"), Some(Ok));
+        let alt = pdf.itens_acessibilidade().into_iter().find(|i| i.regra == "Texto alternativo das figuras").unwrap();
+        assert_eq!((alt.nivel, alt.paginas.clone()), (Erro, vec![1]), "a do RoleMap sem /Alt conta: {alt:?}");
+    }
+
+    #[test]
+    fn link_sem_descricao_e_pagina_sem_ordem_de_tabulacao_avisam() {
+        let mut pdf = crate::testes::pdf_teste();
+        assert_eq!(nivel(&pdf, "Texto de verdade"), Some(Erro), "página só com desenho");
+        pdf.acrescentar(1, "BT /F1 12 Tf 10 10 Td (oi) Tj ET".into(), &[]).unwrap();
+        pdf.inserir_link(1, [10.0, 10.0, 50.0, 20.0], crate::Destino::Pagina(1)).unwrap();
+        assert_eq!(nivel(&pdf, "Descrição dos links"), Some(Aviso));
+        assert_eq!(nivel(&pdf, "Ordem de tabulação"), Some(Aviso));
+        let p1 = pdf.id_pagina(1).unwrap();
+        pdf.documento.get_dictionary_mut(p1).unwrap().set("Tabs", "S");
+        assert_eq!(nivel(&pdf, "Ordem de tabulação"), Some(Ok));
+        assert_eq!(nivel(&pdf, "Texto de verdade"), Some(Ok), "a página de teste tem texto");
+    }
+}

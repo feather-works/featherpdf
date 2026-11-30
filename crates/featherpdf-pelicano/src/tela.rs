@@ -652,6 +652,8 @@ fn faixa_converter(app: &App) -> Vec<Element<'_, Msg>> {
             column![
                 pequeno("text-size", None, "Embutir fontes", Some(Msg::EmbutirFontes), false),
                 pequeno("brush", None, "Limpar caderno", Some(Msg::LimparCaderno), false),
+                pequeno("user", None, "Acessibilidade", Some(Msg::Preflight(crate::preflight::Pf::Acessibilidade)),
+                    app.painel == Some(Painel::Preflight) && app.preflight.destino == featherpdf_core::DestinoPreflight::LeitorDeTela),
             ],
         ].spacing(4), "Otimizar"),
         grupo(row![

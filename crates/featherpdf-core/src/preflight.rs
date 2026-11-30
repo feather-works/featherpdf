@@ -9,7 +9,8 @@ use lopdf::{Dictionary, Document, Object, ObjectId};
 use super::DocumentoPdf;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Destino { Grafica, Escritorio, Tela }
+/// `LeitorDeTela`: as regras de acessibilidade (acessibilidade.rs) no lugar das de impressão.
+pub enum Destino { Grafica, Escritorio, Tela, LeitorDeTela }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum NivelPreflight { Erro, Aviso, Ok }
@@ -132,6 +133,7 @@ fn lista(paginas: &[u32]) -> String {
 impl DocumentoPdf {
     pub fn preflight(&self, destino: Destino) -> Vec<ItemPreflight> {
         use NivelPreflight::*;
+        if destino == Destino::LeitorDeTela { return self.itens_acessibilidade(); }
         let doc = &self.documento;
         let insp = self.inspecionar();
         let mut v = Vec::new();
@@ -148,7 +150,7 @@ impl DocumentoPdf {
             pags);
 
         // Resolução no tamanho em que a imagem aparece.
-        let (minimo, bom) = match destino { Destino::Grafica => (150.0, 300.0), Destino::Escritorio => (100.0, 150.0), Destino::Tela => (0.0, 0.0) };
+        let (minimo, bom) = match destino { Destino::Grafica => (150.0, 300.0), Destino::Escritorio => (100.0, 150.0), Destino::Tela | Destino::LeitorDeTela => (0.0, 0.0) };
         if destino == Destino::Tela {
             let pesadas: Vec<_> = insp.imagens.iter().filter(|i| i.dpi.is_some_and(|d| d > 200.0)).collect();
             item("Imagens no tamanho da tela", if pesadas.is_empty() { Ok } else { Aviso },
@@ -197,7 +199,7 @@ impl DocumentoPdf {
                     else { "Sem TrimBox: a gráfica usa a página inteira como tamanho final, sem sangria para o corte.".into() },
                     sem_corte);
             }
-            Destino::Escritorio | Destino::Tela => {
+            Destino::Escritorio | Destino::Tela | Destino::LeitorDeTela => {
                 let tem_cmyk = !cmyk.is_empty();
                 item("Cores para a tela e impressora comum", if tem_cmyk && destino == Destino::Tela { Aviso } else { Ok },
                     if tem_cmyk { format!("Há cor em CMYK ({}): na tela ela é convertida e pode ficar diferente.", lista(&cmyk)) } else { "Cores em RGB ou cinza.".into() },

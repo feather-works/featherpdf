@@ -51,6 +51,7 @@ mod regras;
 mod datas;
 pub use datas::{escrever_data, ler_data, FORMATO_DATA};
 mod preflight;
+mod acessibilidade;
 mod tarja;
 mod versoes;
 mod editar_imagem;
