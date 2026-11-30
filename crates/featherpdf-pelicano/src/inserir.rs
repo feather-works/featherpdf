@@ -748,7 +748,7 @@ impl App {
         ].spacing(10);
         match &destino {
             Ok(d) => corpo = corpo.push(text(d.clone()).size(12).color(tema::COR_TEXTO_MUTED())),
-            Err(e) if !e.is_empty() => corpo = corpo.push(dlg::aviso("alert-triangle", e.clone())),
+            Err(e) if !e.is_empty() => corpo = corpo.push(dlg::aviso("alert-triangle", crate::idioma::tr_erro(e))),
             Err(_) => {}
         }
         Dialogo::new(tr("Link"), corpo).icone("link")

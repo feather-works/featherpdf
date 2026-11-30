@@ -128,22 +128,61 @@ fn valores(modelo: &[Peca], formatado: &str) -> Option<Vec<String>> {
 pub fn traduzir_formatado(modelo_pt: &str, formatado: String) -> String {
     let l = LINGUA.load(Ordering::Relaxed);
     if l == 0 { return formatado; }
-    let Some(modelo) = dicionario(l).get(modelo_pt) else { return formatado };
+    if !dicionario(l).contains_key(modelo_pt) { return formatado; }
     let pt = pecas(modelo_pt);
     let Some(vals) = valores(&pt, &formatado) else { return formatado };
+    // Um valor pode ser um erro do core em português (`"Não consegui abrir {}: {e}"`).
+    montar(l, modelo_pt, &pt, &vals).unwrap_or(formatado)
+}
+
+/// Um texto que já chegou pronto em português (erro do `featherpdf-core`/`-io`, que não dependem da
+/// interface): procura igual no dicionário e, senão, um modelo com marcadores que case com ele
+/// (`"Página {num} inexistente."`). Os valores recolhidos passam pelo mesmo caminho, então o erro de
+/// dentro de `"{nome}: {e}"` também sai traduzido. Sem nada que case, fica o português.
+pub fn tr_erro(pt: &str) -> String { erro_em(LINGUA.load(Ordering::Relaxed), pt) }
+
+fn erro_em(l: u8, pt: &str) -> String {
+    if l == 0 || pt.is_empty() { return pt.to_owned(); }
+    if let Some(t) = dicionario(l).get(pt) { return t.clone(); }
+    for (modelo, pecas_pt) in modelos(l) {
+        // Cada valor é mais curto que o texto (o modelo tem texto fixo): a recursão termina.
+        if let Some(vals) = valores(pecas_pt, pt) { return montar(l, modelo, pecas_pt, &vals).unwrap_or_else(|| pt.to_owned()); }
+    }
+    pt.to_owned()
+}
+
+/// Os modelos do dicionário com marcador e algum texto fixo, já em pedaços, dos mais longos aos mais
+/// curtos (o mais específico ganha: "Não consegui abrir {}: {e}" antes de "{}: {e}").
+fn modelos(l: u8) -> &'static [(String, Vec<Peca>)] {
+    static EN: OnceLock<Vec<(String, Vec<Peca>)>> = OnceLock::new();
+    static ES: OnceLock<Vec<(String, Vec<Peca>)>> = OnceLock::new();
+    (if l == 1 { &EN } else { &ES }).get_or_init(|| {
+        let mut v: Vec<(String, Vec<Peca>)> = dicionario(l).keys()
+            .map(|k| (k.clone(), pecas(k)))
+            .filter(|(_, p)| p.iter().any(|x| matches!(x, Peca::Marcador(_))) && p.iter().any(|x| matches!(x, Peca::Texto(t) if !t.trim().is_empty())))
+            .collect();
+        v.sort_by_key(|(k, _)| std::cmp::Reverse(k.len()));
+        v
+    })
+}
+
+/// A tradução de `modelo_pt` com os valores no lugar dos marcadores; cada valor também passa pelo [`tr_erro`].
+fn montar(l: u8, modelo_pt: &str, pt: &[Peca], vals: &[String]) -> Option<String> {
+    let modelo = dicionario(l).get(modelo_pt)?;
     let marc: Vec<&str> = pt.iter().filter_map(|p| match p { Peca::Marcador(m) => Some(m.as_str()), Peca::Texto(_) => None }).collect();
     let mut usados = vec![false; marc.len()];
-    let mut saida = String::with_capacity(formatado.len() + 16);
+    let mut saida = String::new();
     for p in pecas(modelo) {
         match p {
             Peca::Texto(t) => saida.push_str(&t),
-            Peca::Marcador(m) => match marc.iter().enumerate().position(|(j, x)| !usados[j] && *x == m) {
-                Some(j) => { usados[j] = true; saida.push_str(&vals[j]); }
-                None => return formatado,
-            },
+            Peca::Marcador(m) => {
+                let j = marc.iter().enumerate().position(|(j, x)| !usados[j] && *x == m)?;
+                usados[j] = true;
+                saida.push_str(&erro_em(l, &vals[j]));
+            }
         }
     }
-    saida
+    Some(saida)
 }
 
 /// `trf!(modelo, args...)`: como `format!`, com o modelo traduzido.
@@ -222,6 +261,16 @@ mod testes {
             }
         }
         saida
+    }
+
+    #[test]
+    fn erro_do_core_sai_traduzido_tambem_dentro_de_outro_texto() {
+        assert_eq!(erro_em(1, "A tabela precisa de pelo menos duas linhas de texto."), dicionario(1)["A tabela precisa de pelo menos duas linhas de texto."]);
+        assert_eq!(erro_em(1, "Página 7 inexistente."), "Page 7 does not exist.");
+        // O modelo da interface com o erro do core dentro: os dois saem em inglês.
+        assert_eq!(erro_em(1, "Não consegui abrir x.pdf: Página 7 inexistente."), "Couldn't open x.pdf: Page 7 does not exist.");
+        assert_eq!(erro_em(1, "relatório.pdf"), "relatório.pdf", "o que não casa fica");
+        assert_eq!(erro_em(0, "Página 7 inexistente."), "Página 7 inexistente.");
     }
 
     #[test]

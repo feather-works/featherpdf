@@ -360,7 +360,7 @@ impl App {
             column![secao(tr("Impressora")), impressora].spacing(6), copias, paginas, ajustes,
             checkbox(tr("Ordem inversa (a última sai primeiro)"), p.inversa).on_toggle(|v| Msg::Imp(Im::Inversa(v))).size(15).text_size(13),
         ].spacing(16);
-        if let Some(Err(t)) = &p.resultado { form = form.push(dlg::aviso("alert-triangle", t.clone())); }
+        if let Some(Err(t)) = &p.resultado { form = form.push(dlg::aviso("alert-triangle", crate::idioma::tr_erro(t))); }
 
         // Prévia: a página como vai sair, sobre a mesa cinza.
         let pagina = lista.get(p.previa.min(lista.len().saturating_sub(1))).copied();

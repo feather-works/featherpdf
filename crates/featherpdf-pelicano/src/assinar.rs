@@ -191,7 +191,7 @@ impl App {
                 text(if *vencido { trf!("Venceu em {validade}: quem conferir vai recusar a assinatura.") }
                     else { trf!("Válido até {validade}") }).size(12).color(if *vencido { AMBAR } else { muted }),
             ].spacing(2)),
-            Some(Err(e)) => corpo.push(text(e).size(13).color(tema::COR_ERRO())),
+            Some(Err(e)) => corpo.push(text(crate::idioma::tr_erro(e)).size(13).color(tema::COR_ERRO())),
             None => corpo.push(text(tr("A senha é a que você definiu ao emitir ou exportar o certificado \
                 (na certificadora, ou ao exportar o .pfx do navegador ou do Windows). Ela não fica guardada no FeatherPDF."))
                 .size(12).color(muted)),
@@ -222,7 +222,7 @@ impl App {
             corpo = corpo.push(dlg::aviso("info-circle",
                 tr("Há mudanças não salvas: a cópia assinada sai com elas, regravada, e assinaturas anteriores deixam de valer.")));
         }
-        if let Some(e) = &s.erro { corpo = corpo.push(text(e).size(13).color(tema::COR_ERRO())); }
+        if let Some(e) = &s.erro { corpo = corpo.push(text(crate::idioma::tr_erro(e)).size(13).color(tema::COR_ERRO())); }
         let pronto = matches!(s.conferido, Some(Ok(_))) && s.dispositivo.as_ref().is_none_or(|d| !d.is_empty());
         corpo = corpo.push(button(text(tr("Assinar e salvar")).size(13)).padding([6, 14]).style(tema::estilo_botao_primario)
                 .on_press_maybe(pronto.then_some(Msg::Assin(As::Confirmar))))
@@ -235,7 +235,7 @@ impl App {
         let mut corpo = column![].spacing(8);
         match &self.validacao {
             None => corpo = corpo.push(text(tr("Use Proteger → Validar.")).size(13).color(tema::COR_TEXTO_MUTED())),
-            Some(Err(e)) => corpo = corpo.push(text(e).size(13).color(tema::COR_ERRO())),
+            Some(Err(e)) => corpo = corpo.push(text(crate::idioma::tr_erro(e)).size(13).color(tema::COR_ERRO())),
             Some(Ok(v)) if v.is_empty() => corpo = corpo.push(dlg::aviso_vazio(tr("Este PDF não tem assinaturas digitais."))),
             Some(Ok(v)) => for a in v { corpo = corpo.push(cartao(a)) },
         }

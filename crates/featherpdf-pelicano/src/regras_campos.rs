@@ -212,7 +212,7 @@ impl App {
                     if faltam.is_empty() { Ok(()) } else { Err(trf!("Campo que não existe: {}", faltam.join(", "))) }
                 }));
                 match conferido {
-                    Some(Err(e)) => corpo = corpo.push(dlg::aviso("alert-triangle", e)),
+                    Some(Err(e)) => corpo = corpo.push(dlg::aviso("alert-triangle", crate::idioma::tr_erro(&e))),
                     _ => {
                         let numero = |n: &str| campos.iter().find(|c| c.nome == n).and_then(|c| featherpdf_core::ler_numero(&c.valor)).unwrap_or(0.0);
                         if let Some(Ok(x)) = k.as_ref().map(|k| k.resultado(&numero)) {

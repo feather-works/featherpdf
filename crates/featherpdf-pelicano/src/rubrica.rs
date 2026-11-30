@@ -330,7 +330,7 @@ impl App {
         if r.modo != Modo::Salvas {
             c = c.push(checkbox(tr("Guardar para a próxima"), r.guardar).on_toggle(|v| Msg::Rub(Rb::Guardar(v))).size(16).text_size(13));
         }
-        if let Some(e) = &r.erro { c = c.push(text(e).size(12).color(tema::COR_ERRO())); }
+        if let Some(e) = &r.erro { c = c.push(text(crate::idioma::tr_erro(e)).size(12).color(tema::COR_ERRO())); }
         let colocando = self.ferramenta == Ferramenta::Inserir(Insercao::Imagem) && self.ins.largura_imagem.is_some();
         c.push(button(text(if colocando { tr("Clique na página…") } else { tr("Colocar na página") }).size(13)).padding([6, 14]).width(Length::FILL)
             .style(tema::estilo_botao_primario).on_press_maybe((r.pronta() && self.aberto.is_some() && !colocando).then_some(Msg::Rub(Rb::Colocar))))

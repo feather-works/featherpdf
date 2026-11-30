@@ -496,7 +496,7 @@ impl App {
         match &e.resultado {
             Some(Ok(_)) if concluido => {}
             Some(Ok(t)) => corpo = corpo.push(dlg::aviso("circle-check", t.clone())),
-            Some(Err(t)) => corpo = corpo.push(dlg::aviso("alert-triangle", t.clone())),
+            Some(Err(t)) => corpo = corpo.push(dlg::aviso("alert-triangle", crate::idioma::tr_erro(t))),
             None => {}
         }
         let pode = self.aberto.is_some() && !e.trabalhando && (!e.formato.planilha() || e.modo == ModoPlanilha::Pagina || !e.tabelas.is_empty())

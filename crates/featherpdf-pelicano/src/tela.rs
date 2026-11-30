@@ -950,7 +950,7 @@ fn rodape(app: &App) -> Element<'_, Msg> {
         nav("chevron-right-pipe", "Última página", Msg::IrPagina(total), atual < total),
         container(divisoria(20.0)).padding([0u16, 10]),
         text(papel(l, a)).size(13).color(COR_TEXTO_MUTED()).no_wrap(),
-        container(text(app.status.as_str()).size(12).color(COR_TEXTO_MUTED()).ellipsis()).width(Length::FILL).padding([0u16, 16]),
+        container(text(crate::idioma::tr_erro(&app.status)).size(12).color(COR_TEXTO_MUTED()).ellipsis()).width(Length::FILL).padding([0u16, 16]),
         modo("layout-sidebar", "Uma página", Disposicao::UmaPagina),
         modo("book-2", "Duas páginas", Disposicao::DuasPaginas),
         girar_vista(app),

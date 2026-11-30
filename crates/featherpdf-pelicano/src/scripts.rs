@@ -245,7 +245,7 @@ impl App {
         ].spacing(10);
         match &self.scripts.saida {
             Some(Ok(l)) if !l.is_empty() => corpo = corpo.push(column(l.iter().map(|x| text(x.clone()).size(12).font(Font::MONO).into())).spacing(2)),
-            Some(Err(e)) => corpo = corpo.push(dlg::aviso("alert-triangle", e.clone())),
+            Some(Err(e)) => corpo = corpo.push(dlg::aviso("alert-triangle", crate::idioma::tr_erro(e))),
             _ => {}
         }
         scrollable(corpo.padding([0, 4])).height(Length::FILL).into()

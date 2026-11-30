@@ -70,7 +70,7 @@ impl App {
         let muted = tema::COR_TEXTO_MUTED();
         let (locais, sem_rubrica) = match &self.reconhecer.resultado {
             None => return text(tr("Procurando assinaturas…")).size(13).color(muted).into(),
-            Some(Err(e)) => return text(e.clone()).size(13).color(muted).into(),
+            Some(Err(e)) => return text(crate::idioma::tr_erro(e)).size(13).color(muted).into(),
             Some(Ok(r)) => r,
         };
         let mut corpo = column![].spacing(6);

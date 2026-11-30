@@ -638,7 +638,7 @@ impl App {
         c = match &self.fluxos.previa {
             None if self.fluxos.rodando => c.push(text(tr("Rodando…")).size(12).color(muted)),
             None => c.push(text(tr("“Testar com 1” roda o fluxo no primeiro arquivo sem gravar nada.")).size(12).color(muted)),
-            Some(Err(e)) => c.push(text(e.clone()).size(12).color(tema::COR_ERRO())),
+            Some(Err(e)) => c.push(text(crate::idioma::tr_erro(e)).size(12).color(tema::COR_ERRO())),
             Some(Ok((resumo, relato))) => {
                 let mut c = c.push(text(resumo.clone()).size(12.5));
                 for (i, r) in relato.iter().enumerate() { c = c.push(text(format!("{}. {r}", i + 1)).size(12).color(muted)); }
@@ -741,12 +741,12 @@ impl App {
         }
         match &f.resultado {
             Some(Ok(t)) => c = c.push(text(t.clone()).size(12).color(VERDE)),
-            Some(Err(e)) => c = c.push(text(e.clone()).size(12).color(tema::COR_ERRO())),
+            Some(Err(e)) => c = c.push(text(crate::idioma::tr_erro(e)).size(12).color(tema::COR_ERRO())),
             None => {}
         }
         let total = match &f.pasta { Some(_) => f.arquivos.len(), None => self.aberto.is_some() as usize };
         let impede = impedimento(&f.passos, f.modo);
-        if let Some(e) = &impede { c = c.push(text(e.clone()).size(12).color(tema::COR_ERRO())); }
+        if let Some(e) = &impede { c = c.push(text(crate::idioma::tr_erro(e)).size(12).color(tema::COR_ERRO())); }
         let pode = total > 0 && !f.rodando && impede.is_none();
         let rodar = if f.rodando { tr("Rodando…").to_string() } else if f.pasta.is_some() { trf!("Rodar nos {total}") } else { tr("Rodar").into() };
         c.push(Space::with_height(Length::FILL))

@@ -64,7 +64,7 @@ impl App {
         match &tv.lista {
             Some((p, _)) if *p != self.pagina => corpo = corpo.push(button(text(trf!("Ler as tabelas da página {}", self.pagina)).size(12)).padding([4, 10])
                 .style(tema::estilo_botao_pequeno(false)).on_press(Msg::Tabelas(Tv::Abrir))),
-            Some((_, Err(e))) => corpo = corpo.push(dlg::aviso("alert-triangle", e.clone())),
+            Some((_, Err(e))) => corpo = corpo.push(dlg::aviso("alert-triangle", crate::idioma::tr_erro(e))),
             Some((_, Ok(l))) if l.is_empty() => corpo = corpo.push(text(tr("Nenhuma tabela com texto nesta página. Página escaneada precisa do OCR antes.")).size(13).color(muted)),
             Some((_, Ok(l))) => for (i, t) in l.iter().enumerate() {
                 let nome = if t.titulo.is_empty() { t.cabecalho.join(" · ") } else { t.titulo.clone() };

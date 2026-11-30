@@ -64,7 +64,7 @@ impl App {
         let muted = tema::COR_TEXTO_MUTED();
         let corpo = match &self.versoes.lista {
             None => column![text(tr("Lendo o arquivo…")).size(13).color(muted)],
-            Some(Err(e)) => column![text(e.clone()).size(13).color(muted)],
+            Some(Err(e)) => column![text(crate::idioma::tr_erro(e)).size(13).color(muted)],
             Some(Ok(v)) if v.len() <= 1 => column![text(tr("Este arquivo tem uma versão só: ninguém o assinou nem salvou por cima com atualização incremental.")).size(13).color(muted)],
             Some(Ok(v)) => {
                 let mut c = column![text(trf!("{} versões guardadas no arquivo, da mais nova para a mais antiga.", v.len())).size(12.5).color(muted)].spacing(6);

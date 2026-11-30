@@ -55,7 +55,7 @@ impl App {
             text_input(tr("Senha"), &p.senha).secure(true).id(id_campo()).on_input(|t| Msg::Senha(Sb::Texto(t)))
                 .on_submit(Msg::Senha(Sb::Abrir)).padding([7, 10]).size(13),
         ].spacing(10);
-        if let Some(e) = &p.erro { corpo = corpo.push(text(e.clone()).size(12).color(tema::COR_ERRO())); }
+        if let Some(e) = &p.erro { corpo = corpo.push(text(crate::idioma::tr_erro(e)).size(12).color(tema::COR_ERRO())); }
         corpo = corpo.push(text(tr("Ao salvar, o arquivo continua com a mesma senha. Para tirá-la: Proteger → Senha.")).size(12).color(tema::COR_TEXTO_MUTED()));
         Dialogo::new(tr("Senha do PDF"), corpo).icone("lock").largura(440.0)
             .secundario(tr("Cancelar"), Some(Msg::Senha(Sb::Fechar)))

@@ -714,7 +714,7 @@ impl App {
                         if p.len() > 12 { tabela = tabela.push(text(trf!("… e mais {}", p.len() - 12)).size(12).color(muted)); }
                         corpo = corpo.push(container(tabela).padding([8, 12]).style(dlg::estilo_bloco));
                     }
-                    Err(e) => corpo = corpo.push(dlg::aviso("alert-triangle", e.clone())),
+                    Err(e) => corpo = corpo.push(dlg::aviso("alert-triangle", crate::idioma::tr_erro(e))),
                 }
                 let rotulo = match &partes { Ok(p) if !p.is_empty() => trf!("Dividir em {}…", p.len()), _ => tr("Dividir…").into() };
                 corpo = corpo.push(text(tr("O arquivo aberto não muda; as partes vão para a pasta escolhida.")).size(12).color(muted))

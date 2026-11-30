@@ -18,7 +18,11 @@ Fica: datas dos recentes contadas em UTC (`shortcut:` em `recentes.rs`).
 código é a chave; `tr("…")` e `trf!("…", …)`. Configurações ▸ Idioma (gravado em `config.txt`; vazio segue o sistema).
 Testes conferem que todo `tr`/`trf!` do código tem tradução nos dois idiomas, com os mesmos marcadores.
 Foto: `FEATHERPDF_CAPTURA_IDIOMA=en-US` (ou `es-ES`) junto com `FEATHERPDF_CAPTURA`; a tela inicial foi conferida nos dois.
-Limite: mensagens de erro que vêm do `featherpdf-core`/`featherpdf-io` continuam em português.
+Erros do `featherpdf-core`/`-io`/`-ocr` (que não dependem da interface) se traduzem na hora de mostrar: `tr_erro`
+procura o texto igual e depois um modelo com marcadores que case (o mais longo primeiro); os valores recolhidos passam
+pelo mesmo caminho, inclusive dentro de um `trf!`. Barra de status e os ~20 lugares que mostram erro passam por ele.
+Limites: texto do core montado em mais de um pedaço sem modelo, ou com chave literal (`“}”`), fica em português;
+um texto novo no core só se traduz quando entra nos dicionários (nenhum teste cobra isso).
 
 ## Auditoria de 24/11/2026 (ponytail-audit, rumo à 1.0)
 
