@@ -54,6 +54,11 @@ pub enum Nv {
     BordaLink(usize, Option<BordaLink>),
     /// Liga a ferramenta Link para arrastar a nova área do link `indice`.
     RedesenharLink(usize),
+    /// Destinos nomeados: nome digitado, criar na página atual, levar à página atual, apagar.
+    NomeDestino(String),
+    CriarDestino,
+    DestinoAqui(String),
+    ApagarDestino(String),
 }
 
 /// O campo de nome aberto no painel Marcadores.
@@ -80,14 +85,18 @@ pub struct Navegacao {
     /// Links da página já lidos: (página, versão do documento, links). O painel desenha a cada
     /// movimento do mouse, e ler percorria a árvore de páginas inteira.
     links_lidos: std::cell::RefCell<Option<(u32, u64, std::rc::Rc<Vec<featherpdf_core::LinkPdf>>)>>,
+    /// Destinos nomeados já lidos, por versão do documento (como os links).
+    destinos_lidos: std::cell::RefCell<Option<(u64, std::rc::Rc<Vec<featherpdf_core::DestinoNomeado>>)>>,
+    /// Nome digitado para o destino novo.
+    pub destino_novo: String,
     /// Site clicado uma vez: só abre no segundo clique, depois de o domínio aparecer na barra.
     site_pedido: Option<String>,
 }
 
-/// Como o destino aparece no campo: o endereço, o número da página ou "outro.pdf#3".
 /// Cores do contorno de link: azul (o de sempre nos leitores), preto, vermelho, verde e cinza.
 const CORES_LINK: [[f32; 3]; 5] = [[0.0, 0.0, 1.0], [0.0, 0.0, 0.0], [0.8, 0.1, 0.1], [0.1, 0.55, 0.2], [0.55, 0.55, 0.55]];
 
+/// Como o destino aparece no campo: o endereço, o número da página ou "outro.pdf#3".
 fn destino_em_texto(d: &Option<Destino>) -> String {
     match d {
         Some(Destino::Endereco(u)) => u.clone(),
@@ -119,12 +128,14 @@ pub(crate) fn caminho_para_link(arquivo: &std::path::Path, pdf: Option<&std::pat
 impl App {
     pub fn ler_navegacao(&mut self) {
         let (escolhido, filtro, link) = (self.navegacao.escolhido, std::mem::take(&mut self.navegacao.filtro), self.navegacao.link.take());
+        let destino_novo = std::mem::take(&mut self.navegacao.destino_novo);
         self.navegacao = self.aberto.as_ref()
             .map(|a| Navegacao { marcadores: a.pdf.marcadores(), anexos: a.pdf.anexos(), ..Default::default() })
             .unwrap_or_default();
         self.navegacao.escolhido = escolhido.filter(|&i| i < self.navegacao.marcadores.len());
         self.navegacao.filtro = filtro;
         self.navegacao.link = link;
+        self.navegacao.destino_novo = destino_novo;
     }
 
     pub fn update_nav(&mut self, m: Nv) -> Task<Msg> {
@@ -217,6 +228,19 @@ impl App {
                 self.ins.redesenhar_link = Some((id, self.pagina, i));
                 self.status = trf!("Arraste a nova área do link na página {}.", self.pagina);
             },
+            Nv::NomeDestino(t) => self.navegacao.destino_novo = t,
+            Nv::CriarDestino => {
+                let (nome, pagina) = (self.navegacao.destino_novo.trim().to_string(), self.pagina);
+                let tarefa = self.editar(move |pdf| pdf.criar_destino_nomeado(&nome, pagina).map(|()| trf!("Destino “{nome}” criado na página {pagina}.")));
+                if self.ultima_edicao_ok { self.navegacao.destino_novo.clear(); }
+                return tarefa;
+            }
+            Nv::DestinoAqui(nome) => {
+                let pagina = self.pagina;
+                return self.editar(move |pdf| pdf.trocar_pagina_destino_nomeado(&nome, pagina).map(|()| trf!("“{nome}” agora leva à página {pagina}.")));
+            }
+            Nv::ApagarDestino(nome) => return self.editar(move |pdf| pdf.apagar_destino_nomeado(&nome)
+                .map(|()| trf!("Destino “{nome}” apagado: links que usam o nome não levam mais a lugar nenhum. Ctrl+Z desfaz."))),
             Nv::Confirmar => {
                 let Some(edicao) = self.navegacao.edicao.take() else { return Task::none() };
                 return match edicao {
@@ -380,11 +404,9 @@ impl App {
                 }
             }
         };
-        if links.is_empty() {
-            return text(trf!("A página {} não tem links. Crie um na aba Editar (Link).", self.pagina)).size(13).color(muted).into();
-        }
         let botao = |nome: &'static str, msg: Option<Msg>| button(icones::icone(nome, 14.)).padding(4).style(tema::estilo_botao_pequeno(false)).on_press_maybe(msg);
-        let mut lista = column![text(trf!("{} link(s) na página {}. Número leva à página; o resto vira endereço de site ou e-mail.", links.len(), self.pagina)).size(12).color(muted)].spacing(8);
+        let mut lista = column![text(if links.is_empty() { trf!("A página {} não tem links. Crie um na aba Editar (Link).", self.pagina) }
+            else { trf!("{} link(s) na página {}. Número leva à página; o resto vira endereço de site ou e-mail.", links.len(), self.pagina) }).size(12).color(muted)].spacing(8);
         for l in links.iter() {
             match &self.navegacao.link {
                 Some((p, i, t)) if *p == self.pagina && *i == l.indice => {
@@ -432,6 +454,37 @@ impl App {
                     ].spacing(6).align_y(Align::Center));
                 }
             }
+        }
+        // Destinos nomeados: o que "outro.pdf#nome" e links pelo nome usam.
+        let destinos = {
+            let mut lidos = self.navegacao.destinos_lidos.borrow_mut();
+            match &*lidos {
+                Some((g, d)) if *g == self.geracao_fundos => d.clone(),
+                _ => {
+                    let d = std::rc::Rc::new(a.pdf.destinos_nomeados());
+                    *lidos = Some((self.geracao_fundos, d.clone()));
+                    d
+                }
+            }
+        };
+        let nome = &self.navegacao.destino_novo;
+        let pode_criar = !nome.trim().is_empty() && !destinos.iter().any(|d| d.nome == nome.trim());
+        lista = lista.push(Space::with_height(8)).push(text(tr("Destinos nomeados")).size(13))
+            .push(text(tr("Um nome para uma página, que outros PDFs e links usam e que não muda quando páginas entram ou saem.")).size(12).color(muted))
+            .push(row![
+                text_input(tr("Nome do destino na página atual"), nome).on_input(|t| Msg::Nav(Nv::NomeDestino(t)))
+                    .on_submit_maybe(pode_criar.then_some(Msg::Nav(Nv::CriarDestino))).padding([4, 8]).size(13),
+                botao("plus", pode_criar.then_some(Msg::Nav(Nv::CriarDestino))),
+            ].spacing(4).align_y(Align::Center));
+        for d in destinos.iter() {
+            let pagina = d.pagina.map_or_else(|| tr("sem página").to_string(), |p| trf!("p. {p}"));
+            lista = lista.push(row![
+                button(text(d.nome.clone()).size(13)).width(Length::FILL).padding([3, 6]).style(tema::estilo_botao_pequeno(false))
+                    .on_press_maybe(d.pagina.map(Msg::IrPagina)),
+                text(pagina).size(11.5).color(muted),
+                tooltip(botao("link", Some(Msg::Nav(Nv::DestinoAqui(d.nome.clone())))), tr("Passa a levar à página atual"), TooltipPosition::Bottom).style(tema::estilo_dica),
+                tooltip(botao("trash", Some(Msg::Nav(Nv::ApagarDestino(d.nome.clone())))), tr("Apagar o destino"), TooltipPosition::Bottom).style(tema::estilo_dica),
+            ].spacing(6).align_y(Align::Center));
         }
         scrollable(lista).height(Length::FILL).into()
     }

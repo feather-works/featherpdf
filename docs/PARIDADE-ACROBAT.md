@@ -7,7 +7,7 @@
 
 ## Resumo
 
-Total: **649** itens. ✅ feito: **324** · 🟡 parcial: **71** · ❌ falta: **254**.
+Total: **649** itens. ✅ feito: **326** · 🟡 parcial: **71** · ❌ falta: **252**.
 
 Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherPDF não tem nada que dependa de internet ou de IA: saíram da lista os serviços da Adobe (nuvem, compartilhamento, Acrobat Sign remoto, AI Assistant), as seções Compartilhamento e Inteligência artificial e os itens que pedem rede (PDF de página da internet, enviar formulário, procurar atualizações). O OCR local com o modelo latino embutido continua; os modelos baixados de outras línguas saíram. Contagem refeita a partir das linhas de cada seção.
 
@@ -25,7 +25,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 10. Formulários PDF | 42 | 26 | 5 | 11 |
 | 11. Assinaturas eletrônicas e digitais | 25 | 14 | 5 | 6 |
 | 12. Segurança e proteção de documentos | 33 | 19 | 5 | 9 |
-| 13. Hiperlinks, marcadores e navegação | 21 | 16 | 0 | 5 |
+| 13. Hiperlinks, marcadores e navegação | 21 | 18 | 0 | 3 |
 | 14. Camadas PDF | 18 | 9 | 0 | 9 |
 | 15. Cabeçalhos, rodapés, marcas d'água e numeração | 33 | 19 | 2 | 12 |
 | 16. Acessibilidade | 25 | 0 | 3 | 22 |
@@ -37,7 +37,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 22. Recursos de engenharia, medições e PDF 3D | 28 | 8 | 1 | 19 |
 | 23. Multimídia e documentos interativos | 18 | 0 | 2 | 16 |
 | 24. Preferências e personalização | 15 | 4 | 2 | 9 |
-| **Total** | **649** | **320** | **71** | **258** |
+| **Total** | **649** | **322** | **71** | **256** |
 
 ## Próximos lotes sugeridos
 
@@ -527,8 +527,8 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Criar links para endereços de email. | ✅ feito | e-mail digitado vira mailto: (core inserir.rs) |
 | Modificar a aparência dos links. | ✅ feito | painel Links ▸ lápis: contorno nenhum, cheio, tracejado ou sublinhado, em 5 cores; grava /Border, /BS, /C e a aparência /AP (core navegacao.rs trocar_borda_link) (30/11) |
 | Redimensionar áreas clicáveis. | ✅ feito | painel Links ▸ lápis ▸ Redesenhar a área clicável: arrasta a área nova na página; o contorno acompanha (core trocar_caixa_link) (30/11) |
-| Criar destinos nomeados. | ❌ falta | não há no código |
-| Gerenciar destinos nomeados. | ❌ falta | não há no código |
+| Criar destinos nomeados. | ✅ feito | painel Links ▸ Destinos nomeados: nome + na página atual (core navegacao.rs criar_destino_nomeado; grava na árvore /Names /Dests) (30/11) |
+| Gerenciar destinos nomeados. | ✅ feito | lista em ordem de nome (catálogo /Dests antigo + árvore), clique vai à página, levar à página atual, apagar; links pelo nome acompanham (30/11) |
 | Criar marcadores (*bookmarks*). | ✅ feito | painel Marcadores, botão + na página atual, depois do escolhido (10/11; core navegacao.rs) |
 | Editar marcadores. | ✅ feito | painel Marcadores, Renomear (10/11) |
 | Excluir marcadores. | ✅ feito | painel Marcadores, Excluir (com os de dentro) (10/11) |

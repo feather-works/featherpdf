@@ -2208,5 +2208,17 @@
  "Redesenhar a área clicável": "Redraw the clickable area",
  "O link está na página {p}: arraste lá.": "The link is on page {p}: drag there.",
  "Área do link trocada. Ctrl+Z desfaz.": "Link area changed. Ctrl+Z undoes it.",
- "Área do link pequena demais.": "Link area too small."
+ "Área do link pequena demais.": "Link area too small.",
+ "Destino “{nome}” criado na página {pagina}.": "Destination “{nome}” created on page {pagina}.",
+ "“{nome}” agora leva à página {pagina}.": "“{nome}” now goes to page {pagina}.",
+ "Destino “{nome}” apagado: links que usam o nome não levam mais a lugar nenhum. Ctrl+Z desfaz.": "Destination “{nome}” deleted: links that use the name no longer go anywhere. Ctrl+Z undoes it.",
+ "Destinos nomeados": "Named destinations",
+ "Um nome para uma página, que outros PDFs e links usam e que não muda quando páginas entram ou saem.": "A name for a page, used by other PDFs and links, that stays put when pages are added or removed.",
+ "Nome do destino na página atual": "Destination name on the current page",
+ "sem página": "no page",
+ "Passa a levar à página atual": "Make it go to the current page",
+ "Apagar o destino": "Delete the destination",
+ "Esse destino não existe mais.": "That destination no longer exists.",
+ "O destino precisa de um nome.": "The destination needs a name.",
+ "Já existe um destino com esse nome.": "A destination with that name already exists."
 }

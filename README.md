@@ -25,6 +25,7 @@ Every version and the `SHA256SUMS` are on the [releases page](https://github.com
 - **Search ignores accents:** "acao" finds "ação" (also in PDFs made on a Mac); tick *Accents* in the search bar to tell them apart.
 - **Links to other PDFs:** Insert ▸ Link accepts `other.pdf#3` (or pick the file with the folder button); clicking it opens that PDF on page 3. Only PDFs open, never programs.
 - **Link outline and area:** in the Links panel, the pencil now also sets a visible outline (solid, dashed or underline, in five colors) and lets you redraw the clickable area.
+- **Named destinations:** the Links panel lists them, creates one on the current page, moves one to the current page or deletes it; links that point to the name follow along.
 - **Messages in your language:** error messages from inside the PDF engine now also show in English and Spanish.
 - **The view rotation is remembered:** a file you left rotated on screen opens rotated again.
 - **Recent files in your time zone:** a file opened in the evening no longer shows as "yesterday".

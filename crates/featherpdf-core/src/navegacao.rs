@@ -30,6 +30,14 @@ pub struct BordaLink {
     pub estilo: EstiloBorda,
 }
 
+/// Destino com nome (o que outro PDF ou um link usa como "arquivo.pdf#nome").
+#[derive(Debug, Clone, PartialEq)]
+pub struct DestinoNomeado {
+    pub nome: String,
+    /// `None`: aponta para página que não existe mais.
+    pub pagina: Option<u32>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EstiloBorda { Cheia, Tracejada, Sublinhado }
 
@@ -62,6 +70,13 @@ fn tirar_marcas_de_juntar(doc: &mut lopdf::Document) {
     for o in doc.objects.values_mut() {
         match o { Object::Dictionary(d) => { d.remove(b"FPJuntar"); } Object::Stream(s) => { s.dict.remove(b"FPJuntar"); } _ => {} }
     }
+}
+
+/// Nome de destino para mostrar: UTF-16 com BOM, senão UTF-8 (como gravamos), senão PDFDocEncoding.
+fn nome_legivel(nome: &[u8]) -> String {
+    let texto = || lopdf::decode_text_string(&Object::String(nome.to_vec(), lopdf::StringFormat::Literal)).ok();
+    if nome.starts_with(&[0xFE, 0xFF]) { if let Some(t) = texto() { return t; } }
+    String::from_utf8(nome.to_vec()).ok().or_else(texto).unwrap_or_else(|| String::from_utf8_lossy(nome).into_owned())
 }
 
 /// O contorno que o link mostra: largura de /BS /W ou do 3º número de /Border, cor de /C.
@@ -588,6 +603,66 @@ impl DocumentoPdf {
         Ok(())
     }
 
+    /// Os destinos nomeados, em ordem de nome: do catálogo (/Dests, o jeito antigo) e da árvore
+    /// /Names /Dests; com o mesmo nome nos dois, vale o do catálogo, como na hora de seguir o link.
+    pub fn destinos_nomeados(&self) -> Vec<DestinoNomeado> {
+        let numeros: std::collections::HashMap<lopdf::ObjectId, u32> = self.ids_paginas().into_iter().zip(1..).collect();
+        self.pares_destinos().into_iter().map(|(nome, valor)| DestinoNomeado {
+            nome: nome_legivel(&nome),
+            pagina: self.pagina_do_destino(&valor, &numeros),
+        }).collect()
+    }
+
+    /// Todos os pares (nome em bytes, valor), sem repetir nome, em ordem de bytes.
+    fn pares_destinos(&self) -> Vec<(Vec<u8>, Object)> {
+        let doc = &self.documento;
+        let mut pares: std::collections::BTreeMap<Vec<u8>, Object> = self.pares_da_arvore(b"Dests").into_iter()
+            .filter_map(|(k, v)| Some((resolver(doc, k)?.as_str().ok()?.to_vec(), v.clone()))).collect();
+        let antigo = doc.catalog().ok().and_then(|c| c.get(b"Dests").ok()).and_then(|d| resolver(doc, d)).and_then(|d| d.as_dict().ok());
+        for (k, v) in antigo.into_iter().flat_map(|d| d.iter()) { pares.insert(k.clone(), v.clone()); }
+        pares.into_iter().collect()
+    }
+
+    /// Muda os destinos e grava tudo na árvore /Names /Dests (o /Dests do catálogo sai, já incluído).
+    fn mudar_destinos(&mut self, f: impl FnOnce(&mut Vec<(Vec<u8>, Object)>) -> Result<(), String>) -> Result<(), String> {
+        let mut pares = self.pares_destinos();
+        f(&mut pares)?;
+        self.gravar_arvore("Dests", pares.into_iter().map(|(k, v)| (Object::String(k, lopdf::StringFormat::Literal), v)).collect())?;
+        self.documento.catalog_mut().map_err(|e| e.to_string())?.remove(b"Dests");
+        Ok(())
+    }
+
+    fn posicao_destino(pares: &[(Vec<u8>, Object)], nome: &str) -> Result<usize, String> {
+        pares.iter().position(|(k, _)| nome_legivel(k) == nome).ok_or_else(|| "Esse destino não existe mais.".into())
+    }
+
+    /// Novo destino `nome` na página (a página inteira na tela). Nome repetido é recusado.
+    pub fn criar_destino_nomeado(&mut self, nome: &str, pagina: u32) -> Result<(), String> {
+        let nome = nome.trim();
+        if nome.is_empty() { return Err("O destino precisa de um nome.".into()); }
+        let id = self.id_pagina(pagina)?;
+        self.mudar_destinos(|pares| {
+            if pares.iter().any(|(k, _)| nome_legivel(k) == nome) { return Err("Já existe um destino com esse nome.".into()); }
+            pares.push((nome.as_bytes().to_vec(), vec![Object::Reference(id), "Fit".into()].into()));
+            Ok(())
+        })
+    }
+
+    /// O destino `nome` passa a levar à página.
+    pub fn trocar_pagina_destino_nomeado(&mut self, nome: &str, pagina: u32) -> Result<(), String> {
+        let id = self.id_pagina(pagina)?;
+        self.mudar_destinos(|pares| {
+            let i = Self::posicao_destino(pares, nome)?;
+            pares[i].1 = vec![Object::Reference(id), "Fit".into()].into();
+            Ok(())
+        })
+    }
+
+    /// Apaga o destino `nome` (links que usam o nome deixam de levar a algum lugar).
+    pub fn apagar_destino_nomeado(&mut self, nome: &str) -> Result<(), String> {
+        self.mudar_destinos(|pares| { let i = Self::posicao_destino(pares, nome)?; pares.remove(i); Ok(()) })
+    }
+
     /// O dicionário do link `indice` para mudar (o escrito direto na lista vira objeto próprio).
     fn link_mut(&mut self, pagina: u32, indice: usize) -> Result<&mut Dictionary, String> {
         let id = self.id_pagina(pagina)?;
@@ -630,47 +705,34 @@ impl DocumentoPdf {
         let antigo = catalogo.get(b"Dests").ok().and_then(|d| resolver(doc, d)).and_then(|d| d.as_dict().ok())
             .and_then(|d| d.get(nome).ok()).and_then(|o| resolver(doc, o));
         if antigo.is_some() { return antigo; }
-        let raiz = catalogo.get(b"Names").ok().and_then(|n| resolver(doc, n)).and_then(|n| n.as_dict().ok())
-            .and_then(|n| n.get(b"Dests").ok()).and_then(|d| resolver(doc, d)).and_then(|d| d.as_dict().ok())?;
-        let mut pilha = vec![raiz];
-        let mut visitados = 0;
-        let mut vistos = std::collections::HashSet::new();
-        while let (Some(no), true) = (pilha.pop(), visitados < 10_000) {
-            visitados += 1;
-            if let Ok(nomes) = no.get(b"Names").and_then(Object::as_array) {
-                for par in nomes.chunks(2) {
-                    if let [chave, valor] = par {
-                        if resolver(doc, chave).and_then(|c| c.as_str().ok()) == Some(nome) { return resolver(doc, valor); }
-                    }
-                }
-            }
-            if let Ok(filhos) = no.get(b"Kids").and_then(Object::as_array) {
-                // Cada nó uma vez: /Kids que se repete multiplicava a pilha a cada link e marcador.
-                let novos = filhos.iter().filter(|k| match k { Object::Reference(r) => vistos.insert(*r), _ => true });
-                pilha.extend(novos.filter_map(|k| resolver(doc, k)).filter_map(|k| k.as_dict().ok()));
-            }
-        }
-        None
+        self.pares_da_arvore(b"Dests").into_iter()
+            .find(|(chave, _)| resolver(doc, chave).and_then(|c| c.as_str().ok()) == Some(nome))
+            .and_then(|(_, valor)| resolver(doc, valor))
     }
 
     /// Pares (nome, especificação) da árvore EmbeddedFiles, na ordem dos nomes; só os que
     /// apontam para um dicionário (o índice é o mesmo de `anexos`).
     fn pares_anexos(&self) -> Vec<(&Object, &Object)> {
         let doc = &self.documento;
+        self.pares_da_arvore(b"EmbeddedFiles").into_iter().filter(|(_, spec)| resolver(doc, spec).is_some_and(|s| s.as_dict().is_ok())).collect()
+    }
+
+    /// Pares (chave, valor) da árvore de nomes `/Names /<chave>`, na ordem em que estão.
+    fn pares_da_arvore(&self, chave: &[u8]) -> Vec<(&Object, &Object)> {
+        let doc = &self.documento;
         let resolver = |o| resolver(doc, o);
         let Some(raiz) = doc.catalog().ok().and_then(|c| c.get(b"Names").ok()).and_then(resolver)
-            .and_then(|n| n.as_dict().ok()).and_then(|n| n.get(b"EmbeddedFiles").ok()).and_then(resolver)
+            .and_then(|n| n.as_dict().ok()).and_then(|n| n.get(chave).ok()).and_then(resolver)
             .and_then(|e| e.as_dict().ok()) else { return Vec::new() };
         let mut saida = Vec::new();
         let mut pilha = vec![raiz];
         // Cada nó de /Kids uma vez: um nó que se lista sem ter /Names girava para sempre.
         let mut vistos = std::collections::HashSet::new();
-        while let (Some(no), true) = (pilha.pop(), saida.len() < 10_000) {
+        let mut nos = 0;
+        while let (Some(no), true) = (pilha.pop(), saida.len() < 100_000 && nos < 10_000) {
+            nos += 1;
             if let Ok(nomes) = no.get(b"Names").and_then(Object::as_array) {
-                for par in nomes.chunks(2) {
-                    let [nome, spec] = par else { continue };
-                    if resolver(spec).is_some_and(|s| s.as_dict().is_ok()) { saida.push((nome, spec)); }
-                }
+                saida.extend(nomes.chunks(2).filter_map(|par| match par { [a, b] => Some((a, b)), _ => None }));
             }
             if let Ok(filhos) = no.get(b"Kids").and_then(Object::as_array) {
                 let novos = filhos.iter().rev().filter(|k| match k { Object::Reference(r) => vistos.insert(*r), _ => true });
@@ -735,7 +797,12 @@ impl DocumentoPdf {
     }
 
     /// Regrava a árvore EmbeddedFiles como uma folha só, em ordem de nome (como a norma pede).
-    fn gravar_anexos(&mut self, mut pares: Vec<(Object, Object)>) -> Result<(), String> {
+    fn gravar_anexos(&mut self, pares: Vec<(Object, Object)>) -> Result<(), String> {
+        self.gravar_arvore("EmbeddedFiles", pares)
+    }
+
+    /// Regrava a árvore `/Names /<chave>` inteira, plana e em ordem de nome (vazia: sai).
+    fn gravar_arvore(&mut self, chave: &str, mut pares: Vec<(Object, Object)>) -> Result<(), String> {
         pares.sort_by(|(a, _), (b, _)| a.as_str().unwrap_or_default().cmp(b.as_str().unwrap_or_default()));
         let doc = &mut self.documento;
         let names = match doc.catalog().map_err(|e| e.to_string())?.get(b"Names") {
@@ -751,10 +818,10 @@ impl DocumentoPdf {
             }
         };
         if pares.is_empty() {
-            dicionario.remove(b"EmbeddedFiles");
+            dicionario.remove(chave.as_bytes());
         } else {
             let lista: Vec<Object> = pares.into_iter().flat_map(|(a, b)| [a, b]).collect();
-            dicionario.set("EmbeddedFiles", dictionary! { "Names" => lista });
+            dicionario.set(chave, dictionary! { "Names" => lista });
         }
         self.modificado = true;
         Ok(())
@@ -967,6 +1034,34 @@ mod testes {
         let mut pdf = pdf;
         assert!(pdf.apagar_link(1, 7).is_err());
         assert!(pdf.trocar_destino_link(1, 0, D::Endereco("  ".into())).is_err());
+    }
+
+    #[test]
+    fn destinos_nomeados_criar_mudar_apagar_e_os_do_catalogo() {
+        let mut pdf = crate::testes::pdf_teste();
+        pdf.inserir_em_branco(2).unwrap();
+        // Um destino do jeito antigo (/Dests no catálogo) e um link que vai pelo nome.
+        let p2 = pdf.id_pagina(2).unwrap();
+        pdf.documento.catalog_mut().unwrap().set("Dests", dictionary! { "antigo" => vec![Object::Reference(p2), "Fit".into()] });
+        pdf.criar_destino_nomeado(" Capítulo 1 ", 1).unwrap();
+        assert!(pdf.criar_destino_nomeado("Capítulo 1", 2).is_err(), "nome repetido");
+        assert!(pdf.criar_destino_nomeado("  ", 1).is_err());
+        assert!(pdf.criar_destino_nomeado("x", 9).is_err());
+        let nomes = |pdf: &crate::DocumentoPdf| pdf.destinos_nomeados().into_iter().map(|d| (d.nome, d.pagina)).collect::<Vec<_>>();
+        assert_eq!(nomes(&pdf), [("Capítulo 1".to_string(), Some(1)), ("antigo".to_string(), Some(2))]);
+        let link = pdf.documento.add_object(dictionary! { "Type" => "Annot", "Subtype" => "Link", "Rect" => vec![0.into(), 0.into(), 9.into(), 9.into()], "Dest" => Object::Name(b"antigo".to_vec()) });
+        let p1 = pdf.id_pagina(1).unwrap();
+        pdf.por_anotacao(p1, link).unwrap();
+        assert_eq!(pdf.links(1)[0].1, crate::Destino::Pagina(2));
+        pdf.trocar_pagina_destino_nomeado("antigo", 1).unwrap();
+        let mut pdf = crate::DocumentoPdf::de_bytes(&pdf.serializar().unwrap(), None).unwrap();
+        assert_eq!(nomes(&pdf)[1], ("antigo".to_string(), Some(1)));
+        assert_eq!(pdf.links(1), [([0.0, 0.0, 9.0, 9.0], crate::Destino::Pagina(1))], "o link pelo nome acompanha");
+        pdf.apagar_destino_nomeado("Capítulo 1").unwrap();
+        assert!(pdf.apagar_destino_nomeado("Capítulo 1").is_err());
+        assert_eq!(nomes(&pdf).len(), 1);
+        pdf.apagar_destino_nomeado("antigo").unwrap();
+        assert!(pdf.destinos_nomeados().is_empty());
     }
 
     #[test]

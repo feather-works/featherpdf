@@ -2208,5 +2208,17 @@
  "Redesenhar a área clicável": "Redibujar el área clicable",
  "O link está na página {p}: arraste lá.": "El enlace está en la página {p}: arrastre allí.",
  "Área do link trocada. Ctrl+Z desfaz.": "Área del enlace cambiada. Ctrl+Z lo deshace.",
- "Área do link pequena demais.": "Área del enlace demasiado pequeña."
+ "Área do link pequena demais.": "Área del enlace demasiado pequeña.",
+ "Destino “{nome}” criado na página {pagina}.": "Destino “{nome}” creado en la página {pagina}.",
+ "“{nome}” agora leva à página {pagina}.": "“{nome}” ahora lleva a la página {pagina}.",
+ "Destino “{nome}” apagado: links que usam o nome não levam mais a lugar nenhum. Ctrl+Z desfaz.": "Destino “{nome}” eliminado: los enlaces que usan el nombre ya no llevan a ninguna parte. Ctrl+Z lo deshace.",
+ "Destinos nomeados": "Destinos con nombre",
+ "Um nome para uma página, que outros PDFs e links usam e que não muda quando páginas entram ou saem.": "Un nombre para una página, que usan otros PDF y enlaces, y que no cambia cuando se agregan o quitan páginas.",
+ "Nome do destino na página atual": "Nombre del destino en la página actual",
+ "sem página": "sin página",
+ "Passa a levar à página atual": "Hacer que lleve a la página actual",
+ "Apagar o destino": "Eliminar el destino",
+ "Esse destino não existe mais.": "Ese destino ya no existe.",
+ "O destino precisa de um nome.": "El destino necesita un nombre.",
+ "Já existe um destino com esse nome.": "Ya existe un destino con ese nombre."
 }

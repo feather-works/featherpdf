@@ -63,7 +63,7 @@ pub use reconhecer::{rubricas_faltando, tinta, LocalAssinatura, TINTA_ASSINADO};
 pub use camadas::Visibilidade;
 pub use comparar::{comparar_texto, sobrepor, Mudanca, Trecho};
 pub use modo_escuro::escurecer;
-pub use navegacao::{Anexo, BordaLink, EstiloBorda, LinkPdf, Marcador, MoverMarcador};
+pub use navegacao::{Anexo, BordaLink, DestinoNomeado, EstiloBorda, LinkPdf, Marcador, MoverMarcador};
 pub use anotacoes::{cor_do_carimbo, data_civil, hoje, Anotacao, AnotacaoNova, Camada, Marcacao};
 pub use formularios::{obrigatorios_vazios_de, Campo, CampoNovo, TipoCampo};
 pub use fluxo::{BlocoFluxo, CelulaFluxo, PaginaFluxo};
