@@ -2,9 +2,9 @@
 
 [![Discord](https://img.shields.io/badge/Discord-Maragon.Dev-5865F2?logo=discord&logoColor=white)](https://discord.gg/b4Epb4eSSH)
 
-**The PDF editor of the FeatherWorks suite · version 0.1.9**
+**The PDF editor of the FeatherWorks suite · version 0.1.10**
 
-The interface is in Portuguese for now; the menu and button names below are translated.
+The interface is in English, Portuguese and Spanish: it follows the system language, and Settings ▸ Language changes it on the spot.
 
 ## Download
 
@@ -19,8 +19,10 @@ The interface is in Portuguese for now; the menu and button names below are tran
 
 Every version and the `SHA256SUMS` are on the [releases page](https://github.com/feather-works/featherpdf/releases).
 
-### In the next version
+### New in 0.1.10
 
+- **English and Spanish:** the whole interface, dialogs and the F12 console included, in English, Portuguese or Spanish; it follows the system language and Settings ▸ Language switches it without restarting.
+- **Automatic recovery:** every minute, the open documents with unsaved changes are copied aside; if the app or the computer goes down, the next start brings them back as "(recovered)".
 - **Text becomes PDF:** open or drop a `.txt` and it becomes an A4 PDF with the running text (also when merging files and in workflows); the converted image or text already comes with the file name to save.
 - **Comment summary as PDF:** in the Comments panel, *Summary PDF…* makes a PDF with every comment (page, author, date, status and replies) to print or send.
 - **Safer redaction:** "Also remove metadata" now also removes the XMP of pages and images and the EXIF of photos (camera, GPS), like Clean and sanitize; before, only the document's own metadata went.
@@ -29,6 +31,8 @@ Every version and the `SHA256SUMS` are on the [releases page](https://github.com
 - **Auto-scroll** (View, or Ctrl+Shift+H): the document scrolls down by itself so you can read without the mouse; ↓ speeds up, ↑ slows down, Esc stops.
 - **No frozen window on large PDFs:** search (Ctrl+F), redact, password-protect, attach a file, copy and cut pages and send to FeatherDocs run in the background; if you edit the document meanwhile, nothing you did is lost.
 - **PDF to Word:** punctuation right after a link or another text piece no longer gets a space before it.
+- **Signature without the network:** "Include computer details" now writes only the MAC address and the PC name; the public IP used to be fetched over plain HTTP. FeatherPDF no longer opens any internet connection.
+- **Safer signing and redaction:** a visible signature always lands on the chosen page; redaction also removes the title from the document's XMP when another program escaped quotes in it; PDF/A and form data export no longer write invalid XML from odd characters.
 
 ### New in 0.1.9
 
