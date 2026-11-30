@@ -1,6 +1,7 @@
 //! Imprimir no Windows: sem CUPS, as páginas desenhadas vão para a impressora pelo GDI
 //! (`StartDoc`/`StretchDIBits`), em faixas para não montar a folha inteira na memória.
 //! A ordem das folhas, as cópias e o encaixe ficam fora do `cfg(windows)` para os testes.
+#![cfg_attr(not(windows), allow(dead_code))] // no Linux só os testes usam a ordem e o encaixe
 
 /// Folhas na ordem em que saem: cada uma com até `por_folha` páginas. Agrupar repete o jogo
 /// inteiro (1, 2, 3… 1, 2, 3); sem agrupar, cada folha sai `copias` vezes seguidas.
