@@ -18,7 +18,20 @@ pub struct LinkPdf {
     pub indice: usize,
     pub caixa: [f32; 4],
     pub destino: Option<crate::Destino>,
+    /// Contorno visível do link (`None` = invisível, o comum).
+    pub borda: Option<BordaLink>,
 }
+
+/// Como o contorno do link aparece: cor (0–1), largura em pontos e o traço.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BordaLink {
+    pub cor: [f32; 3],
+    pub largura: f32,
+    pub estilo: EstiloBorda,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EstiloBorda { Cheia, Tracejada, Sublinhado }
 
 /// Para onde [`DocumentoPdf::mover_marcador`] leva o item.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,6 +62,27 @@ fn tirar_marcas_de_juntar(doc: &mut lopdf::Document) {
     for o in doc.objects.values_mut() {
         match o { Object::Dictionary(d) => { d.remove(b"FPJuntar"); } Object::Stream(s) => { s.dict.remove(b"FPJuntar"); } _ => {} }
     }
+}
+
+/// O contorno que o link mostra: largura de /BS /W ou do 3º número de /Border, cor de /C.
+/// Sem /C ou com largura 0, nada aparece (o padrão de /Border é largura 1, mas sem cor não há traço).
+fn borda_do_link(doc: &lopdf::Document, d: &Dictionary) -> Option<BordaLink> {
+    let num = |o: &Object| resolver(doc, o).and_then(|n| n.as_float().ok());
+    let bs = d.get(b"BS").ok().and_then(|b| resolver(doc, b)).and_then(|b| b.as_dict().ok());
+    let borda = d.get(b"Border").ok().and_then(|b| resolver(doc, b)).and_then(|b| b.as_array().ok());
+    let largura = bs.and_then(|b| b.get(b"W").ok()).and_then(num)
+        .or_else(|| borda.and_then(|b| b.get(2)).and_then(num)).unwrap_or(0.0);
+    let cor: Vec<f32> = d.get(b"C").ok().and_then(|c| resolver(doc, c)).and_then(|c| c.as_array().ok())?.iter().filter_map(num).collect();
+    let cor = match cor[..] { [r, g, b] => [r, g, b], [c] => [c; 3], _ => return None };
+    if largura <= 0.0 { return None; }
+    let estilo = match bs.and_then(|b| b.get(b"S").ok()).and_then(|s| s.as_name().ok()) {
+        Some(b"D") => EstiloBorda::Tracejada,
+        Some(b"U") => EstiloBorda::Sublinhado,
+        Some(_) => EstiloBorda::Cheia,
+        None if borda.is_some_and(|b| b.len() > 3) => EstiloBorda::Tracejada,
+        None => EstiloBorda::Cheia,
+    };
+    Some(BordaLink { cor, largura, estilo })
 }
 
 /// O outro PDF de um `/GoToR`: o caminho (`/F` direto ou o /UF ou /F do dicionário de arquivo) e a
@@ -479,7 +513,7 @@ impl DocumentoPdf {
                 },
                 None => d.get(b"Dest").ok().and_then(|x| self.pagina_do_destino(x, &numeros)).map(crate::Destino::Pagina),
             };
-            saida.push(LinkPdf { indice, caixa, destino });
+            saida.push(LinkPdf { indice, caixa, destino, borda: borda_do_link(doc, d) });
         }
         saida
     }
@@ -498,6 +532,64 @@ impl DocumentoPdf {
     pub fn trocar_destino_link(&mut self, pagina: u32, indice: usize, destino: crate::Destino) -> Result<(), String> {
         self.link_existe(pagina, indice)?;
         let acao = self.acao_do_link(destino)?;
+        let d = self.link_mut(pagina, indice)?;
+        d.remove(b"Dest");
+        d.set("A", acao);
+        self.modificado = true;
+        Ok(())
+    }
+
+    /// Nova área clicável do link (em pontos da página); o contorno, se houver, vem junto.
+    pub fn trocar_caixa_link(&mut self, pagina: u32, indice: usize, caixa: [f32; 4]) -> Result<(), String> {
+        let borda = self.links_da_pagina(pagina).into_iter().find(|l| l.indice == indice).ok_or("Esse link não existe mais.")?.borda;
+        let caixa = [caixa[0].min(caixa[2]), caixa[1].min(caixa[3]), caixa[0].max(caixa[2]), caixa[1].max(caixa[3])];
+        if caixa[2] - caixa[0] < 1.0 || caixa[3] - caixa[1] < 1.0 { return Err("Área do link pequena demais.".into()); }
+        self.link_mut(pagina, indice)?.set("Rect", crate::anotacoes::retangulo(caixa));
+        self.modificado = true;
+        self.trocar_borda_link(pagina, indice, borda)
+    }
+
+    /// Mostra (cor, largura, traço) ou esconde o contorno do link. Grava /Border, /BS e /C para
+    /// os outros leitores e a aparência (/AP) que este e os demais desenham.
+    pub fn trocar_borda_link(&mut self, pagina: u32, indice: usize, borda: Option<BordaLink>) -> Result<(), String> {
+        let caixa = self.links_da_pagina(pagina).into_iter().find(|l| l.indice == indice).ok_or("Esse link não existe mais.")?.caixa;
+        let ap = borda.map(|b| {
+            let [r, g, bl] = b.cor.map(|c| c.clamp(0.0, 1.0));
+            let w = b.largura.clamp(0.25, 12.0);
+            let m = w / 2.0;
+            let [x0, y0, x1, y1] = caixa;
+            let traco = match b.estilo {
+                EstiloBorda::Cheia => format!("{} {} {} {} re S", x0 + m, y0 + m, (x1 - x0 - w).max(0.0), (y1 - y0 - w).max(0.0)),
+                EstiloBorda::Tracejada => format!("[3 2] 0 d {} {} {} {} re S", x0 + m, y0 + m, (x1 - x0 - w).max(0.0), (y1 - y0 - w).max(0.0)),
+                EstiloBorda::Sublinhado => format!("{x0} {} m {x1} {} l S", y0 + m, y0 + m),
+            };
+            self.aparencia(caixa, format!("{r} {g} {bl} RG {w} w {traco}"), Dictionary::new())
+        });
+        let d = self.link_mut(pagina, indice)?;
+        match (borda, ap) {
+            (Some(b), Some(ap)) => {
+                let w = b.largura.clamp(0.25, 12.0);
+                let s = match b.estilo { EstiloBorda::Cheia => "S", EstiloBorda::Tracejada => "D", EstiloBorda::Sublinhado => "U" };
+                let traco: Option<Object> = (b.estilo == EstiloBorda::Tracejada).then(|| vec![3.into(), 2.into()].into());
+                let mut borda_antiga: Vec<Object> = vec![0.into(), 0.into(), w.into()];
+                let mut estilo = dictionary! { "Type" => "Border", "W" => w, "S" => s };
+                if let Some(t) = traco { borda_antiga.push(t.clone()); estilo.set("D", t); }
+                d.set("Border", borda_antiga);
+                d.set("BS", estilo);
+                d.set("C", b.cor.iter().map(|&c| c.clamp(0.0, 1.0).into()).collect::<Vec<Object>>());
+                d.set("AP", dictionary! { "N" => Object::Reference(ap) });
+            }
+            _ => {
+                d.set("Border", vec![0.into(), 0.into(), 0.into()]);
+                for k in [&b"BS"[..], b"C", b"AP"] { d.remove(k); }
+            }
+        }
+        self.modificado = true;
+        Ok(())
+    }
+
+    /// O dicionário do link `indice` para mudar (o escrito direto na lista vira objeto próprio).
+    fn link_mut(&mut self, pagina: u32, indice: usize) -> Result<&mut Dictionary, String> {
         let id = self.id_pagina(pagina)?;
         let alvo = self.lista_anotacoes(id).get(indice).cloned().ok_or("Esse link não existe mais.")?;
         let d = match alvo {
@@ -512,10 +604,7 @@ impl DocumentoPdf {
             }
             _ => return Err("Esse link não existe mais.".into()),
         };
-        d.remove(b"Dest");
-        d.set("A", acao);
-        self.modificado = true;
-        Ok(())
+        Ok(d)
     }
 
     /// Página de um destino: `[página /Fit…]`, `<< /D [...] >>` ou um nome (catálogo `/Dests` ou árvore `/Names /Dests`).
@@ -730,6 +819,7 @@ impl DocumentoPdf {
 #[cfg(test)]
 mod testes {
     use lopdf::{dictionary, Object, Stream};
+    use super::{resolver, BordaLink, EstiloBorda};
 
     #[test]
     fn le_anexo_e_marcador() {
@@ -877,6 +967,38 @@ mod testes {
         let mut pdf = pdf;
         assert!(pdf.apagar_link(1, 7).is_err());
         assert!(pdf.trocar_destino_link(1, 0, D::Endereco("  ".into())).is_err());
+    }
+
+    #[test]
+    fn contorno_e_area_do_link() {
+        let mut pdf = crate::testes::pdf_teste();
+        pdf.inserir_link(1, [10.0, 10.0, 50.0, 20.0], crate::Destino::Pagina(1)).unwrap();
+        let i = pdf.links_da_pagina(1)[0].indice;
+        assert_eq!(pdf.links_da_pagina(1)[0].borda, None, "link novo é invisível");
+        let azul = BordaLink { cor: [0.0, 0.0, 1.0], largura: 2.0, estilo: EstiloBorda::Tracejada };
+        pdf.trocar_borda_link(1, i, Some(azul)).unwrap();
+        pdf.trocar_caixa_link(1, i, [80.0, 90.0, 20.0, 60.0]).unwrap();
+        assert!(pdf.trocar_caixa_link(1, i, [5.0, 5.0, 5.5, 30.0]).is_err(), "área sem largura");
+        let mut pdf = crate::DocumentoPdf::de_bytes(&pdf.serializar().unwrap(), None).unwrap();
+        let l = &pdf.links_da_pagina(1)[0];
+        assert_eq!((l.caixa, l.borda, l.destino.clone()), ([20.0, 60.0, 80.0, 90.0], Some(azul), Some(crate::Destino::Pagina(1))));
+        // A aparência acompanha a área nova (é ela que os leitores desenham).
+        let ap = pdf.links_aparencia(1, i);
+        assert!(ap.contains("[3 2] 0 d 21 61 58 28 re S"), "{ap}");
+        pdf.trocar_borda_link(1, i, None).unwrap();
+        assert_eq!(pdf.links_da_pagina(1)[0].borda, None);
+        assert!(pdf.links_aparencia(1, i).is_empty());
+        assert!(pdf.trocar_borda_link(1, 9, None).is_err());
+    }
+
+    impl crate::DocumentoPdf {
+        fn links_aparencia(&self, pagina: u32, indice: usize) -> String {
+            let id = self.id_pagina(pagina).unwrap();
+            let lista = self.lista_anotacoes(id);
+            let a = resolver(&self.documento, &lista[indice]).unwrap().as_dict().unwrap();
+            let Ok(n) = a.get(b"AP").and_then(Object::as_dict).and_then(|ap| ap.get(b"N")).and_then(Object::as_reference) else { return String::new() };
+            String::from_utf8_lossy(&self.documento.get_object(n).unwrap().as_stream().unwrap().content).into_owned()
+        }
     }
 
     #[test]

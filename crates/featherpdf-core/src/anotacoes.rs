@@ -134,7 +134,7 @@ pub(crate) fn tipo_de_comentario(subtipo: &[u8]) -> Option<&'static str> {
 
 impl DocumentoPdf {
     /// Form XObject da aparência, desenhado no espaço da página (BBox = caixa).
-    fn aparencia(&mut self, caixa: [f32; 4], conteudo: String, recursos: Dictionary) -> ObjectId {
+    pub(crate) fn aparencia(&mut self, caixa: [f32; 4], conteudo: String, recursos: Dictionary) -> ObjectId {
         self.documento.add_object(Stream::new(dictionary! {
             "Type" => "XObject", "Subtype" => "Form", "BBox" => retangulo(caixa), "Resources" => recursos,
         }, conteudo.into_bytes()))

@@ -2199,5 +2199,14 @@
  "Abrir {f} na página {p}": "Open {f} on page {p}",
  "Não achei {}: o arquivo do link não está lá.": "Couldn't find {}: the linked file is not there.",
  "O link aponta para {f}, que não é PDF: não abre aqui.": "The link points to {f}, which is not a PDF: it does not open here.",
- "{f} · página {p}": "{f} · page {p}"
+ "{f} · página {p}": "{f} · page {p}",
+ "Contorno do link trocado. Ctrl+Z desfaz.": "Link outline changed. Ctrl+Z undoes it.",
+ "Link sem contorno. Ctrl+Z desfaz.": "Link outline removed. Ctrl+Z undoes it.",
+ "Arraste a nova área do link na página {}.": "Drag the link's new area on page {}.",
+ "Cheio": "Solid",
+ "Tracejado": "Dashed",
+ "Redesenhar a área clicável": "Redraw the clickable area",
+ "O link está na página {p}: arraste lá.": "The link is on page {p}: drag there.",
+ "Área do link trocada. Ctrl+Z desfaz.": "Link area changed. Ctrl+Z undoes it.",
+ "Área do link pequena demais.": "Link area too small."
 }

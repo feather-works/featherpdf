@@ -2199,5 +2199,14 @@
  "Abrir {f} na página {p}": "Abrir {f} en la página {p}",
  "Não achei {}: o arquivo do link não está lá.": "No encontré {}: el archivo del enlace no está allí.",
  "O link aponta para {f}, que não é PDF: não abre aqui.": "El enlace apunta a {f}, que no es PDF: no se abre aquí.",
- "{f} · página {p}": "{f} · página {p}"
+ "{f} · página {p}": "{f} · página {p}",
+ "Contorno do link trocado. Ctrl+Z desfaz.": "Contorno del enlace cambiado. Ctrl+Z lo deshace.",
+ "Link sem contorno. Ctrl+Z desfaz.": "Enlace sin contorno. Ctrl+Z lo deshace.",
+ "Arraste a nova área do link na página {}.": "Arrastre la nueva área del enlace en la página {}.",
+ "Cheio": "Continuo",
+ "Tracejado": "Discontinuo",
+ "Redesenhar a área clicável": "Redibujar el área clicable",
+ "O link está na página {p}: arraste lá.": "El enlace está en la página {p}: arrastre allí.",
+ "Área do link trocada. Ctrl+Z desfaz.": "Área del enlace cambiada. Ctrl+Z lo deshace.",
+ "Área do link pequena demais.": "Área del enlace demasiado pequeña."
 }

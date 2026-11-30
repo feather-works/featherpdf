@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 use feather_ui::{icones, tema};
-use featherpdf_core::{numero, Anexo, Destino, Marcador, MoverMarcador};
+use featherpdf_core::{numero, Anexo, BordaLink, Destino, EstiloBorda, Marcador, MoverMarcador};
 
 use pelicano::*;
 use pelicano::column;
@@ -50,6 +50,10 @@ pub enum Nv {
     ConfirmarLink,
     CancelarLink,
     ApagarLink(usize),
+    /// Contorno do link `indice` (`None` = invisível).
+    BordaLink(usize, Option<BordaLink>),
+    /// Liga a ferramenta Link para arrastar a nova área do link `indice`.
+    RedesenharLink(usize),
 }
 
 /// O campo de nome aberto no painel Marcadores.
@@ -81,6 +85,9 @@ pub struct Navegacao {
 }
 
 /// Como o destino aparece no campo: o endereço, o número da página ou "outro.pdf#3".
+/// Cores do contorno de link: azul (o de sempre nos leitores), preto, vermelho, verde e cinza.
+const CORES_LINK: [[f32; 3]; 5] = [[0.0, 0.0, 1.0], [0.0, 0.0, 0.0], [0.8, 0.1, 0.1], [0.1, 0.55, 0.2], [0.55, 0.55, 0.55]];
+
 fn destino_em_texto(d: &Option<Destino>) -> String {
     match d {
         Some(Destino::Endereco(u)) => u.clone(),
@@ -200,6 +207,16 @@ impl App {
                 let pagina = self.pagina;
                 return self.editar(move |pdf| pdf.apagar_link(pagina, i).map(|()| tr("Link apagado. Ctrl+Z desfaz.").to_string()));
             }
+            Nv::BordaLink(i, borda) => {
+                let pagina = self.pagina;
+                let msg = if borda.is_some() { tr("Contorno do link trocado. Ctrl+Z desfaz.") } else { tr("Link sem contorno. Ctrl+Z desfaz.") };
+                return self.editar(move |pdf| pdf.trocar_borda_link(pagina, i, borda).map(|()| msg.to_string()));
+            }
+            Nv::RedesenharLink(i) => if let Some(id) = self.id_aberto() {
+                let _ = self.update_ins(crate::inserir::Ins::Ferramenta(crate::inserir::Insercao::Link));
+                self.ins.redesenhar_link = Some((id, self.pagina, i));
+                self.status = trf!("Arraste a nova área do link na página {}.", self.pagina);
+            },
             Nv::Confirmar => {
                 let Some(edicao) = self.navegacao.edicao.take() else { return Task::none() };
                 return match edicao {
@@ -371,11 +388,34 @@ impl App {
         for l in links.iter() {
             match &self.navegacao.link {
                 Some((p, i, t)) if *p == self.pagina && *i == l.indice => {
-                    lista = lista.push(row![
-                        text_input(tr("Página ou endereço"), t).on_input(|t| Msg::Nav(Nv::TextoLink(t))).on_submit(Msg::Nav(Nv::ConfirmarLink)).padding([4, 8]).size(13),
-                        botao("check", (!t.trim().is_empty()).then_some(Msg::Nav(Nv::ConfirmarLink))),
-                        botao("x", Some(Msg::Nav(Nv::CancelarLink))),
-                    ].spacing(4).align_y(Align::Center));
+                    let i = l.indice;
+                    let atual = l.borda;
+                    let (cor, largura) = atual.map_or(([0.0, 0.0, 1.0], 1.0), |b| (b.cor, b.largura));
+                    let estilo = |rotulo: &'static str, e: Option<EstiloBorda>| button(text(tr(rotulo)).size(11.5)).padding([3, 6])
+                        .style(tema::estilo_botao_pequeno(atual.map(|b| b.estilo) == e))
+                        .on_press(Msg::Nav(Nv::BordaLink(i, e.map(|estilo| BordaLink { cor, largura, estilo }))));
+                    let mut cores = row![].spacing(4);
+                    for c in CORES_LINK {
+                        let escolhida = atual.is_some_and(|b| b.cor == c);
+                        let estilo_atual = atual.map_or(EstiloBorda::Cheia, |b| b.estilo);
+                        cores = cores.push(button(Space::new(14, 14)).padding(0).width(18).height(18).style(move |_, _| Style {
+                            background: Some(Background::Color(Color::rgb(c[0], c[1], c[2]))),
+                            border: Border { radius: [4.0; 4], width: if escolhida { 2.0 } else { 1.0 }, color: if escolhida { tema::COR_AZUL_ACENTO() } else { tema::COR_BORDA() } },
+                            ..Default::default()
+                        }).on_press(Msg::Nav(Nv::BordaLink(i, Some(BordaLink { cor: c, largura, estilo: estilo_atual })))));
+                    }
+                    lista = lista.push(column![
+                        row![
+                            text_input(tr("Página ou endereço"), t).on_input(|t| Msg::Nav(Nv::TextoLink(t))).on_submit(Msg::Nav(Nv::ConfirmarLink)).padding([4, 8]).size(13),
+                            botao("check", (!t.trim().is_empty()).then_some(Msg::Nav(Nv::ConfirmarLink))),
+                            botao("x", Some(Msg::Nav(Nv::CancelarLink))),
+                        ].spacing(4).align_y(Align::Center),
+                        text(tr("Contorno")).size(11.5).color(muted),
+                        row![estilo("Nenhum", None), estilo("Cheio", Some(EstiloBorda::Cheia)), estilo("Tracejado", Some(EstiloBorda::Tracejada)), estilo("Sublinhado", Some(EstiloBorda::Sublinhado))].spacing(4),
+                        cores,
+                        button(row![icones::icone("crop", 14.), text(tr("Redesenhar a área clicável")).size(12)].spacing(6).align_y(Align::Center))
+                            .padding([4, 8]).style(tema::estilo_botao_pequeno(false)).on_press(Msg::Nav(Nv::RedesenharLink(i))),
+                    ].spacing(6));
                 }
                 _ => {
                     let rotulo = match &l.destino {

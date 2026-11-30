@@ -125,6 +125,8 @@ pub struct Insercoes {
     pub texto: Option<(u32, Point, String)>,
     /// Diálogo do link: página, caixa na página e o que foi digitado.
     pub link: Option<(u32, [f32; 4], String)>,
+    /// Painel Links ▸ Redesenhar: documento, página e índice do link que ganha a área arrastada.
+    pub redesenhar_link: Option<(u64, u32, usize)>,
     /// Menu aberto e onde (canto de cima à esquerda, na janela).
     pub menu: Option<(Menu, (f32, f32))>,
     pub busca_icones: String,
@@ -146,7 +148,7 @@ impl Default for Insercoes {
         Self {
             preenchimento: Some(PALETA[0].into()), contorno: Some(PALETA[6].into()), espessura: 1.0,
             cor_texto: PALETA[8].into(), tamanho: 12.0, negrito: false,
-            imagem: None, largura_imagem: None, texto: None, link: None, menu: None, busca_icones: String::new(),
+            imagem: None, largura_imagem: None, texto: None, link: None, redesenhar_link: None, menu: None, busca_icones: String::new(),
             mais_cores: false, encaixe: [true, true, false], passo_grade: crate::edicao::PASSOS_GRADE[1].1, reguas: false, guias: Vec::new(), alinhar_pagina: false, hsva: [0.0, 0.0, 0.0, 1.0], hex: String::new(),
         }
     }
@@ -433,6 +435,7 @@ impl App {
             }
             Ins::Ferramenta(i) => {
                 self.ins.texto = None;
+                self.ins.redesenhar_link = None;
                 self.ins.menu = None;
                 self.escolhidos = None;
                 self.edicao = None;
@@ -528,6 +531,7 @@ impl App {
             Ins::Fechar => {
                 self.ins.texto = None;
                 self.ins.link = None;
+                self.ins.redesenhar_link = None;
             }
             Ins::AbrirMenu(m) => {
                 if self.ins.menu.is_some_and(|(atual, _)| atual == m) {
@@ -647,6 +651,15 @@ impl App {
             Insercao::Link => {
                 if clique { self.status = tr("Arraste sobre a área que vai ser clicável.").into(); return Task::none(); }
                 let Some(caixa) = self.caixa_na_pagina(pagina, a, b) else { return Task::none() };
+                if let Some((doc, p, i)) = self.ins.redesenhar_link {
+                    if Some(doc) != self.id_aberto() { self.ins.redesenhar_link = None; }
+                    else if p != pagina { self.status = trf!("O link está na página {p}: arraste lá."); return Task::none(); }
+                    else {
+                        self.ins.redesenhar_link = None;
+                        self.ferramenta = Ferramenta::Selecionar;
+                        return self.editar(move |pdf| pdf.trocar_caixa_link(p, i, caixa).map(|()| tr("Área do link trocada. Ctrl+Z desfaz.").to_string()));
+                    }
+                }
                 self.ins.link = Some((pagina, caixa, String::new()));
                 crate::focar(id_link())
             }
