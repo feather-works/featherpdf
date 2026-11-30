@@ -128,57 +128,67 @@ fn valores(modelo: &[Peca], formatado: &str) -> Option<Vec<String>> {
 pub fn traduzir_formatado(modelo_pt: &str, formatado: String) -> String {
     let l = LINGUA.load(Ordering::Relaxed);
     if l == 0 { return formatado; }
-    if !dicionario(l).contains_key(modelo_pt) { return formatado; }
+    let Some(traducao) = dicionario(l).get(modelo_pt) else { return formatado };
     let pt = pecas(modelo_pt);
     let Some(vals) = valores(&pt, &formatado) else { return formatado };
-    // Um valor pode ser um erro do core em português (`"Não consegui abrir {}: {e}"`).
-    montar(l, modelo_pt, &pt, &vals).unwrap_or(formatado)
+    // O `{e}` pode ser um erro do core em português (`"Não consegui abrir {}: {e}"`).
+    montar(l, &pt, &pecas(traducao), &vals).unwrap_or(formatado)
 }
 
 /// Um texto que já chegou pronto em português (erro do `featherpdf-core`/`-io`, que não dependem da
 /// interface): procura igual no dicionário e, senão, um modelo com marcadores que case com ele
-/// (`"Página {num} inexistente."`). Os valores recolhidos passam pelo mesmo caminho, então o erro de
-/// dentro de `"{nome}: {e}"` também sai traduzido. Sem nada que case, fica o português.
+/// (`"Página {num} inexistente."`). Só o valor de `{e}`/`{err}` (o erro de dentro de `"{nome}: {e}"`)
+/// passa pelo mesmo caminho: caminho de arquivo, nome e data entram como vieram. Sem nada que case,
+/// fica o português.
 pub fn tr_erro(pt: &str) -> String { erro_em(LINGUA.load(Ordering::Relaxed), pt) }
 
 fn erro_em(l: u8, pt: &str) -> String {
     if l == 0 || pt.is_empty() { return pt.to_owned(); }
     if let Some(t) = dicionario(l).get(pt) { return t.clone(); }
-    for (modelo, pecas_pt) in modelos(l) {
+    for m in modelos(l) {
         // Cada valor é mais curto que o texto (o modelo tem texto fixo): a recursão termina.
-        if let Some(vals) = valores(pecas_pt, pt) { return montar(l, modelo, pecas_pt, &vals).unwrap_or_else(|| pt.to_owned()); }
+        if let Some(vals) = valores(&m.pt, pt) { return montar(l, &m.pt, &m.traducao, &vals).unwrap_or_else(|| pt.to_owned()); }
     }
     pt.to_owned()
 }
 
-/// Os modelos do dicionário com marcador e algum texto fixo, já em pedaços, dos mais longos aos mais
-/// curtos (o mais específico ganha: "Não consegui abrir {}: {e}" antes de "{}: {e}").
-fn modelos(l: u8) -> &'static [(String, Vec<Peca>)] {
-    static EN: OnceLock<Vec<(String, Vec<Peca>)>> = OnceLock::new();
-    static ES: OnceLock<Vec<(String, Vec<Peca>)>> = OnceLock::new();
+/// Um modelo do dicionário já em pedaços: o português e a tradução.
+struct Modelo { pt: Vec<Peca>, traducao: Vec<Peca> }
+
+/// O marcador que leva um erro (`"{nome}: {e}"`): só o valor dele é traduzido de novo.
+fn e_erro(m: &str) -> bool { m == "{e}" || m == "{err}" }
+
+/// Os modelos que o [`tr_erro`] tenta, dos mais longos aos mais curtos (o mais específico ganha:
+/// "Não consegui abrir {}: {e}" antes de "{}: {e}"; empate pelo texto, para dar sempre o mesmo).
+/// Só os com letra no texto fixo (`"{d:02}/{m:02}"` casava com todo caminho) e que começam por texto
+/// ou levam um erro (`"{} de {ano}"` comia o " de " de "Contrato de aluguel.pdf").
+fn modelos(l: u8) -> &'static [Modelo] {
+    static EN: OnceLock<Vec<Modelo>> = OnceLock::new();
+    static ES: OnceLock<Vec<Modelo>> = OnceLock::new();
     (if l == 1 { &EN } else { &ES }).get_or_init(|| {
-        let mut v: Vec<(String, Vec<Peca>)> = dicionario(l).keys()
-            .map(|k| (k.clone(), pecas(k)))
-            .filter(|(_, p)| p.iter().any(|x| matches!(x, Peca::Marcador(_))) && p.iter().any(|x| matches!(x, Peca::Texto(t) if !t.trim().is_empty())))
-            .collect();
-        v.sort_by_key(|(k, _)| std::cmp::Reverse(k.len()));
-        v
+        let mut v: Vec<(&String, &String)> = dicionario(l).iter().filter(|(k, _)| {
+            let p = pecas(k);
+            let tem_letra = p.iter().any(|x| matches!(x, Peca::Texto(t) if t.chars().any(char::is_alphabetic)));
+            let marcadores: Vec<&str> = p.iter().filter_map(|x| match x { Peca::Marcador(m) => Some(m.as_str()), Peca::Texto(_) => None }).collect();
+            tem_letra && !marcadores.is_empty() && (matches!(p.first(), Some(Peca::Texto(_))) || marcadores.iter().any(|m| e_erro(m)))
+        }).collect();
+        v.sort_by(|a, b| b.0.len().cmp(&a.0.len()).then(a.0.cmp(b.0)));
+        v.into_iter().map(|(k, t)| Modelo { pt: pecas(k), traducao: pecas(t) }).collect()
     })
 }
 
-/// A tradução de `modelo_pt` com os valores no lugar dos marcadores; cada valor também passa pelo [`tr_erro`].
-fn montar(l: u8, modelo_pt: &str, pt: &[Peca], vals: &[String]) -> Option<String> {
-    let modelo = dicionario(l).get(modelo_pt)?;
+/// A tradução com os valores no lugar dos marcadores; o valor de um erro também passa pelo [`tr_erro`].
+fn montar(l: u8, pt: &[Peca], traducao: &[Peca], vals: &[String]) -> Option<String> {
     let marc: Vec<&str> = pt.iter().filter_map(|p| match p { Peca::Marcador(m) => Some(m.as_str()), Peca::Texto(_) => None }).collect();
     let mut usados = vec![false; marc.len()];
     let mut saida = String::new();
-    for p in pecas(modelo) {
+    for p in traducao {
         match p {
-            Peca::Texto(t) => saida.push_str(&t),
+            Peca::Texto(t) => saida.push_str(t),
             Peca::Marcador(m) => {
-                let j = marc.iter().enumerate().position(|(j, x)| !usados[j] && *x == m)?;
+                let j = marc.iter().enumerate().position(|(j, x)| !usados[j] && x == m)?;
                 usados[j] = true;
-                saida.push_str(&erro_em(l, &vals[j]));
+                if e_erro(m) { saida.push_str(&erro_em(l, &vals[j])); } else { saida.push_str(&vals[j]); }
             }
         }
     }
@@ -270,6 +280,14 @@ mod testes {
         // O modelo da interface com o erro do core dentro: os dois saem em inglês.
         assert_eq!(erro_em(1, "Não consegui abrir x.pdf: Página 7 inexistente."), "Couldn't open x.pdf: Page 7 does not exist.");
         assert_eq!(erro_em(1, "relatório.pdf"), "relatório.pdf", "o que não casa fica");
+        // Caminho, " de " e data entram como vieram (os modelos de data e de mês não casam com eles).
+        assert_eq!(erro_em(1, "/home/ana/x.pdf"), "/home/ana/x.pdf");
+        assert_eq!(erro_em(1, "Contrato de aluguel.pdf"), "Contrato de aluguel.pdf");
+        assert_eq!(erro_em(1, "Não consegui abrir /home/a/Contrato de aluguel.pdf: Página 7 inexistente."),
+            "Couldn't open /home/a/Contrato de aluguel.pdf: Page 7 does not exist.");
+        let pt = pecas("Salvo em {}");
+        let vals = valores(&pt, "Salvo em /home/a/b.pdf").unwrap();
+        assert_eq!(vals, ["/home/a/b.pdf"]);
         assert_eq!(erro_em(0, "Página 7 inexistente."), "Página 7 inexistente.");
     }
 

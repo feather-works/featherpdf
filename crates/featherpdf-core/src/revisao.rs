@@ -137,7 +137,8 @@ impl DocumentoPdf {
         let objeto = self.objetos(pagina)?.iter().position(|o| matches!(o.tipo, crate::TipoObjeto::Texto { .. })
             && o.caixa[0] <= cx && cx <= o.caixa[2] && o.caixa[1] <= cy && cy <= o.caixa[3])
             .ok_or("Não achei a linha do trecho riscado.")?;
-        self.substituir_com_refluxo(pagina, objeto, busca.trim(), novo.trim())?;
+        // Só o trecho riscado, como está: "Pagina" ao lado de "Página" na mesma linha fica.
+        self.substituir_com_refluxo_com(pagina, objeto, busca.trim(), novo.trim(), crate::OpcoesBusca { maiusculas: true, acentos: true, ..Default::default() })?;
         self.apagar_anotacao(pagina, k)
     }
 

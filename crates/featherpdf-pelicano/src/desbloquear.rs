@@ -42,7 +42,8 @@ impl App {
                 self.status = trf!("Abrindo {}…", p.caminho.display());
                 return Self::abrir_caminho(p.caminho, Some(p.senha));
             },
-            Sb::Fechar => self.pedido_senha = None,
+            // Desistiu da senha: o "depois de abrir" (ir à página do achado) não vale para a próxima abertura.
+            Sb::Fechar => { self.pedido_senha = None; self.depois_de_abrir = None; }
         }
         Task::none()
     }

@@ -22,6 +22,7 @@ Every version and the `SHA256SUMS` are on the [releases page](https://github.com
 ### In the next version
 
 - **Search in a folder:** in the search bar (Ctrl+F), *Search in a folder…* looks for the term in every PDF of a folder and its subfolders and lists file, page and line; a click opens the file on that page.
+- **Search ignores accents:** "acao" finds "ação" (also in PDFs made on a Mac); tick *Accents* in the search bar to tell them apart.
 - **Messages in your language:** error messages from inside the PDF engine now also show in English and Spanish.
 - **The view rotation is remembered:** a file you left rotated on screen opens rotated again.
 - **Recent files in your time zone:** a file opened in the evening no longer shows as "yesterday".

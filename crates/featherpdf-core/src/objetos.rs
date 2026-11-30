@@ -412,40 +412,82 @@ fn juntar_pedacos(ops: &[Operation], objetos: Vec<ObjetoPdf>, lugares: Vec<Lugar
 /// Posições (em caracteres) de `busca` em `texto`, sem diferenciar maiúscula.
 pub fn achar_sem_caixa(texto: &str, busca: &str) -> Vec<usize> { achar(texto, busca, OpcoesBusca::default()) }
 
-/// Como procurar: diferenciar maiúsculas e só a palavra inteira (sem letra ou número colado).
+/// Como procurar: diferenciar maiúsculas, só a palavra inteira (sem letra ou número colado) e
+/// diferenciar acentos (desligado: "acao" acha "ação", como no Acrobat).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct OpcoesBusca {
     pub maiusculas: bool,
     pub palavra: bool,
+    pub acentos: bool,
 }
 
-/// Posições (em caracteres) de `busca` em `texto`, sem sobrepor.
-pub fn achar(texto: &str, busca: &str, op: OpcoesBusca) -> Vec<usize> {
-    let preparar = |s: &str| -> Vec<char> {
-        if op.maiusculas { s.chars().collect() } else { s.chars().map(|c| c.to_lowercase().next().unwrap_or(c)).collect() }
-    };
-    let (t, b) = (preparar(texto), preparar(busca));
+/// Letra de escrita com acento "de enfeite" (latina, grega, cirílica): só dela o acento sai. Em
+/// japonês e nas escritas da Índia a marca muda a sílaba (か ≠ が) e fica.
+fn acento_sai(base: char) -> bool { (base as u32) < 0x0530 || (0x1E00..0x2000).contains(&(base as u32)) }
+
+fn e_marca(c: char) -> bool { unicode_normalization::char::is_combining_mark(c) }
+
+/// A letra sem o acento (é → e, ç → c). Só quando o resto da decomposição é acento e a base é de
+/// [`acento_sai`]: a sílaba coreana se decompõe em outras letras e fica como está.
+fn sem_acento(c: char) -> char {
+    let (mut base, mut so_acento) = (None, true);
+    unicode_normalization::char::decompose_canonical(c, |d| match base {
+        None => base = Some(d),
+        Some(_) => so_acento &= e_marca(d),
+    });
+    base.filter(|&b| so_acento && acento_sai(b)).unwrap_or(c)
+}
+
+/// O texto como a busca compara (sem maiúscula e sem acento, conforme `op`) e, para cada letra, a
+/// posição dela no texto original. Acento solto (texto decomposto, "a" + "◌̃") depois de letra de
+/// [`acento_sai`] some quando os acentos não contam.
+fn preparar(s: &str, op: OpcoesBusca) -> (Vec<char>, Vec<usize>) {
+    let (mut t, mut origem) = (Vec::new(), Vec::new());
+    for (i, c) in s.chars().enumerate() {
+        if !op.acentos && e_marca(c) && t.last().is_some_and(|&b| acento_sai(b)) { continue; }
+        let c = if op.maiusculas { c } else { c.to_lowercase().next().unwrap_or(c) };
+        t.push(if op.acentos { c } else { sem_acento(c) });
+        origem.push(i);
+    }
+    (t, origem)
+}
+
+/// Onde `busca` aparece em `texto`, sem sobrepor: (início, fim) em caracteres do texto original. O fim
+/// inclui o acento solto que vem colado (trocar "cafe" em "café" decomposto não deixa "bár").
+pub fn achar_faixas(texto: &str, busca: &str, op: OpcoesBusca) -> Vec<(usize, usize)> {
+    let ((t, origem), (b, _)) = (preparar(texto, op), preparar(busca, op));
     if b.is_empty() || b.len() > t.len() { return vec![]; }
+    let total = texto.chars().count();
     let colado = |i: usize| t.get(i).is_some_and(|c| c.is_alphanumeric());
     let mut achados = Vec::new();
     let mut i = 0;
     while i + b.len() <= t.len() {
-        let inteira = !op.palavra || (!(i > 0 && colado(i - 1)) && !colado(i + b.len()));
-        if t[i..i + b.len()] == b[..] && inteira { achados.push(i); i += b.len(); } else { i += 1; }
+        let fim = i + b.len();
+        let inteira = !op.palavra || (!(i > 0 && colado(i - 1)) && !colado(fim));
+        // Com os acentos contando, "cafe" não é o começo de "cafe" + acento solto.
+        let marca_depois = op.acentos && t.get(fim).is_some_and(|&c| e_marca(c));
+        if t[i..fim] == b[..] && inteira && !marca_depois {
+            achados.push((origem[i], origem.get(fim).copied().unwrap_or(total)));
+            i = fim;
+        } else { i += 1; }
     }
     achados
 }
 
+/// Posições (em caracteres) de `busca` em `texto`, sem sobrepor.
+pub fn achar(texto: &str, busca: &str, op: OpcoesBusca) -> Vec<usize> {
+    achar_faixas(texto, busca, op).into_iter().map(|(i, _)| i).collect()
+}
+
 pub(crate) fn trocar_com(texto: &str, busca: &str, novo: &str, op: OpcoesBusca) -> (String, usize) {
-    let achados = achar(texto, busca, op);
+    let achados = achar_faixas(texto, busca, op);
     let chars: Vec<char> = texto.chars().collect();
-    let n = busca.chars().count();
     let mut saida = String::new();
     let mut i = 0;
-    for &p in &achados {
+    for &(p, f) in &achados {
         saida.extend(&chars[i..p]);
         saida.push_str(novo);
-        i = p + n;
+        i = f;
     }
     saida.extend(&chars[i..]);
     (saida, achados.len())
@@ -1112,7 +1154,17 @@ pub(crate) mod testes {
     fn localizar_e_trocar_sem_caixa() {
         assert_eq!(achar_sem_caixa("Ação e AÇÃO, ação", "ação"), [0, 7, 13]);
         assert_eq!(trocar_com("Ola OLA", "ola", "Oi", OpcoesBusca::default()), ("Oi Oi".to_string(), 2));
-        let so = |maiusculas, palavra| OpcoesBusca { maiusculas, palavra };
+        let so = |maiusculas, palavra| OpcoesBusca { maiusculas, palavra, ..Default::default() };
+        assert_eq!(achar_sem_caixa("Ação e acao, ACAO", "acao"), [0, 7, 13], "sem diferenciar acentos");
+        assert_eq!(achar("Ação e acao, ação", "acao", OpcoesBusca { acentos: true, ..Default::default() }), [7]);
+        assert_eq!(trocar_com("informação", "informacao", "dado", OpcoesBusca::default()), ("dado".to_string(), 1));
+        assert_eq!(achar("한 하", "하", OpcoesBusca::default()), [2], "sílaba coreana não vira a consoante");
+        assert_eq!(achar("が か", "か", OpcoesBusca::default()), [2], "dakuten muda a sílaba: fica");
+        // Texto decomposto (NFD, PDF do Mac): "ac\u{327}a\u{303}o" = "ação".
+        let nfd = "a acao ac\u{327}a\u{303}o";
+        assert_eq!(achar_faixas(nfd, "acao", OpcoesBusca::default()), [(2, 6), (7, 13)]);
+        assert_eq!(trocar_com("cafe\u{301} quente", "cafe", "bar", OpcoesBusca::default()).0, "bar quente", "o acento solto sai junto");
+        assert!(achar("cafe\u{301}", "cafe", OpcoesBusca { acentos: true, ..Default::default() }).is_empty(), "com acentos, café decomposto não é cafe");
         assert_eq!(achar("Ação e AÇÃO, ação", "ação", so(true, false)), [13]);
         assert_eq!(achar("casa casamento acasalar, Casa.", "casa", so(false, true)), [0, 25]);
         assert_eq!(achar("casa casamento", "casa", so(true, true)), [0]);

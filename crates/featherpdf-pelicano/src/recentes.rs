@@ -147,7 +147,13 @@ impl Recentes {
 
 /// "hoje", "ontem", "há 3 dias", "16/10" ou "16/10/2025", com os dias contados no fuso do computador.
 pub fn quando(aberto_em: u64, agora: u64) -> String {
-    quando_no_fuso(aberto_em, agora, i64::from(chrono::Local::now().offset().local_minus_utc()))
+    // O fuso uma vez por minuto (a lista chama isto por item a cada quadro; o horário de verão muda na hora cheia).
+    static FUSO: std::sync::Mutex<(u64, i64)> = std::sync::Mutex::new((u64::MAX, 0));
+    let fuso = FUSO.lock().map(|mut f| {
+        if f.0 != agora / 60 { *f = (agora / 60, i64::from(chrono::Local::now().offset().local_minus_utc())); }
+        f.1
+    }).unwrap_or(0);
+    quando_no_fuso(aberto_em, agora, fuso)
 }
 
 fn quando_no_fuso(aberto_em: u64, agora: u64, fuso_s: i64) -> String {

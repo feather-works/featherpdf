@@ -70,7 +70,7 @@ pub use fluxo::{BlocoFluxo, CelulaFluxo, PaginaFluxo};
 pub use inserir::{de_win_ansi, DesenhoNovo, Destino, ImagemNova};
 pub use inspecao::{tamanho, Cor, DetalheObjeto, FonteInfo, Gravidade, ImagemInfo, Inspecao, LinhaArvore, NoEstrutura, Pedaco, Problema, Resumo};
 pub use medida::{comprimento, medir, numero, Escala, TipoMedida, Unidade};
-pub use objetos::{achar, achar_sem_caixa, EstiloDesenho, ObjetoPdf, OpcoesBusca, TipoObjeto};
+pub use objetos::{achar, achar_faixas, achar_sem_caixa, EstiloDesenho, ObjetoPdf, OpcoesBusca, TipoObjeto};
 pub use otimizar::{ImagemCrua, ImagemExtraida, OpcoesCompressao, Permissoes, Peso, Protecao, Reamostrar};
 pub use marcas::{expandir_campos, paginas_do_texto, CabecalhoRodape, MarcaDagua};
 pub use revisao::{comentarios_csv, data_legivel, estado_atual, nome_estado, ESTADOS};

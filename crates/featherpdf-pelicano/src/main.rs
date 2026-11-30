@@ -755,7 +755,8 @@ impl App {
     /// Documento da gaveta para a frente: a tela volta como estava (as ferramentas recomeçam).
     fn trazer(&mut self, g: Guia) -> Task<Msg> {
         let (pdf, vis, id, tamanhos) = (g.aberto.pdf, g.aberto.vis, g.aberto.id, g.aberto.tamanhos);
-        let tarefa = self.entrar_sem_registro(pdf, vis);
+        // A aba volta girada como estava (o giro é só da vista, não está no arquivo).
+        let tarefa = self.entrar_sem_registro(pdf, vis, g.aberto.giro_vista);
         // É o mesmo documento de antes: um diálogo aberto para ele continua valendo. Os tamanhos vêm
         // da aba: o desenhador refeito em segundo plano depois de uma edição ainda pode ter os velhos.
         if let Some(a) = &mut self.aberto { a.id = id; a.tamanhos = tamanhos; }
@@ -1277,10 +1278,10 @@ impl App {
         }
         // O A4 em branco do início não tem arquivo: o zoom escolhido vale para PDF aberto.
         let do_disco = pdf.origem().is_some();
-        let entrar = self.entrar_sem_registro(pdf, vis);
+        // Reabre com a vista girada como foi deixada; já no primeiro desenho pedido.
+        let giro = pdf.origem().map_or(0, |c| self.recentes.giro(c));
+        let entrar = self.entrar_sem_registro(pdf, vis, giro);
         if !do_disco { return entrar; }
-        // Reabre com a vista girada como foi deixada (antes do zoom, que mede a página já girada).
-        if let Some(a) = &mut self.aberto { a.giro_vista = a.pdf.origem().map_or(0, |c| self.recentes.giro(c)); }
         let zoom = self.zoom_ao_abrir();
         // Volta para onde parou da última vez (depois do zoom: a posição depende dele).
         let parou = self.aberto.as_ref().and_then(|a| a.pdf.origem()).and_then(|c| self.recentes.pagina(c)).filter(|&p| p > 1);
@@ -1290,10 +1291,10 @@ impl App {
     }
 
     /// Põe o documento na frente e recomeça as ferramentas, sem mexer nas abas.
-    fn entrar_sem_registro(&mut self, pdf: DocumentoPdf, vis: Visualizador) -> Task<Msg> {
+    fn entrar_sem_registro(&mut self, pdf: DocumentoPdf, vis: Visualizador, giro_vista: i64) -> Task<Msg> {
         let tamanhos = vis.tamanhos();
         self.status = trf!("{} página(s)", tamanhos.len());
-        self.aberto = Some(Aberto { id: novo_id(), pdf, vis, tamanhos, giro_vista: 0 });
+        self.aberto = Some(Aberto { id: novo_id(), pdf, vis, tamanhos, giro_vista });
         self.monitor.insp.novo_documento();
         self.validacao = None;
         self.assinatura = None;
@@ -1476,7 +1477,7 @@ impl App {
                             self.guias.push(None);
                             self.ativa = self.guias.len() - 1;
                         }
-                        let t = self.entrar_sem_registro(pdf, vis);
+                        let t = self.entrar_sem_registro(pdf, vis, 0);
                         self.em_branco = self.id_aberto();
                         self.status = tr("PDF A4 em branco.").into();
                         return t;
@@ -1599,12 +1600,13 @@ impl App {
                 let assinado = a.pdf.modificado() && assinar::tem_assinatura(&a.pdf);
                 self.status = match featherpdf_io::salvar_como(&mut a.pdf, &destino) {
                     Ok(()) => {
+                        // O arquivo salvo reabre girado como a aba está.
+                        self.recentes.registrar(&destino, a.pdf.total_paginas());
+                        self.recentes.lembrar_giro(&destino, a.giro_vista);
                         if self.fechar_depois_de_salvar.take() == Some(a.id) {
                             let i = self.ativa;
-                            self.recentes.registrar(&destino, a.pdf.total_paginas());
                             return self.fechar_aba(i);
                         }
-                        self.recentes.registrar(&destino, a.pdf.total_paginas());
                         if assinado { trf!("Salvo em {}. As assinaturas que o PDF tinha não valem nesta versão alterada.", destino.display()) }
                         else { trf!("Salvo em {}", destino.display()) }
                     }
@@ -1621,6 +1623,9 @@ impl App {
                         if !self.documento_mut(id).is_some_and(|p| p.modificado()) { recuperacao::apagar(id); }
                         if !self.algum_alterado_alem(None) { recuperacao::apagar_recolhidas(); }
                         self.recentes.registrar(&destino, total);
+                        let giro = self.aberto.as_ref().filter(|a| a.id == id).map(|a| a.giro_vista)
+                            .or_else(|| self.guias.iter().flatten().find(|g| g.aberto.id == id).map(|g| g.aberto.giro_vista));
+                        if let Some(g) = giro { self.recentes.lembrar_giro(&destino, g); }
                         self.status = if assinado { trf!("Salvo em {}. As assinaturas que o PDF tinha não valem nesta versão alterada.", destino.display()) }
                             else { trf!("Salvo em {}", destino.display()) };
                     }
@@ -2466,6 +2471,20 @@ mod testes {
     }
 
     #[test]
+    fn resposta_de_busca_na_pasta_fechada_nao_volta() {
+        let mut app = com_a4();
+        let _ = app.update(Msg::Busca(busca::Busca::Abrir(false)));
+        let _ = app.update(Msg::Busca(busca::Busca::Termo("x".into())));
+        let pasta = std::env::temp_dir();
+        let _ = app.update(Msg::Busca(busca::Busca::PastaEscolhida(Some(pasta.clone()))));
+        let primeira = app.busca.pasta.as_ref().unwrap().pedido;
+        let _ = app.update(Msg::Busca(busca::Busca::FecharPasta));
+        let _ = app.update(Msg::Busca(busca::Busca::PastaEscolhida(Some(pasta))));
+        let _ = app.update(Msg::Busca(busca::Busca::PastaLida(primeira, Default::default())));
+        assert!(app.busca.pasta.as_ref().unwrap().resultado.is_none(), "a resposta da busca fechada não entra na nova");
+    }
+
+    #[test]
     fn giro_da_vista_volta_ao_reabrir() {
         let (mut app, _) = App::novo();
         let c = temporario("giro-lembrado");
@@ -2476,6 +2495,15 @@ mod testes {
         abrir_de(&mut app, &c);
         assert_eq!(app.aberto.as_ref().unwrap().giro_vista, 90, "reabre deitado como foi deixado");
         assert_eq!(app.recentes.giro(&c), 90);
+        // Trocar de aba e voltar mantém o giro.
+        let _ = app.update(Msg::NovoA4);
+        let _ = app.update(Msg::Guia(0));
+        assert_eq!(app.aberto.as_ref().unwrap().giro_vista, 90, "a aba volta girada");
+        // "Salvar como" leva o giro para o arquivo novo.
+        let copia = temporario("giro-copia");
+        let id = app.id_aberto().unwrap();
+        let _ = app.update(Msg::Salvo(id, copia.clone(), false, Ok(())));
+        assert_eq!(app.recentes.giro(&copia), 90);
     }
 
     #[test]
@@ -2847,8 +2875,9 @@ mod testes {
             let _ = app.update(Msg::Busca(busca::Busca::Termo(termo)));
             if let Some(pasta) = std::env::var_os("FEATHERPDF_CAPTURA_BUSCA_PASTA").map(PathBuf::from) {
                 let _ = app.update(Msg::Busca(busca::Busca::PastaEscolhida(Some(pasta.clone()))));
-                let r = busca::procurar_na_pasta(&pasta, &app.busca.termo, app.busca.opcoes);
-                let _ = app.update(Msg::Busca(busca::Busca::PastaLida(1, std::sync::Arc::new(r))));
+                let r = busca::procurar_na_pasta(&pasta, &app.busca.termo, app.busca.opcoes, &Default::default());
+                let pedido = app.busca.pasta.as_ref().map_or(0, |p| p.pedido);
+                let _ = app.update(Msg::Busca(busca::Busca::PastaLida(pedido, std::sync::Arc::new(r))));
             }
         }
         // `FEATHERPDF_CAPTURA_PROPRIEDADES=1`: com a janela Propriedades do documento aberta.

@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use lopdf::content::Operation;
 use lopdf::{dictionary, Dictionary, Object, ObjectId, Stream};
 
-use crate::objetos::{achar_sem_caixa, aplicar, inversa, unir, ItemTj, TipoObjeto};
+use crate::objetos::{aplicar, inversa, unir, ItemTj, TipoObjeto};
 use crate::otimizar::{ler_imagem, tirar_anexos, trocar_por_jpeg};
 use crate::{DocumentoPdf, ImagemCrua};
 
@@ -154,8 +154,7 @@ fn achar_nomes(t: &[char]) -> Vec<(usize, usize)> {
 fn trechos(t: &[char], busca: &str, padroes: &[Padrao]) -> Vec<(usize, usize, Option<Padrao>)> {
     let mut v = Vec::new();
     if !busca.trim().is_empty() {
-        let n = busca.chars().count();
-        v.extend(achar_sem_caixa(&t.iter().collect::<String>(), busca).into_iter().map(|i| (i, i + n, None)));
+        v.extend(crate::objetos::achar_faixas(&t.iter().collect::<String>(), busca, crate::OpcoesBusca::default()).into_iter().map(|(i, f)| (i, f, None)));
     }
     for &p in padroes { v.extend(achar_padrao(t, p).into_iter().map(|(i, f)| (i, f, Some(p)))); }
     v

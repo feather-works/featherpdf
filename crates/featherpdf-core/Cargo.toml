@@ -8,6 +8,8 @@ description = "Operacoes estruturais em documentos PDF sem acesso a arquivos nem
 
 [dependencies]
 lopdf = "0.45"
+# Busca sem diferenciar acentos (ação = acao); a mesma versão que já vem por outra dependência.
+unicode-normalization = "0.1"
 # Chave da criptografia (a mesma versão que o lopdf já traz).
 getrandom = "0.4"
 # Métricas da Helvetica (sem dependências próprias).

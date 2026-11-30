@@ -2017,6 +2017,7 @@ dependencies = [
  "rsa",
  "sha2",
  "spki",
+ "unicode-normalization",
  "x509-cert",
  "zopfli",
 ]
