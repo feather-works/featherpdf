@@ -19,6 +19,13 @@ The interface is in English, Portuguese and Spanish: it follows the system langu
 
 Every version and the `SHA256SUMS` are on the [releases page](https://github.com/feather-works/featherpdf/releases).
 
+### In the next version
+
+- **Search in a folder:** in the search bar (Ctrl+F), *Search in a folder…* looks for the term in every PDF of a folder and its subfolders and lists file, page and line; a click opens the file on that page.
+- **Messages in your language:** error messages from inside the PDF engine now also show in English and Spanish.
+- **The view rotation is remembered:** a file you left rotated on screen opens rotated again.
+- **Recent files in your time zone:** a file opened in the evening no longer shows as "yesterday".
+
 ### New in 0.1.10
 
 - **English and Spanish:** the whole interface, dialogs and the F12 console included, in English, Portuguese or Spanish; it follows the system language and Settings ▸ Language switches it without restarting.
