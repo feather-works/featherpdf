@@ -2057,6 +2057,7 @@ version = "0.1.10"
 dependencies = [
  "ab_glyph",
  "arboard",
+ "chrono",
  "embed-resource",
  "feather-draw",
  "feather-macros",

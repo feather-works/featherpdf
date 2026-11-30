@@ -128,12 +128,14 @@ impl Recentes {
     }
 }
 
-/// "hoje", "ontem", "há 3 dias", "16/10" ou "16/10/2025".
-/// shortcut: conta dias em UTC (sem dependência de fuso); perto da meia-noite
-/// local pode dizer "ontem" errado — trocar quando a lista mostrar a hora.
+/// "hoje", "ontem", "há 3 dias", "16/10" ou "16/10/2025", com os dias contados no fuso do computador.
 pub fn quando(aberto_em: u64, agora: u64) -> String {
-    let dias_agora = agora / 86_400;
-    let dias = aberto_em / 86_400;
+    quando_no_fuso(aberto_em, agora, i64::from(chrono::Local::now().offset().local_minus_utc()))
+}
+
+fn quando_no_fuso(aberto_em: u64, agora: u64, fuso_s: i64) -> String {
+    let dia = |t: u64| (t as i64 + fuso_s).div_euclid(86_400) as u64;
+    let (dias_agora, dias) = (dia(agora), dia(aberto_em));
     match dias_agora.saturating_sub(dias) {
         0 => crate::idioma::tr("hoje").into(),
         1 => crate::idioma::tr("ontem").into(),
@@ -184,9 +186,13 @@ mod testes {
     #[test]
     fn quando_em_dias() {
         let dia = 86_400;
-        assert_eq!(quando(10 * dia + 5, 10 * dia + 9), "hoje");
-        assert_eq!(quando(9 * dia, 10 * dia), "ontem");
+        assert_eq!(quando_no_fuso(10 * dia + 5, 10 * dia + 9, 0), "hoje");
+        assert_eq!(quando_no_fuso(9 * dia, 10 * dia, 0), "ontem");
         assert_eq!(data_civil(20_380), (2025, 10, 19));
-        assert_eq!(quando(20_380 * dia, 20_400 * dia), "19/10");
+        assert_eq!(quando_no_fuso(20_380 * dia, 20_400 * dia, 0), "19/10");
+        // Brasília (-3 h): aberto às 20h e olhado às 22h do mesmo dia é "hoje" (em UTC já seria o dia seguinte).
+        let (vinte, vinte_e_duas) = (10 * dia + 23 * 3600, 11 * dia + 3600);
+        assert_eq!(quando_no_fuso(vinte, vinte_e_duas, 0), "ontem");
+        assert_eq!(quando_no_fuso(vinte, vinte_e_duas, -3 * 3600), "hoje");
     }
 }

@@ -10,7 +10,7 @@ só recusa sobrescrita pela extensão do modo (Word/Planilha não falham mais na
 teste certo; idioma inválido no `config.txt` é ignorado; tempo de abertura do F12 em en/es; 50 textos do feather-ui
 traduzidos (do FeatherSheet); data mm/dd em inglês nos recentes; cache de imagens do hayro com foldhash de semente
 aleatória (FxHash deixava montar colisão). Teste novo: `salvar_como_por_cima_de_outra_aba_recusa`.
-Fica: datas dos recentes contadas em UTC (`shortcut:` em `recentes.rs`).
+Datas dos recentes agora no fuso do computador (`chrono::Local`, que já vinha por outra dependência).
 
 ## Interface em inglês e espanhol (30/11/2026)
 
