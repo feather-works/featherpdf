@@ -75,6 +75,17 @@ pub enum Rb {
     Salva(usize),
     ApagarSalva(usize),
     Colocar,
+    /// A mesma imagem, menor (rubrica), no canto de baixo à direita de todas as páginas.
+    RubricarTodas,
+}
+
+/// Imagem RGBA da assinatura no formato que o core insere (pixels e transparência à parte).
+fn para_pdf(img: &RgbaImage) -> (ImagemNova, u32, u32) {
+    let (w, h) = img.dimensions();
+    let mut rgb = Vec::with_capacity((w * h * 3) as usize);
+    let mut alfa = Vec::with_capacity((w * h) as usize);
+    for p in img.pixels() { rgb.extend_from_slice(&p.0[..3]); alfa.push(p.0[3]); }
+    (ImagemNova::Pixels { largura: w, altura: h, rgb, alfa: Some(alfa) }, w, h)
 }
 
 fn pasta() -> Option<PathBuf> { crate::recentes::pasta_config().map(|p| p.join("assinaturas")) }
@@ -244,15 +255,19 @@ impl App {
                     });
                     if let Err(e) = gravado { r.erro = Some(trf!("Não consegui guardar a assinatura: {e}")); }
                 }
-                let (w, h) = img.dimensions();
-                let mut rgb = Vec::with_capacity((w * h * 3) as usize);
-                let mut alfa = Vec::with_capacity((w * h) as usize);
-                for p in img.pixels() { rgb.extend_from_slice(&p.0[..3]); alfa.push(p.0[3]); }
-                self.ins.imagem = Some((Arc::new(ImagemNova::Pixels { largura: w, altura: h, rgb, alfa: Some(alfa) }), w, h));
+                let (imagem, w, h) = para_pdf(&img);
+                self.ins.imagem = Some((Arc::new(imagem), w, h));
                 self.ins.largura_imagem = Some(LARGURA_PT);
                 self.escolhidos = None;
                 self.ferramenta = Ferramenta::Inserir(Insercao::Imagem);
                 self.status = tr("Clique onde vai a assinatura, ou arraste para escolher o tamanho. Esc cancela.").into();
+            }
+            Rb::RubricarTodas => {
+                let img = match r.gerar() { Ok(i) => i, Err(e) => { r.erro = Some(e); return Task::none() } };
+                let (imagem, w, h) = para_pdf(&img);
+                // 2,5 cm de largura: rubrica, não a assinatura inteira.
+                return self.editar(move |pdf| pdf.rubricar_paginas(&imagem, w, h, 70.9)
+                    .map(|n| trf!("Rubrica no canto de {n} página(s). Ctrl+Z desfaz.")));
             }
         }
         Task::none()
@@ -332,8 +347,11 @@ impl App {
         }
         if let Some(e) = &r.erro { c = c.push(text(crate::idioma::tr_erro(e)).size(12).color(tema::COR_ERRO())); }
         let colocando = self.ferramenta == Ferramenta::Inserir(Insercao::Imagem) && self.ins.largura_imagem.is_some();
+        let pode = r.pronta() && self.aberto.is_some() && !colocando;
         c.push(button(text(if colocando { tr("Clique na página…") } else { tr("Colocar na página") }).size(13)).padding([6, 14]).width(Length::FILL)
-            .style(tema::estilo_botao_primario).on_press_maybe((r.pronta() && self.aberto.is_some() && !colocando).then_some(Msg::Rub(Rb::Colocar))))
+            .style(tema::estilo_botao_primario).on_press_maybe(pode.then_some(Msg::Rub(Rb::Colocar))))
+            .push(button(text(tr("Rubricar todas as páginas")).size(13)).padding([6, 14]).width(Length::FILL)
+                .style(tema::estilo_botao_pequeno(false)).on_press_maybe(pode.then_some(Msg::Rub(Rb::RubricarTodas))))
             .into()
     }
 }

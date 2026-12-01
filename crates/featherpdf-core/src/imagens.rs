@@ -47,6 +47,24 @@ impl DocumentoPdf {
 
     /// Carimbo (anotação /Stamp) com a imagem, centrada na caixa sem distorcer.
     /// `nome` vai no texto do comentário (o painel mostra) e `autor` no /T.
+    /// Rubrica (imagem `l`×`a` px) no canto de baixo à direita de cada página, `largura` pt de
+    /// largura e a 1 cm das bordas da área visível. Devolve quantas páginas receberam.
+    // shortcut: uma cópia da imagem por página e o canto é o da página sem /Rotate; reaproveitar o
+    // XObject e girar junto se aparecer PDF grande ou deitado.
+    pub fn rubricar_paginas(&mut self, imagem: &ImagemNova, l: u32, a: u32, largura: f32) -> Result<u32, String> {
+        if l == 0 || a == 0 || !(10.0..=300.0).contains(&largura) { return Err("Rubrica vazia.".into()); }
+        let altura = largura * a as f32 / l as f32;
+        let total = self.total_paginas();
+        for p in 1..=total {
+            let ([x0, y0, x1, _], _) = self.geometria(p)?;
+            let margem = 28.35;
+            let caixa = [x1 - margem - largura, y0 + margem, x1 - margem, y0 + margem + altura];
+            if caixa[0] < x0 { return Err(format!("A página {p} é estreita demais para a rubrica.")); }
+            self.inserir_imagem(p, caixa, imagem.clone())?;
+        }
+        Ok(total)
+    }
+
     pub fn carimbo_imagem(&mut self, pagina: u32, caixa: [f32; 4], imagem: ImagemNova, l: u32, a: u32, nome: &str, autor: &str) -> Result<(), String> {
         let id = self.id_pagina(pagina)?;
         let (cl, ca) = (caixa[2] - caixa[0], caixa[3] - caixa[1]);
@@ -87,6 +105,21 @@ mod testes {
 
     fn pixel(l: u32, a: u32) -> (ImagemNova, u32, u32) {
         (ImagemNova::Pixels { largura: l, altura: a, rgb: vec![200; (l * a * 3) as usize], alfa: None }, l, a)
+    }
+
+    #[test]
+    fn rubrica_no_canto_de_cada_pagina() {
+        let mut pdf = pdf_teste();
+        pdf.inserir_em_branco(2).unwrap();
+        let (img, l, a) = pixel(40, 20);
+        assert_eq!(pdf.rubricar_paginas(&img, l, a, 60.0).unwrap(), 2);
+        for p in 1..=2 {
+            let ([_, y0, x1, _], _) = pdf.geometria(p).unwrap();
+            let o = pdf.objetos(p).unwrap();
+            let c = o.iter().find(|o| matches!(o.tipo, crate::TipoObjeto::Imagem { .. })).unwrap().caixa;
+            assert!((c[2] - (x1 - 28.35)).abs() < 0.5 && (c[1] - (y0 + 28.35)).abs() < 0.5 && (c[2] - c[0] - 60.0).abs() < 0.5 && (c[3] - c[1] - 30.0).abs() < 0.5, "{c:?}");
+        }
+        assert!(pdf.rubricar_paginas(&img, 0, a, 60.0).is_err());
     }
 
     #[test]

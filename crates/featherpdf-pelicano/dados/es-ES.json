@@ -2321,5 +2321,9 @@
  "Máscara": "Máscara",
  "Máscara: 99/99, AAA-9999…": "Máscara: 99/99, AAA-9999…",
  "Siga o formato {m}.": "Siga el formato {m}.",
- "Máscara com 9 (número), A (letra), O (letra ou número) ou X (qualquer), até 40 sinais, sem aspas.": "Máscara con 9 (número), A (letra), O (letra o número) o X (cualquiera), hasta 40 signos, sin comillas."
+ "Máscara com 9 (número), A (letra), O (letra ou número) ou X (qualquer), até 40 sinais, sem aspas.": "Máscara con 9 (número), A (letra), O (letra o número) o X (cualquiera), hasta 40 signos, sin comillas.",
+ "Rubricar todas as páginas": "Rubricar todas las páginas",
+ "Rubrica no canto de {n} página(s). Ctrl+Z desfaz.": "Rúbrica en la esquina de {n} página(s). Ctrl+Z deshace.",
+ "Rubrica vazia.": "Rúbrica vacía.",
+ "A página {p} é estreita demais para a rubrica.": "La página {p} es demasiado estrecha para la rúbrica."
 }

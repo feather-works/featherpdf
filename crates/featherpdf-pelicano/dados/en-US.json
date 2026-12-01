@@ -2321,5 +2321,9 @@
  "Máscara": "Mask",
  "Máscara: 99/99, AAA-9999…": "Mask: 99/99, AAA-9999…",
  "Siga o formato {m}.": "Follow the format {m}.",
- "Máscara com 9 (número), A (letra), O (letra ou número) ou X (qualquer), até 40 sinais, sem aspas.": "Mask with 9 (digit), A (letter), O (letter or digit) or X (any), up to 40 signs, no quotes."
+ "Máscara com 9 (número), A (letra), O (letra ou número) ou X (qualquer), até 40 sinais, sem aspas.": "Mask with 9 (digit), A (letter), O (letter or digit) or X (any), up to 40 signs, no quotes.",
+ "Rubricar todas as páginas": "Initial every page",
+ "Rubrica no canto de {n} página(s). Ctrl+Z desfaz.": "Initials in the corner of {n} page(s). Ctrl+Z undoes.",
+ "Rubrica vazia.": "Empty initials.",
+ "A página {p} é estreita demais para a rubrica.": "Page {p} is too narrow for the initials."
 }
