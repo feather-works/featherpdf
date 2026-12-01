@@ -117,7 +117,8 @@ impl DocumentoPdf {
         let sub = d.get(b"Subtype").and_then(Object::as_name).map(<[u8]>::to_vec).unwrap_or_default();
         let traco = matches!(sub.as_slice(), b"Ink" | b"Line" | b"Square" | b"Circle" | b"Polygon" | b"PolyLine");
         let espessura = espessura.filter(|_| traco).map(|e| e.clamp(0.25, 20.0));
-        let (troca_traco, troca_fundo) = match sub.as_slice() { b"Text" => (false, true), b"FreeText" => (true, false), _ => (true, true) };
+        // Forma (retângulo, círculo…): o fundo é o /IC, não a cor do contorno; trocar pintaria um bloco por cima do texto.
+        let (troca_traco, troca_fundo) = match sub.as_slice() { b"Text" => (false, true), b"FreeText" => (true, false), _ if traco => (true, false), _ => (true, true) };
         let ap = d.get(b"AP").ok().and_then(|a| a.as_dict().ok()).and_then(|a| a.get(b"N").ok()).and_then(|n| n.as_reference().ok());
         let mut nova_ap = None;
         if let Some(Ok(s)) = ap.map(|r| self.documento.get_object(r).and_then(Object::as_stream)) {
@@ -196,7 +197,7 @@ impl DocumentoPdf {
         self.anotar(pagina, &AnotacaoNova::Marcacao { tipo: Marcacao::Riscar, caixas, texto }, autor)?;
         let id = self.id_pagina(pagina)?;
         let risco = self.lista_anotacoes(id).last().and_then(|o| o.as_reference().ok()).ok_or("Falha ao riscar.")?;
-        let caret = self.por_caret(pagina, ultima, novo, autor)?;
+        let caret = self.por_caret(pagina, (ultima[2], ultima[1]), ultima[3] - ultima[1], novo, autor)?;
         let r = self.documento.get_dictionary_mut(risco).map_err(|e| e.to_string())?;
         r.set("IRT", Object::Reference(caret));
         r.set("RT", "Group");
@@ -205,17 +206,19 @@ impl DocumentoPdf {
 
     /// "Inserir texto": só o sinal de inserção (Caret) com o texto sugerido, em `x` na linha
     /// que tem a base em `base` e `alto` de altura. Nada é riscado.
-    pub fn sugerir_insercao(&mut self, pagina: u32, x: f32, base: f32, alto: f32, novo: &str, autor: &str) -> Result<(), String> {
+    /// `(x, y)` é o ponto na base da linha (no espaço do PDF) e `alto` a altura da letra.
+    pub fn sugerir_insercao(&mut self, pagina: u32, x: f32, y: f32, alto: f32, novo: &str, autor: &str) -> Result<(), String> {
         if novo.trim().is_empty() { return Err("Escreva o texto que entra aqui.".into()); }
-        if ![x, base, alto].iter().all(|v| v.is_finite()) { return Err("Lugar inválido.".into()); }
-        self.por_caret(pagina, [x, base, x, base + alto.clamp(4.0, 72.0)], novo, autor).map(|_| ())
+        if ![x, y, alto].iter().all(|v| v.is_finite()) { return Err("Lugar inválido.".into()); }
+        self.por_caret(pagina, (x, y), alto.clamp(4.0, 72.0), novo, autor).map(|_| ())
     }
 
-    /// Sinal ^ no fim da caixa `ultima` (logo abaixo da linha), com o texto `novo`.
-    fn por_caret(&mut self, pagina: u32, ultima: [f32; 4], novo: &str, autor: &str) -> Result<ObjectId, String> {
+    /// Sinal ^ com a ponta em `(x, y)` (logo abaixo da linha), do tamanho da letra, com o texto `novo`.
+    // shortcut: o triângulo é desenhado no eixo do PDF; em página com /Rotate ele aparece deitado (no lugar certo).
+    fn por_caret(&mut self, pagina: u32, (x, y): (f32, f32), alto: f32, novo: &str, autor: &str) -> Result<ObjectId, String> {
         let id = self.id_pagina(pagina)?;
-        let alto = (ultima[3] - ultima[1]).max(6.0);
-        let c = [ultima[2] - alto * 0.3, ultima[1] - alto * 0.35, ultima[2] + alto * 0.3, ultima[1] + alto * 0.25];
+        let alto = alto.max(6.0);
+        let c = [x - alto * 0.3, y - alto * 0.35, x + alto * 0.3, y + alto * 0.25];
         let ap = self.documento.add_object(Stream::new(dictionary! {
             "Type" => "XObject", "Subtype" => "Form", "BBox" => retangulo(c),
         }, format!("0.1 0.35 0.85 rg {:.2} {:.2} m {:.2} {:.2} l {:.2} {:.2} l f", c[0], c[1], (c[0] + c[2]) / 2.0, c[3], c[2], c[1]).into_bytes()));
@@ -259,6 +262,25 @@ pub fn comentarios_csv(lista: &[Anotacao]) -> String {
 mod testes {
     use super::*;
     use crate::objetos::testes::pdf_com;
+
+    #[test]
+    fn cor_de_forma_preenchida_so_muda_o_contorno() {
+        // Retângulo do Acrobat com fundo branco (/IC): o fundo não vira bloco por cima do texto.
+        let mut pdf = pdf_com("BT /F1 12 Tf 72 700 Td (Texto) Tj ET");
+        let ap = pdf.documento.add_object(Stream::new(dictionary! { "Type" => "XObject", "Subtype" => "Form", "BBox" => vec![0.into(), 0.into(), 50.into(), 50.into()] },
+            b"1 1 1 rg 1 0 0 RG 0 0 50 50 re B".to_vec()));
+        let q = pdf.documento.add_object(dictionary! { "Type" => "Annot", "Subtype" => "Square", "Rect" => vec![0.into(), 0.into(), 50.into(), 50.into()],
+            "C" => vec![1.into(), 0.into(), 0.into()], "IC" => vec![1.into(), 1.into(), 1.into()], "AP" => dictionary! { "N" => ap } });
+        let id = pdf.id_pagina(1).unwrap();
+        pdf.por_anotacao(id, q).unwrap();
+        pdf.definir_cor(1, 0, [0.0, 0.5, 0.0], None).unwrap();
+        let a = pdf.documento.get_dictionary(q).unwrap();
+        let n = a.get(b"AP").unwrap().as_dict().unwrap().get(b"N").unwrap().as_reference().unwrap();
+        let st = pdf.documento.get_object(n).unwrap().as_stream().unwrap();
+        let ops = crate::objetos::decodificar(&st.decompressed_content().unwrap_or(st.content.clone())).unwrap().operations;
+        let cor = |op: &str| ops.iter().find(|o| o.operator == op).map(|o| o.operands.iter().map(|x| x.as_float().unwrap()).collect::<Vec<_>>());
+        assert_eq!((cor("rg"), cor("RG")), (Some(vec![1.0, 1.0, 1.0]), Some(vec![0.0, 0.5, 0.0])));
+    }
 
     #[test]
     fn cor_e_espessura_do_comentario() {

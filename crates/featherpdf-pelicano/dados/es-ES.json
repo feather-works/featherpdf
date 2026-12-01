@@ -2320,7 +2320,6 @@
  "Máscara": "Máscara",
  "Máscara: 99/99, AAA-9999…": "Máscara: 99/99, AAA-9999…",
  "Siga o formato {m}.": "Siga el formato {m}.",
- "Máscara com 9 (número), A (letra), O (letra ou número) ou X (qualquer), até 40 sinais, sem aspas.": "Máscara con 9 (número), A (letra), O (letra o número) o X (cualquiera), hasta 40 signos, sin comillas.",
  "Rubricar todas as páginas": "Rubricar todas las páginas",
  "Rubrica no canto de {n} página(s). Ctrl+Z desfaz.": "Rúbrica en la esquina de {n} página(s). Ctrl+Z deshace.",
  "Rubrica vazia.": "Rúbrica vacía.",
@@ -2332,5 +2331,6 @@
  "Escreva o texto que entra aqui.": "Escriba el texto que entra aquí.",
  "Lugar inválido.": "Lugar no válido.",
  "Texto trocado. A fonte do PDF não tinha todas as letras: a linha usa {nome} do computador (embutida).": "Texto cambiado. La fuente del PDF no tenía todas las letras: la línea usa {nome} del equipo (incrustada).",
- "Texto trocado em Helvetica: a fonte do PDF não tinha todas as letras.": "Texto cambiado en Helvetica: la fuente del PDF no tenía todas las letras."
+ "Texto trocado em Helvetica: a fonte do PDF não tinha todas as letras.": "Texto cambiado en Helvetica: la fuente del PDF no tenía todas las letras.",
+ "Máscara com 9 (número), A (letra), O (letra ou número) ou X (qualquer), até 40 sinais, sem acento nem aspas.": "Máscara con 9 (número), A (letra), O (letra o número) o X (cualquiera), hasta 40 signos, sin acentos ni comillas."
 }

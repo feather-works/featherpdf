@@ -2320,7 +2320,6 @@
  "Máscara": "Mask",
  "Máscara: 99/99, AAA-9999…": "Mask: 99/99, AAA-9999…",
  "Siga o formato {m}.": "Follow the format {m}.",
- "Máscara com 9 (número), A (letra), O (letra ou número) ou X (qualquer), até 40 sinais, sem aspas.": "Mask with 9 (digit), A (letter), O (letter or digit) or X (any), up to 40 signs, no quotes.",
  "Rubricar todas as páginas": "Initial every page",
  "Rubrica no canto de {n} página(s). Ctrl+Z desfaz.": "Initials in the corner of {n} page(s). Ctrl+Z undoes.",
  "Rubrica vazia.": "Empty initials.",
@@ -2332,5 +2331,6 @@
  "Escreva o texto que entra aqui.": "Write the text that goes here.",
  "Lugar inválido.": "Invalid place.",
  "Texto trocado. A fonte do PDF não tinha todas as letras: a linha usa {nome} do computador (embutida).": "Text replaced. The PDF's font lacked some letters: the line uses {nome} from this computer (embedded).",
- "Texto trocado em Helvetica: a fonte do PDF não tinha todas as letras.": "Text replaced in Helvetica: the PDF's font lacked some letters."
+ "Texto trocado em Helvetica: a fonte do PDF não tinha todas as letras.": "Text replaced in Helvetica: the PDF's font lacked some letters.",
+ "Máscara com 9 (número), A (letra), O (letra ou número) ou X (qualquer), até 40 sinais, sem acento nem aspas.": "Mask with 9 (digit), A (letter), O (letter or digit) or X (any), up to 40 signs, no accents or quotes."
 }

@@ -80,9 +80,10 @@ impl Regra {
     /// Máscara conferida: 1 a 40 letras, com ao menos uma vaga (9, A, O ou X) e sem `*/` nem quebra de linha.
     pub fn mascara(m: &str) -> Result<Regra, String> {
         let m = m.trim();
-        if m.is_empty() || m.chars().count() > 40 || m.contains("*/") || m.contains(['\n', '\r', '"', '\\'])
+        // Só ASCII: o script vai gravado em bytes e o Acrobat os lê como PDFDocEncoding ("º" viraria "Âº").
+        if m.is_empty() || m.len() > 40 || !m.is_ascii() || m.contains("*/") || m.contains(['\n', '\r', '"', '\\'])
             || !m.chars().any(|c| matches!(c, '9' | 'A' | 'O' | 'X')) {
-            return Err("Máscara com 9 (número), A (letra), O (letra ou número) ou X (qualquer), até 40 sinais, sem aspas.".into());
+            return Err("Máscara com 9 (número), A (letra), O (letra ou número) ou X (qualquer), até 40 sinais, sem acento nem aspas.".into());
         }
         Ok(Regra::Mascara(m.to_string()))
     }
@@ -126,15 +127,26 @@ impl Regra {
             Regra::Mascara(m) => {
                 // Só letras e números contam; os separadores digitados ou não, tanto faz. Letra fixa
                 // da máscara ("BR-999") pode vir digitada ou não.
-                let mut dados = v.chars().filter(|c| c.is_alphanumeric()).peekable();
+                let dados: Vec<char> = v.chars().filter(|c| c.is_alphanumeric()).collect();
+                let vaga = |c: char| matches!(c, '9' | 'A' | 'O' | 'X');
                 let erro = || format!("Siga o formato {m}.");
-                let saida = m.chars().map(|c| match c {
-                    '9' => dados.next().filter(char::is_ascii_digit).ok_or_else(erro),
-                    'A' => dados.next().filter(|c| c.is_alphabetic()).ok_or_else(erro),
-                    'O' | 'X' => dados.next().ok_or_else(erro),
-                    c => { if c.is_alphanumeric() { dados.next_if(|d| d.eq_ignore_ascii_case(&c)); } Ok(c) }
-                }).collect::<Result<String, String>>()?;
-                if dados.next().is_some() { return Err(erro()); }
+                let (mut i, mut saida) = (0, String::new());
+                for (k, c) in m.chars().enumerate() {
+                    let proximo = dados.get(i).copied();
+                    match c {
+                        '9' => { saida.push(proximo.filter(char::is_ascii_digit).ok_or_else(erro)?); i += 1; }
+                        'A' => { saida.push(proximo.filter(|c| c.is_alphabetic()).ok_or_else(erro)?); i += 1; }
+                        'O' | 'X' => { saida.push(proximo.ok_or_else(erro)?); i += 1; }
+                        c => {
+                            // Letra fixa digitada só conta como ela quando sobra dado além das vagas que faltam
+                            // ("(11) 9999-9999" com "11234567": os "1" são do número, não do DDD fixo).
+                            let vagas = m.chars().skip(k + 1).filter(|&c| vaga(c)).count();
+                            if c.is_alphanumeric() && proximo.is_some_and(|d| d.eq_ignore_ascii_case(&c)) && dados.len() - i > vagas { i += 1; }
+                            saida.push(c);
+                        }
+                    }
+                }
+                if i != dados.len() { return Err(erro()); }
                 Ok(saida)
             }
             Regra::Email => {
@@ -471,6 +483,11 @@ mod testes {
         let fixa = Regra::mascara("BR-999").unwrap();
         assert_eq!((fixa.aplicar("123").unwrap(), fixa.aplicar("br 123").unwrap()), ("BR-123".into(), "BR-123".into()));
         assert!(fixa.aplicar("1234").is_err());
+        let fone = Regra::mascara("(11) 9999-9999").unwrap();
+        assert_eq!(fone.aplicar("11234567").unwrap(), "(11) 1123-4567", "os 1 digitados são do número");
+        assert_eq!(fone.aplicar("1111234567").unwrap(), "(11) 1123-4567", "o DDD fixo digitado também passa");
+        assert_eq!(Regra::mascara("0-999").unwrap().aplicar("012").unwrap(), "0-012");
+        assert!(Regra::mascara("Nº 999").is_err(), "só ASCII");
         for ruim in ["", "---", "99\"); app.launchURL(\"x", "9*/9", "9\\9"] { assert!(Regra::mascara(ruim).is_err(), "{ruim}"); }
         assert_eq!(Regra::Telefone.aplicar("11987654321").unwrap(), "(11) 98765-4321");
         assert_eq!(Regra::Moeda.aplicar("1234,5").unwrap(), "R$ 1.234,50");

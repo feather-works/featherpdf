@@ -158,8 +158,18 @@ impl App {
                         // A linha debaixo do clique dá a base e a altura do sinal; fora do texto, 12 pt.
                         let (x, y) = (caixa[0], caixa[1]);
                         let linha = aberto.pdf.caixas_de_texto(pagina, [x - 2.0, y - 4.0, x + 2.0, y + 4.0]).ok().and_then(|(c, _)| c.first().copied());
-                        let (base, alto) = linha.map_or((y - 6.0, 12.0), |l| (l[1], l[3] - l[1]));
-                        self.comentarios.pendente = Some(Pendente { pagina, tipo, caixa: [x, base, x, base + alto], texto: String::new(), detalhe: String::new() });
+                        // Base da linha como ela aparece na tela: com /Rotate a caixa da linha fica em pé no PDF.
+                        let giro = aberto.pdf.geometria(pagina).map_or(0, |g| g.1);
+                        let ((px, py), alto) = match linha {
+                            None => ((x, y - 6.0), 12.0),
+                            Some(l) => match giro {
+                                90 => ((l[2], y), l[2] - l[0]),
+                                180 => ((x, l[3]), l[3] - l[1]),
+                                270 => ((l[0], y), l[2] - l[0]),
+                                _ => ((x, l[1]), l[3] - l[1]),
+                            },
+                        };
+                        self.comentarios.pendente = Some(Pendente { pagina, tipo, caixa: [px, py, px, py + alto], texto: String::new(), detalhe: String::new() });
                         return crate::focar(id_texto());
                     }
                     Anotador::Nota | Anotador::Caixa | Anotador::Carimbo => {

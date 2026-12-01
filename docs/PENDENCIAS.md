@@ -21,6 +21,12 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
 - Copiar imagem lê o fluxo na thread da janela.
 - Trocar cor de comentário sem /AP só muda o /C (pode não aparecer na página).
 - Links escritos direto em /Annots (sem objeto à parte) não ganham descrição.
+- Revisão independente do dia (01/12, à tarde): 4 corrigidos com teste (cor de forma preenchida virava bloco sólido;
+  máscara com acento saía errada no Acrobat, agora só ASCII; letra fixa da máscara "comia" dígito; ^ do Inserir no
+  lugar errado em página girada). Descrever campo/figura confere o tipo do objeto (id velho depois do Ctrl+Z).
+  Ficam para a auditoria: listas de figuras/campos do painel não são relidas no Ctrl+Z nem na troca de aba;
+  criar_tags em conteúdo que já tem /MCID sem árvore; marca d'água aplicada duas vezes deixa a camada antiga;
+  definir_cor não troca cor dada por cs/scn; Ctrl+C de JPEG CMYK pode sair com cores invertidas.
 - Nada disso foi visto no app rodando: conferir nos testes de 11–12/12 (botões novos, ícones (`text-plus` não existe no catálogo: trocado por `plus`),
   `arrows-vertical`, `arrow-autofit-height`, `clipboard`; quadradinhos de cor; tela inicial com o atalho novo).
 

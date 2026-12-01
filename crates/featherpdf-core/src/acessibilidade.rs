@@ -257,7 +257,8 @@ impl DocumentoPdf {
     pub fn descrever_campo(&mut self, campo: ObjectId, descricao: &str) -> Result<(), String> {
         let d = descricao.trim();
         if d.is_empty() { return Err("Escreva o que o campo pede.".into()); }
-        let c = self.documento.get_dictionary_mut(campo).map_err(|_| "O campo não existe mais (o PDF mudou).".to_string())?;
+        let c = self.documento.get_dictionary_mut(campo).ok().filter(|c| c.has(b"FT") || c.has(b"T"))
+            .ok_or_else(|| "O campo não existe mais (o PDF mudou).".to_string())?;
         c.set("TU", lopdf::text_string(d));
         self.modificado = true;
         Ok(())
@@ -268,7 +269,8 @@ impl DocumentoPdf {
         let d = descricao.trim();
         if d.is_empty() { return Err("Escreva o que a figura mostra.".into()); }
         let e = self.documento.get_dictionary_mut(elemento).map_err(|_| "A figura não existe mais (o PDF mudou).".to_string())?;
-        if !e.has(b"S") { return Err("A figura não existe mais (o PDF mudou).".into()); }
+        // Elemento da árvore (tem /S e o pai /P); um dicionário de ação também tem /S.
+        if !e.has(b"S") || !e.has(b"P") { return Err("A figura não existe mais (o PDF mudou).".into()); }
         e.set("Alt", lopdf::text_string(d));
         self.modificado = true;
         Ok(())
