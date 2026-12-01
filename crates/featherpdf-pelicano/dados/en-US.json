@@ -2315,5 +2315,7 @@
  "A aparência do comentário não dá para ler: {e}": "The comment's appearance can't be read: {e}",
  "“{nome}” não é PDF: use Salvar… e abra com o programa dele.": "“{nome}” is not a PDF: use Save… and open it with its own program.",
  "Anexo “{nome}” aberto numa aba nova (Ctrl+S pede onde salvar).": "Attachment “{nome}” opened in a new tab (Ctrl+S asks where to save).",
- "Não consegui abrir o anexo: {}": "Couldn't open the attachment: {}"
+ "Não consegui abrir o anexo: {}": "Couldn't open the attachment: {}",
+ "Nenhuma marca d'água do FeatherPDF nessas páginas.": "No FeatherPDF watermark on those pages.",
+ "Marca d'água tirada de {n} página(s). Ctrl+Z desfaz.": "Watermark removed from {n} page(s). Ctrl+Z undoes."
 }

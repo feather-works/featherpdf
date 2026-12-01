@@ -143,6 +143,11 @@ impl App {
                     Ok(p) => p,
                     Err(erro) => { self.status = erro; return Task::none(); }
                 };
+                if e.modo == Modo::Marca {
+                    return self.editar(move |pdf| pdf.tirar_marca_dagua(&paginas).and_then(|n| if n == 0 {
+                        Err(tr("Nenhuma marca d'água do FeatherPDF nessas páginas.").into())
+                    } else { Ok(trf!("Marca d'água tirada de {n} página(s). Ctrl+Z desfaz.")) }));
+                }
                 return self.editar(move |pdf| pdf.tirar_cabecalho_rodape(&paginas).and_then(|n| if n == 0 {
                     Err(tr("Nenhum cabeçalho ou rodapé do FeatherPDF nessas páginas.").into())
                 } else { Ok(trf!("Cabeçalho e rodapé tirados de {n} página(s). Ctrl+Z desfaz.")) }));
@@ -247,7 +252,7 @@ impl App {
             .push(text(if e.modo == Modo::Cabecalho { tr("Entra como texto da página, em Helvetica, no lugar do cabeçalho e rodapé que o FeatherPDF já tiver posto. Ctrl+Z desfaz.") }
                 else { tr("Entra como texto da página, por cima do conteúdo, em Helvetica. Ctrl+Z desfaz.") }).size(12).color(muted));
         let mut botoes = row![Space::with_width(Length::FILL)].spacing(8);
-        if e.modo == Modo::Cabecalho { botoes = botoes.push(dlg::botao_secundario(tr("Remover"), paginas_ok.then_some(mc(Mc::Remover)))); }
+        botoes = botoes.push(dlg::botao_secundario(tr("Remover"), paginas_ok.then_some(mc(Mc::Remover))));
         corpo = corpo.push(botoes.push(dlg::botao_primario(tr("Aplicar"), (pronto && paginas_ok).then_some(mc(Mc::Aplicar)))));
         scrollable(corpo.padding([0, 4])).height(Length::FILL).into()
     }

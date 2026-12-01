@@ -77,7 +77,7 @@ impl DocumentoPdf {
 
     /// Muda a configuração das camadas (OCProperties e o /D dela, criados se faltarem) e
     /// grava de volta onde cada um estava: objeto próprio ou dentro do pai.
-    fn mudar_camadas(&mut self, f: impl FnOnce(&mut Dictionary, &mut Dictionary)) -> Result<(), String> {
+    pub(crate) fn mudar_camadas(&mut self, f: impl FnOnce(&mut Dictionary, &mut Dictionary)) -> Result<(), String> {
         let catalogo = self.documento.catalog().map_err(|e| e.to_string())?;
         let props_ref = catalogo.get(b"OCProperties").ok().and_then(|o| o.as_reference().ok());
         let mut props = match catalogo.get(b"OCProperties") {

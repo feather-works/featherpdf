@@ -2,7 +2,7 @@
 //! {data}, {arquivo}). Tudo vira conteúdo da página (como a numeração), em
 //! Helvetica, num fluxo no fim do conteúdo com o que existia embrulhado em q…Q.
 
-use lopdf::dictionary;
+use lopdf::{dictionary, Object, ObjectId};
 
 use crate::anotacoes::hexa;
 use crate::inserir::cor;
@@ -170,6 +170,32 @@ impl DocumentoPdf {
     /// Tira o cabeçalho e rodapé que o FeatherPDF escreveu (o fluxo com /FPcrF e um "q" de
     /// abertura) das páginas pedidas (vazio = todas); devolve quantas tinham.
     pub fn tirar_cabecalho_rodape(&mut self, paginas: &[u32]) -> Result<u32, String> {
+        self.tirar_nossos(paginas, |t| t.starts_with(b"Q\nq BT /FPcrF "))
+    }
+
+    /// Tira a marca d'água que o FeatherPDF escreveu (o fluxo com /FPmdF e o "q" de abertura) das
+    /// páginas pedidas (vazio = todas) e a camada "Marca d'água" dela; devolve quantas páginas tinham.
+    pub fn tirar_marca_dagua(&mut self, paginas: &[u32]) -> Result<u32, String> {
+        let camadas: Vec<ObjectId> = self.escolhidas(paginas)?.into_iter().filter_map(|(_, id)| {
+            let (direto, _) = self.documento.get_page_resources(id).ok()?;
+            let props = direto?.get(b"Properties").ok().and_then(|p| self.documento.dereference(p).ok()).and_then(|(_, p)| p.as_dict().ok())?;
+            props.get(b"FPmdC").ok()?.as_reference().ok()
+        }).collect();
+        let n = self.tirar_nossos(paginas, |t| t.starts_with(b"Q\n") && t.windows(20).any(|w| w == b"/FPmdG gs BT /FPmdF "))?;
+        // A camada sai da lista só quando a marca sai de todas as páginas (senão as outras ainda a usam).
+        let soltas: std::collections::HashSet<ObjectId> = camadas.into_iter().collect();
+        if n > 0 && paginas.is_empty() && !soltas.is_empty() {
+            let fora = |v: &mut Vec<Object>| v.retain(|o| o.as_reference().map_or(true, |r| !soltas.contains(&r)));
+            self.mudar_camadas(|props, d| {
+                if let Ok(Object::Array(v)) = props.get_mut(b"OCGs") { fora(v); }
+                for k in [&b"Order"[..], b"ON", b"OFF"] { if let Ok(Object::Array(v)) = d.get_mut(k) { fora(v); } }
+            })?;
+        }
+        Ok(n)
+    }
+
+    /// Tira das páginas os fluxos que `nosso` reconhece e, para cada um, um "q\n" de abertura.
+    fn tirar_nossos(&mut self, paginas: &[u32], nosso: impl Fn(&[u8]) -> bool) -> Result<u32, String> {
         let texto = |doc: &lopdf::Document, o: &lopdf::Object| -> Vec<u8> {
             let Ok(r) = o.as_reference() else { return Vec::new() };
             match doc.get_object(r) {
@@ -185,13 +211,13 @@ impl DocumentoPdf {
                 Some(lopdf::Object::Reference(r)) => match doc.get_object(*r) { Ok(lopdf::Object::Array(v)) => v.clone(), _ => continue },
                 _ => continue,
             };
-            let nossos = partes.iter().filter(|o| texto(doc, o).starts_with(b"Q\nq BT /FPcrF ")).count();
+            let nossos = partes.iter().filter(|o| nosso(&texto(doc, o))).count();
             if nossos == 0 { continue; }
             // Os "q" de abertura são todos iguais: tirar tantos quantos fechos saem mantém o q/Q par.
             let mut aberturas = nossos;
             let novas: Vec<lopdf::Object> = partes.into_iter().filter(|o| {
                 let t = texto(doc, o);
-                if t.starts_with(b"Q\nq BT /FPcrF ") { return false; }
+                if nosso(&t) { return false; }
                 if aberturas > 0 && t == b"q\n" { aberturas -= 1; return false; }
                 true
             }).collect();
@@ -238,7 +264,15 @@ mod testes {
         assert!(t2.contains("CONFIDENCIAL") && t2.contains("relatorio.pdf"), "{t2}");
         assert!(!pdf.texto_pagina(1).unwrap().contains("CONFIDENCIAL"));
         assert_eq!(pdf.camadas()[0].nome, "Marca d'água");
-        assert!(pdf.clone().marca_dagua(&MarcaDagua { texto: " ".into(), ..m }).is_err());
+        assert!(pdf.clone().marca_dagua(&MarcaDagua { texto: " ".into(), ..m.clone() }).is_err());
+        // Tirar: a marca e a camada saem; o cabeçalho fica.
+        let mut pdf = pdf;
+        assert_eq!(pdf.tirar_marca_dagua(&[]).unwrap(), 1);
+        let pdf = DocumentoPdf::de_bytes(&pdf.serializar().unwrap(), None).unwrap();
+        let t2 = pdf.texto_pagina(2).unwrap();
+        assert!(!t2.contains("CONFIDENCIAL") && t2.contains("relatorio.pdf"), "{t2}");
+        assert!(pdf.camadas().is_empty(), "{:?}", pdf.camadas());
+        assert_eq!(pdf.clone().tirar_marca_dagua(&[]).unwrap(), 0);
     }
 
     #[test]

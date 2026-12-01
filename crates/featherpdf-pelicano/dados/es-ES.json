@@ -2315,5 +2315,7 @@
  "A aparência do comentário não dá para ler: {e}": "La apariencia del comentario no se puede leer: {e}",
  "“{nome}” não é PDF: use Salvar… e abra com o programa dele.": "«{nome}» no es PDF: use Guardar… y ábralo con su programa.",
  "Anexo “{nome}” aberto numa aba nova (Ctrl+S pede onde salvar).": "Adjunto «{nome}» abierto en una pestaña nueva (Ctrl+S pregunta dónde guardar).",
- "Não consegui abrir o anexo: {}": "No pude abrir el adjunto: {}"
+ "Não consegui abrir o anexo: {}": "No pude abrir el adjunto: {}",
+ "Nenhuma marca d'água do FeatherPDF nessas páginas.": "Ninguna marca de agua de FeatherPDF en esas páginas.",
+ "Marca d'água tirada de {n} página(s). Ctrl+Z desfaz.": "Marca de agua quitada de {n} página(s). Ctrl+Z deshace."
 }
