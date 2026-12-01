@@ -77,6 +77,8 @@ fn estilo_cartao(_: &Theme, status: Status) -> Style {
 }
 
 fn tecla<'a>(t: &'a str) -> Element<'a, Msg> {
+    // Sem atalho, sem a moldura vazia.
+    if t.is_empty() { return Space::new(0, 0).into(); }
     container(text(t).size(11).font(Font::MONO).color(tema::COR_TEXTO_MUTED())).padding([2, 6])
         .style(|_| Style { border: Border { color: tema::COR_BORDA(), width: 1.0, radius: [5.0; 4] }, ..Default::default() }).into()
 }

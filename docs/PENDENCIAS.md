@@ -28,6 +28,9 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
   de novo reusa a camada; criar_tags tira as marcas /MCID antigas antes de marcar; definir_cor troca sc/scn.
   Fica para a auditoria:
   Ctrl+C de JPEG CMYK pode sair com cores invertidas (conferir com um arquivo real).
+- Captura sem janela (01/12, `FEATHERPDF_CAPTURA_ABAS`): botões novos de Editar e Comentar e o atalho da tela inicial
+  aparecem certos (a moldura de tecla vazia do atalho novo foi tirada). A faixa Editar passa de 1672 px: a coluna
+  "Linhas mais separadas/juntas" empurrou Fonte para a borda; conferir a rolagem da faixa em tela menor.
 - Nada disso foi visto no app rodando: conferir nos testes de 11–12/12 (botões novos, ícones (`text-plus` não existe no catálogo: trocado por `plus`),
   `arrows-vertical`, `arrow-autofit-height`, `clipboard`; quadradinhos de cor; tela inicial com o atalho novo).
 
