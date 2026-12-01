@@ -2917,6 +2917,16 @@ mod testes {
             let geracao = app.geracao;
             let _ = app.update(Msg::Desenhada { geracao, pagina, escala: 1.0, trecho: None, resultado });
         }
+        // `FEATHERPDF_CAPTURA_PAINEL=acessibilidade|tarja|assinar|marca|comentarios`: com esse painel (ou diálogo) aberto.
+        match std::env::var("FEATHERPDF_CAPTURA_PAINEL").as_deref() {
+            Ok("acessibilidade") => { let _ = app.update(Msg::Preflight(preflight::Pf::Acessibilidade)); }
+            Ok("tarja") => { let _ = app.update(Msg::AlternarPainel(Painel::Tarja)); }
+            Ok("assinar") => { let _ = app.update(Msg::Assin(assinar::As::Abrir)); }
+            Ok("marca") => { let _ = app.update(Msg::Marca(marcas::Mc::Abrir(marcas::Modo::Marca))); }
+            Ok("comentarios") => { let _ = app.update(Msg::AlternarPainel(Painel::Comentarios)); }
+            Ok(outro) => panic!("FEATHERPDF_CAPTURA_PAINEL desconhecido: {outro}"),
+            Err(_) => {}
+        }
         // `FEATHERPDF_CAPTURA_BUSCA=termo`: com a barra do Ctrl+F; `FEATHERPDF_CAPTURA_BUSCA_PASTA=pasta`: e o que achou nessa pasta.
         if let Ok(termo) = std::env::var("FEATHERPDF_CAPTURA_BUSCA") {
             let _ = app.update(Msg::Busca(busca::Busca::Abrir(false)));

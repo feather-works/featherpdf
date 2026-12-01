@@ -212,11 +212,13 @@ impl App {
             text(tr("Para onde vai o PDF?")).size(12).color(muted),
             row![escolha("Gráfica", Destino::Grafica), escolha("Escritório", Destino::Escritorio)].spacing(4),
             row![escolha("Tela", Destino::Tela), escolha("Leitor de tela", Destino::LeitorDeTela)].spacing(4),
-            row![text(resumo).size(13).font(negrito), Space::with_width(Length::FILL),
+            // Resumo numa linha e os botões na de baixo: juntos não cabiam na largura do painel.
+            text(resumo).size(13).font(negrito),
+            row![
                 button(text(tr("Verificar de novo")).size(12)).padding([3, 8]).style(tema::estilo_botao_pequeno(false)).on_press(Msg::Preflight(Pf::Destino(p.destino))),
                 button(text(tr("Salvar relatório")).size(12)).padding([3, 8]).style(tema::estilo_botao_pequeno(false))
-                    .on_press_maybe((!p.itens.is_empty()).then_some(Msg::Preflight(Pf::Exportar)))]
-                .align_y(Align::Center),
+                    .on_press_maybe((!p.itens.is_empty()).then_some(Msg::Preflight(Pf::Exportar))),
+            ].spacing(6),
             lista,
             text(if p.destino == Destino::LeitorDeTela { tr("Só confere; nada muda no arquivo. Título: Propriedades (Ctrl+D); páginas sem texto: OCR.") }
                 else { tr("Só confere; nada muda no arquivo. Fontes e imagens: Converter → Comprimir; comentários: Proteger → Achatar.") }).size(11).color(muted),
