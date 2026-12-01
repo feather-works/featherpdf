@@ -939,7 +939,8 @@ impl DocumentoPdf {
     /// Troca o texto de uma linha, na mesma posição. Na fonte original quando ela tem todas as
     /// letras; a embutida costuma ter só as usadas no documento (CAD grava 40, 50 letras), e aí
     /// a linha vai em Helvetica no mesmo tamanho, como o Acrobat faz, em vez de virar quadrado.
-    pub fn editar_texto(&mut self, pagina: u32, objeto: usize, novo: &str) -> Result<(), String> {
+    /// `Ok(true)`: a fonte da linha não tinha todas as letras e a escrita saiu em Helvetica.
+    pub fn editar_texto(&mut self, pagina: u32, objeto: usize, novo: &str) -> Result<bool, String> {
         let mut analise = self.analisar(pagina)?;
         Self::validar_indices(&analise, &[objeto])?;
         let lugar = analise.lugares[objeto].clone();
@@ -958,6 +959,7 @@ impl DocumentoPdf {
         };
         let primeira = lugar.escritas[0];
         for &i in lugar.escritas[1..].iter().rev() { analise.ops.remove(i); }
+        let caiu = na_original.is_none();
         match na_original {
             Some((bytes, formato)) => analise.ops[primeira] = Operation::new("Tj", vec![Object::String(bytes, formato)]),
             None => {
@@ -975,7 +977,8 @@ impl DocumentoPdf {
                 analise.ops.insert(primeira + 2, Operation::new("Tf", vec![Object::Name(lugar.fonte.clone()), tamanho.into()]));
             }
         }
-        self.gravar_conteudo(pagina, &analise.ops)
+        self.gravar_conteudo(pagina, &analise.ops)?;
+        Ok(caiu)
     }
 }
 

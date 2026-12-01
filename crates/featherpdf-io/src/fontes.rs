@@ -103,6 +103,18 @@ pub fn trocar_fonte_texto(pdf: &mut DocumentoPdf, pagina: u32, objetos: &[usize]
     Ok(n)
 }
 
+/// Depois de uma edição que caiu na Helvetica (letra fora do subconjunto embutido): a linha
+/// `objeto` volta à família e ao estilo de `fonte_original`, com a fonte do computador embutida
+/// inteira. Devolve o nome da fonte que entrou; `Err` se não há nada parecido instalado.
+pub fn voltar_a_familia(pdf: &mut DocumentoPdf, pagina: u32, objeto: usize, fonte_original: &str) -> Result<String, String> {
+    let (familia, negrito, italico) = ler_nome(fonte_original);
+    let nova = candidatas(&familia).iter().find_map(|f| achar(banco(), f, negrito, italico))
+        .ok_or_else(|| format!("Não achei a fonte {familia} (TrueType) neste computador."))?;
+    let nome = nova.nome_ps.clone();
+    pdf.trocar_fonte_texto(pagina, objeto, nova)?;
+    Ok(nome)
+}
+
 /// Lê o programa e as medidas. Só TrueType de verdade (contorno `glyf`, arquivo de uma fonte só):
 /// é o que o `FontFile2` aceita.
 fn medir(dados: &[u8], indice: u32) -> Option<FonteNova> {
@@ -153,6 +165,19 @@ mod testes {
         }
         let fonte = pdf.objetos(1).unwrap().into_iter().find_map(|o| match o.tipo { featherpdf_core::TipoObjeto::Texto { fonte, texto, .. } => Some((fonte, texto)), _ => None }).unwrap();
         assert!(fonte.0.contains("Bold") && fonte.1 == "Texto comum", "{fonte:?}");
+    }
+
+    #[test]
+    fn edicao_que_cai_na_helvetica_volta_para_a_familia() {
+        let mut pdf = crate::criar_a4().unwrap();
+        pdf.inserir_texto(1, 72.0, 700.0, "Texto comum", 12.0, true, [0.0; 3]).unwrap();
+        let i = pdf.objetos(1).unwrap().iter().position(|o| matches!(o.tipo, featherpdf_core::TipoObjeto::Texto { .. })).unwrap();
+        match super::voltar_a_familia(&mut pdf, 1, i, "ABCDEF+Arial,Bold") {
+            Ok(nome) => assert!(nome.contains("Bold"), "{nome}"),
+            Err(e) => { eprintln!("sem Arial parecida neste sistema: {e}"); return; }
+        }
+        let (fonte, texto) = pdf.objetos(1).unwrap().into_iter().find_map(|o| match o.tipo { featherpdf_core::TipoObjeto::Texto { fonte, texto, .. } => Some((fonte, texto)), _ => None }).unwrap();
+        assert!(fonte.contains("Bold") && texto == "Texto comum", "{fonte} {texto}");
     }
 
     #[test]

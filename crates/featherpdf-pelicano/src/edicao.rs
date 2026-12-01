@@ -645,9 +645,15 @@ impl App {
     fn fechar_edicao(&mut self, gravar: bool) -> Task<Msg> {
         let Some(ed) = self.edicao.take() else { return Task::none() };
         if !gravar || ed.texto == ed.original { return Task::none(); }
+        // A fonte da linha antes de editar: se a escrita cair na Helvetica, volta para a família dela.
+        let original = self.objetos.get(&ed.pagina).and_then(|o| o.lista.get(ed.objeto)).and_then(|o| match &o.tipo {
+            featherpdf_core::TipoObjeto::Texto { fonte, .. } => Some(fonte.clone()), _ => None });
         let tarefa = self.editar(|pdf| {
-            pdf.editar_texto(ed.pagina, ed.objeto, &ed.texto)?;
-            Ok(tr("Texto trocado.").into())
+            if !pdf.editar_texto(ed.pagina, ed.objeto, &ed.texto)? { return Ok(tr("Texto trocado.").into()); }
+            Ok(match original.as_deref().map(|f| featherpdf_io::voltar_a_familia(pdf, ed.pagina, ed.objeto, f)) {
+                Some(Ok(nome)) => trf!("Texto trocado. A fonte do PDF não tinha todas as letras: a linha usa {nome} do computador (embutida)."),
+                _ => tr("Texto trocado em Helvetica: a fonte do PDF não tinha todas as letras.").into(),
+            })
         });
         if !self.ultima_edicao_ok {
             // Letra que a fonte não tem: a caixa volta com o texto, para corrigir.

@@ -2330,5 +2330,7 @@
  "Inserir texto": "Insertar texto",
  "Texto que entra aqui": "Texto que entra aquí",
  "Escreva o texto que entra aqui.": "Escriba el texto que entra aquí.",
- "Lugar inválido.": "Lugar no válido."
+ "Lugar inválido.": "Lugar no válido.",
+ "Texto trocado. A fonte do PDF não tinha todas as letras: a linha usa {nome} do computador (embutida).": "Texto cambiado. La fuente del PDF no tenía todas las letras: la línea usa {nome} del equipo (incrustada).",
+ "Texto trocado em Helvetica: a fonte do PDF não tinha todas as letras.": "Texto cambiado en Helvetica: la fuente del PDF no tenía todas las letras."
 }

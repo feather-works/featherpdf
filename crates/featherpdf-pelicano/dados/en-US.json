@@ -2330,5 +2330,7 @@
  "Inserir texto": "Insert text",
  "Texto que entra aqui": "Text that goes here",
  "Escreva o texto que entra aqui.": "Write the text that goes here.",
- "Lugar inválido.": "Invalid place."
+ "Lugar inválido.": "Invalid place.",
+ "Texto trocado. A fonte do PDF não tinha todas as letras: a linha usa {nome} do computador (embutida).": "Text replaced. The PDF's font lacked some letters: the line uses {nome} from this computer (embedded).",
+ "Texto trocado em Helvetica: a fonte do PDF não tinha todas as letras.": "Text replaced in Helvetica: the PDF's font lacked some letters."
 }
