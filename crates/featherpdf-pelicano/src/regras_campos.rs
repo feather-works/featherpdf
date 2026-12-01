@@ -21,10 +21,10 @@ impl TipoCalc {
 }
 
 #[derive(Debug, Clone)]
-pub struct RegrasUi { campo: Option<String>, limite: String, calc: TipoCalc, texto: String, padrao: String }
+pub struct RegrasUi { campo: Option<String>, limite: String, calc: TipoCalc, texto: String, padrao: String, mascara: String }
 
 impl Default for RegrasUi {
-    fn default() -> Self { Self { campo: None, limite: String::new(), calc: TipoCalc::Nenhum, texto: String::new(), padrao: String::new() } }
+    fn default() -> Self { Self { campo: None, limite: String::new(), calc: TipoCalc::Nenhum, texto: String::new(), padrao: String::new(), mascara: String::new() } }
 }
 
 /// Campo que guarda valor (o que aparece na lista do painel).
@@ -35,6 +35,9 @@ pub enum Rg {
     Abrir,
     Campo(String),
     Regra(Option<Regra>),
+    /// Texto da máscara livre e gravar.
+    Mascara(String),
+    AplicarMascara,
     Limite(String),
     AplicarLimite,
     Calc(TipoCalc),
@@ -54,6 +57,7 @@ impl RegrasUi {
     fn carregar(&mut self, c: &Campo) {
         self.campo = Some(c.nome.clone());
         self.limite = c.limite.map_or(String::new(), |n| n.to_string());
+        self.mascara = match &c.regra { Some(Regra::Mascara(m)) => m.clone(), _ => String::new() };
         self.padrao = c.padrao.clone();
         (self.calc, self.texto) = match &c.calculo {
             None => (TipoCalc::Nenhum, String::new()),
@@ -80,7 +84,7 @@ impl App {
     /// Grava regra/cálculo/limite do campo escolhido, mudando só o que `f` mexe.
     fn gravar_regras(&mut self, f: impl FnOnce(&mut (Option<Regra>, Option<Calculo>, Option<usize>))) -> Task<Msg> {
         let Some(c) = self.campo_escolhido() else { return Task::none() };
-        let mut r = (c.regra, c.calculo.clone(), c.limite);
+        let mut r = (c.regra.clone(), c.calculo.clone(), c.limite);
         f(&mut r);
         self.editar(move |pdf| {
             pdf.definir_regras(&c, r.0, r.1, r.2)?;
@@ -111,6 +115,11 @@ impl App {
                 return self.update_interno(Msg::IrPagina(c.pagina));
             },
             Rg::Regra(r) => return self.gravar_regras(|x| x.0 = r),
+            Rg::Mascara(t) => self.regras.mascara = t,
+            Rg::AplicarMascara => match Regra::mascara(&self.regras.mascara) {
+                Ok(r) => return self.gravar_regras(|x| x.0 = Some(r)),
+                Err(e) => self.status = crate::idioma::tr_erro(&e),
+            },
             Rg::Limite(t) => self.regras.limite = t.chars().filter(char::is_ascii_digit).collect(),
             Rg::AplicarLimite => { let n = self.regras.limite.parse().ok(); return self.gravar_regras(|x| x.2 = n); }
             Rg::Calc(t) => {
@@ -182,10 +191,16 @@ impl App {
             let mut regras = column![chip(tr("Nenhuma").into(), c.regra.is_none(), Msg::Regras(Rg::Regra(None)))].spacing(4);
             for par in Regra::TODAS.chunks(2) {
                 let mut r = row![].spacing(4);
-                for &x in par { r = r.push(chip(tr(x.nome()).into(), c.regra == Some(x), Msg::Regras(Rg::Regra(Some(x))))); }
+                for x in par { r = r.push(chip(tr(x.nome()).into(), c.regra.as_ref() == Some(x), Msg::Regras(Rg::Regra(Some(x.clone()))))); }
                 if par.len() == 1 { r = r.push(Space::with_width(Length::FILL)); }
                 regras = regras.push(r);
             }
+            regras = regras.push(row![
+                text_input(tr("Máscara: 99/99, AAA-9999…"), &self.regras.mascara).on_input(|t| Msg::Regras(Rg::Mascara(t)))
+                    .on_submit(Msg::Regras(Rg::AplicarMascara)).width(Length::FILL).padding([4, 8]).size(13),
+                button(text(tr("Aplicar")).size(12)).padding([4, 10]).style(tema::estilo_botao_pequeno(matches!(c.regra, Some(Regra::Mascara(_)))))
+                    .on_press(Msg::Regras(Rg::AplicarMascara)),
+            ].spacing(6).align_y(Align::Center));
             corpo = corpo.push(dlg::secao(tr("Validação"))).push(regras)
                 .push(text(tr("Ao terminar de digitar, o valor ganha a máscara (CPF e CNPJ conferem os dígitos). No Acrobat vale o mesmo script.")).size(11.5).color(muted));
             corpo = corpo.push(dlg::secao(tr("Limite de caracteres"))).push(row![

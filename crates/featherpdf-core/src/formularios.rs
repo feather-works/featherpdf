@@ -276,7 +276,7 @@ impl DocumentoPdf {
     pub fn preencher(&mut self, c: &Campo, valor: &str) -> Result<(), String> {
         if c.so_leitura { return Err(format!("“{}” é somente leitura.", c.nome)); }
         if c.calculo.is_some() { return Err(format!("“{}” é calculado: muda sozinho quando os campos da conta mudam.", c.nome)); }
-        let valor = match c.regra { Some(r) => r.aplicar(valor)?, None => valor.to_string() };
+        let valor = match &c.regra { Some(r) => r.aplicar(valor)?, None => valor.to_string() };
         let valor = match &c.data { Some(f) => crate::datas::aplicar(f, &c.nome, &valor, crate::anotacoes::agora().0 as i32)?, None => valor };
         if let Some(n) = c.limite.filter(|&n| valor.chars().count() > n) { return Err(format!("“{}” aceita até {n} caracteres.", c.nome)); }
         self.gravar_valor(c, &valor)?;

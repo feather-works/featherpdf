@@ -2317,5 +2317,9 @@
  "Anexo “{nome}” aberto numa aba nova (Ctrl+S pede onde salvar).": "Adjunto «{nome}» abierto en una pestaña nueva (Ctrl+S pregunta dónde guardar).",
  "Não consegui abrir o anexo: {}": "No pude abrir el adjunto: {}",
  "Nenhuma marca d'água do FeatherPDF nessas páginas.": "Ninguna marca de agua de FeatherPDF en esas páginas.",
- "Marca d'água tirada de {n} página(s). Ctrl+Z desfaz.": "Marca de agua quitada de {n} página(s). Ctrl+Z deshace."
+ "Marca d'água tirada de {n} página(s). Ctrl+Z desfaz.": "Marca de agua quitada de {n} página(s). Ctrl+Z deshace.",
+ "Máscara": "Máscara",
+ "Máscara: 99/99, AAA-9999…": "Máscara: 99/99, AAA-9999…",
+ "Siga o formato {m}.": "Siga el formato {m}.",
+ "Máscara com 9 (número), A (letra), O (letra ou número) ou X (qualquer), até 40 sinais, sem aspas.": "Máscara con 9 (número), A (letra), O (letra o número) o X (cualquiera), hasta 40 signos, sin comillas."
 }

@@ -8,8 +8,12 @@ use lopdf::{dictionary, Dictionary, Object, ObjectId};
 
 use crate::{Campo, DocumentoPdf, TipoCampo};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Regra { Cpf, Cnpj, Cep, Telefone, Moeda, Email, Numero }
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Regra {
+    Cpf, Cnpj, Cep, Telefone, Moeda, Email, Numero,
+    /// Formato livre como no Acrobat: `9` dígito, `A` letra, `O` letra ou dígito, `X` qualquer um; o resto entra como está.
+    Mascara(String),
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OpCalculo { Soma, Media, Produto, Minimo, Maximo }
@@ -66,20 +70,37 @@ pub fn escrever_numero(x: f64, casas: usize) -> String {
 impl Regra {
     pub const TODAS: [Regra; 7] = [Regra::Cpf, Regra::Cnpj, Regra::Cep, Regra::Telefone, Regra::Moeda, Regra::Email, Regra::Numero];
 
-    pub fn nome(self) -> &'static str {
+    pub fn nome(&self) -> &'static str {
         match self {
             Regra::Cpf => "CPF", Regra::Cnpj => "CNPJ", Regra::Cep => "CEP", Regra::Telefone => "Telefone",
-            Regra::Moeda => "Moeda (R$)", Regra::Email => "E-mail", Regra::Numero => "Número",
+            Regra::Moeda => "Moeda (R$)", Regra::Email => "E-mail", Regra::Numero => "Número", Regra::Mascara(_) => "Máscara",
         }
     }
 
-    fn chave(self) -> &'static str {
-        match self { Regra::Cpf => "cpf", Regra::Cnpj => "cnpj", Regra::Cep => "cep", Regra::Telefone => "telefone", Regra::Moeda => "moeda", Regra::Email => "email", Regra::Numero => "numero" }
+    /// Máscara conferida: 1 a 40 letras, com ao menos uma vaga (9, A, O ou X) e sem `*/` nem quebra de linha.
+    pub fn mascara(m: &str) -> Result<Regra, String> {
+        let m = m.trim();
+        if m.is_empty() || m.chars().count() > 40 || m.contains("*/") || m.contains(['\n', '\r', '"', '\\'])
+            || !m.chars().any(|c| matches!(c, '9' | 'A' | 'O' | 'X')) {
+            return Err("Máscara com 9 (número), A (letra), O (letra ou número) ou X (qualquer), até 40 sinais, sem aspas.".into());
+        }
+        Ok(Regra::Mascara(m.to_string()))
+    }
+
+    fn chave(&self) -> String {
+        match self {
+            Regra::Cpf => "cpf", Regra::Cnpj => "cnpj", Regra::Cep => "cep", Regra::Telefone => "telefone", Regra::Moeda => "moeda", Regra::Email => "email", Regra::Numero => "numero",
+            Regra::Mascara(m) => return format!("mascara:{m}"),
+        }.into()
+    }
+
+    fn de_chave(k: &str) -> Option<Regra> {
+        match k.strip_prefix("mascara:") { Some(m) => Regra::mascara(m).ok(), None => Regra::TODAS.into_iter().find(|r| r.chave() == k) }
     }
 
     /// Confere o valor e devolve no formato da regra ("12345678909" → "123.456.789-09").
     /// Vazio sempre passa.
-    pub fn aplicar(self, v: &str) -> Result<String, String> {
+    pub fn aplicar(&self, v: &str) -> Result<String, String> {
         let v = v.trim();
         if v.is_empty() { return Ok(String::new()); }
         let d = digitos(v);
@@ -102,6 +123,19 @@ impl Regra {
             },
             Regra::Moeda => ler_numero(v).map(|x| format!("R$ {}", escrever_numero(x, 2))).ok_or_else(|| "Escreva um valor, como 1.234,56.".into()),
             Regra::Numero => ler_numero(v).map(|_| v.to_string()).ok_or_else(|| "Escreva um número.".into()),
+            Regra::Mascara(m) => {
+                // Só letras e números contam; os separadores digitados ou não, tanto faz.
+                let vagas = m.chars().filter(|c| matches!(c, '9' | 'A' | 'O' | 'X')).count();
+                let mut dados = v.chars().filter(|c| c.is_alphanumeric());
+                let erro = || format!("Siga o formato {m}.");
+                if v.chars().filter(|c| c.is_alphanumeric()).count() != vagas { return Err(erro()); }
+                m.chars().map(|c| match c {
+                    '9' => dados.next().filter(char::is_ascii_digit).ok_or_else(erro),
+                    'A' => dados.next().filter(|c| c.is_alphabetic()).ok_or_else(erro),
+                    'O' | 'X' => dados.next().ok_or_else(erro),
+                    c => Ok(c),
+                }).collect()
+            }
             Regra::Email => {
                 let ok = v.split_once('@').is_some_and(|(a, b)| !a.is_empty() && b.contains('.') && !b.starts_with('.') && !b.ends_with('.') && !b.contains('@')) && !v.contains(' ');
                 if ok { Ok(v.to_string()) } else { Err("E-mail inválido.".into()) }
@@ -110,7 +144,7 @@ impl Regra {
     }
 
     /// Scripts do Acrobat: (tecla, formato, validação).
-    fn scripts(self) -> (Option<&'static str>, Option<&'static str>, String) {
+    fn scripts(&self) -> (Option<String>, Option<&'static str>, String) {
         let mascara = |n: usize, re: &str, troca: &str, msg: &str| format!(
             "var d = event.value.replace(/\\D/g, \"\"); if (event.value != \"\") {{ if (d.length == {n}) event.value = d.replace(/{re}/, \"{troca}\"); else {{ app.alert(\"{msg}\"); event.rc = false; }} }}");
         match self {
@@ -118,8 +152,10 @@ impl Regra {
             Regra::Cnpj => (None, None, mascara(14, "(\\d{2})(\\d{3})(\\d{3})(\\d{4})(\\d{2})", "$1.$2.$3/$4-$5", "O CNPJ tem 14 números.")),
             Regra::Cep => (None, None, mascara(8, "(\\d{5})(\\d{3})", "$1-$2", "O CEP tem 8 números.")),
             Regra::Telefone => (None, None, "var d = event.value.replace(/\\D/g, \"\"); if (event.value != \"\") { if (d.length == 10) event.value = d.replace(/(\\d{2})(\\d{4})(\\d{4})/, \"($1) $2-$3\"); else if (d.length == 11) event.value = d.replace(/(\\d{2})(\\d{5})(\\d{4})/, \"($1) $2-$3\"); else { app.alert(\"Telefone com DDD: 10 ou 11 números.\"); event.rc = false; } }".into()),
-            Regra::Moeda => (Some("AFNumber_Keystroke(2, 2, 0, 0, \"R$ \", true);"), Some("AFNumber_Format(2, 2, 0, 0, \"R$ \", true);"), String::new()),
-            Regra::Numero => (Some("AFNumber_Keystroke(2, 2, 0, 0, \"\", true);"), None, String::new()),
+            Regra::Moeda => (Some("AFNumber_Keystroke(2, 2, 0, 0, \"R$ \", true);".into()), Some("AFNumber_Format(2, 2, 0, 0, \"R$ \", true);"), String::new()),
+            Regra::Numero => (Some("AFNumber_Keystroke(2, 2, 0, 0, \"\", true);".into()), None, String::new()),
+            // A máscara já passou por `Regra::mascara` (sem aspas nem barra invertida).
+            Regra::Mascara(m) => (Some(format!("AFSpecial_KeystrokeEx(\"{m}\");")), None, String::new()),
             Regra::Email => (None, None, "if (event.value != \"\" && !/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(event.value)) { app.alert(\"E-mail inválido.\"); event.rc = false; }".into()),
         }
     }
@@ -277,7 +313,7 @@ pub(crate) fn ler_regras(pdf: &DocumentoPdf, dicts: &[&Dictionary]) -> (Option<R
         for chave in [&b"V"[..], b"K", b"C"] {
             let Some(js) = aa.get(chave).ok().and_then(|a| pdf.dict(a)).and_then(|a| a.get(b"JS").ok().and_then(|j| pdf.texto_js(j))) else { continue };
             match marca_em(&js) {
-                Some(("regra", k)) => regra = regra.or_else(|| Regra::TODAS.into_iter().find(|r| r.chave() == k)),
+                Some(("regra", k)) => regra = regra.or_else(|| Regra::de_chave(k)),
                 Some(("calc", k)) => calculo = calculo.or_else(|| Calculo::de_chave(k)),
                 _ => {}
             }
@@ -306,6 +342,8 @@ impl DocumentoPdf {
         if !matches!(c.tipo, TipoCampo::Texto { .. }) && (regra.is_some() || calculo.is_some() || limite.is_some()) {
             return Err("Regras, cálculo e limite valem para campo de texto.".into());
         }
+        // Vai para dentro de um script: a máscara passa pela mesma conferência de quem a digitou.
+        if let Some(Regra::Mascara(m)) = &regra { Regra::mascara(m)?; }
         if let Some(k) = &calculo {
             k.conferir()?;
             if k.entradas().contains(&c.nome) { return Err("O campo não pode entrar na própria conta.".into()); }
@@ -316,7 +354,7 @@ impl DocumentoPdf {
             .and_then(|a| a.get(b"JS").ok().and_then(|j| pdf.texto_js(j))).is_some_and(|js| js.contains(MARCA) || js.starts_with("AFNumber_"));
         for k in [&b"K"[..], b"F", b"V"] { if regra.is_some() || nosso(self, &aa, k) { aa.remove(k); } }
         if calculo.is_some() || nosso(self, &aa, b"C") { aa.remove(b"C"); }
-        if let Some(r) = regra {
+        if let Some(r) = &regra {
             let (tecla, formato, valida) = r.scripts();
             if let Some(t) = tecla { aa.set("K", acao(format!("/* {MARCA}regra={} */ {t}", r.chave()))); }
             if let Some(f) = formato { aa.set("F", acao(f.to_string())); }
@@ -425,6 +463,11 @@ mod testes {
         assert_eq!(Regra::Cnpj.aplicar("11222333000181").unwrap(), "11.222.333/0001-81");
         assert!(Regra::Cnpj.aplicar("11222333000182").is_err());
         assert_eq!(Regra::Cep.aplicar("01310100").unwrap(), "01310-100");
+        let placa = Regra::mascara(" AAA-9O99 ").unwrap();
+        assert_eq!(placa.aplicar("abc1d23").unwrap(), "abc-1d23");
+        assert_eq!(placa.aplicar("ABC-1234").unwrap(), "ABC-1234");
+        assert!(placa.aplicar("1BC1234").is_err() && placa.aplicar("ABC123").is_err());
+        for ruim in ["", "---", "99\"); app.launchURL(\"x", "9*/9", "9\\9"] { assert!(Regra::mascara(ruim).is_err(), "{ruim}"); }
         assert_eq!(Regra::Telefone.aplicar("11987654321").unwrap(), "(11) 98765-4321");
         assert_eq!(Regra::Moeda.aplicar("1234,5").unwrap(), "R$ 1.234,50");
         assert_eq!(Regra::Moeda.aplicar("1234567.891").unwrap(), "R$ 1.234.567,89");
@@ -479,6 +522,16 @@ mod testes {
         let doc = achar(&relido, "Doc");
         assert_eq!((doc.regra, doc.limite, doc.valor.as_str()), (Some(Regra::Cpf), Some(14), "529.982.247-25"));
         assert_eq!(achar(&relido, "Total").calculo, Some(Calculo::Formula("Qtd * Preco".into())));
+        // Máscara: grava, volta lida do arquivo e confere ao preencher.
+        let mut relido = relido;
+        let qtd = achar(&relido, "Qtd");
+        relido.definir_regras(&qtd, Some(Regra::mascara("99/99").unwrap()), None, None).unwrap();
+        assert!(relido.definir_regras(&qtd, Some(Regra::Mascara("9\"); x(\"".into())), None, None).is_err(), "aspas não entram no script");
+        let relido = DocumentoPdf::de_bytes(&relido.serializar().unwrap(), None).unwrap();
+        assert_eq!(achar(&relido, "Qtd").regra, Some(Regra::Mascara("99/99".into())));
+        let mut relido = relido;
+        relido.preencher(&achar(&relido, "Qtd"), "1225").unwrap();
+        assert_eq!(achar(&relido, "Qtd").valor, "12/25");
         // Ordem do Tab: inverter e voltar por linhas.
         let ids: Vec<ObjectId> = relido.ordem_tab(1).unwrap().iter().rev().map(|c| c.widget).collect();
         let mut pdf = relido;
