@@ -306,7 +306,19 @@ impl DocumentoPdf {
                 .is_some_and(|s| s.dict.get(b"Subtype").and_then(Object::as_name).ok() == Some(b"Image"));
             let mut ops = Vec::with_capacity(conteudo.operations.len() + 8);
             let mut elems: Vec<(&str, usize)> = Vec::new();
-            let mut it = conteudo.operations.into_iter().peekable();
+            // Marcas de conteúdo de tags antigas (com /MCID, sem árvore que as use) saem com o EMC delas:
+            // ficariam aninhadas e repetidas com as novas. As outras (camadas /OC, artefatos) ficam.
+            let mut pilha: Vec<bool> = Vec::new();
+            let limpas: Vec<Operation> = conteudo.operations.into_iter().filter(|op| match op.operator.as_str() {
+                "BMC" | "BDC" => {
+                    let velha = op.operator == "BDC" && op.operands.get(1).and_then(|o| o.as_dict().ok()).is_some_and(|d| d.has(b"MCID"));
+                    pilha.push(velha);
+                    !velha
+                }
+                "EMC" => !pilha.pop().unwrap_or(false),
+                _ => true,
+            }).collect();
+            let mut it = limpas.into_iter().peekable();
             let marcar = |tipo: &str, mcid: usize| Operation::new("BDC", vec![Object::Name(tipo.into()), Object::Dictionary(dictionary! { "MCID" => mcid as i64 })]);
             while let Some(op) = it.next() {
                 if op.operator == "BT" {
@@ -409,6 +421,14 @@ mod testes {
         assert!(pdf.texto_pagina(1).unwrap().contains("Dois"), "o texto continua lá");
         let ops = crate::objetos::conteudo_da_pagina(&pdf.documento, pdf.id_pagina(1).unwrap(), 1 << 20).unwrap().operations;
         assert_eq!(ops.iter().filter(|o| o.operator == "BDC").count(), 3, "o BT ET vazio fica sem marca");
+        // Marcas antigas com /MCID (tags apagadas) saem; a da camada fica.
+        let mut velho = crate::objetos::testes::pdf_com("/P <</MCID 0>> BDC BT /F1 10 Tf 72 700 Td (Um) Tj ET EMC /OC /oc1 BDC BT /F1 10 Tf 72 600 Td (Dois) Tj ET EMC");
+        velho.criar_tags().unwrap();
+        let ops = crate::objetos::conteudo_da_pagina(&velho.documento, velho.id_pagina(1).unwrap(), 1 << 20).unwrap().operations;
+        let mcids: Vec<i64> = ops.iter().filter(|o| o.operator == "BDC").filter_map(|o| o.operands.get(1)?.as_dict().ok()?.get(b"MCID").ok()?.as_i64().ok()).collect();
+        assert_eq!(mcids, vec![0, 1], "sem MCID repetido");
+        assert_eq!(ops.iter().filter(|o| o.operator == "BDC").count(), ops.iter().filter(|o| o.operator == "EMC").count());
+        assert!(ops.iter().any(|o| o.operator == "BDC" && o.operands.first().and_then(|n| n.as_name().ok()) == Some(b"OC")), "a camada fica");
         let mut pdf = pdf;
         assert!(pdf.criar_tags().is_err(), "não cria por cima");
         let figuras = pdf.figuras_sem_descricao();

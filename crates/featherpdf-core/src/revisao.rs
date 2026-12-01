@@ -131,8 +131,9 @@ impl DocumentoPdf {
                 // O texto da caixa de texto fica como está.
                 if dentro_do_texto && sub == b"FreeText" { return op; }
                 match op.operator.as_str() {
-                    "RG" | "G" | "K" if troca_traco => Operation::new("RG", cor.map(real).to_vec()),
-                    "rg" | "g" | "k" if troca_fundo => Operation::new("rg", cor.map(real).to_vec()),
+                    // sc/scn: cor de outro espaço (ICC, padrão); rg/RG também trocam o espaço para RGB.
+                    "RG" | "G" | "K" | "SC" | "SCN" if troca_traco => Operation::new("RG", cor.map(real).to_vec()),
+                    "rg" | "g" | "k" | "sc" | "scn" if troca_fundo => Operation::new("rg", cor.map(real).to_vec()),
                     "w" if espessura.is_some() => Operation::new("w", vec![real(espessura.unwrap_or(1.0))]),
                     _ => op,
                 }

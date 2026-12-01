@@ -25,8 +25,9 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
   máscara com acento saía errada no Acrobat, agora só ASCII; letra fixa da máscara "comia" dígito; ^ do Inserir no
   lugar errado em página girada). Descrever campo/figura confere o tipo do objeto (id velho depois do Ctrl+Z).
   Corrigidos depois: as listas do painel se releem na edição, no Ctrl+Z e na troca de aba; marca d'água aplicada
-  de novo reusa a camada. Ficam para a auditoria: criar_tags em conteúdo que já tem /MCID sem árvore;
-  definir_cor não troca cor dada por cs/scn; Ctrl+C de JPEG CMYK pode sair com cores invertidas.
+  de novo reusa a camada; criar_tags tira as marcas /MCID antigas antes de marcar; definir_cor troca sc/scn.
+  Fica para a auditoria:
+  Ctrl+C de JPEG CMYK pode sair com cores invertidas (conferir com um arquivo real).
 - Nada disso foi visto no app rodando: conferir nos testes de 11–12/12 (botões novos, ícones (`text-plus` não existe no catálogo: trocado por `plus`),
   `arrows-vertical`, `arrow-autofit-height`, `clipboard`; quadradinhos de cor; tela inicial com o atalho novo).
 
