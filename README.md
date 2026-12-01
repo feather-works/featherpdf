@@ -22,6 +22,12 @@ Every version and the `SHA256SUMS` are on the [releases page](https://github.com
 ### In the next version
 
 - **Accessibility check:** Optimize ▸ *Accessibility* (or *Screen reader* in Preflight) lists what a screen reader needs and the PDF lacks: tags, language, title, real text (not scanned), alternate text for figures, descriptions for fields and links, tab order and bookmarks, with the pages of each problem.
+- **Accessibility fixes from the same panel:** *Create tags* on an untagged PDF (paragraphs and figures in reading order), set the document language, show the title in the reader's window, Tab follows the structure, describe figures and form fields one by one, describe every link by where it goes, and *Save report* as a text file.
+- **Text:** *Italic* and *Underline* next to *Bold* when inserting text; *Lines further apart / closer together* on the chosen lines; editing a line with letters its embedded font lacks keeps the same font family (taken from your computer) instead of switching to Helvetica.
+- **Copy and paste:** Ctrl+C on an image chosen with *Select* copies its original pixels; on chosen text lines, their text. *File ▸ New from clipboard* makes a PDF from the copied image or text.
+- **Comments:** change the color of a comment already on the page (and the thickness of a freehand drawing); *Insert* puts a caret (^) with suggested text without striking anything.
+- **Forms and signing:** field *Mask* for any format (9 digit, A letter, O letter or digit, X any), also understood by Acrobat; *Initial every page* puts your signature, small, in the bottom-right corner of each page.
+- **More:** Document properties (Ctrl+D) show the XMP metadata; redaction color (black, white, gray); a PDF attachment opens in a new tab; *Remove* takes off the watermark FeatherPDF added.
 
 ### New in 0.1.11
 
