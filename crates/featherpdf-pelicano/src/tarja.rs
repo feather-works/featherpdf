@@ -19,7 +19,10 @@ use crate::inicio::VERMELHO;
 pub struct Marca { pub pagina: u32, pub caixa: [f32; 4], texto: String, origem: String, ativa: bool }
 
 #[derive(Debug, Clone, Default)]
-pub struct Tarjas { pub marcas: Vec<Marca>, busca: String, rotulo: String, metadados: bool }
+pub struct Tarjas { pub marcas: Vec<Marca>, busca: String, rotulo: String, metadados: bool, cor: usize }
+
+/// Cores da tarja: rótulo e RGB (0–1).
+const CORES: [(&str, [f32; 3]); 3] = [("Preta", [0.0; 3]), ("Branca", [1.0; 3]), ("Cinza", [0.5; 3])];
 
 #[derive(Debug, Clone)]
 pub enum Tj {
@@ -31,6 +34,7 @@ pub enum Tj {
     Apagar(usize),
     Limpar,
     Rotulo(String),
+    Cor(usize),
     Metadados(bool),
     Aplicar,
     /// Resposta da busca feita fora da janela: (aba, rodada de edição) de quando começou.
@@ -128,6 +132,7 @@ impl App {
             Tj::Apagar(i) => if i < self.tarjas.marcas.len() { self.tarjas.marcas.remove(i); },
             Tj::Limpar => self.tarjas.marcas.clear(),
             Tj::Rotulo(t) => self.tarjas.rotulo = t,
+            Tj::Cor(i) => self.tarjas.cor = i.min(CORES.len() - 1),
             Tj::Metadados(v) => self.tarjas.metadados = v,
             Tj::Aplicar => {
                 let Some(a) = &self.aberto else { return Task::none() };
@@ -138,11 +143,11 @@ impl App {
                 let assinado = crate::assinar::tem_assinatura(&a.pdf);
                 // A tarja vai numa cópia: o documento aberto continua como estava.
                 let mut copia = a.pdf.clone();
-                let (rotulo, metadados) = (self.tarjas.rotulo.clone(), self.tarjas.metadados);
+                let (rotulo, metadados, cor) = (self.tarjas.rotulo.clone(), self.tarjas.metadados, CORES[self.tarjas.cor.min(CORES.len() - 1)].1);
                 self.status = tr("Tarjando…").into();
                 let nome = self.nome_documento();
                 return Task::perform(async move {
-                    tokio::task::spawn_blocking(move || copia.tarjar(&marcas, &rotulo, &featherpdf_io::apagar_pixels_jpeg).and_then(|_| {
+                    tokio::task::spawn_blocking(move || copia.tarjar_com_cor(&marcas, &rotulo, cor, &featherpdf_io::apagar_pixels_jpeg).and_then(|_| {
                         copia.tarjar_titulos(&textos);
                         if metadados { copia.limpar_metadados(); }
                         // Com senha, a cópia tarjada sai com a mesma senha.
@@ -217,7 +222,9 @@ impl App {
             row![text(tr("Texto sobre a tarja")).size(12), Space::with_width(Length::FILL),
                 button(text(tr("Limpar lista")).size(12)).padding([3, 8]).style(tema::estilo_botao_pequeno(false))
                     .on_press_maybe((!t.marcas.is_empty()).then_some(Msg::Tarja(Tj::Limpar)))].align_y(Align::Center),
-            text_input(tr("nada (preto liso)"), &t.rotulo).on_input(|s| Msg::Tarja(Tj::Rotulo(s))).padding([5, 8]).size(13),
+            text_input(tr("nada (só a cor)"), &t.rotulo).on_input(|s| Msg::Tarja(Tj::Rotulo(s))).padding([5, 8]).size(13),
+            CORES.iter().enumerate().fold(row![text(tr("Cor da tarja")).size(12)].spacing(4).align_y(Align::Center), |r, (i, (nome, _))| r.push(
+                button(text(tr(nome)).size(12)).padding([3, 8]).style(tema::estilo_botao_pequeno(t.cor == i)).on_press(Msg::Tarja(Tj::Cor(i))))),
             checkbox(tr("Também tirar metadados e anexos"), t.metadados).on_toggle(|v| Msg::Tarja(Tj::Metadados(v))).size(15).text_size(13),
             container(text(trf!("Aplicar apaga o texto e a imagem debaixo da tarja — não é um retângulo preto por cima. \
                 O arquivo sai como cópia “— tarjado.pdf”; o aberto fica como está.{}",

@@ -991,9 +991,10 @@ impl<'a> ComDica<'a> for Button<'a, Msg> {
 }
 
 /// Os comandos do menu Arquivo: (ícone, rótulo, atalho, mensagem).
-fn itens_arquivo() -> [(&'static str, &'static str, &'static str, Msg); 9] {
+fn itens_arquivo() -> [(&'static str, &'static str, &'static str, Msg); 10] {
     [
         ("file-plus", "Novo PDF A4", "Ctrl+N", Msg::NovoA4),
+        ("clipboard", "Novo da área de transferência", "", Msg::NovoDaArea),
         ("folder-open", "Abrir…", "Ctrl+O", Msg::Abrir),
         ("device-floppy", "Salvar", "Ctrl+S", Msg::Salvar),
         ("device-floppy", "Salvar como…", "Ctrl+Shift+S", Msg::SalvarComo),

@@ -7,7 +7,7 @@
 
 ## Resumo
 
-Total: **649** itens. ✅ feito: **341** · 🟡 parcial: **69** · ❌ falta: **239**.
+Total: **649** itens. ✅ feito: **343** · 🟡 parcial: **67** · ❌ falta: **239**.
 
 Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherPDF não tem nada que dependa de internet ou de IA: saíram da lista os serviços da Adobe (nuvem, compartilhamento, Acrobat Sign remoto, AI Assistant), as seções Compartilhamento e Inteligência artificial e os itens que pedem rede (PDF de página da internet, enviar formulário, procurar atualizações). O OCR local com o modelo latino embutido continua; os modelos baixados de outras línguas saíram. Contagem refeita a partir das linhas de cada seção.
 
@@ -17,14 +17,14 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 2. Edição de texto | 24 | 17 | 3 | 4 |
 | 3. Edição de imagens | 18 | 13 | 1 | 4 |
 | 4. Organização de páginas | 27 | 25 | 1 | 1 |
-| 5. Criação de PDF | 21 | 7 | 4 | 10 |
+| 5. Criação de PDF | 21 | 8 | 3 | 10 |
 | 6. Conversão e exportação | 33 | 19 | 3 | 11 |
 | 7. Compressão e otimização de PDF | 41 | 23 | 1 | 17 |
 | 8. OCR e digitalização | 22 | 10 | 3 | 9 |
 | 9. Comentários e anotações | 40 | 21 | 11 | 8 |
 | 10. Formulários PDF | 42 | 26 | 5 | 11 |
 | 11. Assinaturas eletrônicas e digitais | 25 | 14 | 5 | 6 |
-| 12. Segurança e proteção de documentos | 33 | 19 | 5 | 9 |
+| 12. Segurança e proteção de documentos | 33 | 20 | 4 | 9 |
 | 13. Hiperlinks, marcadores e navegação | 21 | 18 | 0 | 3 |
 | 14. Camadas PDF | 18 | 9 | 0 | 9 |
 | 15. Cabeçalhos, rodapés, marcas d'água e numeração | 33 | 19 | 2 | 12 |
@@ -37,7 +37,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 22. Recursos de engenharia, medições e PDF 3D | 28 | 8 | 1 | 19 |
 | 23. Multimídia e documentos interativos | 18 | 0 | 2 | 16 |
 | 24. Preferências e personalização | 15 | 4 | 2 | 9 |
-| **Total** | **649** | **341** | **69** | **239** |
+| **Total** | **649** | **343** | **67** | **239** |
 
 ## Próximos lotes sugeridos
 
@@ -220,7 +220,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Criar PDF a partir de imagens. | ✅ feito | Página inicial ▸ Imagens para PDF; arrastar PNG/JPG abre como PDF (juntar.rs) |
 | Criar PDF a partir de arquivos de texto. | ✅ feito | Abrir um `.txt` (ou arrastar, juntar, fluxos) vira PDF A4 com o texto corrido, 19/11 |
 | Criar PDF a partir de páginas HTML. | ❌ falta | não há no código |
-| Criar PDF a partir da área de transferência. | 🟡 parcial | Novo PDF (Ctrl+N) e Ctrl+V cola a imagem ou o texto; sem comando direto |
+| Criar PDF a partir da área de transferência. | ✅ feito | Arquivo ▸ Novo da área de transferência (também na tela inicial): PDF novo com a imagem ou o texto copiado |
 | Criar PDF utilizando scanner. | ❌ falta | não há no código |
 | Criar PDF a partir de fotografias. | ✅ feito | Imagens para PDF (uma foto por página) e Limpar caderno (core caderno.rs) |
 | Criar PDF usando impressão virtual. | ❌ falta | não há no código |
@@ -498,7 +498,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Procurar informações sensíveis. | ✅ feito | padrões CPF, CNPJ, e-mail, telefone, CEP (core tarja.rs Padrao) |
 | Remover ocorrências de palavras específicas. | ✅ feito | busca de palavra (tarja.rs) |
 | Remover padrões identificáveis. | ✅ feito | padrões (tarja.rs) |
-| Configurar a aparência das tarjas de remoção. | 🟡 parcial | texto sobre a tarja (tarja.rs), sem escolher a cor |
+| Configurar a aparência das tarjas de remoção. | ✅ feito | Tarja ▸ Cor da tarja (preta, branca, cinza) e texto por cima, que fica branco ou preto conforme a cor |
 | Utilizar códigos de classificação nas remoções. | 🟡 parcial | o texto sobre a tarja serve de código, sem lista de códigos |
 | Remover informações ocultas. | ✅ feito | Limpar e sanitizar: metadados, histórico, anexos, JavaScript, camadas ocultas e links (sanitizar.rs) |
 | Remover metadados confidenciais. | ✅ feito | limpar_metadados (documento.rs) |

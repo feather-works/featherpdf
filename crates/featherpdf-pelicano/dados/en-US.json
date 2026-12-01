@@ -1588,7 +1588,6 @@
  "medido em": "measured in",
  "média": "fair",
  "nada": "none",
- "nada (preto liso)": "nothing (plain black)",
  "nenhum": "none",
  "nenhum escolhido": "none chosen",
  "nenhum padrão": "no pattern",
@@ -2300,5 +2299,12 @@
  "OK": "OK",
  "Aviso": "Warning",
  "Erro": "Error",
- "Salvar relatório": "Save report"
+ "Salvar relatório": "Save report",
+ "Novo da área de transferência": "New from clipboard",
+ "Da área de transferência": "From clipboard",
+ "nada (só a cor)": "nothing (just the color)",
+ "Cor da tarja": "Redaction color",
+ "Preta": "Black",
+ "Branca": "White",
+ "Cinza": "Gray"
 }

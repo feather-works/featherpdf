@@ -181,6 +181,7 @@ impl App {
         let atalhos = column![
             atalho("folder-open", "Abrir PDF…", "Ctrl+O", Msg::Abrir),
             atalho("file-plus", "PDF em branco", "Ctrl+N", Msg::NovoA4),
+            atalho("clipboard", "Da área de transferência", "", Msg::NovoDaArea),
             atalho("copy-plus", "Juntar arquivos", "Ctrl+J", Msg::Juntar(crate::juntar::Jt::Escolher(false))),
         ].spacing(8).width(Length::Fill(1));
 

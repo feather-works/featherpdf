@@ -147,6 +147,8 @@ pub enum Suspenso { Girar, Excluir, Inserir, Extrair, Modelos }
 pub enum Msg {
     // Arquivo
     NovoA4,
+    /// PDF novo com o que está na área de transferência (imagem ou texto).
+    NovoDaArea,
     Abrir,
     AbrirCaminho(PathBuf),
     /// Dois cliques num PDF com o app aberto: chegou da outra instância (`instancia.rs`).
@@ -1467,6 +1469,11 @@ impl App {
 
     fn update_interno(&mut self, msg: Msg) -> Task<Msg> {
         match msg {
+            Msg::NovoDaArea => {
+                let novo = self.update(Msg::NovoA4);
+                if self.aberto.is_none() { return novo; }
+                return Task::batch([novo, self.update(Msg::Ins(inserir::Ins::Colar))]);
+            }
             Msg::NovoA4 => {
                 self.menu = false;
                 match featherpdf_io::criar_a4().and_then(|pdf| Ok((Visualizador::novo(pdf.serializar()?)?, pdf))) {

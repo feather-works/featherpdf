@@ -211,6 +211,11 @@ impl DocumentoPdf {
     /// tocam a caixa e desenhos com um quarto ou mais debaixo dela. `rotulo` vai em branco
     /// sobre a tarja. Devolve quantas letras saíram.
     pub fn tarjar(&mut self, marcas: &[(u32, [f32; 4])], rotulo: &str, apagar: ApagarPixels<'_>) -> Result<usize, String> {
+        self.tarjar_com_cor(marcas, rotulo, [0.0; 3], apagar)
+    }
+
+    /// Como `tarjar`, com a tarja na `cor` (RGB 0–1); o rótulo sai branco em tarja escura e preto em clara.
+    pub fn tarjar_com_cor(&mut self, marcas: &[(u32, [f32; 4])], rotulo: &str, cor: [f32; 3], apagar: ApagarPixels<'_>) -> Result<usize, String> {
         let mut por_pagina: BTreeMap<u32, Vec<[f32; 4]>> = BTreeMap::new();
         for &(p, c) in marcas { por_pagina.entry(p).or_default().push(c); }
         let mut letras = 0;
@@ -329,7 +334,7 @@ impl DocumentoPdf {
             a.ops.insert(0, Operation::new("q", vec![]));
             a.ops.push(Operation::new("Q", vec![]));
             a.ops.push(Operation::new("q", vec![]));
-            a.ops.push(Operation::new("rg", vec![0.into(), 0.into(), 0.into()]));
+            a.ops.push(Operation::new("rg", cor.map(Object::Real).to_vec()));
             for c in caixas {
                 a.ops.push(Operation::new("re", vec![c[0].into(), c[1].into(), (c[2] - c[0]).into(), (c[3] - c[1]).into()]));
             }
@@ -344,7 +349,8 @@ impl DocumentoPdf {
                 let x = c[0] + 2.0;
                 let y = (c[1] + c[3]) / 2.0 - tamanho * 0.35;
                 // Rótulo que não cabe na fonte padrão não impede a tarja.
-                let _ = self.inserir_texto(p, x, y, rotulo, tamanho, true, [1.0, 1.0, 1.0]);
+                let clara = 0.299 * cor[0] + 0.587 * cor[1] + 0.114 * cor[2] > 0.5;
+                let _ = self.inserir_texto(p, x, y, rotulo, tamanho, true, if clara { [0.0; 3] } else { [1.0; 3] });
             }
         }
         // Nada do que a tarja tirou (conteúdo antigo, campo, aparência) pode ficar solto no arquivo.
@@ -494,6 +500,19 @@ mod testes {
     }
 
     const PAGINA: [f32; 4] = [0.0, 0.0, 595.0, 842.0];
+
+    #[test]
+    fn tarja_branca_com_rotulo_preto() {
+        let mut pdf = pdf_com("BT /F1 12 Tf 100 700 Td (SEGREDO) Tj ET");
+        pdf.tarjar_com_cor(&[(1, [90.0, 690.0, 200.0, 720.0])], "X", [1.0; 3], &|_, _| None).unwrap();
+        let bytes = pdf.serializar().unwrap();
+        assert!(!no_arquivo(&bytes, b"SEGREDO"));
+        let pdf = crate::DocumentoPdf::de_bytes(&bytes, None).unwrap();
+        let ops: Vec<String> = pdf.documento.get_pages().keys().flat_map(|&n| crate::objetos::conteudo_da_pagina(&pdf.documento, pdf.id_pagina(n).unwrap(), 1 << 20).unwrap().operations)
+            .filter(|o| o.operator == "rg").map(|o| format!("{:?}", o.operands.iter().map(|x| x.as_float().unwrap()).collect::<Vec<_>>())).collect();
+        assert!(ops.contains(&"[1.0, 1.0, 1.0]".to_string()), "fundo branco: {ops:?}");
+        assert!(ops.contains(&"[0.0, 0.0, 0.0]".to_string()), "rótulo preto: {ops:?}");
+    }
 
     #[test]
     fn tarja_tira_do_arquivo_imagem_grupo_e_embutida() {

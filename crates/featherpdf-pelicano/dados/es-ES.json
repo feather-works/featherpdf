@@ -1588,7 +1588,6 @@
  "medido em": "medido en",
  "média": "media",
  "nada": "nada",
- "nada (preto liso)": "nada (negro liso)",
  "nenhum": "ninguno",
  "nenhum escolhido": "ninguno elegido",
  "nenhum padrão": "ningún patrón",
@@ -2300,5 +2299,12 @@
  "OK": "OK",
  "Aviso": "Aviso",
  "Erro": "Error",
- "Salvar relatório": "Guardar informe"
+ "Salvar relatório": "Guardar informe",
+ "Novo da área de transferência": "Nuevo desde el portapapeles",
+ "Da área de transferência": "Desde el portapapeles",
+ "nada (só a cor)": "nada (solo el color)",
+ "Cor da tarja": "Color de la tacha",
+ "Preta": "Negra",
+ "Branca": "Blanca",
+ "Cinza": "Gris"
 }
