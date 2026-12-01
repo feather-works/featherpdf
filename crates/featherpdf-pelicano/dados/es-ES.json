@@ -2269,5 +2269,10 @@
  "Escolha duas linhas ou mais para mudar o espaço entre elas.": "Elija dos líneas o más para cambiar el espacio entre ellas.",
  "Espaço entre linhas mudado em {n} linha(s). Ctrl+Z desfaz.": "Espacio entre líneas cambiado en {n} línea(s). Ctrl+Z deshace.",
  "Linhas mais separadas": "Líneas más separadas",
- "Linhas mais juntas": "Líneas más juntas"
+ "Linhas mais juntas": "Líneas más juntas",
+ "Criar tags": "Crear etiquetas",
+ " Ficaram sem tags as páginas que não li: {}.": " Quedaron sin etiquetas las páginas que no pude leer: {}.",
+ "{} parágrafo(s) e {} figura(s) marcados na ordem do conteúdo. Ctrl+Z desfaz.": "{} párrafo(s) y {} figura(s) etiquetados en el orden del contenido. Ctrl+Z deshace.",
+ "Este PDF já tem tags; criar outras por cima estragaria as que existem.": "Este PDF ya tiene etiquetas; crear otras encima estropearía las que existen.",
+ "Nenhum texto nem imagem para marcar (página escaneada sem OCR?).": "Ningún texto ni imagen para etiquetar (¿página escaneada sin OCR?)."
 }

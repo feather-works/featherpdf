@@ -213,6 +213,84 @@ impl DocumentoPdf {
     }
 }
 
+/// O que `criar_tags` fez: parágrafos e figuras marcados, e páginas que ficaram sem tags.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TagsCriadas { pub paragrafos: usize, pub figuras: usize, pub puladas: Vec<u32> }
+
+impl DocumentoPdf {
+    /// Tags automáticas num PDF que não tem nenhuma: cada bloco de texto (BT…ET) vira um /P e cada
+    /// imagem desenhada uma /Figure, na ordem do conteúdo (que vira a ordem de leitura). Monta a
+    /// árvore (StructTreeRoot ▸ Document), o ParentTree, /StructParents e /Tabs /S nas páginas e
+    /// /MarkInfo no catálogo. Página que não dá para ler fica sem tags (listada em `puladas`).
+    // shortcut: sem títulos (H1…), listas nem tabelas, e o resto (traços, Form XObject) fica sem
+    // marcar nem virar artefato; o verificador do PDF/UA reclama disso. Detectar pelo tamanho da letra se pedirem.
+    pub fn criar_tags(&mut self) -> Result<TagsCriadas, String> {
+        use lopdf::content::Operation;
+        use lopdf::{dictionary, Dictionary};
+        if self.documento.catalog().map_err(|e| e.to_string())?.has(b"StructTreeRoot") {
+            return Err("Este PDF já tem tags; criar outras por cima estragaria as que existem.".into());
+        }
+        let raiz = self.documento.new_object_id();
+        let doc_elem = self.documento.new_object_id();
+        let mut feito = TagsCriadas::default();
+        let (mut filhos, mut numeros) = (Vec::new(), Vec::new());
+        for (i, id) in self.ids_paginas().into_iter().enumerate() {
+            let pagina = i as u32 + 1;
+            let Ok(conteudo) = crate::objetos::conteudo_da_pagina(&self.documento, id, crate::TETO_FLUXO) else { feito.puladas.push(pagina); continue };
+            let (_, xobjetos) = self.recursos(id);
+            let imagem = |nome: &[u8]| xobjetos.get(nome).and_then(|r| self.documento.get_object(*r).ok()).and_then(|o| o.as_stream().ok())
+                .is_some_and(|s| s.dict.get(b"Subtype").and_then(Object::as_name).ok() == Some(b"Image"));
+            let mut ops = Vec::with_capacity(conteudo.operations.len() + 8);
+            let mut elems: Vec<(&str, usize)> = Vec::new();
+            let mut it = conteudo.operations.into_iter().peekable();
+            let marcar = |tipo: &str, mcid: usize| Operation::new("BDC", vec![Object::Name(tipo.into()), Object::Dictionary(dictionary! { "MCID" => mcid as i64 })]);
+            while let Some(op) = it.next() {
+                if op.operator == "BT" {
+                    let mut bloco = vec![op];
+                    while let Some(o) = it.next() { let fim = o.operator == "ET"; bloco.push(o); if fim { break } }
+                    if bloco.iter().any(|o| matches!(o.operator.as_str(), "Tj" | "TJ" | "'" | "\"")) {
+                        ops.push(marcar("P", elems.len()));
+                        elems.push(("P", elems.len()));
+                        ops.extend(bloco);
+                        ops.push(Operation::new("EMC", vec![]));
+                    } else { ops.extend(bloco); }
+                } else if op.operator == "Do" && op.operands.first().and_then(|o| o.as_name().ok()).is_some_and(imagem) {
+                    ops.push(marcar("Figure", elems.len()));
+                    elems.push(("Figure", elems.len()));
+                    ops.push(op);
+                    ops.push(Operation::new("EMC", vec![]));
+                } else { ops.push(op); }
+            }
+            if elems.is_empty() { continue; }
+            self.gravar_conteudo(pagina, &ops)?;
+            let mut da_pagina = Vec::with_capacity(elems.len());
+            for (tipo, mcid) in elems {
+                let e = self.documento.add_object(dictionary! { "Type" => "StructElem", "S" => tipo, "P" => doc_elem, "Pg" => id, "K" => mcid as i64 });
+                if tipo == "P" { feito.paragrafos += 1 } else { feito.figuras += 1 }
+                filhos.push(Object::Reference(e));
+                da_pagina.push(Object::Reference(e));
+            }
+            let chave = numeros.len() as i64 / 2;
+            numeros.push(chave.into());
+            numeros.push(Object::Array(da_pagina));
+            let p = self.documento.get_dictionary_mut(id).map_err(|e| e.to_string())?;
+            p.set("StructParents", chave);
+            p.set("Tabs", "S");
+        }
+        if filhos.is_empty() { return Err("Nenhum texto nem imagem para marcar (página escaneada sem OCR?).".into()); }
+        let proxima = numeros.len() as i64 / 2;
+        self.documento.objects.insert(doc_elem, Object::Dictionary(dictionary! { "Type" => "StructElem", "S" => "Document", "P" => raiz, "K" => filhos }));
+        self.documento.objects.insert(raiz, Object::Dictionary(dictionary! {
+            "Type" => "StructTreeRoot", "K" => doc_elem, "ParentTree" => dictionary! { "Nums" => numeros }, "ParentTreeNextKey" => proxima,
+        }));
+        let c = self.documento.catalog_mut().map_err(|e| e.to_string())?;
+        c.set("StructTreeRoot", raiz);
+        c.set("MarkInfo", Dictionary::from_iter([("Marked", Object::Boolean(true))]));
+        self.modificado = true;
+        Ok(feito)
+    }
+}
+
 #[cfg(test)]
 mod testes {
     use lopdf::{dictionary, Object};
@@ -253,6 +331,22 @@ mod testes {
         assert_eq!(nivel(&pdf, "Título"), Some(Ok));
         let alt = pdf.itens_acessibilidade().into_iter().find(|i| i.regra == "Texto alternativo das figuras").unwrap();
         assert_eq!((alt.nivel, alt.paginas.clone()), (Erro, vec![1]), "a do RoleMap sem /Alt conta: {alt:?}");
+    }
+
+    #[test]
+    fn criar_tags_marca_texto_e_figura_e_passa_na_verificacao() {
+        let mut pdf = crate::objetos::testes::pdf_com("BT /F1 10 Tf 72 700 Td (Um) Tj ET BT ET q 50 0 0 40 300 500 cm /Im1 Do Q BT /F1 10 Tf 72 600 Td (Dois) Tj ET");
+        assert_eq!(nivel(&pdf, "Marcado com tags"), Some(Erro));
+        let feito = pdf.criar_tags().unwrap();
+        assert_eq!((feito.paragrafos, feito.figuras, feito.puladas.len()), (2, 1, 0));
+        let pdf = crate::DocumentoPdf::de_bytes(&pdf.serializar().unwrap(), None).unwrap();
+        assert_eq!(nivel(&pdf, "Marcado com tags"), Some(Ok));
+        assert_eq!(nivel(&pdf, "Texto alternativo das figuras"), Some(Erro), "a figura ainda pede texto alternativo");
+        assert!(pdf.texto_pagina(1).unwrap().contains("Dois"), "o texto continua lá");
+        let ops = crate::objetos::conteudo_da_pagina(&pdf.documento, pdf.id_pagina(1).unwrap(), 1 << 20).unwrap().operations;
+        assert_eq!(ops.iter().filter(|o| o.operator == "BDC").count(), 3, "o BT ET vazio fica sem marca");
+        let mut pdf = pdf;
+        assert!(pdf.criar_tags().is_err(), "não cria por cima");
     }
 
     #[test]

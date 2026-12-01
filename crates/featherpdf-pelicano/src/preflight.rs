@@ -15,7 +15,7 @@ pub enum Pf { Abrir, Acessibilidade, Destino(Destino), Idioma(String), Corrigir(
 
 /// O que o painel do leitor de tela corrige sozinho.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Correcao { Idioma, TituloNaJanela, Tab }
+pub enum Correcao { Idioma, TituloNaJanela, Tab, Tags }
 
 pub struct Preflight {
     pub destino: Destino,
@@ -55,6 +55,10 @@ impl App {
                     Correcao::Idioma => pdf.definir_idioma(&idioma).map(|()| trf!("Idioma do documento: {idioma}. Ctrl+Z desfaz.")),
                     Correcao::TituloNaJanela => pdf.mostrar_titulo_na_janela().map(|()| tr("A janela do leitor mostra o título. Ctrl+Z desfaz.").to_string()),
                     Correcao::Tab => Ok(trf!("O Tab segue a estrutura em {} página(s). Ctrl+Z desfaz.", pdf.tab_pela_estrutura())),
+                    Correcao::Tags => pdf.criar_tags().map(|t| {
+                        let pulos = if t.puladas.is_empty() { String::new() } else { trf!(" Ficaram sem tags as páginas que não li: {}.", t.puladas.iter().map(u32::to_string).collect::<Vec<_>>().join(", ")) };
+                        trf!("{} parágrafo(s) e {} figura(s) marcados na ordem do conteúdo. Ctrl+Z desfaz.", t.paragrafos, t.figuras) + &pulos
+                    }),
                 });
             }
         }
@@ -95,6 +99,7 @@ impl App {
                     // Aviso: tem título, só falta a janela mostrar; sem título, o rodapé manda às Propriedades.
                     "Título" if i.nivel == N::Aviso => t = t.push(corrigir("Mostrar o título na janela", Correcao::TituloNaJanela)),
                     "Ordem de tabulação" => t = t.push(corrigir("Tab pela estrutura", Correcao::Tab)),
+                    "Marcado com tags" => t = t.push(corrigir("Criar tags", Correcao::Tags)),
                     _ => {}
                 }
             }

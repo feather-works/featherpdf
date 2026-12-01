@@ -2269,5 +2269,10 @@
  "Escolha duas linhas ou mais para mudar o espaço entre elas.": "Choose two or more lines to change the space between them.",
  "Espaço entre linhas mudado em {n} linha(s). Ctrl+Z desfaz.": "Line spacing changed on {n} line(s). Ctrl+Z undoes.",
  "Linhas mais separadas": "Lines further apart",
- "Linhas mais juntas": "Lines closer together"
+ "Linhas mais juntas": "Lines closer together",
+ "Criar tags": "Create tags",
+ " Ficaram sem tags as páginas que não li: {}.": " Pages I couldn't read were left without tags: {}.",
+ "{} parágrafo(s) e {} figura(s) marcados na ordem do conteúdo. Ctrl+Z desfaz.": "{} paragraph(s) and {} figure(s) tagged in content order. Ctrl+Z undoes.",
+ "Este PDF já tem tags; criar outras por cima estragaria as que existem.": "This PDF already has tags; creating others on top would break the existing ones.",
+ "Nenhum texto nem imagem para marcar (página escaneada sem OCR?).": "No text or image to tag (scanned page without OCR?)."
 }
