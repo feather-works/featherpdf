@@ -1,5 +1,29 @@
 # Pendências do FeatherPDF
 
+## Intensivão rumo à 1.0 — 01/12/2026 (recursos; congelamento em 08/12)
+
+Meta combinada: FeatherPDF 1.0 até 14/12. Recursos até 07/12; de 08 a 10/12 auditoria e correções; 11–12/12
+testes no app de verdade (um app por vez) e medição; 13/12 gerar da tag; 14/12 folga.
+
+Feito em 01/12 (17 commits, de `fa48f90` a `67a5cc6`; paridade de 327 ✅ / 72 🟡 para 350 ✅ / 60 🟡):
+- Acessibilidade: Criar tags (/P e /Figure na ordem do conteúdo), idioma, título na janela, Tab pela estrutura,
+  texto alternativo das figuras e descrição dos campos um por um, links descritos pelo destino, Salvar relatório.
+- Texto: Itálico e Sublinhado no texto novo; Linhas mais separadas/juntas; Ctrl+C na linha escolhida copia o texto.
+- Imagem: Ctrl+C na imagem escolhida copia os pixels originais; imagem sem /Filter agora é lida (Exportar ▸ Fotos e recompressão a pulavam).
+- Comentários: cor (5) e espessura do desenho depois de feito; Inserir (sinal ^ sem riscar).
+- Propriedades mostram o XMP e avisam divergência; Novo da área de transferência; cor da tarja;
+  anexo PDF abre numa aba; Remover marca d'água; Máscara livre em campo; Rubricar todas as páginas.
+
+A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` no código):
+- Criar tags: sem títulos, listas, tabelas nem artefatos; traços e Form XObject ficam fora (o PDF/UA reclama).
+- Espaço entre linhas e rubrica usam a página sem /Rotate (página deitada sai no eixo/canto errado).
+- Rubrica grava uma cópia da imagem por página.
+- Copiar imagem lê o fluxo na thread da janela.
+- Trocar cor de comentário sem /AP só muda o /C (pode não aparecer na página).
+- Links escritos direto em /Annots (sem objeto à parte) não ganham descrição.
+- Nada disso foi visto no app rodando: conferir nos testes de 11–12/12 (botões novos, ícones `text-plus`,
+  `arrows-vertical`, `arrow-autofit-height`, `clipboard`; quadradinhos de cor; tela inicial com o atalho novo).
+
 ## Auditoria de 30/11/2026 (o que não estava em commit: tradução e correções do core)
 
 Corrigido no mesmo dia: assinatura visível e linearização numeram as páginas sem repetir (`paginas_unicas`); a tarja
