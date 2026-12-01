@@ -70,10 +70,43 @@ impl DocumentoPdf {
     }
 }
 
+impl DocumentoPdf {
+    /// Espaço entre as linhas escolhidas vezes `fator` (1,2 = 20% mais separadas): a de cima fica,
+    /// cada outra vai para a distância dela até o topo vezes `fator`. Devolve quantas andaram.
+    // shortcut: mede na vertical da página; texto deitado (página ou linha girada) anda no eixo errado. Usar a matriz da linha se aparecer.
+    pub fn espacar_linhas(&mut self, pagina: u32, objetos: &[usize], fator: f32) -> Result<usize, String> {
+        let lista = self.objetos(pagina)?;
+        let mut linhas: Vec<(usize, f32)> = objetos.iter().filter_map(|&k| lista.get(k)
+            .filter(|o| matches!(o.tipo, TipoObjeto::Texto { .. })).map(|o| (k, o.caixa[3]))).collect();
+        if linhas.len() < 2 { return Err("Escolha duas linhas ou mais para mudar o espaço entre elas.".into()); }
+        linhas.sort_by(|a, b| b.1.total_cmp(&a.1));
+        let topo = linhas[0].1;
+        let fator = fator.clamp(0.2, 5.0);
+        let mut n = 0;
+        for &(k, y) in &linhas[1..] {
+            let dy = (topo - y) * (1.0 - fator);
+            if dy.abs() > 0.01 { self.mover_objetos(pagina, &[k], 0.0, dy)?; n += 1; }
+        }
+        Ok(n)
+    }
+}
+
 #[cfg(test)]
 mod testes {
     use super::*;
     use crate::objetos::testes::pdf_com;
+
+    #[test]
+    fn espacar_linhas_afasta_a_partir_da_de_cima() {
+        let mut pdf = pdf_com("BT /F1 10 Tf 72 700 Td (Um) Tj ET BT /F1 10 Tf 72 686 Td (Dois) Tj ET BT /F1 10 Tf 72 672 Td (Tres) Tj ET");
+        let topos = |pdf: &DocumentoPdf| pdf.objetos(1).unwrap().iter().map(|o| (o.caixa[3] * 10.0).round() / 10.0).collect::<Vec<_>>();
+        let antes = topos(&pdf);
+        assert_eq!(pdf.espacar_linhas(1, &[0, 1, 2], 1.5).unwrap(), 2);
+        let depois = topos(&pdf);
+        assert_eq!(depois[0], antes[0], "a de cima fica");
+        assert!((antes[0] - depois[1] - 21.0).abs() < 0.2 && (antes[0] - depois[2] - 42.0).abs() < 0.2, "{antes:?} → {depois:?}");
+        assert!(pdf.espacar_linhas(1, &[0], 1.5).is_err(), "uma linha só");
+    }
 
     #[test]
     fn so_a_linha_escolhida_muda_e_o_resto_volta() {

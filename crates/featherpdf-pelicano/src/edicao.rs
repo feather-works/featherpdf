@@ -52,6 +52,8 @@ pub enum Obj {
     Fonte(Option<String>, bool, bool),
     /// Setas: deslocamento em milímetros na tela (x para a direita, y para baixo).
     Seta(f32, f32),
+    /// Espaço entre as linhas escolhidas vezes o fator (a de cima fica).
+    Entrelinha(f32),
     /// Ctrl+C com uma imagem escolhida: os pixels originais vão para a área de transferência.
     CopiarImagem,
     ImagemCopiada(Result<(u32, u32), String>),
@@ -569,6 +571,17 @@ impl App {
                 let tarefa = self.editar(move |pdf| {
                     let n = featherpdf_io::trocar_fonte_texto(pdf, pagina, &indices, familia.as_deref(), negrito, italico)?;
                     Ok(trf!("{n} texto(s) com a fonte nova (embutida). Ctrl+Z desfaz."))
+                });
+                self.escolhidos = Some((pagina, escolhidos));
+                self.ler_objetos_sempre(&[pagina]);
+                return tarefa;
+            }
+            Obj::Entrelinha(fator) => {
+                let Some((pagina, escolhidos)) = self.escolhidos.clone() else { return Task::none() };
+                let indices: Vec<usize> = escolhidos.iter().copied().collect();
+                let tarefa = self.editar(move |pdf| {
+                    let n = pdf.espacar_linhas(pagina, &indices, fator)?;
+                    Ok(trf!("Espaço entre linhas mudado em {n} linha(s). Ctrl+Z desfaz."))
                 });
                 self.escolhidos = Some((pagina, escolhidos));
                 self.ler_objetos_sempre(&[pagina]);

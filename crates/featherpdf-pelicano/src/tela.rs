@@ -490,6 +490,10 @@ fn faixa_editar(app: &App) -> Vec<Element<'_, Msg>> {
             column![tipografia("font-increase", "Letra maior", estilo(Some(1.1), None)), tipografia("font-decrease", "Letra menor", estilo(Some(1.0 / 1.1), None))],
             column![tipografia("text-wrap", "Mais espaço", estilo(None, Some(0.5))), tipografia("line-height", "Menos espaço", estilo(None, Some(-0.3)))],
             column![
+                pequeno("arrows-vertical", None, "Linhas mais separadas", app.tem_texto_escolhido().then_some(Msg::Obj(crate::edicao::Obj::Entrelinha(1.15))), false),
+                pequeno("arrow-autofit-height", None, "Linhas mais juntas", app.tem_texto_escolhido().then_some(Msg::Obj(crate::edicao::Obj::Entrelinha(1.0 / 1.15))), false),
+            ],
+            column![
                 fonte,
                 pequeno("bold", None, "Negrito", app.tem_texto_escolhido().then_some(Msg::Obj(crate::edicao::Obj::Fonte(None, true, false))), false),
                 pequeno("italic", None, "Itálico", app.tem_texto_escolhido().then_some(Msg::Obj(crate::edicao::Obj::Fonte(None, false, true))), false),

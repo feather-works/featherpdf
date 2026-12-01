@@ -2265,5 +2265,9 @@
  "Imagem com {n} canais: use Copiar área.": "Imagen con {n} canales: use Copiar área.",
  "Ctrl+C copia uma imagem escolhida; para o resto, use Copiar área.": "Ctrl+C copia una imagen elegida; para lo demás, use Copiar área.",
  "Copiando a imagem…": "Copiando la imagen…",
- "Imagem original copiada ({l} × {a} pixels): cole com Ctrl+V.": "Imagen original copiada ({l} × {a} píxeles): pegue con Ctrl+V."
+ "Imagem original copiada ({l} × {a} pixels): cole com Ctrl+V.": "Imagen original copiada ({l} × {a} píxeles): pegue con Ctrl+V.",
+ "Escolha duas linhas ou mais para mudar o espaço entre elas.": "Elija dos líneas o más para cambiar el espacio entre ellas.",
+ "Espaço entre linhas mudado em {n} linha(s). Ctrl+Z desfaz.": "Espacio entre líneas cambiado en {n} línea(s). Ctrl+Z deshace.",
+ "Linhas mais separadas": "Líneas más separadas",
+ "Linhas mais juntas": "Líneas más juntas"
 }

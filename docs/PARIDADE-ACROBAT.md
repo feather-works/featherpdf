@@ -7,14 +7,14 @@
 
 ## Resumo
 
-Total: **649** itens. ✅ feito: **333** · 🟡 parcial: **68** · ❌ falta: **248**.
+Total: **649** itens. ✅ feito: **335** · 🟡 parcial: **68** · ❌ falta: **246**.
 
 Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherPDF não tem nada que dependa de internet ou de IA: saíram da lista os serviços da Adobe (nuvem, compartilhamento, Acrobat Sign remoto, AI Assistant), as seções Compartilhamento e Inteligência artificial e os itens que pedem rede (PDF de página da internet, enviar formulário, procurar atualizações). O OCR local com o modelo latino embutido continua; os modelos baixados de outras línguas saíram. Contagem refeita a partir das linhas de cada seção.
 
 | Seção | Itens | ✅ feito | 🟡 parcial | ❌ falta |
 |---|---|---|---|---|
 | 1. Visualização e leitura de PDF | 35 | 29 | 4 | 2 |
-| 2. Edição de texto | 24 | 15 | 3 | 6 |
+| 2. Edição de texto | 24 | 17 | 3 | 4 |
 | 3. Edição de imagens | 18 | 13 | 1 | 4 |
 | 4. Organização de páginas | 27 | 25 | 1 | 1 |
 | 5. Criação de PDF | 21 | 7 | 4 | 10 |
@@ -37,7 +37,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 22. Recursos de engenharia, medições e PDF 3D | 28 | 8 | 1 | 19 |
 | 23. Multimídia e documentos interativos | 18 | 0 | 2 | 16 |
 | 24. Preferências e personalização | 15 | 4 | 2 | 9 |
-| **Total** | **649** | **333** | **68** | **248** |
+| **Total** | **649** | **335** | **68** | **246** |
 
 ## Próximos lotes sugeridos
 
@@ -141,9 +141,9 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Aplicar negrito. | ✅ feito | texto novo (Inserir ▸ Negrito) e linhas existentes (Editar ▸ Texto ▸ Negrito, troca a fonte) |
 | Aplicar itálico. | ✅ feito | texto novo (Helvetica-Oblique) e linhas existentes (Editar ▸ Texto ▸ Itálico) |
 | Aplicar sublinhado quando suportado pela formatação. | ✅ feito | texto novo: traço da largura da linha embaixo (core inserir_texto_estilo) |
-| Modificar alinhamento. | ❌ falta | alinha objetos entre si, não o parágrafo |
+| Modificar alinhamento. | ✅ feito | escolher as linhas do parágrafo e Alinhar ▸ À seleção ▸ esquerda, centro ou direita |
 | Ajustar espaçamento entre caracteres. | ✅ feito | Editar ▸ Texto ▸ Mais espaço / Menos espaço (core tipografia.rs) |
-| Ajustar espaçamento entre linhas. | ❌ falta | não há no código |
+| Ajustar espaçamento entre linhas. | ✅ feito | Texto ▸ Linhas mais separadas / mais juntas nas linhas escolhidas (core espacar_linhas) |
 | Modificar dimensões da caixa de texto. | ❌ falta | não há no código |
 | Inserir caracteres especiais. | 🟡 parcial | Helvetica no texto novo, letras fora da fonte não entram (core inserir.rs) |
 | Editar textos identificados por OCR. | ✅ feito | OCR troca a imagem por texto editável (ocr.rs) |
