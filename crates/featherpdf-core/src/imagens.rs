@@ -49,12 +49,12 @@ impl DocumentoPdf {
     /// `nome` vai no texto do comentário (o painel mostra) e `autor` no /T.
     /// Rubrica (imagem `l`×`a` px) no canto de baixo à direita de cada página, `largura` pt de
     /// largura e a 1 cm das bordas da área visível. Devolve quantas páginas receberam.
-    // shortcut: uma cópia da imagem por página; reaproveitar o XObject se aparecer PDF grande.
-    // O canto é o de baixo à direita como a página aparece (com /Rotate).
+    // O canto é o de baixo à direita como a página aparece (com /Rotate); a imagem é gravada uma vez só.
     pub fn rubricar_paginas(&mut self, imagem: &ImagemNova, l: u32, a: u32, largura: f32) -> Result<u32, String> {
         if l == 0 || a == 0 || !(10.0..=300.0).contains(&largura) { return Err("Rubrica vazia.".into()); }
         let altura = largura * a as f32 / l as f32;
         let total = self.total_paginas();
+        let img = self.objeto_imagem(imagem.clone())?;
         for p in 1..=total {
             let (pagina, giro) = self.geometria(p)?;
             // Na página em pé (u para a direita, v para cima), levada à página do PDF pela matriz do giro.
@@ -65,7 +65,7 @@ impl DocumentoPdf {
             let ponto = |u: f32, v: f32| (m[0] * u + m[2] * v + m[4], m[1] * u + m[3] * v + m[5]);
             let ((ax, ay), (bx, by)) = (ponto(u0, v0), ponto(u1, v1));
             let caixa = [ax.min(bx), ay.min(by), ax.max(bx), ay.max(by)];
-            self.inserir_imagem(p, caixa, imagem.clone())?;
+            self.desenhar_imagem(p, caixa, img)?;
         }
         Ok(total)
     }
@@ -118,6 +118,8 @@ mod testes {
         pdf.inserir_em_branco(2).unwrap();
         let (img, l, a) = pixel(40, 20);
         assert_eq!(pdf.rubricar_paginas(&img, l, a, 60.0).unwrap(), 2);
+        let imagens = pdf.documento.objects.values().filter(|o| o.as_stream().is_ok_and(|s| s.dict.get(b"Subtype").and_then(Object::as_name).ok() == Some(b"Image"))).count();
+        assert_eq!(imagens, 1, "uma imagem para as duas páginas");
         for p in 1..=2 {
             let ([_, y0, x1, _], _) = pdf.geometria(p).unwrap();
             let o = pdf.objetos(p).unwrap();

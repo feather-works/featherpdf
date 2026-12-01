@@ -399,10 +399,16 @@ impl DocumentoPdf {
 
     /// Imagem esticada na caixa (a tela já mandou a caixa na proporção da imagem).
     pub fn inserir_imagem(&mut self, pagina: u32, caixa: [f32; 4], imagem: ImagemNova) -> Result<(), String> {
+        let img = self.objeto_imagem(imagem)?;
+        self.desenhar_imagem(pagina, caixa, img)
+    }
+
+    /// Desenha a imagem já gravada `img` na caixa, em pé como a página aparece (a mesma imagem
+    /// serve a várias páginas sem cópia).
+    pub(crate) fn desenhar_imagem(&mut self, pagina: u32, caixa: [f32; 4], img: ObjectId) -> Result<(), String> {
         let (_, giro) = self.geometria(pagina)?;
         let (m, l, a) = em_pe(caixa, giro);
         if l < 1.0 || a < 1.0 { return Err("A imagem ficou pequena demais.".into()); }
-        let img = self.objeto_imagem(imagem)?;
         let nome = format!("FPi{}", img.0);
         self.acrescentar(pagina, format!("q {} {l:.3} 0 0 {a:.3} 0 0 cm /{nome} Do Q", cm(m)), &[("XObject", nome, img)])
     }

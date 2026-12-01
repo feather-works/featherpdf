@@ -17,7 +17,7 @@ Feito em 01/12 (17 commits, de `fa48f90` a `67a5cc6`; paridade de 327 ✅ / 72 �
 A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` no código):
 - Criar tags: sem títulos, listas, tabelas nem artefatos; traços e Form XObject ficam fora (o PDF/UA reclama).
 - ✅ Espaço entre linhas e rubrica seguem o /Rotate da página (corrigido no mesmo dia, com teste de página a 90°).
-- Rubrica grava uma cópia da imagem por página.
+- ✅ Rubrica grava a imagem uma vez só (`desenhar_imagem`). Efeito: brilho/contraste numa rubrica muda todas (a tarja já trata imagem repetida).
 - Copiar imagem lê o fluxo na thread da janela.
 - Trocar cor de comentário sem /AP só muda o /C (pode não aparecer na página).
 - Links escritos direto em /Annots (sem objeto à parte) não ganham descrição.
