@@ -589,10 +589,24 @@ impl App {
             }
             Obj::CopiarImagem => {
                 let Some(a) = &self.aberto else { return Task::none() };
+                // Só linhas de texto escolhidas: copia o texto delas, de cima para baixo.
+                if let Some((p, s)) = &self.escolhidos {
+                    let lista = self.objetos.get(p).map(|o| &o.lista);
+                    let textos: Option<Vec<(f32, f32, &str)>> = s.iter().map(|&k| match lista.and_then(|l| l.get(k)) {
+                        Some(o) => match &o.tipo { featherpdf_core::TipoObjeto::Texto { texto, .. } => Some((o.caixa[3], o.caixa[0], texto.trim_end())), _ => None },
+                        None => None,
+                    }).collect();
+                    if let Some(mut t) = textos {
+                        t.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.total_cmp(&b.1)));
+                        let texto = t.iter().map(|x| x.2).collect::<Vec<_>>().join("\n");
+                        self.status = trf!("{} caractere(s) copiado(s).", texto.chars().count());
+                        return Task::write_clipboard(texto);
+                    }
+                }
                 let escolhida = match &self.escolhidos { Some((p, s)) if s.len() == 1 => s.first().map(|&k| (*p, k)), _ => None };
                 let Some((pagina, objeto)) = escolhida.filter(|(p, k)| self.objetos.get(p).and_then(|o| o.lista.get(*k))
                     .is_some_and(|o| matches!(o.tipo, featherpdf_core::TipoObjeto::Imagem { .. }))) else {
-                    self.status = tr("Ctrl+C copia uma imagem escolhida; para o resto, use Copiar área.").into();
+                    self.status = tr("Ctrl+C copia texto ou uma imagem escolhida; para desenhos, use Copiar área.").into();
                     return Task::none();
                 };
                 // shortcut: a leitura do fluxo é na thread da janela (uma foto, não a página); levar para o fundo se travar com escaneado enorme.

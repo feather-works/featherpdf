@@ -2262,7 +2262,6 @@
  "O XMP diz outra coisa que os campos acima; alguns leitores mostram o XMP.": "El XMP dice otra cosa que los campos de arriba; algunos lectores muestran el XMP.",
  "Esta imagem está num formato que ainda não sai (paleta, 1 bit, CMYK, JPEG 2000 ou fax): use Copiar área.": "Esta imagen está en un formato que aún no se puede sacar (paleta, 1 bit, CMYK, JPEG 2000 o fax): use Copiar área.",
  "Imagem com {n} canais: use Copiar área.": "Imagen con {n} canales: use Copiar área.",
- "Ctrl+C copia uma imagem escolhida; para o resto, use Copiar área.": "Ctrl+C copia una imagen elegida; para lo demás, use Copiar área.",
  "Copiando a imagem…": "Copiando la imagen…",
  "Imagem original copiada ({l} × {a} pixels): cole com Ctrl+V.": "Imagen original copiada ({l} × {a} píxeles): pegue con Ctrl+V.",
  "Escolha duas linhas ou mais para mudar o espaço entre elas.": "Elija dos líneas o más para cambiar el espacio entre ellas.",
@@ -2325,5 +2324,6 @@
  "Rubricar todas as páginas": "Rubricar todas las páginas",
  "Rubrica no canto de {n} página(s). Ctrl+Z desfaz.": "Rúbrica en la esquina de {n} página(s). Ctrl+Z deshace.",
  "Rubrica vazia.": "Rúbrica vacía.",
- "A página {p} é estreita demais para a rubrica.": "La página {p} es demasiado estrecha para la rúbrica."
+ "A página {p} é estreita demais para a rubrica.": "La página {p} es demasiado estrecha para la rúbrica.",
+ "Ctrl+C copia texto ou uma imagem escolhida; para desenhos, use Copiar área.": "Ctrl+C copia texto o una imagen elegida; para dibujos, use Copiar área."
 }

@@ -124,17 +124,18 @@ impl Regra {
             Regra::Moeda => ler_numero(v).map(|x| format!("R$ {}", escrever_numero(x, 2))).ok_or_else(|| "Escreva um valor, como 1.234,56.".into()),
             Regra::Numero => ler_numero(v).map(|_| v.to_string()).ok_or_else(|| "Escreva um número.".into()),
             Regra::Mascara(m) => {
-                // Só letras e números contam; os separadores digitados ou não, tanto faz.
-                let vagas = m.chars().filter(|c| matches!(c, '9' | 'A' | 'O' | 'X')).count();
-                let mut dados = v.chars().filter(|c| c.is_alphanumeric());
+                // Só letras e números contam; os separadores digitados ou não, tanto faz. Letra fixa
+                // da máscara ("BR-999") pode vir digitada ou não.
+                let mut dados = v.chars().filter(|c| c.is_alphanumeric()).peekable();
                 let erro = || format!("Siga o formato {m}.");
-                if v.chars().filter(|c| c.is_alphanumeric()).count() != vagas { return Err(erro()); }
-                m.chars().map(|c| match c {
+                let saida = m.chars().map(|c| match c {
                     '9' => dados.next().filter(char::is_ascii_digit).ok_or_else(erro),
                     'A' => dados.next().filter(|c| c.is_alphabetic()).ok_or_else(erro),
                     'O' | 'X' => dados.next().ok_or_else(erro),
-                    c => Ok(c),
-                }).collect()
+                    c => { if c.is_alphanumeric() { dados.next_if(|d| d.eq_ignore_ascii_case(&c)); } Ok(c) }
+                }).collect::<Result<String, String>>()?;
+                if dados.next().is_some() { return Err(erro()); }
+                Ok(saida)
             }
             Regra::Email => {
                 let ok = v.split_once('@').is_some_and(|(a, b)| !a.is_empty() && b.contains('.') && !b.starts_with('.') && !b.ends_with('.') && !b.contains('@')) && !v.contains(' ');
@@ -467,6 +468,9 @@ mod testes {
         assert_eq!(placa.aplicar("abc1d23").unwrap(), "abc-1d23");
         assert_eq!(placa.aplicar("ABC-1234").unwrap(), "ABC-1234");
         assert!(placa.aplicar("1BC1234").is_err() && placa.aplicar("ABC123").is_err());
+        let fixa = Regra::mascara("BR-999").unwrap();
+        assert_eq!((fixa.aplicar("123").unwrap(), fixa.aplicar("br 123").unwrap()), ("BR-123".into(), "BR-123".into()));
+        assert!(fixa.aplicar("1234").is_err());
         for ruim in ["", "---", "99\"); app.launchURL(\"x", "9*/9", "9\\9"] { assert!(Regra::mascara(ruim).is_err(), "{ruim}"); }
         assert_eq!(Regra::Telefone.aplicar("11987654321").unwrap(), "(11) 98765-4321");
         assert_eq!(Regra::Moeda.aplicar("1234,5").unwrap(), "R$ 1.234,50");
