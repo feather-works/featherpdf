@@ -458,9 +458,7 @@ impl DocumentoPdf {
         }
         // O XMP do catálogo repete o título (dc:title) e é o que o navegador mostra: sai junto, também
         // quando só ele tem o texto (PDF 2.0 sem Info).
-        let xmp = self.documento.catalog().ok().and_then(|c| c.get(b"Metadata").ok()).and_then(|m| m.as_reference().ok())
-            .and_then(|r| self.documento.get_object(r).ok()).and_then(|o| o.as_stream().ok())
-            .map(|s| String::from_utf8_lossy(&s.decompressed_content_with_limit(crate::TETO_FLUXO).unwrap_or_else(|_| s.content.clone())).into_owned());
+        let xmp = self.xmp_do_catalogo();
         if xmp.is_some_and(|x| { let x = crate::sem_entidades(&x); textos.iter().any(|t| x.contains(t.as_str())) }) {
             if let Ok(c) = self.documento.catalog_mut() { c.remove(b"Metadata"); }
             n += 1;

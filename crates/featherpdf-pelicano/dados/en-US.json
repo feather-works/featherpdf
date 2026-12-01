@@ -2258,5 +2258,7 @@
  "Definir o idioma": "Set the language",
  "Mostrar o título na janela": "Show the title in the window",
  "Tab pela estrutura": "Tab by structure",
- "Idioma inválido: “{i}”. Use um código como pt-BR, en-US ou es.": "Invalid language: “{i}”. Use a code like pt-BR, en-US or es."
+ "Idioma inválido: “{i}”. Use um código como pt-BR, en-US ou es.": "Invalid language: “{i}”. Use a code like pt-BR, en-US or es.",
+ "Metadados XMP": "XMP metadata",
+ "O XMP diz outra coisa que os campos acima; alguns leitores mostram o XMP.": "The XMP says something else than the fields above; some readers show the XMP."
 }

@@ -7,13 +7,13 @@
 
 ## Resumo
 
-Total: **649** itens. ✅ feito: **327** · 🟡 parcial: **72** · ❌ falta: **250**.
+Total: **649** itens. ✅ feito: **328** · 🟡 parcial: **71** · ❌ falta: **250**.
 
 Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherPDF não tem nada que dependa de internet ou de IA: saíram da lista os serviços da Adobe (nuvem, compartilhamento, Acrobat Sign remoto, AI Assistant), as seções Compartilhamento e Inteligência artificial e os itens que pedem rede (PDF de página da internet, enviar formulário, procurar atualizações). O OCR local com o modelo latino embutido continua; os modelos baixados de outras línguas saíram. Contagem refeita a partir das linhas de cada seção.
 
 | Seção | Itens | ✅ feito | 🟡 parcial | ❌ falta |
 |---|---|---|---|---|
-| 1. Visualização e leitura de PDF | 35 | 27 | 6 | 2 |
+| 1. Visualização e leitura de PDF | 35 | 28 | 5 | 2 |
 | 2. Edição de texto | 24 | 12 | 4 | 8 |
 | 3. Edição de imagens | 18 | 12 | 2 | 4 |
 | 4. Organização de páginas | 27 | 25 | 1 | 1 |
@@ -37,7 +37,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 22. Recursos de engenharia, medições e PDF 3D | 28 | 8 | 1 | 19 |
 | 23. Multimídia e documentos interativos | 18 | 0 | 2 | 16 |
 | 24. Preferências e personalização | 15 | 4 | 2 | 9 |
-| **Total** | **649** | **327** | **72** | **250** |
+| **Total** | **649** | **328** | **71** | **250** |
 
 ## Próximos lotes sugeridos
 
@@ -46,7 +46,7 @@ Os 15 itens ❌ ou 🟡 de maior valor para quem usa PDF no dia a dia, agrupados
 Critério: uso diário de PDF, sem os itens exóticos (3D, geoespacial, PDF/X, PDF/E, trapping). Cada lote fica num entregável. Os itens entram uma vez só.
 
 **Lote 1: ver e imprimir**
-1. ~~Visualizar propriedades do documento (seção 1)~~: ✅ em 08/11 (Ctrl+D; o XMP ainda não aparece).
+1. ~~Visualizar propriedades do documento (seção 1)~~: ✅ em 08/11 (Ctrl+D; o XMP aparece desde 01/12).
 2. ~~Rotacionar temporariamente a visualização (seção 1)~~: ✅ na v0.1.9.
 3. Configurar tamanho de papel (seção 17): ✅ (10/11). Imprimir ▸ Papel.
 
@@ -119,7 +119,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Visualizar fontes utilizadas. | ✅ feito | tabela de fontes do inspetor F12 (inspetor.rs) |
 | Visualizar informações de segurança. | ✅ feito | janela Senha mostra cifra e restrições (core `seguranca`) |
 | Visualizar assinaturas digitais. | ✅ feito | painel Assinaturas valida (assinar.rs) |
-| Visualizar metadados. | 🟡 parcial | Propriedades do documento mostra e edita o Info; o XMP não aparece |
+| Visualizar metadados. | ✅ feito | Propriedades (Ctrl+D) edita o Info e mostra o XMP (título, autor, aplicativo, PDF/A), avisando quando os dois divergem |
 
 
 ## 2. Edição de texto

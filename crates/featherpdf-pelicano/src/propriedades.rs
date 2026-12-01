@@ -83,6 +83,16 @@ impl App {
             .push(linha("Modificado em", ler(p.modificado.clone())))
             .push(linha("Aplicativo", ler(p.criador.clone())))
             .push(linha("Gerador do PDF", ler(p.produtor.clone())));
+        if !p.xmp.is_empty() {
+            let mut xmp = column![].spacing(2);
+            for (rotulo, valor) in &p.xmp { xmp = xmp.push(text(format!("{}: {valor}", crate::idioma::tr(rotulo))).size(12)); }
+            // O navegador e vários leitores mostram o XMP; o Gravar acima só muda o Info.
+            let info = [("Título", &p.titulo), ("Autor", &p.autor), ("Assunto", &p.assunto), ("Palavras-chave", &p.palavras)];
+            if info.iter().any(|(r, v)| p.xmp.iter().any(|(x, xv)| x == r && xv != *v)) {
+                xmp = xmp.push(text(crate::idioma::tr("O XMP diz outra coisa que os campos acima; alguns leitores mostram o XMP.")).size(12).color(tema::COR_TEXTO_MUTED()));
+            }
+            corpo = corpo.push(linha("Metadados XMP", xmp.into()));
+        }
         Dialogo::new(crate::idioma::tr("Propriedades do documento"), corpo).icone("info-circle").largura(560.0)
             .secundario(crate::idioma::tr("Cancelar"), Some(Msg::Prop(Pp::Fechar)))
             .primario(crate::idioma::tr("Gravar"), Some(Msg::Prop(Pp::Salvar)))

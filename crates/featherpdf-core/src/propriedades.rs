@@ -22,6 +22,41 @@ pub struct Propriedades {
     pub tamanho_mm: Option<(f32, f32)>,
     /// PDF marcado (com estrutura para leitor de tela).
     pub marcado: bool,
+    /// O que o XMP do catálogo diz (rótulo, valor), na ordem de `XMP`; vazio se não há XMP.
+    pub xmp: Vec<(&'static str, String)>,
+}
+
+/// Campos do XMP mostrados nas Propriedades: marca no XML e rótulo (a chave da tradução).
+const XMP: [(&str, &str); 7] = [("dc:title", "Título"), ("dc:creator", "Autor"), ("dc:description", "Assunto"),
+    ("pdf:Keywords", "Palavras-chave"), ("xmp:CreatorTool", "Aplicativo"), ("pdf:Producer", "Gerador do PDF"), ("pdfaid:part", "PDF/A")];
+
+/// Valor de `marca` no XMP: o texto do elemento (sem as marcas de dentro, como rdf:li) ou o atributo `marca="…"`.
+fn valor_xmp(x: &str, marca: &str) -> Option<String> {
+    let bruto = if let Some(i) = x.find(&format!("<{marca}>")).or_else(|| x.find(&format!("<{marca} "))) {
+        let resto = &x[i..];
+        let (ini, fim) = (resto.find('>')? + 1, resto.find(&format!("</{marca}>"))?);
+        let mut t = String::new();
+        let mut dentro = false;
+        for c in resto.get(ini..fim)?.chars() {
+            match c { '<' => { dentro = true; t.push(' ') } '>' => dentro = false, c if !dentro => t.push(c), _ => {} }
+        }
+        t
+    } else {
+        let i = x.find(&format!("{marca}=")).map(|i| i + marca.len() + 1)?;
+        let aspa = x[i..].chars().next().filter(|c| matches!(c, '"' | '\''))?;
+        let fim = x[i + 1..].find(aspa)?;
+        x[i + 1..i + 1 + fim].to_string()
+    };
+    let t = crate::sem_entidades(&bruto).split_whitespace().collect::<Vec<_>>().join(" ");
+    (!t.is_empty()).then_some(t)
+}
+
+fn campos_xmp(x: &str) -> Vec<(&'static str, String)> {
+    XMP.iter().filter_map(|&(marca, rotulo)| {
+        let mut v = valor_xmp(x, marca)?;
+        if marca == "pdfaid:part" { v.push_str(&valor_xmp(x, "pdfaid:conformance").unwrap_or_default()); }
+        Some((rotulo, v))
+    }).collect()
 }
 
 /// Texto de um `String` do PDF: UTF-16 com BOM ou PDFDocEncoding (≈ Latin-1).
@@ -84,7 +119,15 @@ impl DocumentoPdf {
             versao, paginas: self.total_paginas(),
             tamanho_mm: self.tamanhos().first().map(|(l, a)| (l * MM_POR_PT, a * MM_POR_PT)),
             marcado,
+            xmp: self.xmp_do_catalogo().map(|x| campos_xmp(&x)).unwrap_or_default(),
         }
+    }
+
+    /// O XML do `/Metadata` do catálogo, se houver.
+    pub(crate) fn xmp_do_catalogo(&self) -> Option<String> {
+        let m = self.documento.catalog().ok()?.get(b"Metadata").ok()?;
+        let s = match m { Object::Reference(r) => self.documento.get_object(*r).ok()?, o => o }.as_stream().ok()?;
+        Some(String::from_utf8_lossy(&s.decompressed_content_with_limit(crate::TETO_FLUXO).unwrap_or_else(|_| s.content.clone())).into_owned())
     }
 
     /// Grava título, autor, assunto e palavras-chave (vazio tira o campo). `Ok(false)` se nada mudou.
@@ -130,6 +173,20 @@ mod testes {
         assert!(!volta.modificado.is_empty());
         pdf.definir_propriedades("", "Ana", "", "").unwrap();
         assert_eq!(pdf.propriedades().titulo, "", "vazio tira");
+    }
+
+    #[test]
+    fn le_o_xmp_em_elemento_e_em_atributo() {
+        let x = r#"<rdf:Description xmp:CreatorTool="Writer &amp; Cia" pdfaid:part='2'><pdfaid:conformance>B</pdfaid:conformance>
+            <dc:title><rdf:Alt><rdf:li xml:lang="x-default">Relatório</rdf:li></rdf:Alt></dc:title>
+            <dc:creator><rdf:Seq><rdf:li>Ana</rdf:li><rdf:li>Bia</rdf:li></rdf:Seq></dc:creator><dc:description/></rdf:Description>"#;
+        assert_eq!(super::campos_xmp(x), vec![("Título", "Relatório".into()), ("Autor", "Ana Bia".into()),
+            ("Aplicativo", "Writer & Cia".into()), ("PDF/A", "2B".into())]);
+        let mut pdf = pdf_com("BT ET");
+        assert!(pdf.propriedades().xmp.is_empty());
+        let m = pdf.documento.add_object(lopdf::Stream::new(lopdf::dictionary! { "Type" => "Metadata" }, x.as_bytes().to_vec()));
+        pdf.documento.catalog_mut().unwrap().set("Metadata", m);
+        assert_eq!(pdf.propriedades().xmp.len(), 4);
     }
 
     #[test]
