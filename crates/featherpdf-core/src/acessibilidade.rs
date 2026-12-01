@@ -172,6 +172,47 @@ impl DocumentoPdf {
     }
 }
 
+impl DocumentoPdf {
+    /// Idioma do documento (/Lang do catálogo), como "pt-BR" ou "en": letras, números e "-".
+    pub fn definir_idioma(&mut self, idioma: &str) -> Result<(), String> {
+        let idioma = idioma.trim();
+        let valido = (2..=35).contains(&idioma.len()) && idioma.split('-').all(|p| !p.is_empty() && p.len() <= 8 && p.chars().all(|c| c.is_ascii_alphanumeric()))
+            && idioma.split('-').next().is_some_and(|p| p.chars().all(|c| c.is_ascii_alphabetic()));
+        if !valido { return Err(format!("Idioma inválido: “{idioma}”. Use um código como pt-BR, en-US ou es.")); }
+        self.documento.catalog_mut().map_err(|e| e.to_string())?.set("Lang", Object::string_literal(idioma));
+        self.modificado = true;
+        Ok(())
+    }
+
+    /// A janela do leitor mostra o título do documento, não o nome do arquivo (/DisplayDocTitle).
+    pub fn mostrar_titulo_na_janela(&mut self) -> Result<(), String> {
+        let doc = &mut self.documento;
+        let r = doc.catalog().map_err(|e| e.to_string())?.get(b"ViewerPreferences").ok().and_then(|o| o.as_reference().ok());
+        let prefs = match r.and_then(|r| doc.get_dictionary_mut(r).ok()) {
+            Some(d) => d,
+            None => {
+                let c = doc.catalog_mut().map_err(|e| e.to_string())?;
+                if c.get(b"ViewerPreferences").and_then(Object::as_dict).is_err() { c.set("ViewerPreferences", lopdf::Dictionary::new()); }
+                c.get_mut(b"ViewerPreferences").and_then(Object::as_dict_mut).map_err(|e| e.to_string())?
+            }
+        };
+        prefs.set("DisplayDocTitle", true);
+        self.modificado = true;
+        Ok(())
+    }
+
+    /// Nas páginas com anotações, o Tab passa a seguir a estrutura (/Tabs /S). Devolve quantas mudaram.
+    pub fn tab_pela_estrutura(&mut self) -> usize {
+        let mudar: Vec<ObjectId> = self.ids_paginas().into_iter().filter(|&id| !self.lista_anotacoes(id).is_empty()
+            && self.documento.get_dictionary(id).ok().and_then(|p| p.get(b"Tabs").ok()).and_then(|t| t.as_name().ok()) != Some(b"S")).collect();
+        for &id in &mudar {
+            if let Ok(p) = self.documento.get_dictionary_mut(id) { p.set("Tabs", "S"); }
+        }
+        if !mudar.is_empty() { self.modificado = true; }
+        mudar.len()
+    }
+}
+
 #[cfg(test)]
 mod testes {
     use lopdf::{dictionary, Object};
@@ -215,6 +256,25 @@ mod testes {
     }
 
     #[test]
+    fn corrige_idioma_e_titulo_na_janela() {
+        let mut pdf = crate::testes::pdf_teste();
+        for ruim in ["", "p", "pt_BR", "pt-", "12-BR", "pt-BR; rm"] { assert!(pdf.definir_idioma(ruim).is_err(), "{ruim}"); }
+        pdf.definir_idioma(" pt-BR ").unwrap();
+        assert_eq!(nivel(&pdf, "Idioma do documento"), Some(Ok));
+        pdf.definir_propriedades("Contrato", "", "", "").unwrap();
+        assert_eq!(nivel(&pdf, "Título"), Some(Aviso));
+        // Preferências já existentes, por referência, ficam com o que tinham.
+        let prefs = pdf.documento.add_object(dictionary! { "HideToolbar" => true });
+        pdf.documento.catalog_mut().unwrap().set("ViewerPreferences", prefs);
+        pdf.mostrar_titulo_na_janela().unwrap();
+        let pdf = crate::DocumentoPdf::de_bytes(&pdf.serializar().unwrap(), None).unwrap();
+        assert_eq!(nivel(&pdf, "Título"), Some(Ok));
+        assert_eq!(nivel(&pdf, "Idioma do documento"), Some(Ok));
+        let d = pdf.documento.get_dictionary(prefs).unwrap();
+        assert!(d.get(b"HideToolbar").unwrap().as_bool().unwrap());
+    }
+
+    #[test]
     fn link_sem_descricao_e_pagina_sem_ordem_de_tabulacao_avisam() {
         let mut pdf = crate::testes::pdf_teste();
         assert_eq!(nivel(&pdf, "Texto de verdade"), Some(Erro), "página só com desenho");
@@ -222,8 +282,8 @@ mod testes {
         pdf.inserir_link(1, [10.0, 10.0, 50.0, 20.0], crate::Destino::Pagina(1)).unwrap();
         assert_eq!(nivel(&pdf, "Descrição dos links"), Some(Aviso));
         assert_eq!(nivel(&pdf, "Ordem de tabulação"), Some(Aviso));
-        let p1 = pdf.id_pagina(1).unwrap();
-        pdf.documento.get_dictionary_mut(p1).unwrap().set("Tabs", "S");
+        assert_eq!(pdf.tab_pela_estrutura(), 1);
+        assert_eq!(pdf.tab_pela_estrutura(), 0, "já estava");
         assert_eq!(nivel(&pdf, "Ordem de tabulação"), Some(Ok));
         assert_eq!(nivel(&pdf, "Texto de verdade"), Some(Ok), "a página de teste tem texto");
     }

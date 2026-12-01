@@ -2251,5 +2251,12 @@
  "Nessas páginas o Tab não segue a estrutura (/Tabs /S): pode pular de um campo ou link para outro fora de ordem.": "On these pages Tab does not follow the structure (/Tabs /S): it may jump between fields or links out of order.",
  "Tem sumário para navegar.": "It has bookmarks to navigate.",
  "Sem marcadores em {n} páginas: quem usa leitor de tela não tem como pular de seção em seção.": "No bookmarks in {n} pages: screen reader users cannot jump from section to section.",
- "Acessibilidade": "Accessibility"
+ "Acessibilidade": "Accessibility",
+ "Idioma do documento: {idioma}. Ctrl+Z desfaz.": "Document language: {idioma}. Ctrl+Z undoes it.",
+ "A janela do leitor mostra o título. Ctrl+Z desfaz.": "The reader's window shows the title. Ctrl+Z undoes it.",
+ "O Tab segue a estrutura em {} página(s). Ctrl+Z desfaz.": "Tab follows the structure on {} page(s). Ctrl+Z undoes it.",
+ "Definir o idioma": "Set the language",
+ "Mostrar o título na janela": "Show the title in the window",
+ "Tab pela estrutura": "Tab by structure",
+ "Idioma inválido: “{i}”. Use um código como pt-BR, en-US ou es.": "Invalid language: “{i}”. Use a code like pt-BR, en-US or es."
 }

@@ -11,12 +11,21 @@ use crate::{App, Msg, Painel};
 
 #[derive(Debug, Clone)]
 /// `Acessibilidade`: abre (ou fecha) o painel já no destino "Leitor de tela".
-pub enum Pf { Abrir, Acessibilidade, Destino(Destino) }
+pub enum Pf { Abrir, Acessibilidade, Destino(Destino), Idioma(String), Corrigir(Correcao) }
 
-pub struct Preflight { pub destino: Destino, pub itens: Vec<ItemPreflight> }
+/// O que o painel do leitor de tela corrige sozinho.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Correcao { Idioma, TituloNaJanela, Tab }
+
+pub struct Preflight {
+    pub destino: Destino,
+    pub itens: Vec<ItemPreflight>,
+    /// Código digitado para o idioma do documento (vazio: o da interface).
+    pub idioma: String,
+}
 
 impl Default for Preflight {
-    fn default() -> Self { Self { destino: Destino::Grafica, itens: vec![] } }
+    fn default() -> Self { Self { destino: Destino::Grafica, itens: vec![], idioma: String::new() } }
 }
 
 fn cores(n: N) -> (&'static str, Color, Color) {
@@ -29,7 +38,8 @@ fn cores(n: N) -> (&'static str, Color, Color) {
 }
 
 impl App {
-    pub fn update_preflight(&mut self, m: Pf) {
+    pub fn update_preflight(&mut self, m: Pf) -> Task<Msg> {
+        let mut tarefa = Task::none();
         match m {
             Pf::Abrir => self.painel = if self.painel == Some(Painel::Preflight) { None } else { Some(Painel::Preflight) },
             Pf::Acessibilidade => {
@@ -38,8 +48,23 @@ impl App {
                 self.preflight.destino = Destino::LeitorDeTela;
             }
             Pf::Destino(d) => self.preflight.destino = d,
+            Pf::Idioma(t) => { self.preflight.idioma = t; return Task::none(); }
+            Pf::Corrigir(c) => {
+                let idioma = self.idioma_do_documento();
+                tarefa = self.editar(move |pdf| match c {
+                    Correcao::Idioma => pdf.definir_idioma(&idioma).map(|()| trf!("Idioma do documento: {idioma}. Ctrl+Z desfaz.")),
+                    Correcao::TituloNaJanela => pdf.mostrar_titulo_na_janela().map(|()| tr("A janela do leitor mostra o título. Ctrl+Z desfaz.").to_string()),
+                    Correcao::Tab => Ok(trf!("O Tab segue a estrutura em {} página(s). Ctrl+Z desfaz.", pdf.tab_pela_estrutura())),
+                });
+            }
         }
         if let Some(a) = &self.aberto { self.preflight.itens = a.pdf.preflight(self.preflight.destino); }
+        tarefa
+    }
+
+    fn idioma_do_documento(&self) -> String {
+        let t = self.preflight.idioma.trim();
+        if t.is_empty() { crate::idioma::atual().to_string() } else { t.to_string() }
     }
 
     pub fn painel_preflight(&self) -> Element<'_, Msg> {
@@ -58,6 +83,21 @@ impl App {
             let (nome, cor, escura) = cores(i.nivel);
             let mut t = column![text(tr(i.regra)).size(13).font(negrito)].spacing(3);
             if i.nivel != N::Ok || !i.detalhe.is_empty() { t = t.push(text(crate::idioma::tr_erro(&i.detalhe)).size(12).color(if i.nivel == N::Ok { muted } else { escura })); }
+            if p.destino == Destino::LeitorDeTela && i.nivel != N::Ok {
+                let corrigir = |rotulo: &'static str, c: Correcao| button(text(tr(rotulo)).size(12)).padding([3, 8])
+                    .style(tema::estilo_botao_pequeno(false)).on_press(Msg::Preflight(Pf::Corrigir(c)));
+                match i.regra {
+                    "Idioma do documento" => t = t.push(row![
+                        text_input(crate::idioma::atual(), &p.idioma).on_input(|t| Msg::Preflight(Pf::Idioma(t)))
+                            .on_submit(Msg::Preflight(Pf::Corrigir(Correcao::Idioma))).padding([3, 6]).size(12).width(90),
+                        corrigir("Definir o idioma", Correcao::Idioma),
+                    ].spacing(6).align_y(Align::Center)),
+                    // Aviso: tem título, só falta a janela mostrar; sem título, o rodapé manda às Propriedades.
+                    "Título" if i.nivel == N::Aviso => t = t.push(corrigir("Mostrar o título na janela", Correcao::TituloNaJanela)),
+                    "Ordem de tabulação" => t = t.push(corrigir("Tab pela estrutura", Correcao::Tab)),
+                    _ => {}
+                }
+            }
             if !i.paginas.is_empty() {
                 let mut pags = row![text(tr("Páginas:")).size(11).color(muted)].spacing(4).align_y(Align::Center);
                 for &n in i.paginas.iter().take(8) {

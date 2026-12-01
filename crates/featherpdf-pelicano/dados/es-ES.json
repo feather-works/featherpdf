@@ -2251,5 +2251,12 @@
  "Nessas páginas o Tab não segue a estrutura (/Tabs /S): pode pular de um campo ou link para outro fora de ordem.": "En estas páginas el Tab no sigue la estructura (/Tabs /S): puede saltar entre campos o enlaces fuera de orden.",
  "Tem sumário para navegar.": "Tiene marcadores para navegar.",
  "Sem marcadores em {n} páginas: quem usa leitor de tela não tem como pular de seção em seção.": "Sin marcadores en {n} páginas: quien usa lector de pantalla no puede saltar de sección en sección.",
- "Acessibilidade": "Accesibilidad"
+ "Acessibilidade": "Accesibilidad",
+ "Idioma do documento: {idioma}. Ctrl+Z desfaz.": "Idioma del documento: {idioma}. Ctrl+Z lo deshace.",
+ "A janela do leitor mostra o título. Ctrl+Z desfaz.": "La ventana del lector muestra el título. Ctrl+Z lo deshace.",
+ "O Tab segue a estrutura em {} página(s). Ctrl+Z desfaz.": "El Tab sigue la estructura en {} página(s). Ctrl+Z lo deshace.",
+ "Definir o idioma": "Definir el idioma",
+ "Mostrar o título na janela": "Mostrar el título en la ventana",
+ "Tab pela estrutura": "Tab por estructura",
+ "Idioma inválido: “{i}”. Use um código como pt-BR, en-US ou es.": "Idioma no válido: “{i}”. Use un código como pt-BR, en-US o es."
 }

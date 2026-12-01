@@ -1558,7 +1558,7 @@ impl App {
             Msg::Ctx(m) => return self.update_contexto(m),
             Msg::Senha(m) => return self.update_desbloquear(m),
             Msg::Prop(m) => return self.update_propriedades(m),
-            Msg::Preflight(m) => self.update_preflight(m),
+            Msg::Preflight(m) => return self.update_preflight(m),
             Msg::Copia(m) => return self.update_copias(m),
             Msg::Regras(m) => return self.update_regras(m),
             Msg::Versoes(m) => return self.update_versoes(m),
