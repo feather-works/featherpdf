@@ -2325,5 +2325,10 @@
  "Rubrica no canto de {n} página(s). Ctrl+Z desfaz.": "Rúbrica en la esquina de {n} página(s). Ctrl+Z deshace.",
  "Rubrica vazia.": "Rúbrica vacía.",
  "A página {p} é estreita demais para a rubrica.": "La página {p} es demasiado estrecha para la rúbrica.",
- "Ctrl+C copia texto ou uma imagem escolhida; para desenhos, use Copiar área.": "Ctrl+C copia texto o una imagen elegida; para dibujos, use Copiar área."
+ "Ctrl+C copia texto ou uma imagem escolhida; para desenhos, use Copiar área.": "Ctrl+C copia texto o una imagen elegida; para dibujos, use Copiar área.",
+ "Sugestão de inserção marcada com ^. Ctrl+Z desfaz.": "Sugerencia de inserción marcada con ^. Ctrl+Z deshace.",
+ "Inserir texto": "Insertar texto",
+ "Texto que entra aqui": "Texto que entra aquí",
+ "Escreva o texto que entra aqui.": "Escriba el texto que entra aquí.",
+ "Lugar inválido.": "Lugar no válido."
 }

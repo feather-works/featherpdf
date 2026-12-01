@@ -2325,5 +2325,10 @@
  "Rubrica no canto de {n} página(s). Ctrl+Z desfaz.": "Initials in the corner of {n} page(s). Ctrl+Z undoes.",
  "Rubrica vazia.": "Empty initials.",
  "A página {p} é estreita demais para a rubrica.": "Page {p} is too narrow for the initials.",
- "Ctrl+C copia texto ou uma imagem escolhida; para desenhos, use Copiar área.": "Ctrl+C copies text or a chosen image; for drawings, use Copy area."
+ "Ctrl+C copia texto ou uma imagem escolhida; para desenhos, use Copiar área.": "Ctrl+C copies text or a chosen image; for drawings, use Copy area.",
+ "Sugestão de inserção marcada com ^. Ctrl+Z desfaz.": "Insertion suggestion marked with ^. Ctrl+Z undoes.",
+ "Inserir texto": "Insert text",
+ "Texto que entra aqui": "Text that goes here",
+ "Escreva o texto que entra aqui.": "Write the text that goes here.",
+ "Lugar inválido.": "Invalid place."
 }

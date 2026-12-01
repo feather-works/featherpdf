@@ -13,7 +13,7 @@ use crate::compat::{event, canvas::{self, Frame, Geometry, Path, Stroke}};
 use crate::{App, Ferramenta, Msg};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Anotador { Destacar, Sublinhar, Riscar, Ondular, Substituir, Nota, Caixa, Desenhar, Carimbo }
+pub enum Anotador { Destacar, Sublinhar, Riscar, Ondular, Substituir, Inserir, Nota, Caixa, Desenhar, Carimbo }
 
 pub const CARIMBOS: [&str; 8] = ["Aprovado", "Revisado", "Recebido", "Pago", "Conferido", "Rascunho", "Confidencial", "Reprovado"];
 
@@ -153,6 +153,15 @@ impl App {
                         self.comentarios.pendente = Some(Pendente { pagina, tipo, caixa, texto: String::new(), detalhe: String::new() });
                         return crate::focar(id_texto());
                     }
+                    Anotador::Inserir => {
+                        let Some(aberto) = &self.aberto else { return Task::none() };
+                        // A linha debaixo do clique dá a base e a altura do sinal; fora do texto, 12 pt.
+                        let (x, y) = (caixa[0], caixa[1]);
+                        let linha = aberto.pdf.caixas_de_texto(pagina, [x - 2.0, y - 4.0, x + 2.0, y + 4.0]).ok().and_then(|(c, _)| c.first().copied());
+                        let (base, alto) = linha.map_or((y - 6.0, 12.0), |l| (l[1], l[3] - l[1]));
+                        self.comentarios.pendente = Some(Pendente { pagina, tipo, caixa: [x, base, x, base + alto], texto: String::new(), detalhe: String::new() });
+                        return crate::focar(id_texto());
+                    }
                     Anotador::Nota | Anotador::Caixa | Anotador::Carimbo => {
                         let detalhe = if tipo == Anotador::Carimbo { format!("{} · {}", autor(), featherpdf_core::hoje()) } else { String::new() };
                         self.comentarios.pendente = Some(Pendente { pagina, tipo, caixa, texto: String::new(), detalhe });
@@ -171,6 +180,11 @@ impl App {
             Cm::Fechar => self.comentarios.pendente = None,
             Cm::Gravar => {
                 let Some(p) = self.comentarios.pendente.take() else { return Task::none() };
+                if p.tipo == Anotador::Inserir {
+                    let quem = autor();
+                    return self.editar(move |pdf| pdf.sugerir_insercao(p.pagina, p.caixa[0], p.caixa[1], p.caixa[3] - p.caixa[1], &p.texto, &quem)
+                        .map(|_| tr("Sugestão de inserção marcada com ^. Ctrl+Z desfaz.").into()));
+                }
                 if p.tipo == Anotador::Substituir {
                     let quem = autor();
                     return self.editar(move |pdf| {
@@ -249,6 +263,7 @@ impl App {
                 ].spacing(10).into(), true)
             }
             Anotador::Nota => (tr("Nota"), "message-circle", campo(tr("Escreva a nota"), &p.texto, Cm::Texto).id(id_texto()).into(), !p.texto.trim().is_empty()),
+            Anotador::Inserir => (tr("Inserir texto"), "text-plus", campo(tr("Texto que entra aqui"), &p.texto, Cm::Texto).id(id_texto()).into(), !p.texto.trim().is_empty()),
             Anotador::Substituir => (tr("Substituir texto"), "edit", campo(tr("Texto que entra no lugar"), &p.texto, Cm::Texto).id(id_texto()).into(), !p.texto.trim().is_empty()),
             _ => (tr("Caixa de texto"), "text-box", campo(tr("Texto da caixa"), &p.texto, Cm::Texto).id(id_texto()).into(), !p.texto.trim().is_empty()),
         };

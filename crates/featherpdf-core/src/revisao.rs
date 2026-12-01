@@ -196,7 +196,24 @@ impl DocumentoPdf {
         self.anotar(pagina, &AnotacaoNova::Marcacao { tipo: Marcacao::Riscar, caixas, texto }, autor)?;
         let id = self.id_pagina(pagina)?;
         let risco = self.lista_anotacoes(id).last().and_then(|o| o.as_reference().ok()).ok_or("Falha ao riscar.")?;
-        // Sinal ^ no fim do trecho, logo abaixo da linha.
+        let caret = self.por_caret(pagina, ultima, novo, autor)?;
+        let r = self.documento.get_dictionary_mut(risco).map_err(|e| e.to_string())?;
+        r.set("IRT", Object::Reference(caret));
+        r.set("RT", "Group");
+        Ok(())
+    }
+
+    /// "Inserir texto": só o sinal de inserção (Caret) com o texto sugerido, em `x` na linha
+    /// que tem a base em `base` e `alto` de altura. Nada é riscado.
+    pub fn sugerir_insercao(&mut self, pagina: u32, x: f32, base: f32, alto: f32, novo: &str, autor: &str) -> Result<(), String> {
+        if novo.trim().is_empty() { return Err("Escreva o texto que entra aqui.".into()); }
+        if ![x, base, alto].iter().all(|v| v.is_finite()) { return Err("Lugar inválido.".into()); }
+        self.por_caret(pagina, [x, base, x, base + alto.clamp(4.0, 72.0)], novo, autor).map(|_| ())
+    }
+
+    /// Sinal ^ no fim da caixa `ultima` (logo abaixo da linha), com o texto `novo`.
+    fn por_caret(&mut self, pagina: u32, ultima: [f32; 4], novo: &str, autor: &str) -> Result<ObjectId, String> {
+        let id = self.id_pagina(pagina)?;
         let alto = (ultima[3] - ultima[1]).max(6.0);
         let c = [ultima[2] - alto * 0.3, ultima[1] - alto * 0.35, ultima[2] + alto * 0.3, ultima[1] + alto * 0.25];
         let ap = self.documento.add_object(Stream::new(dictionary! {
@@ -211,10 +228,7 @@ impl DocumentoPdf {
         if !autor.is_empty() { d.set("T", lopdf::text_string(autor)); }
         let caret = self.documento.add_object(d);
         self.por_anotacao(id, caret)?;
-        let r = self.documento.get_dictionary_mut(risco).map_err(|e| e.to_string())?;
-        r.set("IRT", Object::Reference(caret));
-        r.set("RT", "Group");
-        Ok(())
+        Ok(caret)
     }
 }
 
@@ -287,6 +301,18 @@ mod testes {
         assert_eq!(pdf.anotacoes()[0].opacidade, 1.0);
         assert!(pdf.definir_opacidade(1, 0, f32::NAN).is_err());
         assert!(pdf.definir_opacidade(1, 9, 0.5).is_err());
+    }
+
+    #[test]
+    fn sugestao_de_insercao_so_poe_o_sinal() {
+        let mut pdf = pdf_com("BT /F1 12 Tf 72 700 Td (Texto aqui) Tj ET");
+        assert!(pdf.sugerir_insercao(1, 100.0, 700.0, 12.0, "  ", "Ana").is_err());
+        assert!(pdf.sugerir_insercao(1, f32::NAN, 700.0, 12.0, "novo", "Ana").is_err());
+        pdf.sugerir_insercao(1, 100.0, 700.0, 12.0, "novo", "Ana").unwrap();
+        let pdf = DocumentoPdf::de_bytes(&pdf.serializar().unwrap(), None).unwrap();
+        let lista = pdf.anotacoes();
+        assert_eq!(lista.iter().map(|a| (a.tipo, a.texto.as_str())).collect::<Vec<_>>(), [("Inserção", "novo")], "nada riscado");
+        assert!((lista[0].caixa[0] + lista[0].caixa[2]) / 2.0 - 100.0 < 0.5, "o ^ fica no ponto: {:?}", lista[0].caixa);
     }
 
     #[test]
