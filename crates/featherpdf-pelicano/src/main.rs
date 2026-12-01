@@ -1293,6 +1293,16 @@ impl App {
     }
 
     /// Põe o documento na frente e recomeça as ferramentas, sem mexer nas abas.
+    /// Documento sem arquivo (novo, anexo aberto) numa aba própria; o Ctrl+S pede onde salvar.
+    pub(crate) fn nova_aba(&mut self, pdf: DocumentoPdf, vis: Visualizador) -> Task<Msg> {
+        if self.aberto.is_some() {
+            self.guias[self.ativa] = self.guardar_guia();
+            self.guias.push(None);
+            self.ativa = self.guias.len() - 1;
+        }
+        self.entrar_sem_registro(pdf, vis, 0)
+    }
+
     fn entrar_sem_registro(&mut self, pdf: DocumentoPdf, vis: Visualizador, giro_vista: i64) -> Task<Msg> {
         let tamanhos = vis.tamanhos();
         self.status = trf!("{} página(s)", tamanhos.len());
@@ -1478,13 +1488,7 @@ impl App {
                 self.menu = false;
                 match featherpdf_io::criar_a4().and_then(|pdf| Ok((Visualizador::novo(pdf.serializar()?)?, pdf))) {
                     Ok((vis, pdf)) => {
-                        // Novo sempre ganha aba própria.
-                        if self.aberto.is_some() {
-                            self.guias[self.ativa] = self.guardar_guia();
-                            self.guias.push(None);
-                            self.ativa = self.guias.len() - 1;
-                        }
-                        let t = self.entrar_sem_registro(pdf, vis, 0);
+                        let t = self.nova_aba(pdf, vis);
                         self.em_branco = self.id_aberto();
                         self.status = tr("PDF A4 em branco.").into();
                         return t;

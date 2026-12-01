@@ -7,7 +7,7 @@
 
 ## Resumo
 
-Total: **649** itens. ✅ feito: **345** · 🟡 parcial: **65** · ❌ falta: **239**.
+Total: **649** itens. ✅ feito: **346** · 🟡 parcial: **64** · ❌ falta: **239**.
 
 Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherPDF não tem nada que dependa de internet ou de IA: saíram da lista os serviços da Adobe (nuvem, compartilhamento, Acrobat Sign remoto, AI Assistant), as seções Compartilhamento e Inteligência artificial e os itens que pedem rede (PDF de página da internet, enviar formulário, procurar atualizações). O OCR local com o modelo latino embutido continua; os modelos baixados de outras línguas saíram. Contagem refeita a partir das linhas de cada seção.
 
@@ -35,9 +35,9 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 20. Automação, processamento em lote e JavaScript | 32 | 10 | 2 | 20 |
 | 21. Pesquisa avançada | 18 | 9 | 1 | 8 |
 | 22. Recursos de engenharia, medições e PDF 3D | 28 | 8 | 1 | 19 |
-| 23. Multimídia e documentos interativos | 18 | 0 | 2 | 16 |
+| 23. Multimídia e documentos interativos | 18 | 1 | 1 | 16 |
 | 24. Preferências e personalização | 15 | 4 | 2 | 9 |
-| **Total** | **649** | **345** | **65** | **239** |
+| **Total** | **649** | **346** | **64** | **239** |
 
 ## Próximos lotes sugeridos
 
@@ -845,7 +845,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Configurar transições de página compatíveis. | ❌ falta | não há no código |
 | Criar botões interativos. | ❌ falta | não há no código |
 | Associar botões a arquivos e links. | ❌ falta | não há no código |
-| Abrir anexos incorporados. | 🟡 parcial | painel Anexos salva o arquivo; não abre direto |
+| Abrir anexos incorporados. | ✅ feito | painel Anexos ▸ Abrir: anexo PDF abre numa aba nova; outros tipos só Salvar… (de propósito: podem ser programas) |
 | Criar PDF Portfolios. | ❌ falta | não há no código |
 | Adicionar documentos a Portfolios. | ❌ falta | não há no código |
 | Criar pastas em Portfolios. | ❌ falta | não há no código |

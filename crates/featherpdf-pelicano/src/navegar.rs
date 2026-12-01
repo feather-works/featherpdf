@@ -20,6 +20,8 @@ pub enum Nv {
     Anexado(u64, Option<PathBuf>),
     /// Tira o anexo da lista do PDF.
     RemoverAnexo(usize),
+    /// Anexo que é PDF abre numa aba nova (outros tipos só se salvam: podem ser programas).
+    AbrirAnexo(usize),
     /// Id do documento (`Aberto::id`), anexo e destino.
     Destino(u64, usize, Option<PathBuf>),
     /// Link de site do PDF (já filtrado para http/https/mailto em `DocumentoPdf::links`).
@@ -188,6 +190,19 @@ impl App {
                     let nome = caminho.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "anexo".into());
                     pdf.anexar(&nome, bytes).map(|n| trf!("\"{n}\" anexado ao PDF. Ctrl+Z desfaz."))
                 });
+            }
+            Nv::AbrirAnexo(i) => {
+                let Some(a) = &self.aberto else { return Task::none() };
+                let (nome, bytes) = match a.pdf.anexo(i) { Ok(x) => x, Err(e) => { self.status = crate::idioma::tr_erro(&e); return Task::none() } };
+                if !e_pdf(&bytes) { self.status = trf!("“{nome}” não é PDF: use Salvar… e abra com o programa dele."); return Task::none(); }
+                match featherpdf_core::DocumentoPdf::de_bytes(&bytes, None).and_then(|pdf| Ok((featherpdf_io::Visualizador::novo(bytes)?, pdf))) {
+                    Ok((vis, pdf)) => {
+                        let t = self.nova_aba(pdf, vis);
+                        self.status = trf!("Anexo “{nome}” aberto numa aba nova (Ctrl+S pede onde salvar).");
+                        return t;
+                    }
+                    Err(e) => self.status = trf!("Não consegui abrir o anexo: {}", crate::idioma::tr_erro(&e)),
+                }
             }
             Nv::RemoverAnexo(i) => {
                 let tarefa = self.editar(move |pdf| pdf.remover_anexo(i).map(|()| tr("Anexo tirado do PDF. Ctrl+Z desfaz.").to_string()));
@@ -531,6 +546,8 @@ impl App {
             lista = lista.push(row![
                 icones::icone("file-export", 16.),
                 column![text(a.nome.clone()).size(13), text(tamanho).size(11.5).color(muted)].spacing(2).width(Length::FILL),
+                button(text(tr("Abrir")).size(12)).padding([4, 8]).style(tema::estilo_botao_pequeno(false))
+                    .on_press_maybe(a.nome.to_ascii_lowercase().ends_with(".pdf").then_some(Msg::Nav(Nv::AbrirAnexo(i)))),
                 button(text(tr("Salvar…")).size(12)).padding([4, 8]).style(tema::estilo_botao_pequeno(false)).on_press(Msg::Nav(Nv::Salvar(i))),
                 button(icones::icone("trash", 14.)).padding([4, 6]).style(tema::estilo_botao_pequeno(false)).on_press(Msg::Nav(Nv::RemoverAnexo(i))),
             ].spacing(8).align_y(Align::Center));
@@ -538,6 +555,9 @@ impl App {
         scrollable(lista).height(Length::FILL).into()
     }
 }
+
+/// Os bytes começam como PDF (`%PDF` no primeiro KB, como os leitores aceitam).
+fn e_pdf(b: &[u8]) -> bool { b[..b.len().min(1024)].windows(4).any(|w| w == b"%PDF") }
 
 /// Abre o endereço no navegador padrão. Só http, https e mailto: link de PDF não abre arquivo nem programa.
 fn abrir_site(url: &str) -> Result<(), String> {
@@ -622,5 +642,27 @@ mod testes_link {
         let base = std::path::Path::new("/docs/caso/principal.pdf");
         assert_eq!(caminho_para_link(std::path::Path::new("/docs/caso/anexos/b.pdf"), Some(base)), "anexos/b.pdf");
         assert_eq!(caminho_para_link(std::path::Path::new("/outro/c.pdf"), Some(base)), "/outro/c.pdf");
+    }
+}
+
+#[cfg(test)]
+mod testes_anexo {
+    use super::*;
+
+    #[test]
+    fn anexo_pdf_abre_numa_aba_nova_e_o_resto_nao() {
+        let (mut app, _) = App::novo();
+        let _ = app.update(Msg::NovoA4);
+        let outro = featherpdf_io::criar_a4().unwrap().serializar().unwrap();
+        let pdf = &mut app.aberto.as_mut().unwrap().pdf;
+        pdf.anexar("contrato.pdf", outro).unwrap();
+        pdf.anexar("setup.pdf.exe", b"MZ\x90\x00".to_vec()).unwrap();
+        let nomes: Vec<String> = app.aberto.as_ref().unwrap().pdf.anexos().into_iter().map(|a| a.nome).collect();
+        let k = |n: &str| nomes.iter().position(|x| x == n).unwrap();
+        let _ = app.update(Msg::Nav(Nv::AbrirAnexo(k("setup.pdf.exe"))));
+        assert_eq!(app.guias.len(), 1, "programa não abre");
+        let _ = app.update(Msg::Nav(Nv::AbrirAnexo(k("contrato.pdf"))));
+        assert_eq!(app.guias.len(), 2, "{}", app.status);
+        assert!(app.aberto.as_ref().unwrap().pdf.origem().is_none(), "sem arquivo: Ctrl+S pede onde salvar");
     }
 }
