@@ -103,13 +103,18 @@ impl App {
                 });
             }
         }
-        if let Some(a) = &self.aberto {
-            self.preflight.itens = a.pdf.preflight(self.preflight.destino);
-            let leitor = self.preflight.destino == Destino::LeitorDeTela;
-            self.preflight.figuras = if leitor { a.pdf.figuras_sem_descricao() } else { vec![] };
-            self.preflight.campos = if leitor { a.pdf.campos_sem_descricao() } else { vec![] };
-        }
+        self.reler_preflight();
         tarefa
+    }
+
+    /// Confere de novo o documento da frente: depois de edição, Ctrl+Z ou troca de aba, os ids das
+    /// figuras e campos guardados seriam de outro documento (ou de antes do desfazer).
+    pub fn reler_preflight(&mut self) {
+        let Some(a) = &self.aberto else { self.preflight.itens.clear(); self.preflight.figuras.clear(); self.preflight.campos.clear(); return };
+        self.preflight.itens = a.pdf.preflight(self.preflight.destino);
+        let leitor = self.preflight.destino == Destino::LeitorDeTela;
+        self.preflight.figuras = if leitor { a.pdf.figuras_sem_descricao() } else { vec![] };
+        self.preflight.campos = if leitor { a.pdf.campos_sem_descricao() } else { vec![] };
     }
 
     /// O que o painel mostra, em texto: o arquivo, o destino e cada regra com o detalhe e as páginas.
@@ -234,5 +239,14 @@ mod testes {
         // Página em branco: nada para marcar, a edição recusa e nada muda.
         let _ = app.update(Msg::Preflight(Pf::Corrigir(Correcao::Tags)));
         assert!(!app.ultima_edicao_ok);
+        // Campo novo aparece na lista; Ctrl+Z (que passa por refazer_vista) tira de novo.
+        app.aberto.as_mut().unwrap().pdf.criar_campo(1, [100.0, 700.0, 250.0, 720.0], &featherpdf_core::CampoNovo::Texto, "Text1").unwrap();
+        let _ = app.update(Msg::Preflight(Pf::Destino(Destino::LeitorDeTela)));
+        assert_eq!(app.preflight.campos.len(), 1);
+        let _ = app.update(Msg::Preflight(Pf::Dica("Nome".into())));
+        let _ = app.update(Msg::Preflight(Pf::DescreverCampo));
+        assert!(app.preflight.campos.is_empty(), "descrito: {}", app.status);
+        let _ = app.update(Msg::Desfazer);
+        assert_eq!(app.preflight.campos.len(), 1, "o Ctrl+Z relê a lista");
     }
 }

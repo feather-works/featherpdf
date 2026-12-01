@@ -767,6 +767,7 @@ impl App {
         self.zoom = g.zoom;
         self.disposicao = g.disposicao;
         self.pagina = g.pagina;
+        if self.painel == Some(Painel::Preflight) { self.reler_preflight(); }
         Task::batch([tarefa, Task::scroll_to(ID_MESA, g.rolagem)])
     }
 
@@ -1352,6 +1353,7 @@ impl App {
         }
         // Edição e Ctrl+Z mudam o sumário: o painel aberto relê (anexos só com o painel, ler é caro).
         if matches!(self.painel, Some(Painel::Marcadores | Painel::Anexos)) { self.ler_navegacao(); }
+        if self.painel == Some(Painel::Preflight) { self.reler_preflight(); }
         let Some(aberto) = &mut self.aberto else { return Task::none() };
         // Gravar e reinterpretar o PDF leva segundos num arquivo grande: vai para outra thread e a
         // janela não para. Os tamanhos saem do documento na hora; quem desenhar, imprimir ou

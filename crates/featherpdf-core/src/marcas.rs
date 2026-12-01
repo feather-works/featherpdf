@@ -70,7 +70,9 @@ impl DocumentoPdf {
         });
         let largura = largura_texto(texto, FontePdf::Negrito, m.tamanho);
         let (s, c) = m.angulo.to_radians().sin_cos();
-        let camada = if m.em_camada { Some(self.criar_camada("Marca d'água")?) } else { None };
+        // Aplicar de novo usa a mesma camada: uma segunda ficaria órfã na lista quando a marca saísse.
+        let existente = self.camadas().into_iter().find(|c| c.nome == "Marca d'água").map(|c| c.id);
+        let camada = match (m.em_camada, existente) { (false, _) => None, (true, Some(id)) => Some(id), (true, None) => Some(self.criar_camada("Marca d'água")?) };
         let (bdc, emc) = if camada.is_some() { ("/OC /FPmdC BDC ", " EMC") } else { ("", "") };
         let abre = self.fluxo("q\n".into());
         for &(_, id) in &paginas {
@@ -265,9 +267,12 @@ mod testes {
         assert!(!pdf.texto_pagina(1).unwrap().contains("CONFIDENCIAL"));
         assert_eq!(pdf.camadas()[0].nome, "Marca d'água");
         assert!(pdf.clone().marca_dagua(&MarcaDagua { texto: " ".into(), ..m.clone() }).is_err());
-        // Tirar: a marca e a camada saem; o cabeçalho fica.
+        // Aplicar de novo não cria outra camada.
         let mut pdf = pdf;
-        assert_eq!(pdf.tirar_marca_dagua(&[]).unwrap(), 1);
+        pdf.marca_dagua(&MarcaDagua { paginas: vec![1], ..m.clone() }).unwrap();
+        assert_eq!(pdf.camadas().len(), 1);
+        // Tirar: a marca e a camada saem; o cabeçalho fica.
+        assert_eq!(pdf.tirar_marca_dagua(&[]).unwrap(), 2, "páginas 1 e 2");
         let pdf = DocumentoPdf::de_bytes(&pdf.serializar().unwrap(), None).unwrap();
         let t2 = pdf.texto_pagina(2).unwrap();
         assert!(!t2.contains("CONFIDENCIAL") && t2.contains("relatorio.pdf"), "{t2}");
