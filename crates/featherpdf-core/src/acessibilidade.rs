@@ -226,6 +226,43 @@ impl DocumentoPdf {
         v
     }
 
+    /// Põe em cada link sem descrição (/Contents) o texto que `rotulo` dá para o destino dele.
+    /// Links escritos direto em /Annots (sem objeto à parte) e de destino desconhecido ficam. Devolve quantos.
+    pub fn descrever_links(&mut self, rotulo: impl Fn(&crate::Destino) -> String) -> usize {
+        let mut n = 0;
+        for (i, id) in self.ids_paginas().into_iter().enumerate() {
+            let anotacoes = self.lista_anotacoes(id);
+            for l in self.links_da_pagina(i as u32 + 1) {
+                let (Some(destino), Some(Object::Reference(r))) = (&l.destino, anotacoes.get(l.indice)) else { continue };
+                let Ok(d) = self.documento.get_dictionary_mut(*r) else { continue };
+                if d.get(b"Contents").ok().and_then(|c| lopdf::decode_text_string(c).ok()).is_some_and(|c| !c.trim().is_empty()) { continue; }
+                d.set("Contents", lopdf::text_string(&rotulo(destino)));
+                n += 1;
+            }
+        }
+        if n > 0 { self.modificado = true; }
+        n
+    }
+
+    /// Campos sem descrição (/TU): o campo, a página e o nome interno, na ordem de `campos`.
+    pub fn campos_sem_descricao(&self) -> Vec<(ObjectId, u32, String)> {
+        let doc = &self.documento;
+        let dica = |id: ObjectId| doc.get_dictionary(id).ok().map(|d| texto(doc, d.get(b"TU").ok())).unwrap_or_default();
+        let mut vistos = HashSet::new();
+        self.campos().into_iter().filter(|c| dica(c.campo).is_empty() && dica(c.widget).is_empty() && vistos.insert(c.campo))
+            .map(|c| (c.campo, c.pagina, c.nome)).collect()
+    }
+
+    /// Descrição (/TU) do campo: o que o leitor de tela fala e a dica do mouse.
+    pub fn descrever_campo(&mut self, campo: ObjectId, descricao: &str) -> Result<(), String> {
+        let d = descricao.trim();
+        if d.is_empty() { return Err("Escreva o que o campo pede.".into()); }
+        let c = self.documento.get_dictionary_mut(campo).map_err(|_| "O campo não existe mais (o PDF mudou).".to_string())?;
+        c.set("TU", lopdf::text_string(d));
+        self.modificado = true;
+        Ok(())
+    }
+
     /// Texto alternativo (/Alt) da figura `elemento` (um id de `figuras_sem_descricao`).
     pub fn descrever_figura(&mut self, elemento: ObjectId, descricao: &str) -> Result<(), String> {
         let d = descricao.trim();
@@ -381,6 +418,19 @@ mod testes {
     }
 
     #[test]
+    fn campo_sem_descricao_ganha_tu() {
+        let mut pdf = crate::testes::pdf_teste();
+        pdf.criar_campo(1, [100.0, 700.0, 250.0, 720.0], &crate::CampoNovo::Texto, "Text1").unwrap();
+        pdf.criar_campo(1, [100.0, 600.0, 250.0, 620.0], &crate::CampoNovo::Data, "Data").unwrap();
+        let sem = pdf.campos_sem_descricao();
+        assert_eq!(sem.iter().map(|c| c.2.as_str()).collect::<Vec<_>>(), vec!["Text1"], "a data já vem com dica");
+        assert!(pdf.descrever_campo(sem[0].0, " ").is_err());
+        pdf.descrever_campo(sem[0].0, "Nome completo").unwrap();
+        assert!(pdf.campos_sem_descricao().is_empty());
+        assert_eq!(nivel(&pdf, "Descrição dos campos"), Some(Ok));
+    }
+
+    #[test]
     fn corrige_idioma_e_titulo_na_janela() {
         let mut pdf = crate::testes::pdf_teste();
         for ruim in ["", "p", "pt_BR", "pt-", "12-BR", "pt-BR; rm"] { assert!(pdf.definir_idioma(ruim).is_err(), "{ruim}"); }
@@ -407,6 +457,9 @@ mod testes {
         pdf.inserir_link(1, [10.0, 10.0, 50.0, 20.0], crate::Destino::Pagina(1)).unwrap();
         assert_eq!(nivel(&pdf, "Descrição dos links"), Some(Aviso));
         assert_eq!(nivel(&pdf, "Ordem de tabulação"), Some(Aviso));
+        assert_eq!(pdf.descrever_links(|d| format!("{d:?}")), 1);
+        assert_eq!(pdf.descrever_links(|_| "outro".into()), 0, "não troca o que já tem");
+        assert_eq!(nivel(&pdf, "Descrição dos links"), Some(Ok));
         assert_eq!(pdf.tab_pela_estrutura(), 1);
         assert_eq!(pdf.tab_pela_estrutura(), 0, "já estava");
         assert_eq!(nivel(&pdf, "Ordem de tabulação"), Some(Ok));

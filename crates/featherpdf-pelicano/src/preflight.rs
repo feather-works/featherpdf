@@ -11,11 +11,11 @@ use crate::{App, Msg, Painel};
 
 #[derive(Debug, Clone)]
 /// `Acessibilidade`: abre (ou fecha) o painel já no destino "Leitor de tela".
-pub enum Pf { Abrir, Acessibilidade, Destino(Destino), Idioma(String), Corrigir(Correcao), Alt(String), Descrever }
+pub enum Pf { Abrir, Acessibilidade, Destino(Destino), Idioma(String), Corrigir(Correcao), Alt(String), Descrever, Dica(String), DescreverCampo, Exportar, Gravar(String, Option<std::path::PathBuf>) }
 
 /// O que o painel do leitor de tela corrige sozinho.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Correcao { Idioma, TituloNaJanela, Tab, Tags }
+pub enum Correcao { Idioma, TituloNaJanela, Tab, Tags, Links }
 
 pub struct Preflight {
     pub destino: Destino,
@@ -25,10 +25,13 @@ pub struct Preflight {
     /// Figuras sem descrição (elemento, página) e o texto digitado para a primeira.
     pub figuras: Vec<((u32, u16), u32)>,
     pub alt: String,
+    /// Campos sem descrição (campo, página, nome interno) e o texto digitado para o primeiro.
+    pub campos: Vec<((u32, u16), u32, String)>,
+    pub dica: String,
 }
 
 impl Default for Preflight {
-    fn default() -> Self { Self { destino: Destino::Grafica, itens: vec![], idioma: String::new(), figuras: vec![], alt: String::new() } }
+    fn default() -> Self { Self { destino: Destino::Grafica, itens: vec![], idioma: String::new(), figuras: vec![], alt: String::new(), campos: vec![], dica: String::new() } }
 }
 
 fn cores(n: N) -> (&'static str, Color, Color) {
@@ -53,6 +56,28 @@ impl App {
             Pf::Destino(d) => self.preflight.destino = d,
             Pf::Idioma(t) => { self.preflight.idioma = t; return Task::none(); }
             Pf::Alt(t) => { self.preflight.alt = t; return Task::none(); }
+            Pf::Dica(t) => { self.preflight.dica = t; return Task::none(); }
+            Pf::Exportar => {
+                let relatorio = self.relatorio_preflight();
+                let nome = format!("{} — {}.txt", self.base_nome(), tr("verificação"));
+                return Task::perform(async move {
+                    rfd::AsyncFileDialog::new().add_filter(tr("Texto"), &["txt"]).set_file_name(nome).save_file().await.map(|h| h.path().to_path_buf())
+                }, move |d| Msg::Preflight(Pf::Gravar(relatorio.clone(), d)));
+            }
+            Pf::Gravar(_, None) => return Task::none(),
+            Pf::Gravar(texto, Some(destino)) => {
+                match featherpdf_io::gravar_atomico(&destino, texto.as_bytes()) {
+                    Ok(()) => self.avisar_salvo(trf!("Relatório salvo em {}", destino.display()), destino),
+                    Err(e) => self.status = trf!("Não consegui salvar: {e}"),
+                }
+                return Task::none();
+            }
+            Pf::DescreverCampo => if let Some((campo, _, nome)) = self.preflight.campos.first().cloned() {
+                let dica = std::mem::take(&mut self.preflight.dica);
+                let digitado = dica.clone();
+                tarefa = self.editar(move |pdf| pdf.descrever_campo(campo, &dica).map(|()| trf!("Campo “{nome}” descrito. Ctrl+Z desfaz.")));
+                if !self.ultima_edicao_ok { self.preflight.dica = digitado; }
+            },
             Pf::Descrever => if let Some(&(elemento, pagina)) = self.preflight.figuras.first() {
                 let alt = std::mem::take(&mut self.preflight.alt);
                 let digitado = alt.clone();
@@ -65,6 +90,12 @@ impl App {
                     Correcao::Idioma => pdf.definir_idioma(&idioma).map(|()| trf!("Idioma do documento: {idioma}. Ctrl+Z desfaz.")),
                     Correcao::TituloNaJanela => pdf.mostrar_titulo_na_janela().map(|()| tr("A janela do leitor mostra o título. Ctrl+Z desfaz.").to_string()),
                     Correcao::Tab => Ok(trf!("O Tab segue a estrutura em {} página(s). Ctrl+Z desfaz.", pdf.tab_pela_estrutura())),
+                    Correcao::Links => Ok(trf!("{} link(s) descritos pelo destino. Ctrl+Z desfaz.", pdf.descrever_links(|d| match d {
+                        featherpdf_core::Destino::Endereco(u) => match u.strip_prefix("mailto:") { Some(e) => trf!("Escrever para {e}"), None => trf!("Abre {u}") },
+                        featherpdf_core::Destino::Pagina(n) => trf!("Vai para a página {n}"),
+                        featherpdf_core::Destino::Arquivo(f, n) => trf!("Abre {f}, página {n}"),
+                        featherpdf_core::Destino::ArquivoNomeado(f, nome) => trf!("Abre {f}, em {nome}"),
+                    }))),
                     Correcao::Tags => pdf.criar_tags().map(|t| {
                         let pulos = if t.puladas.is_empty() { String::new() } else { trf!(" Ficaram sem tags as páginas que não li: {}.", t.puladas.iter().map(u32::to_string).collect::<Vec<_>>().join(", ")) };
                         trf!("{} parágrafo(s) e {} figura(s) marcados na ordem do conteúdo. Ctrl+Z desfaz.", t.paragrafos, t.figuras) + &pulos
@@ -74,9 +105,25 @@ impl App {
         }
         if let Some(a) = &self.aberto {
             self.preflight.itens = a.pdf.preflight(self.preflight.destino);
-            self.preflight.figuras = if self.preflight.destino == Destino::LeitorDeTela { a.pdf.figuras_sem_descricao() } else { vec![] };
+            let leitor = self.preflight.destino == Destino::LeitorDeTela;
+            self.preflight.figuras = if leitor { a.pdf.figuras_sem_descricao() } else { vec![] };
+            self.preflight.campos = if leitor { a.pdf.campos_sem_descricao() } else { vec![] };
         }
         tarefa
+    }
+
+    /// O que o painel mostra, em texto: o arquivo, o destino e cada regra com o detalhe e as páginas.
+    fn relatorio_preflight(&self) -> String {
+        let p = &self.preflight;
+        let destino = match p.destino { Destino::Grafica => "Gráfica", Destino::Escritorio => "Escritório", Destino::Tela => "Tela", Destino::LeitorDeTela => "Leitor de tela" };
+        let mut t = format!("{}\n{}: {}\n\n", self.base_nome(), tr("Destino"), tr(destino));
+        for i in &p.itens {
+            let nivel = match i.nivel { N::Ok => tr("OK"), N::Aviso => tr("Aviso"), N::Erro => tr("Erro") };
+            t += &format!("[{nivel}] {}\n", tr(i.regra));
+            if !i.detalhe.is_empty() { t += &format!("    {}\n", crate::idioma::tr_erro(&i.detalhe)); }
+            if !i.paginas.is_empty() { t += &format!("    {} {}\n", tr("Páginas:"), i.paginas.iter().map(u32::to_string).collect::<Vec<_>>().join(", ")); }
+        }
+        t
     }
 
     fn idioma_do_documento(&self) -> String {
@@ -113,6 +160,19 @@ impl App {
                     "Título" if i.nivel == N::Aviso => t = t.push(corrigir("Mostrar o título na janela", Correcao::TituloNaJanela)),
                     "Ordem de tabulação" => t = t.push(corrigir("Tab pela estrutura", Correcao::Tab)),
                     "Marcado com tags" => t = t.push(corrigir("Criar tags", Correcao::Tags)),
+                    "Descrição dos links" => t = t.push(corrigir("Descrever os links pelo destino", Correcao::Links)),
+                    "Descrição dos campos" => if let Some((_, pagina, nome)) = p.campos.first() {
+                        t = t.push(row![
+                            button(text(trf!("Página {pagina}")).size(11)).padding([1, 6]).style(tema::estilo_botao_pequeno(*pagina == self.pagina)).on_press(Msg::IrPagina(*pagina)),
+                            text(trf!("“{nome}” · {} campo(s) para descrever", p.campos.len())).size(11).color(muted),
+                        ].spacing(6).align_y(Align::Center));
+                        t = t.push(row![
+                            text_input(tr("O que o campo pede"), &p.dica).on_input(|t| Msg::Preflight(Pf::Dica(t)))
+                                .on_submit(Msg::Preflight(Pf::DescreverCampo)).padding([3, 6]).size(12),
+                            button(text(tr("Descrever")).size(12)).padding([3, 8]).style(tema::estilo_botao_pequeno(false))
+                                .on_press_maybe((!p.dica.trim().is_empty()).then_some(Msg::Preflight(Pf::DescreverCampo))),
+                        ].spacing(6).align_y(Align::Center));
+                    },
                     "Texto alternativo das figuras" => if let Some(&(_, pagina)) = p.figuras.first() {
                         t = t.push(row![
                             button(text(trf!("Página {pagina}")).size(11)).padding([1, 6]).style(tema::estilo_botao_pequeno(pagina == self.pagina)).on_press(Msg::IrPagina(pagina)),
@@ -148,11 +208,31 @@ impl App {
             row![escolha("Gráfica", Destino::Grafica), escolha("Escritório", Destino::Escritorio)].spacing(4),
             row![escolha("Tela", Destino::Tela), escolha("Leitor de tela", Destino::LeitorDeTela)].spacing(4),
             row![text(resumo).size(13).font(negrito), Space::with_width(Length::FILL),
-                button(text(tr("Verificar de novo")).size(12)).padding([3, 8]).style(tema::estilo_botao_pequeno(false)).on_press(Msg::Preflight(Pf::Destino(p.destino)))]
+                button(text(tr("Verificar de novo")).size(12)).padding([3, 8]).style(tema::estilo_botao_pequeno(false)).on_press(Msg::Preflight(Pf::Destino(p.destino))),
+                button(text(tr("Salvar relatório")).size(12)).padding([3, 8]).style(tema::estilo_botao_pequeno(false))
+                    .on_press_maybe((!p.itens.is_empty()).then_some(Msg::Preflight(Pf::Exportar)))]
                 .align_y(Align::Center),
             lista,
             text(if p.destino == Destino::LeitorDeTela { tr("Só confere; nada muda no arquivo. Título: Propriedades (Ctrl+D); páginas sem texto: OCR.") }
                 else { tr("Só confere; nada muda no arquivo. Fontes e imagens: Converter → Comprimir; comentários: Proteger → Achatar.") }).size(11).color(muted),
         ].spacing(10).into()
+    }
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn leitor_de_tela_cria_tags_e_salva_o_relatorio() {
+        let (mut app, _) = App::novo();
+        let _ = app.update(Msg::NovoA4);
+        let _ = app.update(Msg::Preflight(Pf::Acessibilidade));
+        let relatorio = app.relatorio_preflight();
+        assert!(relatorio.contains("Leitor de tela") && relatorio.contains("Marcado com tags"), "{relatorio}");
+        let _: Element<'_, Msg> = app.painel_preflight();
+        // Página em branco: nada para marcar, a edição recusa e nada muda.
+        let _ = app.update(Msg::Preflight(Pf::Corrigir(Correcao::Tags)));
+        assert!(!app.ultima_edicao_ok);
     }
 }

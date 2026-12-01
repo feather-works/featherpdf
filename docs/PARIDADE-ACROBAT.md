@@ -7,7 +7,7 @@
 
 ## Resumo
 
-Total: **649** itens. ✅ feito: **338** · 🟡 parcial: **70** · ❌ falta: **241**.
+Total: **649** itens. ✅ feito: **341** · 🟡 parcial: **69** · ❌ falta: **239**.
 
 Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherPDF não tem nada que dependa de internet ou de IA: saíram da lista os serviços da Adobe (nuvem, compartilhamento, Acrobat Sign remoto, AI Assistant), as seções Compartilhamento e Inteligência artificial e os itens que pedem rede (PDF de página da internet, enviar formulário, procurar atualizações). O OCR local com o modelo latino embutido continua; os modelos baixados de outras línguas saíram. Contagem refeita a partir das linhas de cada seção.
 
@@ -28,7 +28,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 13. Hiperlinks, marcadores e navegação | 21 | 18 | 0 | 3 |
 | 14. Camadas PDF | 18 | 9 | 0 | 9 |
 | 15. Cabeçalhos, rodapés, marcas d'água e numeração | 33 | 19 | 2 | 12 |
-| 16. Acessibilidade | 25 | 4 | 6 | 15 |
+| 16. Acessibilidade | 25 | 7 | 5 | 13 |
 | 17. Impressão | 25 | 17 | 0 | 8 |
 | 18. Produção gráfica profissional | 41 | 11 | 4 | 26 |
 | 19. Comparação e análise de documentos | 14 | 6 | 4 | 4 |
@@ -37,7 +37,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 22. Recursos de engenharia, medições e PDF 3D | 28 | 8 | 1 | 19 |
 | 23. Multimídia e documentos interativos | 18 | 0 | 2 | 16 |
 | 24. Preferências e personalização | 15 | 4 | 2 | 9 |
-| **Total** | **649** | **338** | **70** | **241** |
+| **Total** | **649** | **341** | **69** | **239** |
 
 ## Próximos lotes sugeridos
 
@@ -609,7 +609,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Item | Estado | Evidência / o que falta |
 |---|---|---|
 | Verificar acessibilidade. | ✅ feito | Otimizar ▸ Acessibilidade (preflight "Leitor de tela"): tags, idioma, título, texto de verdade, texto alternativo das figuras, descrição de campos e links, ordem de tabulação, marcadores (core acessibilidade.rs) (30/11) |
-| Gerar relatório de acessibilidade. | 🟡 parcial | o relatório aparece no painel, com as páginas de cada problema; falta salvar como arquivo |
+| Gerar relatório de acessibilidade. | ✅ feito | painel com as páginas de cada problema e Salvar relatório (.txt, no idioma da interface) |
 | Identificar problemas estruturais. | 🟡 parcial | inspetor lista problemas (core inspecao.rs Problema), sem relatório de acessibilidade |
 | Criar tags automaticamente. | 🟡 parcial | Acessibilidade ▸ Criar tags: texto vira /P e imagem /Figure na ordem do conteúdo (core criar_tags); sem títulos, listas nem tabelas |
 | Editar tags. | ❌ falta | não há no código |
@@ -622,9 +622,9 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Adicionar textos alternativos a imagens. | ✅ feito | Acessibilidade ▸ Texto alternativo das figuras: descreve uma por uma, com o botão para a página (core descrever_figura) |
 | Configurar idioma do documento. | ✅ feito | Acessibilidade ▸ Idioma do documento ▸ Definir o idioma (/Lang) |
 | Configurar idioma de trechos específicos. | ❌ falta | não há no código |
-| Criar links acessíveis. | ❌ falta | não há no código |
-| Criar formulários acessíveis. | ❌ falta | não há no código |
-| Adicionar descrições aos campos. | 🟡 parcial | campo tem dica /TU lida (formularios.rs), edição não confirmada |
+| Criar links acessíveis. | ✅ feito | Acessibilidade ▸ Descrever os links pelo destino (/Contents: "Vai para a página 3", "Abre https://…") |
+| Criar formulários acessíveis. | 🟡 parcial | descrição dos campos e ordem do Tab; os campos não entram nas tags (/Form) |
+| Adicionar descrições aos campos. | ✅ feito | Acessibilidade ▸ Descrição dos campos: um por um, com o nome interno e a página (/TU) |
 | Definir ordem de navegação pelo teclado. | ✅ feito | Acessibilidade ▸ Tab pela estrutura (/Tabs /S); ordem dos campos em Regras e Tab |
 | Suportar leitores de tela. | ❌ falta | não há no código |
 | Oferecer leitura em voz alta. | ❌ falta | não há no código |
