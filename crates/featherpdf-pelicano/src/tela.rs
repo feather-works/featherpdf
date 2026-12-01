@@ -1081,7 +1081,10 @@ mod testes {
     /// Nome de ícone errado desenha o quadrado vazio sem avisar: confere os da faixa e dos painéis.
     #[test]
     fn icones_existem() {
-        let fonte = include_str!("tela.rs");
+        // Todos os arquivos da interface, não só este: painéis e diálogos também pedem ícones.
+        let pasta = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let fonte: String = std::fs::read_dir(&pasta).unwrap().filter_map(|e| e.ok()).map(|e| e.path())
+            .filter(|c| c.extension().is_some_and(|x| x == "rs")).map(|c| std::fs::read_to_string(c).unwrap()).collect();
         let chamadas = ["grande(", "pequeno(", "icone(", "icone_traco(", "desenho(", "botao_alinhar(", "suspenso(app, ", "regiao(", "ferramenta(",
             "nav(", "modo(", "fino(", "botao(", "comentar(", "b(", "tipografia(", "item("];
         let mut faltam = Vec::new();

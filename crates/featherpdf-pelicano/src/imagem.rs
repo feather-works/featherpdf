@@ -163,7 +163,7 @@ impl App {
                 .style(tema::estilo_botao_pequeno(false)).on_press(Msg::Imagem(Im::AplicarTamanho))],
             dlg::secao(tr("Girar")),
             row![
-                button(row![icones::icone("rotate", 14.), text(tr("Girar à esquerda")).size(12)].spacing(4).align_y(Align::Center)).padding([4, 10])
+                button(row![icones::icone("arrow-back-up", 14.), text(tr("Girar à esquerda")).size(12)].spacing(4).align_y(Align::Center)).padding([4, 10])
                     .style(tema::estilo_botao_pequeno(false)).on_press(Msg::Imagem(Im::Girar(false))),
                 button(row![icones::icone("rotate-clockwise", 14.), text(tr("Girar à direita")).size(12)].spacing(4).align_y(Align::Center)).padding([4, 10])
                     .style(tema::estilo_botao_pequeno(false)).on_press(Msg::Imagem(Im::Girar(true))),
