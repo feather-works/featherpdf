@@ -73,19 +73,24 @@ impl DocumentoPdf {
 impl DocumentoPdf {
     /// Espaço entre as linhas escolhidas vezes `fator` (1,2 = 20% mais separadas): a de cima fica,
     /// cada outra vai para a distância dela até o topo vezes `fator`. Devolve quantas andaram.
-    // shortcut: mede na vertical da página; texto deitado (página ou linha girada) anda no eixo errado. Usar a matriz da linha se aparecer.
+    // shortcut: mede na vertical da página como aparece (/Rotate); linha girada dentro da página anda no eixo errado.
     pub fn espacar_linhas(&mut self, pagina: u32, objetos: &[usize], fator: f32) -> Result<usize, String> {
         let lista = self.objetos(pagina)?;
+        let ([x0, y0, x1, y1], giro) = self.geometria(pagina)?;
+        // Topo da linha na vertical da tela (v para cima) e o passo de v levado à página do PDF.
+        let topo = |c: [f32; 4]| match giro { 90 => x1 - c[0], 180 => y1 - c[1], 270 => c[2] - x0, _ => c[3] - y0 };
+        let passo = |dv: f32| match giro { 90 => (-dv, 0.0), 180 => (0.0, -dv), 270 => (dv, 0.0), _ => (0.0, dv) };
         let mut linhas: Vec<(usize, f32)> = objetos.iter().filter_map(|&k| lista.get(k)
-            .filter(|o| matches!(o.tipo, TipoObjeto::Texto { .. })).map(|o| (k, o.caixa[3]))).collect();
+            .filter(|o| matches!(o.tipo, TipoObjeto::Texto { .. })).map(|o| (k, topo(o.caixa)))).collect();
         if linhas.len() < 2 { return Err("Escolha duas linhas ou mais para mudar o espaço entre elas.".into()); }
         linhas.sort_by(|a, b| b.1.total_cmp(&a.1));
         let topo = linhas[0].1;
         let fator = fator.clamp(0.2, 5.0);
         let mut n = 0;
         for &(k, y) in &linhas[1..] {
-            let dy = (topo - y) * (1.0 - fator);
-            if dy.abs() > 0.01 { self.mover_objetos(pagina, &[k], 0.0, dy)?; n += 1; }
+            let dv = (topo - y) * (1.0 - fator);
+            let (dx, dy) = passo(dv);
+            if dv.abs() > 0.01 { self.mover_objetos(pagina, &[k], dx, dy)?; n += 1; }
         }
         Ok(n)
     }
@@ -106,6 +111,15 @@ mod testes {
         assert_eq!(depois[0], antes[0], "a de cima fica");
         assert!((antes[0] - depois[1] - 21.0).abs() < 0.2 && (antes[0] - depois[2] - 42.0).abs() < 0.2, "{antes:?} → {depois:?}");
         assert!(pdf.espacar_linhas(1, &[0], 1.5).is_err(), "uma linha só");
+        // Página deitada com o texto em pé na tela: as linhas se afastam no x do PDF.
+        let mut pdf = pdf_com("BT /F1 10 Tf 0 1 -1 0 100 300 Tm (Um) Tj ET BT /F1 10 Tf 0 1 -1 0 114 300 Tm (Dois) Tj ET BT /F1 10 Tf 0 1 -1 0 128 300 Tm (Tres) Tj ET");
+        let id = pdf.id_pagina(1).unwrap();
+        pdf.documento.get_dictionary_mut(id).unwrap().set("Rotate", 90);
+        let xs = |pdf: &DocumentoPdf| pdf.objetos(1).unwrap().iter().map(|o| (o.caixa[2] * 10.0).round() / 10.0).collect::<Vec<_>>();
+        let antes = xs(&pdf);
+        pdf.espacar_linhas(1, &[0, 1, 2], 1.5).unwrap();
+        let depois = xs(&pdf);
+        assert!((depois[0] - antes[0]).abs() < 0.2 && (depois[1] - antes[0] - 21.0).abs() < 0.3 && (depois[2] - antes[0] - 42.0).abs() < 0.3, "{antes:?} → {depois:?}");
     }
 
     #[test]

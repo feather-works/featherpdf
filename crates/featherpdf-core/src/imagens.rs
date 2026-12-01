@@ -49,17 +49,22 @@ impl DocumentoPdf {
     /// `nome` vai no texto do comentário (o painel mostra) e `autor` no /T.
     /// Rubrica (imagem `l`×`a` px) no canto de baixo à direita de cada página, `largura` pt de
     /// largura e a 1 cm das bordas da área visível. Devolve quantas páginas receberam.
-    // shortcut: uma cópia da imagem por página e o canto é o da página sem /Rotate; reaproveitar o
-    // XObject e girar junto se aparecer PDF grande ou deitado.
+    // shortcut: uma cópia da imagem por página; reaproveitar o XObject se aparecer PDF grande.
+    // O canto é o de baixo à direita como a página aparece (com /Rotate).
     pub fn rubricar_paginas(&mut self, imagem: &ImagemNova, l: u32, a: u32, largura: f32) -> Result<u32, String> {
         if l == 0 || a == 0 || !(10.0..=300.0).contains(&largura) { return Err("Rubrica vazia.".into()); }
         let altura = largura * a as f32 / l as f32;
         let total = self.total_paginas();
         for p in 1..=total {
-            let ([x0, y0, x1, _], _) = self.geometria(p)?;
+            let (pagina, giro) = self.geometria(p)?;
+            // Na página em pé (u para a direita, v para cima), levada à página do PDF pela matriz do giro.
+            let (m, l, _) = crate::inserir::em_pe(pagina, giro);
             let margem = 28.35;
-            let caixa = [x1 - margem - largura, y0 + margem, x1 - margem, y0 + margem + altura];
-            if caixa[0] < x0 { return Err(format!("A página {p} é estreita demais para a rubrica.")); }
+            let (u0, u1, v0, v1) = (l - margem - largura, l - margem, margem, margem + altura);
+            if u0 < 0.0 { return Err(format!("A página {p} é estreita demais para a rubrica.")); }
+            let ponto = |u: f32, v: f32| (m[0] * u + m[2] * v + m[4], m[1] * u + m[3] * v + m[5]);
+            let ((ax, ay), (bx, by)) = (ponto(u0, v0), ponto(u1, v1));
+            let caixa = [ax.min(bx), ay.min(by), ax.max(bx), ay.max(by)];
             self.inserir_imagem(p, caixa, imagem.clone())?;
         }
         Ok(total)
@@ -120,6 +125,15 @@ mod testes {
             assert!((c[2] - (x1 - 28.35)).abs() < 0.5 && (c[1] - (y0 + 28.35)).abs() < 0.5 && (c[2] - c[0] - 60.0).abs() < 0.5 && (c[3] - c[1] - 30.0).abs() < 0.5, "{c:?}");
         }
         assert!(pdf.rubricar_paginas(&img, 0, a, 60.0).is_err());
+        // Página deitada (/Rotate 90): o canto de baixo à direita da tela é o de cima à direita do PDF,
+        // e a imagem fica em pé (no PDF, 30 de largura por 60 de altura).
+        let mut pdf = pdf_teste();
+        let id = pdf.id_pagina(1).unwrap();
+        pdf.documento.get_dictionary_mut(id).unwrap().set("Rotate", 90);
+        pdf.rubricar_paginas(&img, l, a, 60.0).unwrap();
+        let ([_, _, x1, y1], _) = pdf.geometria(1).unwrap();
+        let c = pdf.objetos(1).unwrap().iter().find(|o| matches!(o.tipo, crate::TipoObjeto::Imagem { .. })).unwrap().caixa;
+        assert!((c[2] - (x1 - 28.35)).abs() < 0.5 && (c[3] - (y1 - 28.35)).abs() < 0.5 && (c[2] - c[0] - 30.0).abs() < 0.5 && (c[3] - c[1] - 60.0).abs() < 0.5, "{c:?}");
     }
 
     #[test]
