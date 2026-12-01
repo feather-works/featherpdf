@@ -11,7 +11,7 @@ use crate::{App, Msg, Painel};
 
 #[derive(Debug, Clone)]
 /// `Acessibilidade`: abre (ou fecha) o painel já no destino "Leitor de tela".
-pub enum Pf { Abrir, Acessibilidade, Destino(Destino), Idioma(String), Corrigir(Correcao) }
+pub enum Pf { Abrir, Acessibilidade, Destino(Destino), Idioma(String), Corrigir(Correcao), Alt(String), Descrever }
 
 /// O que o painel do leitor de tela corrige sozinho.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -22,10 +22,13 @@ pub struct Preflight {
     pub itens: Vec<ItemPreflight>,
     /// Código digitado para o idioma do documento (vazio: o da interface).
     pub idioma: String,
+    /// Figuras sem descrição (elemento, página) e o texto digitado para a primeira.
+    pub figuras: Vec<((u32, u16), u32)>,
+    pub alt: String,
 }
 
 impl Default for Preflight {
-    fn default() -> Self { Self { destino: Destino::Grafica, itens: vec![], idioma: String::new() } }
+    fn default() -> Self { Self { destino: Destino::Grafica, itens: vec![], idioma: String::new(), figuras: vec![], alt: String::new() } }
 }
 
 fn cores(n: N) -> (&'static str, Color, Color) {
@@ -49,6 +52,13 @@ impl App {
             }
             Pf::Destino(d) => self.preflight.destino = d,
             Pf::Idioma(t) => { self.preflight.idioma = t; return Task::none(); }
+            Pf::Alt(t) => { self.preflight.alt = t; return Task::none(); }
+            Pf::Descrever => if let Some(&(elemento, pagina)) = self.preflight.figuras.first() {
+                let alt = std::mem::take(&mut self.preflight.alt);
+                let digitado = alt.clone();
+                tarefa = self.editar(move |pdf| pdf.descrever_figura(elemento, &alt).map(|()| trf!("Figura da página {pagina} descrita. Ctrl+Z desfaz.")));
+                if !self.ultima_edicao_ok { self.preflight.alt = digitado; }
+            },
             Pf::Corrigir(c) => {
                 let idioma = self.idioma_do_documento();
                 tarefa = self.editar(move |pdf| match c {
@@ -62,7 +72,10 @@ impl App {
                 });
             }
         }
-        if let Some(a) = &self.aberto { self.preflight.itens = a.pdf.preflight(self.preflight.destino); }
+        if let Some(a) = &self.aberto {
+            self.preflight.itens = a.pdf.preflight(self.preflight.destino);
+            self.preflight.figuras = if self.preflight.destino == Destino::LeitorDeTela { a.pdf.figuras_sem_descricao() } else { vec![] };
+        }
         tarefa
     }
 
@@ -100,6 +113,18 @@ impl App {
                     "Título" if i.nivel == N::Aviso => t = t.push(corrigir("Mostrar o título na janela", Correcao::TituloNaJanela)),
                     "Ordem de tabulação" => t = t.push(corrigir("Tab pela estrutura", Correcao::Tab)),
                     "Marcado com tags" => t = t.push(corrigir("Criar tags", Correcao::Tags)),
+                    "Texto alternativo das figuras" => if let Some(&(_, pagina)) = p.figuras.first() {
+                        t = t.push(row![
+                            button(text(trf!("Página {pagina}")).size(11)).padding([1, 6]).style(tema::estilo_botao_pequeno(pagina == self.pagina)).on_press(Msg::IrPagina(pagina)),
+                            text(trf!("{} figura(s) para descrever", p.figuras.len())).size(11).color(muted),
+                        ].spacing(6).align_y(Align::Center));
+                        t = t.push(row![
+                            text_input(tr("O que a figura mostra"), &p.alt).on_input(|t| Msg::Preflight(Pf::Alt(t)))
+                                .on_submit(Msg::Preflight(Pf::Descrever)).padding([3, 6]).size(12),
+                            button(text(tr("Descrever")).size(12)).padding([3, 8]).style(tema::estilo_botao_pequeno(false))
+                                .on_press_maybe((!p.alt.trim().is_empty()).then_some(Msg::Preflight(Pf::Descrever))),
+                        ].spacing(6).align_y(Align::Center));
+                    },
                     _ => {}
                 }
             }

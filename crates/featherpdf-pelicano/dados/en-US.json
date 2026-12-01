@@ -2274,5 +2274,12 @@
  " Ficaram sem tags as páginas que não li: {}.": " Pages I couldn't read were left without tags: {}.",
  "{} parágrafo(s) e {} figura(s) marcados na ordem do conteúdo. Ctrl+Z desfaz.": "{} paragraph(s) and {} figure(s) tagged in content order. Ctrl+Z undoes.",
  "Este PDF já tem tags; criar outras por cima estragaria as que existem.": "This PDF already has tags; creating others on top would break the existing ones.",
- "Nenhum texto nem imagem para marcar (página escaneada sem OCR?).": "No text or image to tag (scanned page without OCR?)."
+ "Nenhum texto nem imagem para marcar (página escaneada sem OCR?).": "No text or image to tag (scanned page without OCR?).",
+ "Figura da página {pagina} descrita. Ctrl+Z desfaz.": "Figure on page {pagina} described. Ctrl+Z undoes.",
+ "Página {pagina}": "Page {pagina}",
+ "{} figura(s) para descrever": "{} figure(s) to describe",
+ "O que a figura mostra": "What the figure shows",
+ "Descrever": "Describe",
+ "Escreva o que a figura mostra.": "Write what the figure shows.",
+ "A figura não existe mais (o PDF mudou).": "The figure no longer exists (the PDF changed)."
 }

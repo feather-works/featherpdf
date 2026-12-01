@@ -36,26 +36,26 @@ fn tem_texto(doc: &Document, conteudo: &[u8], recursos: Option<&lopdf::Dictionar
     })
 }
 
-/// Elementos /Figure (também os que o /RoleMap leva a Figure) sem /Alt nem /ActualText, com a página de cada um.
-fn figuras_sem_alt(doc: &Document, raiz: &lopdf::Dictionary, paginas: &HashMap<ObjectId, u32>) -> (usize, usize, BTreeSet<u32>) {
+/// Elementos /Figure (também os que o /RoleMap leva a Figure): quantos são e os sem /Alt nem /ActualText,
+/// cada um com o id (se é objeto à parte, o que dá para editar) e a página.
+fn figuras_sem_alt(doc: &Document, raiz: &lopdf::Dictionary, paginas: &HashMap<ObjectId, u32>) -> (usize, Vec<(Option<ObjectId>, Option<u32>)>) {
     let mapa = raiz.get(b"RoleMap").ok().and_then(|m| resolver(doc, m).as_dict().ok());
     let e_figura = |s: &[u8]| s == b"Figure" || mapa.and_then(|m| m.get(s).ok()).and_then(|o| o.as_name().ok()) == Some(b"Figure");
-    let (mut total, mut sem, mut pags) = (0, 0, BTreeSet::new());
+    let (mut total, mut sem) = (0, Vec::new());
     let mut pilha: Vec<&Object> = raiz.get(b"K").ok().into_iter().collect();
     let mut vistos = HashSet::new();
     let mut passos = 0;
     while let Some(o) = pilha.pop() {
         passos += 1;
         if passos > 200_000 { break; }
-        if let Object::Reference(r) = o { if !vistos.insert(*r) { continue; } }
+        let id = if let Object::Reference(r) = o { if !vistos.insert(*r) { continue; } Some(*r) } else { None };
         match resolver(doc, o) {
             Object::Array(a) => pilha.extend(a.iter()),
             Object::Dictionary(d) if d.has(b"S") => {
                 if d.get(b"S").and_then(Object::as_name).is_ok_and(e_figura) {
                     total += 1;
                     if texto(doc, d.get(b"Alt").ok()).is_empty() && texto(doc, d.get(b"ActualText").ok()).is_empty() {
-                        sem += 1;
-                        if let Some(n) = d.get(b"Pg").ok().and_then(|p| p.as_reference().ok()).and_then(|p| paginas.get(&p)) { pags.insert(*n); }
+                        sem.push((id, d.get(b"Pg").ok().and_then(|p| p.as_reference().ok()).and_then(|p| paginas.get(&p)).copied()));
                     }
                 }
                 if let Ok(k) = d.get(b"K") { pilha.push(k); }
@@ -63,7 +63,7 @@ fn figuras_sem_alt(doc: &Document, raiz: &lopdf::Dictionary, paginas: &HashMap<O
             _ => {}
         }
     }
-    (total, sem, pags)
+    (total, sem)
 }
 
 impl DocumentoPdf {
@@ -115,7 +115,8 @@ impl DocumentoPdf {
             sem_texto);
 
         if let Some(raiz) = raiz {
-            let (figuras, sem, pags) = figuras_sem_alt(doc, raiz, &numeros);
+            let (figuras, lista) = figuras_sem_alt(doc, raiz, &numeros);
+            let (sem, pags): (usize, BTreeSet<u32>) = (lista.len(), lista.iter().filter_map(|f| f.1).collect());
             if figuras > 0 {
                 item("Texto alternativo das figuras", if sem == 0 { Ok } else { Erro },
                     if sem == 0 { format!("As {figuras} figura(s) têm descrição.") }
@@ -210,6 +211,30 @@ impl DocumentoPdf {
         }
         if !mudar.is_empty() { self.modificado = true; }
         mudar.len()
+    }
+}
+
+impl DocumentoPdf {
+    /// Figuras sem descrição que dá para descrever (elemento à parte), na ordem da árvore, com a página.
+    pub fn figuras_sem_descricao(&self) -> Vec<(ObjectId, u32)> {
+        let doc = &self.documento;
+        let Some(raiz) = doc.catalog().ok().and_then(|c| c.get(b"StructTreeRoot").ok()).and_then(|r| resolver(doc, r).as_dict().ok()) else { return vec![] };
+        let numeros: HashMap<ObjectId, u32> = self.ids_paginas().into_iter().zip(1..).collect();
+        let mut v: Vec<(ObjectId, u32)> = figuras_sem_alt(doc, raiz, &numeros).1.into_iter().filter_map(|(id, p)| Some((id?, p.unwrap_or(0)))).collect();
+        // A pilha tira do fim: volta para a ordem da árvore.
+        v.reverse();
+        v
+    }
+
+    /// Texto alternativo (/Alt) da figura `elemento` (um id de `figuras_sem_descricao`).
+    pub fn descrever_figura(&mut self, elemento: ObjectId, descricao: &str) -> Result<(), String> {
+        let d = descricao.trim();
+        if d.is_empty() { return Err("Escreva o que a figura mostra.".into()); }
+        let e = self.documento.get_dictionary_mut(elemento).map_err(|_| "A figura não existe mais (o PDF mudou).".to_string())?;
+        if !e.has(b"S") { return Err("A figura não existe mais (o PDF mudou).".into()); }
+        e.set("Alt", lopdf::text_string(d));
+        self.modificado = true;
+        Ok(())
     }
 }
 
@@ -347,6 +372,12 @@ mod testes {
         assert_eq!(ops.iter().filter(|o| o.operator == "BDC").count(), 3, "o BT ET vazio fica sem marca");
         let mut pdf = pdf;
         assert!(pdf.criar_tags().is_err(), "não cria por cima");
+        let figuras = pdf.figuras_sem_descricao();
+        assert_eq!(figuras.iter().map(|f| f.1).collect::<Vec<_>>(), vec![1]);
+        assert!(pdf.descrever_figura(figuras[0].0, "  ").is_err());
+        pdf.descrever_figura(figuras[0].0, "Gráfico de vendas de março").unwrap();
+        assert_eq!(nivel(&pdf, "Texto alternativo das figuras"), Some(Ok));
+        assert!(pdf.figuras_sem_descricao().is_empty());
     }
 
     #[test]

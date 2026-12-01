@@ -2274,5 +2274,12 @@
  " Ficaram sem tags as páginas que não li: {}.": " Quedaron sin etiquetas las páginas que no pude leer: {}.",
  "{} parágrafo(s) e {} figura(s) marcados na ordem do conteúdo. Ctrl+Z desfaz.": "{} párrafo(s) y {} figura(s) etiquetados en el orden del contenido. Ctrl+Z deshace.",
  "Este PDF já tem tags; criar outras por cima estragaria as que existem.": "Este PDF ya tiene etiquetas; crear otras encima estropearía las que existen.",
- "Nenhum texto nem imagem para marcar (página escaneada sem OCR?).": "Ningún texto ni imagen para etiquetar (¿página escaneada sin OCR?)."
+ "Nenhum texto nem imagem para marcar (página escaneada sem OCR?).": "Ningún texto ni imagen para etiquetar (¿página escaneada sin OCR?).",
+ "Figura da página {pagina} descrita. Ctrl+Z desfaz.": "Figura de la página {pagina} descrita. Ctrl+Z deshace.",
+ "Página {pagina}": "Página {pagina}",
+ "{} figura(s) para descrever": "{} figura(s) por describir",
+ "O que a figura mostra": "Lo que muestra la figura",
+ "Descrever": "Describir",
+ "Escreva o que a figura mostra.": "Escriba lo que muestra la figura.",
+ "A figura não existe mais (o PDF mudou).": "La figura ya no existe (el PDF cambió)."
 }

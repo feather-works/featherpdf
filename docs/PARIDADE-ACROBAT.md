@@ -7,7 +7,7 @@
 
 ## Resumo
 
-Total: **649** itens. ✅ feito: **337** · 🟡 parcial: **70** · ❌ falta: **242**.
+Total: **649** itens. ✅ feito: **338** · 🟡 parcial: **70** · ❌ falta: **241**.
 
 Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherPDF não tem nada que dependa de internet ou de IA: saíram da lista os serviços da Adobe (nuvem, compartilhamento, Acrobat Sign remoto, AI Assistant), as seções Compartilhamento e Inteligência artificial e os itens que pedem rede (PDF de página da internet, enviar formulário, procurar atualizações). O OCR local com o modelo latino embutido continua; os modelos baixados de outras línguas saíram. Contagem refeita a partir das linhas de cada seção.
 
@@ -28,7 +28,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 13. Hiperlinks, marcadores e navegação | 21 | 18 | 0 | 3 |
 | 14. Camadas PDF | 18 | 9 | 0 | 9 |
 | 15. Cabeçalhos, rodapés, marcas d'água e numeração | 33 | 19 | 2 | 12 |
-| 16. Acessibilidade | 25 | 3 | 6 | 16 |
+| 16. Acessibilidade | 25 | 4 | 6 | 15 |
 | 17. Impressão | 25 | 17 | 0 | 8 |
 | 18. Produção gráfica profissional | 41 | 11 | 4 | 26 |
 | 19. Comparação e análise de documentos | 14 | 6 | 4 | 4 |
@@ -37,7 +37,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 22. Recursos de engenharia, medições e PDF 3D | 28 | 8 | 1 | 19 |
 | 23. Multimídia e documentos interativos | 18 | 0 | 2 | 16 |
 | 24. Preferências e personalização | 15 | 4 | 2 | 9 |
-| **Total** | **649** | **337** | **70** | **242** |
+| **Total** | **649** | **338** | **70** | **241** |
 
 ## Próximos lotes sugeridos
 
@@ -619,7 +619,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Identificar listas. | ❌ falta | não há no código |
 | Identificar tabelas. | 🟡 parcial | tabelas detectadas para converter (core tabelas.rs), sem marcar tabelas no PDF |
 | Corrigir estruturas de tabelas. | ❌ falta | não há no código |
-| Adicionar textos alternativos a imagens. | ❌ falta | não há no código |
+| Adicionar textos alternativos a imagens. | ✅ feito | Acessibilidade ▸ Texto alternativo das figuras: descreve uma por uma, com o botão para a página (core descrever_figura) |
 | Configurar idioma do documento. | ✅ feito | Acessibilidade ▸ Idioma do documento ▸ Definir o idioma (/Lang) |
 | Configurar idioma de trechos específicos. | ❌ falta | não há no código |
 | Criar links acessíveis. | ❌ falta | não há no código |
