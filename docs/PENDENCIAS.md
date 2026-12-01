@@ -21,7 +21,7 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
 - Copiar imagem lê o fluxo na thread da janela.
 - Trocar cor de comentário sem /AP só muda o /C (pode não aparecer na página).
 - Links escritos direto em /Annots (sem objeto à parte) não ganham descrição.
-- Nada disso foi visto no app rodando: conferir nos testes de 11–12/12 (botões novos, ícones `text-plus`,
+- Nada disso foi visto no app rodando: conferir nos testes de 11–12/12 (botões novos, ícones (`text-plus` não existe no catálogo: trocado por `plus`),
   `arrows-vertical`, `arrow-autofit-height`, `clipboard`; quadradinhos de cor; tela inicial com o atalho novo).
 
 ## Auditoria de 30/11/2026 (o que não estava em commit: tradução e correções do core)

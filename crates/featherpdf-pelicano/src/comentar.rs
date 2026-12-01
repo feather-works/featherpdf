@@ -263,7 +263,7 @@ impl App {
                 ].spacing(10).into(), true)
             }
             Anotador::Nota => (tr("Nota"), "message-circle", campo(tr("Escreva a nota"), &p.texto, Cm::Texto).id(id_texto()).into(), !p.texto.trim().is_empty()),
-            Anotador::Inserir => (tr("Inserir texto"), "text-plus", campo(tr("Texto que entra aqui"), &p.texto, Cm::Texto).id(id_texto()).into(), !p.texto.trim().is_empty()),
+            Anotador::Inserir => (tr("Inserir texto"), "plus", campo(tr("Texto que entra aqui"), &p.texto, Cm::Texto).id(id_texto()).into(), !p.texto.trim().is_empty()),
             Anotador::Substituir => (tr("Substituir texto"), "edit", campo(tr("Texto que entra no lugar"), &p.texto, Cm::Texto).id(id_texto()).into(), !p.texto.trim().is_empty()),
             _ => (tr("Caixa de texto"), "text-box", campo(tr("Texto da caixa"), &p.texto, Cm::Texto).id(id_texto()).into(), !p.texto.trim().is_empty()),
         };

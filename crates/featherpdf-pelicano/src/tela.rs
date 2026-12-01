@@ -533,7 +533,7 @@ fn faixa_comentar(app: &App) -> Vec<Element<'_, Msg>> {
         grupo(row![
             botao("highlight", None, "Destacar", A::Destacar),
             column![fino("underline", "Sublinhar", A::Sublinhar), fino("strikethrough", "Riscar", A::Riscar), fino("underline-double", "Ondulado", A::Ondular)],
-            column![fino("edit", "Substituir", A::Substituir), fino("text-plus", "Inserir", A::Inserir)],
+            column![fino("edit", "Substituir", A::Substituir), fino("plus", "Inserir", A::Inserir)],
             botao("message-2", Some(LARANJA), "Nota", A::Nota),
             botao("text-box", None, "Caixa", A::Caixa),
             botao("pencil", None, "Desenhar", A::Desenhar),
