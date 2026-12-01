@@ -2306,5 +2306,11 @@
  "Cor da tarja": "Color de la tacha",
  "Preta": "Negra",
  "Branca": "Blanca",
- "Cinza": "Gris"
+ "Cinza": "Gris",
+ "Cor do comentário trocada. Ctrl+Z desfaz.": "Color del comentario cambiado. Ctrl+Z deshace.",
+ "Fino": "Fino",
+ "Médio": "Medio",
+ "Grosso": "Grueso",
+ "Cor inválida.": "Color no válido.",
+ "A aparência do comentário não dá para ler: {e}": "La apariencia del comentario no se puede leer: {e}"
 }

@@ -7,7 +7,7 @@
 
 ## Resumo
 
-Total: **649** itens. ✅ feito: **343** · 🟡 parcial: **67** · ❌ falta: **239**.
+Total: **649** itens. ✅ feito: **345** · 🟡 parcial: **65** · ❌ falta: **239**.
 
 Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherPDF não tem nada que dependa de internet ou de IA: saíram da lista os serviços da Adobe (nuvem, compartilhamento, Acrobat Sign remoto, AI Assistant), as seções Compartilhamento e Inteligência artificial e os itens que pedem rede (PDF de página da internet, enviar formulário, procurar atualizações). O OCR local com o modelo latino embutido continua; os modelos baixados de outras línguas saíram. Contagem refeita a partir das linhas de cada seção.
 
@@ -21,7 +21,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 6. Conversão e exportação | 33 | 19 | 3 | 11 |
 | 7. Compressão e otimização de PDF | 41 | 23 | 1 | 17 |
 | 8. OCR e digitalização | 22 | 10 | 3 | 9 |
-| 9. Comentários e anotações | 40 | 21 | 11 | 8 |
+| 9. Comentários e anotações | 40 | 23 | 9 | 8 |
 | 10. Formulários PDF | 42 | 26 | 5 | 11 |
 | 11. Assinaturas eletrônicas e digitais | 25 | 14 | 5 | 6 |
 | 12. Segurança e proteção de documentos | 33 | 20 | 4 | 9 |
@@ -37,7 +37,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 22. Recursos de engenharia, medições e PDF 3D | 28 | 8 | 1 | 19 |
 | 23. Multimídia e documentos interativos | 18 | 0 | 2 | 16 |
 | 24. Preferências e personalização | 15 | 4 | 2 | 9 |
-| **Total** | **649** | **343** | **67** | **239** |
+| **Total** | **649** | **345** | **65** | **239** |
 
 ## Próximos lotes sugeridos
 
@@ -374,8 +374,8 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Desenhar polígonos. | 🟡 parcial | polígono no catálogo de formas |
 | Desenhar linhas poligonais. | 🟡 parcial | polilinha no catálogo de formas |
 | Desenhar nuvens de revisão. | 🟡 parcial | nuvem de revisão na Medir (medir.rs gravar_nuvem) |
-| Alterar cores das anotações. | 🟡 parcial | cor escolhida antes de desenhar |
-| Alterar espessura das linhas. | 🟡 parcial | espessura escolhida antes de desenhar |
+| Alterar cores das anotações. | ✅ feito | Comentários ▸ cartão do comentário: 5 cores, também depois de desenhado (core definir_cor) |
+| Alterar espessura das linhas. | ✅ feito | escolhida antes de desenhar e, no desenho à mão já feito, Fino / Médio / Grosso no cartão |
 | Alterar opacidade. | ✅ feito | painel Comentários: 100%, 70% ou 40% em cada comentário (/CA) (10/11; core revisao.rs definir_opacidade) |
 | Adicionar carimbos. | ✅ feito | Carimbo (comentar.rs, cor_do_carimbo) |
 | Criar carimbos personalizados. | ✅ feito | Carimbo: texto próprio ou imagem PNG/JPG (comentar.rs) |

@@ -33,6 +33,8 @@ pub struct Anotacao {
     pub responde_a: Option<usize>, pub data: String, pub estado: Option<String>,
     /// /CA: 1 é opaco; 0,1 quase transparente.
     pub opacidade: f32,
+    /// /C em RGB (0–1); preto se não diz ou não é RGB.
+    pub cor: [f32; 3],
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -310,7 +312,9 @@ impl DocumentoPdf {
                     .and_then(|r| lista.iter().position(|o| o.as_reference().ok() == Some(r)));
                 todas.push(Anotacao { pagina, indice, tipo, texto: texto_de(b"Contents"), autor: texto_de(b"T"), caixa, responde_a, data,
                     estado: d.get(b"State").ok().and_then(|o| lopdf::decode_text_string(o).ok()),
-                    opacidade: d.get(b"CA").and_then(Object::as_float).ok().filter(|v| v.is_finite()).map_or(1.0, |v| v.clamp(0.0, 1.0)) });
+                    opacidade: d.get(b"CA").and_then(Object::as_float).ok().filter(|v| v.is_finite()).map_or(1.0, |v| v.clamp(0.0, 1.0)),
+                    cor: d.get(b"C").and_then(Object::as_array).ok().and_then(|c| match c.iter().map(|x| x.as_float().ok()).collect::<Option<Vec<f32>>>()?[..] {
+                        [r, g, b] => Some([r, g, b].map(|v| if v.is_finite() { v.clamp(0.0, 1.0) } else { 0.0 })), _ => None }).unwrap_or([0.0; 3]) });
             }
         }
         todas

@@ -106,6 +106,52 @@ impl DocumentoPdf {
         Ok(())
     }
 
+    /// Cor (RGB 0–1) e, em traço à mão e linhas, espessura do comentário `indice`: troca o /C e as
+    /// cores da aparência numa cópia dela. Nota: só o preenchimento do ícone; caixa de texto: só a borda.
+    pub fn definir_cor(&mut self, pagina: u32, indice: usize, cor: [f32; 3], espessura: Option<f32>) -> Result<(), String> {
+        use lopdf::content::{Content, Operation};
+        if cor.iter().any(|v| !v.is_finite()) || espessura.is_some_and(|e| !e.is_finite()) { return Err("Cor inválida.".into()); }
+        let cor = cor.map(|v| v.clamp(0.0, 1.0));
+        let (_, alvo, _) = self.alvo_anotacao(pagina, indice)?;
+        let d = self.documento.get_dictionary(alvo).map_err(|e| e.to_string())?;
+        let sub = d.get(b"Subtype").and_then(Object::as_name).map(<[u8]>::to_vec).unwrap_or_default();
+        let traco = matches!(sub.as_slice(), b"Ink" | b"Line" | b"Square" | b"Circle" | b"Polygon" | b"PolyLine");
+        let espessura = espessura.filter(|_| traco).map(|e| e.clamp(0.25, 20.0));
+        let (troca_traco, troca_fundo) = match sub.as_slice() { b"Text" => (false, true), b"FreeText" => (true, false), _ => (true, true) };
+        let ap = d.get(b"AP").ok().and_then(|a| a.as_dict().ok()).and_then(|a| a.get(b"N").ok()).and_then(|n| n.as_reference().ok());
+        let mut nova_ap = None;
+        if let Some(Ok(s)) = ap.map(|r| self.documento.get_object(r).and_then(Object::as_stream)) {
+            let bytes = s.decompressed_content_with_limit(crate::TETO_FLUXO).unwrap_or_else(|_| s.content.clone());
+            let ops = crate::objetos::decodificar(&bytes).map_err(|e| format!("A aparência do comentário não dá para ler: {e}"))?.operations;
+            let real = |v: f32| Object::Real(v);
+            let mut dentro_do_texto = false;
+            let ops: Vec<Operation> = ops.into_iter().map(|op| {
+                match op.operator.as_str() { "BT" => dentro_do_texto = true, "ET" => dentro_do_texto = false, _ => {} }
+                // O texto da caixa de texto fica como está.
+                if dentro_do_texto && sub == b"FreeText" { return op; }
+                match op.operator.as_str() {
+                    "RG" | "G" | "K" if troca_traco => Operation::new("RG", cor.map(real).to_vec()),
+                    "rg" | "g" | "k" if troca_fundo => Operation::new("rg", cor.map(real).to_vec()),
+                    "w" if espessura.is_some() => Operation::new("w", vec![real(espessura.unwrap_or(1.0))]),
+                    _ => op,
+                }
+            }).collect();
+            let mut novo = Stream::new(s.dict.clone(), Content { operations: ops }.encode().map_err(|e| e.to_string())?);
+            novo.dict.remove(b"Filter");
+            novo.dict.remove(b"DecodeParms");
+            let _ = novo.compress();
+            // Cópia: a aparência pode ser dividida com outro comentário.
+            nova_ap = Some(self.documento.add_object(novo));
+        }
+        let d = self.documento.get_dictionary_mut(alvo).map_err(|e| e.to_string())?;
+        d.set("C", cor.map(Object::Real).to_vec());
+        if let Some(e) = espessura { d.set("BS", dictionary! { "W" => e }); }
+        if let Some(n) = nova_ap { d.set("AP", dictionary! { "N" => n }); }
+        d.set("M", agora_pdf());
+        self.modificado = true;
+        Ok(())
+    }
+
     /// Marca o estado de revisão (Accepted, Rejected, Completed, Cancelled ou None para limpar).
     pub fn marcar_estado(&mut self, pagina: u32, indice: usize, estado: &str, autor: &str) -> Result<(), String> {
         if estado != "None" && !ESTADOS.iter().any(|(k, _)| *k == estado) { return Err(format!("Estado desconhecido: {estado}.")); }
@@ -199,6 +245,32 @@ pub fn comentarios_csv(lista: &[Anotacao]) -> String {
 mod testes {
     use super::*;
     use crate::objetos::testes::pdf_com;
+
+    #[test]
+    fn cor_e_espessura_do_comentario() {
+        let mut pdf = pdf_com("BT /F1 12 Tf 72 700 Td (Texto) Tj ET");
+        pdf.anotar(1, &AnotacaoNova::Tinta { tracos: vec![vec![(10.0, 10.0), (50.0, 60.0)]] }, "Ana").unwrap();
+        pdf.anotar(1, &AnotacaoNova::Nota { ponto: (300.0, 700.0), texto: "x".into() }, "Ana").unwrap();
+        pdf.definir_cor(1, 0, [0.0, 0.5, 0.0], Some(4.0)).unwrap();
+        pdf.definir_cor(1, 1, [0.0, 0.5, 0.0], Some(4.0)).unwrap();
+        let pdf = DocumentoPdf::de_bytes(&pdf.serializar().unwrap(), None).unwrap();
+        let ap = |i: usize| {
+            let id = pdf.id_pagina(1).unwrap();
+            let a = pdf.documento.get_dictionary(pdf.lista_anotacoes(id)[i].as_reference().unwrap()).unwrap();
+            let n = a.get(b"AP").unwrap().as_dict().unwrap().get(b"N").unwrap().as_reference().unwrap();
+            let s = pdf.documento.get_object(n).unwrap().as_stream().unwrap();
+            let ops = crate::objetos::decodificar(&s.decompressed_content().unwrap_or(s.content.clone())).unwrap().operations;
+            (a.get(b"BS").is_ok(), ops.iter().map(|o| format!("{} {:?}", o.operator, o.operands.iter().map(|x| x.as_float().unwrap_or(-1.0)).collect::<Vec<_>>())).collect::<Vec<_>>())
+        };
+        let (bs, tinta) = ap(0);
+        assert!(bs && tinta.contains(&"RG [0.0, 0.5, 0.0]".to_string()) && tinta.contains(&"w [4.0]".to_string()), "{tinta:?}");
+        let (bs, nota) = ap(1);
+        assert!(!bs, "nota não ganha espessura");
+        assert!(nota.contains(&"rg [0.0, 0.5, 0.0]".to_string()) && !nota.contains(&"RG [0.0, 0.5, 0.0]".to_string()), "nota: só o fundo muda: {nota:?}");
+        let mut pdf = pdf;
+        assert!(pdf.definir_cor(1, 9, [0.0; 3], None).is_err());
+        assert!(pdf.definir_cor(1, 0, [f32::NAN, 0.0, 0.0], None).is_err());
+    }
 
     #[test]
     fn opacidade_do_comentario() {

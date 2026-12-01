@@ -2306,5 +2306,11 @@
  "Cor da tarja": "Redaction color",
  "Preta": "Black",
  "Branca": "White",
- "Cinza": "Gray"
+ "Cinza": "Gray",
+ "Cor do comentário trocada. Ctrl+Z desfaz.": "Comment color changed. Ctrl+Z undoes.",
+ "Fino": "Thin",
+ "Médio": "Medium",
+ "Grosso": "Thick",
+ "Cor inválida.": "Invalid color.",
+ "A aparência do comentário não dá para ler: {e}": "The comment's appearance can't be read: {e}"
 }

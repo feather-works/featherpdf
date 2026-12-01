@@ -12,6 +12,9 @@ use pelicano::column;
 use crate::compat::*;
 use crate::{App, Msg};
 
+/// Cores para trocar a de um comentário: amarelo, vermelho, azul, verde, preto.
+const CORES_COMENTARIO: [[f32; 3]; 5] = [[1.0, 0.85, 0.2], [0.85, 0.15, 0.13], [0.1, 0.35, 0.85], [0.13, 0.55, 0.27], [0.0, 0.0, 0.0]];
+
 /// Filtro por estado: todos, só os sem estado (abertos) ou um estado do PDF.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum FiltroEstado { #[default] Todos, Abertos, Estado(&'static str) }
@@ -39,6 +42,8 @@ pub enum Rv {
     Marcar(u32, usize, &'static str),
     /// Opacidade do comentário (página, índice, 0,1 a 1).
     Opacidade(u32, usize, f32),
+    /// Cor (RGB 0–1) e espessura (só traço à mão) do comentário.
+    Cor(u32, usize, [f32; 3], Option<f32>),
     Exportar,
     ExportarPara(Option<PathBuf>),
     /// Resumo dos comentários num PDF novo, para imprimir ou mandar (Acrobat: "Imprimir resumo").
@@ -106,6 +111,8 @@ impl App {
             }
             Rv::Opacidade(p, i, v) => return self.editar(move |pdf| pdf.definir_opacidade(p, i, v)
                 .map(|_| trf!("Comentário com {:.0}% de opacidade. Ctrl+Z desfaz.", v * 100.0))),
+            Rv::Cor(p, i, cor, espessura) => return self.editar(move |pdf| pdf.definir_cor(p, i, cor, espessura)
+                .map(|_| tr("Cor do comentário trocada. Ctrl+Z desfaz.").into())),
             Rv::Exportar => {
                 let nome = self.nome_documento().unwrap_or_else(|| "documento.pdf".into());
                 let sugestao = format!("{} - comentários.csv", nome.strip_suffix(".pdf").unwrap_or(&nome));
@@ -249,6 +256,26 @@ impl App {
                             .on_press(Msg::Rev(Rv::Opacidade(pagina, indice, v))));
                     }
                     cartao = cartao.push(scrollable(acoes).direction(Direction::Horizontal));
+                    // Cor (e espessura no desenho à mão): um passo de Ctrl+Z cada; carimbo e figura têm a cor do sentido.
+                    if !matches!(a.tipo, "Carimbo") {
+                        let mut cores = row![].spacing(3).align_y(Align::Center);
+                        for c in CORES_COMENTARIO {
+                            let tinta = Color::rgb(c[0], c[1], c[2]);
+                            let escolhida = a.cor.iter().zip(c).all(|(x, y)| (x - y).abs() < 0.02);
+                            cores = cores.push(button(Space::new(14, 14)).padding(0).width(18).height(18).style(move |_, _| Style {
+                                    background: Some(Background::Color(tinta)),
+                                    border: Border { radius: [4.0; 4], width: if escolhida { 2.0 } else { 1.0 }, color: if escolhida { tema::COR_AZUL_ACENTO() } else { tema::COR_BORDA() } },
+                                    ..Default::default() })
+                                .on_press(Msg::Rev(Rv::Cor(pagina, indice, c, None))));
+                        }
+                        if a.tipo == "Desenho" {
+                            for (rotulo, e) in [("Fino", 1.0f32), ("Médio", 2.5), ("Grosso", 4.5)] {
+                                cores = cores.push(button(text(tr(rotulo)).size(11.5)).padding([3, 6]).style(tema::estilo_botao_pequeno(false))
+                                    .on_press(Msg::Rev(Rv::Cor(pagina, indice, a.cor, Some(e)))));
+                            }
+                        }
+                        cartao = cartao.push(cores);
+                    }
                 }
             }
             col = col.push(container(cartao).padding([6, 8]).style(|_| Style {
@@ -272,7 +299,7 @@ mod testes_resumo {
     #[test]
     fn resumo_lista_comentario_com_resposta_e_vira_pdf() {
         let c = |indice, texto: &str, autor: &str, responde_a| Anotacao { pagina: 2, indice, tipo: "Nota", texto: texto.into(), autor: autor.into(),
-            caixa: [0.0; 4], responde_a, data: String::new(), estado: None, opacidade: 1.0 };
+            caixa: [0.0; 4], responde_a, data: String::new(), estado: None, opacidade: 1.0, cor: [0.0; 3] };
         let lista = vec![c(0, "Conferir o valor", "Ana", None), c(1, "Conferido", "Bia", Some(0))];
         let t = resumo("contrato.pdf", &lista);
         assert!(t.contains("Página 2 · Nota · Ana") && t.contains("Conferir o valor") && t.contains("↳ Bia: Conferido"), "{t}");
