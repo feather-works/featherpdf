@@ -7,15 +7,15 @@
 
 ## Resumo
 
-Total: **649** itens. ✅ feito: **331** · 🟡 parcial: **70** · ❌ falta: **248**.
+Total: **649** itens. ✅ feito: **333** · 🟡 parcial: **68** · ❌ falta: **248**.
 
 Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherPDF não tem nada que dependa de internet ou de IA: saíram da lista os serviços da Adobe (nuvem, compartilhamento, Acrobat Sign remoto, AI Assistant), as seções Compartilhamento e Inteligência artificial e os itens que pedem rede (PDF de página da internet, enviar formulário, procurar atualizações). O OCR local com o modelo latino embutido continua; os modelos baixados de outras línguas saíram. Contagem refeita a partir das linhas de cada seção.
 
 | Seção | Itens | ✅ feito | 🟡 parcial | ❌ falta |
 |---|---|---|---|---|
-| 1. Visualização e leitura de PDF | 35 | 28 | 5 | 2 |
+| 1. Visualização e leitura de PDF | 35 | 29 | 4 | 2 |
 | 2. Edição de texto | 24 | 15 | 3 | 6 |
-| 3. Edição de imagens | 18 | 12 | 2 | 4 |
+| 3. Edição de imagens | 18 | 13 | 1 | 4 |
 | 4. Organização de páginas | 27 | 25 | 1 | 1 |
 | 5. Criação de PDF | 21 | 7 | 4 | 10 |
 | 6. Conversão e exportação | 33 | 19 | 3 | 11 |
@@ -37,7 +37,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 22. Recursos de engenharia, medições e PDF 3D | 28 | 8 | 1 | 19 |
 | 23. Multimídia e documentos interativos | 18 | 0 | 2 | 16 |
 | 24. Preferências e personalização | 15 | 4 | 2 | 9 |
-| **Total** | **649** | **331** | **70** | **248** |
+| **Total** | **649** | **333** | **68** | **248** |
 
 ## Próximos lotes sugeridos
 
@@ -109,7 +109,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Selecionar texto. | ✅ feito | ferramenta Selecionar, ordem de leitura (selecao.rs) |
 | Selecionar imagens. | 🟡 parcial | imagens só como objeto na ferramenta Editar texto |
 | Copiar texto. | ✅ feito | Ctrl+C e botão direito (selecao.rs) |
-| Copiar imagens. | 🟡 parcial | Copiar área copia o trecho da página como imagem (regiao.rs), não a imagem original |
+| Copiar imagens. | ✅ feito | Selecionar ▸ escolher a imagem ▸ Ctrl+C copia os pixels originais (core foto_do_objeto); Copiar área para o resto |
 | Copiar uma região como imagem. | ✅ feito | regiao.rs "Copiar como imagem" |
 | Ler documentos em voz alta. | ❌ falta | não há no código |
 | Rolagem automática. | ✅ feito | Exibir ▸ Rolagem automática (Ctrl+Shift+H; ↑/↓ mudam a velocidade, Esc para), 19/11 |
@@ -168,7 +168,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Editar objetos rasterizados. | ✅ feito | core editar_imagem.rs (redimensionar, cortar, trocar, brilho e contraste) |
 | Editar objetos vetoriais. | 🟡 parcial | desenho agrupado move e apaga (edicao.rs), sem editar o traço |
 | Extrair imagens do PDF. | ✅ feito | Exportar ▸ Imagens ▸ Fotos do PDF: JPEG original ou WebP sem perda (10/11; core otimizar.rs imagens_para_extrair, io gravar_fotos); sem a máscara de transparência |
-| Copiar imagens para outros documentos. | 🟡 parcial | Copiar área + Ctrl+V cola noutro PDF como figura, não a imagem original |
+| Copiar imagens para outros documentos. | ✅ feito | Ctrl+C na imagem escolhida e Ctrl+V noutro PDF (ou programa) cola a imagem original |
 | Abrir imagens em um editor externo compatível. | ❌ falta | não há no código |
 | Atualizar imagens editadas externamente. | ❌ falta | não há no código |
 | Alterar propriedades de objetos gráficos. | ✅ feito | core objetos.rs `estilizar_desenhos` em qualquer desenho |

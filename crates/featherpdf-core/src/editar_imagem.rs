@@ -32,6 +32,13 @@ impl DocumentoPdf {
         self.aplicar_afim(pagina, objeto, &mut analise, afim)
     }
 
+    /// Os pixels originais da imagem `objeto` (o JPEG como está), para copiar sem a escala da tela.
+    pub fn foto_do_objeto(&self, pagina: u32, objeto: usize) -> Result<crate::ImagemExtraida, String> {
+        let analise = self.imagem_da_pagina(pagina, objeto)?;
+        let xid = self.id_da_imagem(pagina, &analise, objeto)?;
+        self.extrair_foto(pagina, xid).ok_or_else(|| "Esta imagem está num formato que ainda não sai (paleta, 1 bit, CMYK, JPEG 2000 ou fax): use Copiar área.".into())
+    }
+
     /// Gira a imagem 90° em volta do centro dela (`horario`: no sentido do relógio).
     pub fn girar_imagem(&mut self, pagina: u32, objeto: usize, horario: bool) -> Result<(), String> {
         let mut analise = self.imagem_da_pagina(pagina, objeto)?;
@@ -159,6 +166,16 @@ mod testes {
         let pdf = crate::DocumentoPdf::de_bytes(&pdf.serializar().unwrap(), None).unwrap();
         assert!(perto(caixa(&pdf), [0.0, 13.75, 50.0, 26.25]), "{:?}", caixa(&pdf));
         assert!(matches!(pdf.objetos(1).unwrap()[0].tipo, crate::TipoObjeto::Imagem { largura: 4, altura: 1 }));
+    }
+
+    #[test]
+    fn foto_do_objeto_traz_os_pixels_originais() {
+        let mut pdf = pdf_com("BT ET");
+        pdf.inserir_imagem(1, [10.0, 10.0, 210.0, 110.0], ImagemNova::Pixels { largura: 2, altura: 1, rgb: vec![255, 0, 0, 0, 0, 255], alfa: None }).unwrap();
+        let k = pdf.objetos(1).unwrap().iter().position(|o| matches!(o.tipo, crate::TipoObjeto::Imagem { .. })).unwrap();
+        let f = pdf.foto_do_objeto(1, k).unwrap();
+        assert_eq!((f.largura, f.altura, f.componentes, f.jpeg, f.dados), (2, 1, 3, false, vec![255, 0, 0, 0, 0, 255]), "sem a escala da página");
+        assert!(pdf.foto_do_objeto(1, k + 9).is_err());
     }
 
     #[test]

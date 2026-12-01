@@ -52,6 +52,24 @@ pub enum Obj {
     Fonte(Option<String>, bool, bool),
     /// Setas: deslocamento em milímetros na tela (x para a direita, y para baixo).
     Seta(f32, f32),
+    /// Ctrl+C com uma imagem escolhida: os pixels originais vão para a área de transferência.
+    CopiarImagem,
+    ImagemCopiada(Result<(u32, u32), String>),
+}
+
+/// Pixels de 8 bits (cinza ou RGB) ou JPEG → RGBA.
+fn em_rgba(f: featherpdf_core::ImagemExtraida) -> Result<(u32, u32, Vec<u8>), String> {
+    if f.jpeg {
+        let i = image::load_from_memory(&f.dados).map_err(|e| e.to_string())?.to_rgba8();
+        return Ok((i.width(), i.height(), i.into_raw()));
+    }
+    let rgba: Vec<u8> = match f.componentes {
+        1 => f.dados.iter().flat_map(|&g| [g, g, g, 255]).collect(),
+        3 => f.dados.chunks_exact(3).flat_map(|c| [c[0], c[1], c[2], 255]).collect(),
+        n => return Err(trf!("Imagem com {n} canais: use Copiar área.")),
+    };
+    if rgba.len() != f.largura as usize * f.altura as usize * 4 { return Err(tr("Imagem com tamanho incoerente.").into()); }
+    Ok((f.largura, f.altura, rgba))
 }
 
 /// Objetos de uma página já lidos, com a caixa visível e o giro.
@@ -556,6 +574,26 @@ impl App {
                 self.ler_objetos_sempre(&[pagina]);
                 return tarefa;
             }
+            Obj::CopiarImagem => {
+                let Some(a) = &self.aberto else { return Task::none() };
+                let escolhida = match &self.escolhidos { Some((p, s)) if s.len() == 1 => s.first().map(|&k| (*p, k)), _ => None };
+                let Some((pagina, objeto)) = escolhida.filter(|(p, k)| self.objetos.get(p).and_then(|o| o.lista.get(*k))
+                    .is_some_and(|o| matches!(o.tipo, featherpdf_core::TipoObjeto::Imagem { .. }))) else {
+                    self.status = tr("Ctrl+C copia uma imagem escolhida; para o resto, use Copiar área.").into();
+                    return Task::none();
+                };
+                // shortcut: a leitura do fluxo é na thread da janela (uma foto, não a página); levar para o fundo se travar com escaneado enorme.
+                let foto = match a.pdf.foto_do_objeto(pagina, objeto) { Ok(f) => f, Err(e) => { self.status = crate::idioma::tr_erro(&e); return Task::none() } };
+                self.status = tr("Copiando a imagem…").into();
+                return Task::perform(async move {
+                    tokio::task::spawn_blocking(move || em_rgba(foto).and_then(|(l, a, px)| crate::regiao::por_na_area(l, a, px)))
+                        .await.unwrap_or_else(|e| Err(e.to_string()))
+                }, |r| Msg::Obj(Obj::ImagemCopiada(r)));
+            }
+            Obj::ImagemCopiada(r) => self.status = match r {
+                Ok((l, a)) => trf!("Imagem original copiada ({l} × {a} pixels): cole com Ctrl+V."),
+                Err(e) => e,
+            },
             Obj::Ordem(frente) => {
                 let Some((pagina, s)) = self.escolhidos.take() else { return Task::none() };
                 let lista: Vec<usize> = s.into_iter().collect();

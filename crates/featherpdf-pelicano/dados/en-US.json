@@ -2260,5 +2260,10 @@
  "Tab pela estrutura": "Tab by structure",
  "Idioma inválido: “{i}”. Use um código como pt-BR, en-US ou es.": "Invalid language: “{i}”. Use a code like pt-BR, en-US or es.",
  "Metadados XMP": "XMP metadata",
- "O XMP diz outra coisa que os campos acima; alguns leitores mostram o XMP.": "The XMP says something else than the fields above; some readers show the XMP."
+ "O XMP diz outra coisa que os campos acima; alguns leitores mostram o XMP.": "The XMP says something else than the fields above; some readers show the XMP.",
+ "Esta imagem está num formato que ainda não sai (paleta, 1 bit, CMYK, JPEG 2000 ou fax): use Copiar área.": "This image is in a format that can't be taken out yet (palette, 1-bit, CMYK, JPEG 2000 or fax): use Copy area.",
+ "Imagem com {n} canais: use Copiar área.": "Image with {n} channels: use Copy area.",
+ "Ctrl+C copia uma imagem escolhida; para o resto, use Copiar área.": "Ctrl+C copies a chosen image; for anything else, use Copy area.",
+ "Copiando a imagem…": "Copying the image…",
+ "Imagem original copiada ({l} × {a} pixels): cole com Ctrl+V.": "Original image copied ({l} × {a} pixels): paste with Ctrl+V."
 }

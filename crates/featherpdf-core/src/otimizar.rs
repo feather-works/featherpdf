@@ -158,6 +158,8 @@ pub(crate) fn ler_imagem(doc: &Document, id: ObjectId) -> Option<(u32, u32, u8, 
     if esperado > TETO_IMAGEM { return None; }
     // Descomprime com teto antes de confiar no fluxo: 1 KB podia inflar para gigabytes.
     // O preditor (DecodeParms) põe um byte por linha a mais; o lopdf o desfaz depois.
+    // Sem /Filter os pixels já estão no fluxo (o lopdf não comprime imagem pequena).
+    if filtros.is_empty() { return (s.content.len() as u64 == esperado).then(|| (w, h, comp, false, s.content.clone())); }
     let limite = esperado + h as u64 + 1;
     let cru = crate::inflar_com_teto(&s.content, limite)?;
     let pixels = if d.has(b"DecodeParms") { s.decompressed_content_with_limit(crate::TETO_FLUXO).ok()? } else { cru };

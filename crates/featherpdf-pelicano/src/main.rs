@@ -2096,6 +2096,7 @@ impl App {
             else if n(N::PageDown) { Msg::Proxima }
             else if n(N::PageUp) { Msg::Anterior }
             else if ctrl && c("c") && self.selecao_texto.is_some() { Msg::Selecao(selecao::Sel::Copiar) }
+            else if ctrl && c("c") && self.escolhidos.is_some() && self.editando_objetos() { Msg::Obj(edicao::Obj::CopiarImagem) }
             else if ctrl && c("v") && !organizando { Msg::Ins(inserir::Ins::Colar) }
             else if ctrl && c("p") { Msg::Imp(imprimir::Im::Abrir) }
             else if ctrl && c("o") { Msg::Abrir }

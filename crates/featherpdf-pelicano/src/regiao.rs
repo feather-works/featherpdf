@@ -199,13 +199,18 @@ fn copiar_area(vis: &featherpdf_io::Visualizador, pagina: u32, (pl, pa): (f32, f
     let (dl, dh) = (pl * escala, pa * escala);
     let t = [(f[0] * dl) as u32, (f[1] * dh) as u32, ((f[2] - f[0]) * dl).ceil().max(1.0) as u32, ((f[3] - f[1]) * dh).ceil().max(1.0) as u32];
     let r = vis.desenhar_trecho(pagina, escala, t)?;
+    por_na_area(r.largura, r.altura, r.rgba)
+}
+
+/// Põe a imagem RGBA na área de transferência; devolve largura e altura.
+pub(crate) fn por_na_area(largura: u32, altura: u32, rgba: Vec<u8>) -> Result<(u32, u32), String> {
     // No Linux o conteúdo some quando o `Clipboard` é solto: este fica vivo até a próxima cópia.
     static AREA: std::sync::Mutex<Option<arboard::Clipboard>> = std::sync::Mutex::new(None);
     let mut area = AREA.lock().unwrap_or_else(|e| e.into_inner());
     if area.is_none() { *area = Some(arboard::Clipboard::new().map_err(|e| trf!("Área de transferência indisponível: {e}"))?); }
-    let imagem = arboard::ImageData { width: r.largura as usize, height: r.altura as usize, bytes: r.rgba.into() };
+    let imagem = arboard::ImageData { width: largura as usize, height: altura as usize, bytes: rgba.into() };
     area.as_mut().expect("criado acima").set_image(imagem).map_err(|e| trf!("Não consegui copiar a imagem: {e}"))?;
-    Ok((r.largura, r.altura))
+    Ok((largura, altura))
 }
 
 /// Lê o texto do trecho `f` (fração da página vista) com o OCR. Para tabela, cada palavra com a
