@@ -7,14 +7,14 @@
 
 ## Resumo
 
-Total: **649** itens. ✅ feito: **328** · 🟡 parcial: **71** · ❌ falta: **250**.
+Total: **649** itens. ✅ feito: **331** · 🟡 parcial: **70** · ❌ falta: **248**.
 
 Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherPDF não tem nada que dependa de internet ou de IA: saíram da lista os serviços da Adobe (nuvem, compartilhamento, Acrobat Sign remoto, AI Assistant), as seções Compartilhamento e Inteligência artificial e os itens que pedem rede (PDF de página da internet, enviar formulário, procurar atualizações). O OCR local com o modelo latino embutido continua; os modelos baixados de outras línguas saíram. Contagem refeita a partir das linhas de cada seção.
 
 | Seção | Itens | ✅ feito | 🟡 parcial | ❌ falta |
 |---|---|---|---|---|
 | 1. Visualização e leitura de PDF | 35 | 28 | 5 | 2 |
-| 2. Edição de texto | 24 | 12 | 4 | 8 |
+| 2. Edição de texto | 24 | 15 | 3 | 6 |
 | 3. Edição de imagens | 18 | 12 | 2 | 4 |
 | 4. Organização de páginas | 27 | 25 | 1 | 1 |
 | 5. Criação de PDF | 21 | 7 | 4 | 10 |
@@ -37,7 +37,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 22. Recursos de engenharia, medições e PDF 3D | 28 | 8 | 1 | 19 |
 | 23. Multimídia e documentos interativos | 18 | 0 | 2 | 16 |
 | 24. Preferências e personalização | 15 | 4 | 2 | 9 |
-| **Total** | **649** | **328** | **71** | **250** |
+| **Total** | **649** | **331** | **70** | **248** |
 
 ## Próximos lotes sugeridos
 
@@ -138,9 +138,9 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Modificar fonte. | ✅ feito | core `fontes.rs` `trocar_fonte_texto`; io `fontes.rs`; gui `tela.rs` faixa Editar ▸ Texto |
 | Modificar tamanho da fonte. | ✅ feito | Tipografia no texto existente (core tipografia.rs `estilizar_texto`) |
 | Modificar cor da fonte. | ✅ feito | EstiloTexto.cor no texto existente |
-| Aplicar negrito. | 🟡 parcial | negrito só no texto novo (Ins::Negrito) |
-| Aplicar itálico. | ❌ falta | não há no código |
-| Aplicar sublinhado quando suportado pela formatação. | ❌ falta | não há no código |
+| Aplicar negrito. | ✅ feito | texto novo (Inserir ▸ Negrito) e linhas existentes (Editar ▸ Texto ▸ Negrito, troca a fonte) |
+| Aplicar itálico. | ✅ feito | texto novo (Helvetica-Oblique) e linhas existentes (Editar ▸ Texto ▸ Itálico) |
+| Aplicar sublinhado quando suportado pela formatação. | ✅ feito | texto novo: traço da largura da linha embaixo (core inserir_texto_estilo) |
 | Modificar alinhamento. | ❌ falta | alinha objetos entre si, não o parágrafo |
 | Ajustar espaçamento entre caracteres. | ✅ feito | Editar ▸ Texto ▸ Mais espaço / Menos espaço (core tipografia.rs) |
 | Ajustar espaçamento entre linhas. | ❌ falta | não há no código |

@@ -133,6 +133,14 @@ impl DocumentoPdf {
     pub fn inserir_texto(&mut self, pagina: u32, x: f32, y: f32, texto: &str, tamanho: f32, negrito: bool, c: [f32; 3])
         -> Result<(), String>
     {
+        self.inserir_texto_estilo(pagina, x, y, texto, tamanho, (negrito, false, false), c)
+    }
+
+    /// Como `inserir_texto`, com `(negrito, itálico, sublinhado)`. O itálico é a Helvetica-Oblique
+    /// (mesmas larguras); o sublinhado, um traço da largura da linha logo abaixo da base.
+    pub fn inserir_texto_estilo(&mut self, pagina: u32, x: f32, y: f32, texto: &str, tamanho: f32,
+        (negrito, italico, sublinhado): (bool, bool, bool), c: [f32; 3]) -> Result<(), String>
+    {
         let texto = texto.trim_end();
         if texto.is_empty() { return Err("Texto vazio.".into()); }
         let faltam: String = texto.chars().filter(|&c| win_ansi(c).is_none())
@@ -140,11 +148,15 @@ impl DocumentoPdf {
         if !faltam.is_empty() { return Err(format!("A Helvetica do PDF não tem: {faltam}")); }
         let (_, giro) = self.geometria(pagina)?;
         let (m, _, _) = em_pe([x, y, x, y], giro);
-        let f = self.fonte_com_larguras(negrito);
+        let f = self.fonte_estilo(negrito, italico);
         let nome = format!("FPt{}", f.0);
         let hexa: String = texto.chars().filter_map(win_ansi).map(|b| format!("{b:02X}")).collect();
+        let traco = if sublinhado {
+            let largura = largura_texto(texto, if negrito { FontePdf::Negrito } else { FontePdf::Helvetica }, tamanho);
+            format!(" 0 {:.3} {largura:.3} {:.3} re f", -0.87 * tamanho, 0.06 * tamanho)
+        } else { String::new() };
         // O topo da letra fica no ponto; a linha de base, 0,75 em abaixo (ascendente da Helvetica).
-        let conteudo = format!("q {} BT /{nome} {tamanho:.2} Tf {} rg 0 {:.3} Td {} Tj ET Q",
+        let conteudo = format!("q {} BT /{nome} {tamanho:.2} Tf {} rg 0 {:.3} Td {} Tj ET{traco} Q",
             cm([m[0], m[1], m[2], m[3], x, y]), cor(c), -0.75 * tamanho, format!("<{hexa}>"));
         self.acrescentar(pagina, conteudo, &[("Font", nome, f)])
     }
@@ -214,8 +226,13 @@ impl DocumentoPdf {
     }
 
     /// Helvetica com as larguras: sem elas a caixa da linha (e a seleção) sairia errada.
-    pub(crate) fn fonte_com_larguras(&mut self, negrito: bool) -> ObjectId {
-        let (fonte, base) = if negrito { (FontePdf::Negrito, "Helvetica-Bold") } else { (FontePdf::Helvetica, "Helvetica") };
+    pub(crate) fn fonte_com_larguras(&mut self, negrito: bool) -> ObjectId { self.fonte_estilo(negrito, false) }
+
+    fn fonte_estilo(&mut self, negrito: bool, italico: bool) -> ObjectId {
+        let (fonte, base) = match (negrito, italico) {
+            (true, true) => (FontePdf::Negrito, "Helvetica-BoldOblique"), (true, false) => (FontePdf::Negrito, "Helvetica-Bold"),
+            (false, true) => (FontePdf::Helvetica, "Helvetica-Oblique"), (false, false) => (FontePdf::Helvetica, "Helvetica"),
+        };
         let larguras: Vec<Object> = (32u8..=255).map(|b| {
             de_win_ansi(b).map_or(0.0, |c| largura_texto(&c.to_string(), fonte, 1000.0)).round().into()
         }).collect();
@@ -561,6 +578,13 @@ mod testes {
         assert!(pdf.texto_pagina(1).unwrap().contains("Olá, ação"));
         let mut pdf = pdf;
         assert!(pdf.inserir_texto(1, 0.0, 0.0, "π ✓", 12.0, false, [0.0; 3]).unwrap_err().contains('π'));
+        // Itálico sublinhado: Helvetica-Oblique e o traço embaixo; o texto continua achável.
+        pdf.inserir_texto_estilo(1, 100.0, 300.0, "Nota", 10.0, (false, true, true), [0.0; 3]).unwrap();
+        let mut pdf = DocumentoPdf::de_bytes(&pdf.serializar().unwrap(), None).unwrap();
+        assert!(pdf.documento.objects.values().any(|o| o.as_dict().is_ok_and(|d| d.get(b"BaseFont").is_ok_and(|b| b.as_name().is_ok_and(|n| n == b"Helvetica-Oblique")))));
+        assert!(pdf.texto_pagina(1).unwrap().contains("Nota"));
+        let traco = pdf.objetos(1).unwrap().into_iter().find(|o| !matches!(o.tipo, TipoObjeto::Texto { .. }) && (o.caixa[1] - (300.0 - 8.7 - 0.6)).abs() < 1.0);
+        assert!(traco.is_some_and(|t| (t.caixa[2] - t.caixa[0] - 1.0 - largura_texto("Nota", FontePdf::Helvetica, 10.0)).abs() < 0.2), "traço do sublinhado (caixa com 0,5 de folga de cada lado)");
         // Só o e-mail vira mailto:, o resto ganha https://.
         pdf.inserir_link(1, [200.0, 50.0, 300.0, 100.0], Destino::Endereco("fulano@site.com".into())).unwrap();
         let enderecos: Vec<String> = pdf.links(1).into_iter().filter_map(|(_, d)| match d { Destino::Endereco(u) => Some(u), _ => None }).collect();

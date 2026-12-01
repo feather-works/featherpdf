@@ -96,6 +96,8 @@ pub enum Ins {
     Espessura(f32),
     Tamanho(f32),
     Negrito,
+    Italico,
+    Sublinhado,
     Alinhar(Alinhar),
     Distribuir(Eixo),
     /// Liga/desliga o encaixe: 0 objetos, 1 margem e centro da página, 2 grade.
@@ -117,6 +119,8 @@ pub struct Insercoes {
     pub cor_texto: String,
     pub tamanho: f32,
     pub negrito: bool,
+    pub italico: bool,
+    pub sublinhado: bool,
     /// Imagem escolhida, à espera do clique na página (com largura e altura em pixels).
     pub imagem: Option<(Arc<ImagemNova>, u32, u32)>,
     /// Largura (pt) do clique para a imagem esperando; `None` = 96 dpi (a assinatura usa ~5 cm).
@@ -147,7 +151,7 @@ impl Default for Insercoes {
     fn default() -> Self {
         Self {
             preenchimento: Some(PALETA[0].into()), contorno: Some(PALETA[6].into()), espessura: 1.0,
-            cor_texto: PALETA[8].into(), tamanho: 12.0, negrito: false,
+            cor_texto: PALETA[8].into(), tamanho: 12.0, negrito: false, italico: false, sublinhado: false,
             imagem: None, largura_imagem: None, texto: None, link: None, redesenhar_link: None, menu: None, busca_icones: String::new(),
             mais_cores: false, encaixe: [true, true, false], passo_grade: crate::edicao::PASSOS_GRADE[1].1, reguas: false, guias: Vec::new(), alinhar_pagina: false, hsva: [0.0, 0.0, 0.0, 1.0], hex: String::new(),
         }
@@ -312,11 +316,11 @@ impl App {
             if *p == n {
                 let tamanho = (self.ins.tamanho * self.zoom).clamp(8.0, 96.0);
                 let cor = cor_hex(&self.ins.cor_texto);
-                let negrito = self.ins.negrito;
+                let (negrito, italico) = (self.ins.negrito, self.ins.italico);
                 let caixa = text_input(tr("Digite e tecle Enter"), texto).id(id_texto_novo())
                     .on_input(|t| Msg::Ins(Ins::Texto(t))).on_submit(Msg::Ins(Ins::GravarTexto))
                     .size(tamanho).padding([0, 2]).width((l - ponto.x).max(120.0).min(520.0))
-                    .font(if negrito { Font::BOLD } else { Font::DEFAULT })
+                    .font(Font { italic: italico, ..if negrito { Font::BOLD } else { Font::DEFAULT } })
                     .style(move |tema, status| {
                         let mut s = campo_padrao(tema, status);
                         s.background = Some(Background::Color(Color::rgba(1.0, 1.0, 1.0, 0.9)));
@@ -500,9 +504,9 @@ impl App {
                 let Some((pagina, ponto, texto)) = self.ins.texto.take() else { return Task::none() };
                 if texto.trim().is_empty() { return Task::none(); }
                 let Some((x, y)) = self.ponto_na_pagina(pagina, ponto) else { return Task::none() };
-                let (tamanho, negrito, cor) = (self.ins.tamanho, self.ins.negrito, rgb(&self.ins.cor_texto));
+                let (tamanho, estilo, cor) = (self.ins.tamanho, (self.ins.negrito, self.ins.italico, self.ins.sublinhado), rgb(&self.ins.cor_texto));
                 let tarefa = self.inserir(pagina, |pdf| {
-                    pdf.inserir_texto(pagina, x, y, &texto, tamanho, negrito, cor)?;
+                    pdf.inserir_texto_estilo(pagina, x, y, &texto, tamanho, estilo, cor)?;
                     Ok(tr("Texto inserido · clique duplo edita").into())
                 });
                 // Letra fora da Helvetica: a caixa volta com o texto para corrigir.
@@ -620,6 +624,8 @@ impl App {
             }
             Ins::Tamanho(t) => self.ins.tamanho = t,
             Ins::Negrito => self.ins.negrito = !self.ins.negrito,
+            Ins::Italico => self.ins.italico = !self.ins.italico,
+            Ins::Sublinhado => self.ins.sublinhado = !self.ins.sublinhado,
             Ins::Alinhar(modo) => return self.alinhar(Some(modo), None),
             Ins::Encaixe(i) => if let Some(e) = self.ins.encaixe.get_mut(i) { *e = !*e },
             Ins::PassoGrade(i) => if let Some(&(_, p)) = crate::edicao::PASSOS_GRADE.get(i) { self.ins.passo_grade = p; self.ins.encaixe[2] = true; },
@@ -971,6 +977,8 @@ impl App {
             row![
                 tamanho,
                 button(text(tr("Negrito")).size(12)).padding([3, 8]).style(tema::estilo_botao_pequeno(self.ins.negrito)).on_press(Msg::Ins(Ins::Negrito)),
+                button(text(tr("Itálico")).size(12)).padding([3, 8]).style(tema::estilo_botao_pequeno(self.ins.italico)).on_press(Msg::Ins(Ins::Italico)),
+                button(text(tr("Sublinhado")).size(12)).padding([3, 8]).style(tema::estilo_botao_pequeno(self.ins.sublinhado)).on_press(Msg::Ins(Ins::Sublinhado)),
             ].spacing(4).align_y(Align::Center),
         ].spacing(4).into()
     }
