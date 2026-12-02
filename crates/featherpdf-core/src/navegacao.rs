@@ -435,7 +435,6 @@ impl DocumentoPdf {
     /// Marcadores tirados dos títulos (letra maior que o texto comum, a mesma régua do Criar tags): 1,6× vira
     /// marcador de primeiro nível; 1,25×, de segundo, dentro do último de primeiro. Só num PDF sem marcadores.
     /// Linhas seguidas do mesmo tamanho viram um título só. Devolve quantos criou.
-    // shortcut: o marcador leva à página, não ao ponto do título; usar /XYZ com o topo da caixa se pedirem.
     pub fn marcadores_dos_titulos(&mut self) -> Result<usize, String> {
         if !self.itens_do_sumario().is_empty() { return Err("Este PDF já tem marcadores; apague-os antes para criar pelos títulos.".into()); }
         // Linhas de cada página: texto, tamanho e o topo da caixa.
@@ -460,14 +459,14 @@ impl DocumentoPdf {
         let comum = tamanhos.iter().find(|t| { soma += t.1; soma * 2 >= total }).map_or(0.0, |t| t.0);
         if comum <= 0.0 { return Err("Nenhum texto para achar títulos (página escaneada sem OCR?).".into()); }
         // Título: curto, com letra, e maior que o comum. Duas linhas seguidas do mesmo título se juntam.
-        let mut titulos: Vec<(u32, String, u8)> = Vec::new();
+        let mut titulos: Vec<(u32, String, u8, f32)> = Vec::new();
         let mut anterior: Option<(u32, f32, f32)> = None;
         for (p, t, tam, topo) in linhas {
             let nivel = if tam >= comum * 1.6 { 1 } else if tam >= comum * 1.25 { 2 } else { anterior = None; continue };
             if !(2..=120).contains(&letras(&t)) { anterior = None; continue; }
             match (titulos.last_mut(), anterior) {
                 (Some(u), Some((ap, at, atopo))) if ap == p && (at - tam).abs() < 0.6 && atopo - topo < tam * 1.8 && u.1.len() < 160 => { u.1.push(' '); u.1.push_str(&t); }
-                _ => titulos.push((p, t, nivel)),
+                _ => titulos.push((p, t, nivel, topo)),
             }
             anterior = Some((p, tam, topo));
         }
@@ -480,12 +479,17 @@ impl DocumentoPdf {
         if titulos.len() > 200 { titulos.retain(|t| t.2 == 1); }
         if titulos.is_empty() { return Err("Não achei títulos: o texto todo tem o mesmo tamanho de letra.".into()); }
         let mut pai: Option<usize> = None;
-        for (p, t, nivel) in &titulos {
+        for (p, t, nivel, topo) in &titulos {
             let t: String = t.split_whitespace().collect::<Vec<_>>().join(" ");
-            match (nivel, pai) {
-                (2, Some(i)) => { self.criar_marcador_dentro(&t, *p, i)?; }
-                (1, _) => pai = Some(self.criar_marcador(&t, *p, None)?),
-                _ => { self.criar_marcador(&t, *p, None)?; }
+            let i = match (nivel, pai) {
+                (2, Some(i)) => self.criar_marcador_dentro(&t, *p, i)?,
+                (1, _) => { let i = self.criar_marcador(&t, *p, None)?; pai = Some(i); i }
+                _ => self.criar_marcador(&t, *p, None)?,
+            };
+            // Leva ao título (topo da linha com folga), mantendo o zoom de quem lê.
+            let (id, pg) = (self.item_do_sumario(i)?, self.id_pagina(*p)?);
+            if let Ok(d) = self.documento.get_dictionary_mut(id) {
+                d.set("Dest", vec![Object::Reference(pg), Object::Name(b"XYZ".to_vec()), Object::Null, Object::Real(topo + 6.0), Object::Null]);
             }
         }
         Ok(titulos.len())
@@ -960,6 +964,11 @@ mod testes {
         assert_eq!(pdf.marcadores_dos_titulos(), Ok(3));
         let m: Vec<(usize, String)> = pdf.marcadores().into_iter().map(|m| (m.nivel, m.titulo)).collect();
         assert_eq!(m, vec![(1, "Capitulo Um".into()), (2, "Secao A".into()), (1, "Capitulo Dois".into())]);
+        let raiz = pdf.raiz_do_sumario().unwrap();
+        let primeiro = pdf.documento.get_dictionary(raiz).unwrap().get(b"First").unwrap().as_reference().unwrap();
+        let dest = pdf.documento.get_dictionary(primeiro).unwrap().get(b"Dest").unwrap().as_array().unwrap().clone();
+        assert_eq!(dest[1].as_name().unwrap(), b"XYZ");
+        assert!(dest[3].as_float().unwrap() > 750.0, "o topo do título, com folga");
         assert!(pdf.marcadores_dos_titulos().is_err(), "não cria por cima dos que existem");
         let mut liso = crate::objetos::testes::pdf_com("BT /F1 10 Tf 72 700 Td (Tudo do mesmo tamanho) Tj ET");
         assert!(liso.marcadores_dos_titulos().is_err());

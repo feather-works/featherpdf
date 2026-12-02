@@ -228,7 +228,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Criar PDF usando impressão virtual. | ❌ falta | não há no código |
 | Converter múltiplos documentos em lote. | 🟡 parcial | Fluxos em lote junta pastas de fotos em PDF; Word e Excel não entram |
 | Combinar arquivos durante a criação. | ✅ feito | Imagens para PDF e Juntar arquivos (PDF e imagens num só) |
-| Criar documentos PDF com marcadores. | ✅ feito | Marcadores ▸ varinha: cria o sumário pelos títulos (letra 1,6× o texto = 1º nível, 1,25× = 2º), num PDF sem marcadores (core navegacao.rs marcadores_dos_titulos) |
+| Criar documentos PDF com marcadores. | ✅ feito | Marcadores ▸ varinha: cria o sumário pelos títulos (letra 1,6× o texto = 1º nível, 1,25× = 2º), num PDF sem marcadores ; cada um leva ao ponto do título (/XYZ) (core navegacao.rs marcadores_dos_titulos) |
 | Criar documentos PDF com links. | 🟡 parcial | Novo PDF + Editar ▸ Link; a conversão de outros formatos não existe |
 | Criar documentos PDF com formulários. | ✅ feito | modelos de formulário A4 (core modelos.rs) |
 | Criar documentos PDF com anexos. | ✅ feito | painel Anexos ▸ Anexar arquivo… e a lixeira tira um (11/11; core navegacao.rs anexar/remover_anexo) |
