@@ -41,7 +41,9 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
   descartado: a geração não identifica o documento da aba, e uma prévia de outro PDF seria pior que a lentidão.
 - 02/12, robustez em 40 PDFs reais (só na memória): nenhum pânico. Criar tags recusa com aviso os que já têm
   tags e os com imagem embutida no conteúdo (BI/ID/EI); Só os campos salva, reabre e desenha em todos; trocar a
-  cor funcionou nos 3 com comentário; fotos que não saem (paleta, 1 bit…) são o limite antigo da extração.
+  cor funcionou nos 3 com comentário. Extração de fotos: 117 de 537 não saíam; o diagnóstico mostrou JPEG
+  embrulhado em Flate ([/FlateDecode /DCTDecode], 94) e paleta (/Indexed, 19). Os dois agora saem (só em
+  Extrair imagens e Ctrl+C; o Comprimir não mudou): 531/537. Ficam 1 bit, JPEG 2000 e ASCII85.
 - 02/12, conferência geral: suítes de core (185), io (34), ocr (4) e pelicano (102) verdes; clippy só com
   correctness/suspicious em core, io e pelicano: um aviso, `drop(tiff)` em io/lib.rs, proposital (fecha o
   empréstimo do buffer antes de gravar).

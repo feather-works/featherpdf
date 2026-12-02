@@ -139,6 +139,51 @@ fn componentes(doc: &Document, cs: &Object) -> Option<u8> {
     }
 }
 
+/// Imagem de paleta (/Indexed sobre RGB ou cinza, 1 a 8 bits) em RGB de 8 bits: `(largura, altura, rgb)`.
+/// A máscara de cor (/Mask) se perde: a foto sai opaca.
+fn paleta_em_rgb(doc: &Document, s: &lopdf::Stream) -> Option<(u32, u32, Vec<u8>)> {
+    let d = &s.dict;
+    let num = |k: &[u8]| d.get(k).and_then(Object::as_i64).ok();
+    let (w, h, bpc) = (u32::try_from(num(b"Width")?).ok()?, u32::try_from(num(b"Height")?).ok()?, num(b"BitsPerComponent")?);
+    if ![1, 2, 4, 8].contains(&bpc) || w == 0 || h == 0 || (w as u64) * (h as u64) * 3 > TETO_IMAGEM { return None; }
+    let mut cs = d.get(b"ColorSpace").ok()?;
+    if let Object::Reference(r) = cs { cs = doc.get_object(*r).ok()?; }
+    let a = cs.as_array().ok()?;
+    if a.first().and_then(|x| x.as_name().ok()) != Some(b"Indexed") || a.len() < 4 { return None; }
+    let base = componentes(doc, &a[1])?;
+    let maximo = a[2].as_i64().ok()?;
+    // /Decode só se for o neutro da paleta ([0 2^bpc-1]).
+    if let Ok(dec) = d.get(b"Decode").and_then(Object::as_array) {
+        let v: Vec<f32> = dec.iter().filter_map(|x| x.as_float().ok()).collect();
+        if v != [0.0, ((1 << bpc) - 1) as f32] { return None; }
+    }
+    let tabela = match &a[3] {
+        Object::String(b, _) => b.clone(),
+        Object::Reference(r) => match doc.get_object(*r).ok()? {
+            Object::String(b, _) => b.clone(),
+            Object::Stream(t) => t.decompressed_content_with_limit(1 << 16).ok()?,
+            _ => return None,
+        },
+        Object::Stream(t) => t.decompressed_content_with_limit(1 << 16).ok()?,
+        _ => return None,
+    };
+    let dados = if s.filters().is_ok_and(|f| !f.is_empty()) { s.decompressed_content_with_limit(crate::TETO_FLUXO).ok()? } else { s.content.clone() };
+    // Cada linha começa num byte novo.
+    let por_linha = (w as usize * bpc as usize).div_ceil(8);
+    if dados.len() < por_linha * h as usize { return None; }
+    let mut rgb = Vec::with_capacity(w as usize * h as usize * 3);
+    for linha in dados.chunks_exact(por_linha).take(h as usize) {
+        for x in 0..w as usize {
+            let bit = x * bpc as usize;
+            let i = ((linha[bit / 8] >> (8 - bpc as usize - bit % 8)) & ((1u16 << bpc) - 1) as u8) as i64;
+            let k = i.min(maximo) as usize * base as usize;
+            let cor = tabela.get(k..k + base as usize)?;
+            if base == 1 { rgb.extend([cor[0]; 3]); } else { rgb.extend_from_slice(cor); }
+        }
+    }
+    Some((w, h, rgb))
+}
+
 /// Imagem que dá para decodificar: largura, altura, componentes, se é JPEG
 /// e os dados (o JPEG cru ou os pixels de 8 bits).
 pub(crate) fn ler_imagem(doc: &Document, id: ObjectId) -> Option<(u32, u32, u8, bool, Vec<u8>)> {
@@ -397,14 +442,27 @@ impl DocumentoPdf {
         // leitores de JPEG já desinvertem) sai certo assim. Os outros caem no ler_imagem, que recusa.
         // Marcador APP14 (FF EE, tamanho, "Adobe"), não a palavra solta (o XMP também a tem); e só em CMYK,
         // onde a inversão Adobe existe: um JPEG RGB com /Decode invertido é um negativo de propósito.
-        let adobe_cmyk = || s.dict.get(b"ColorSpace").and_then(Object::as_name).ok() == Some(b"DeviceCMYK")
-            && s.content[..s.content.len().min(1 << 16)].windows(9).any(|w| w[..2] == [0xFF, 0xEE] && &w[4..] == b"Adobe");
         let inverte = s.dict.get(b"Decode").and_then(Object::as_array).is_ok_and(|d| d.iter().enumerate()
             .any(|(i, v)| v.as_float().map_or(true, |v| v != (i % 2) as f32)));
-        if s.filters().unwrap_or_default() == [&b"DCTDecode"[..]] && (!inverte || adobe_cmyk()) {
-            if let (Some(l), Some(a)) = (num(b"Width"), num(b"Height")) {
-                return Some(ImagemExtraida { pagina, largura: l, altura: a, componentes: 3, jpeg: true, dados: s.content.clone() });
+        // JPEG embrulhado de novo em filtros sem perda ([/FlateDecode /DCTDecode], de otimizadores de PDF):
+        // desfeitos esses, sobra o arquivo JPEG.
+        let filtros = s.filters().unwrap_or_default();
+        let jpeg = match filtros.split_last() {
+            Some((&b"DCTDecode", [])) => Some(s.content.clone()),
+            Some((&b"DCTDecode", antes)) => {
+                let mut sem_dct = s.clone();
+                sem_dct.dict.set("Filter", antes.iter().map(|f| Object::Name(f.to_vec())).collect::<Vec<Object>>());
+                sem_dct.decompressed_content_with_limit(crate::TETO_FLUXO).ok()
             }
+            _ => None,
+        };
+        if let (Some(jpeg), Some(l), Some(a)) = (jpeg, num(b"Width"), num(b"Height")) {
+            let adobe_cmyk = s.dict.get(b"ColorSpace").and_then(Object::as_name).ok() == Some(b"DeviceCMYK")
+                && jpeg[..jpeg.len().min(1 << 16)].windows(9).any(|w| w[..2] == [0xFF, 0xEE] && &w[4..] == b"Adobe");
+            if !inverte || adobe_cmyk { return Some(ImagemExtraida { pagina, largura: l, altura: a, componentes: 3, jpeg: true, dados: jpeg }); }
+        }
+        if let Some((largura, altura, dados)) = paleta_em_rgb(doc, s) {
+            return Some(ImagemExtraida { pagina, largura, altura, componentes: 3, jpeg: false, dados });
         }
         let (largura, altura, componentes, jpeg, dados) = ler_imagem(doc, id)?;
         Some(ImagemExtraida { pagina, largura, altura, componentes, jpeg, dados })
@@ -552,6 +610,22 @@ mod testes {
         assert!(pdf.extrair_foto(2, id).is_some_and(|f| f.jpeg));
         pdf.documento.get_object_mut(id).unwrap().as_stream_mut().unwrap().dict.set("ColorSpace", "DeviceRGB");
         assert!(pdf.extrair_foto(2, id).is_none(), "RGB com /Decode invertido: negativo de propósito");
+        // JPEG dentro de Flate: sai o JPEG original.
+        let s = pdf.documento.get_object_mut(id).unwrap().as_stream_mut().unwrap();
+        s.dict.remove(b"Decode");
+        let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
+        std::io::Write::write_all(&mut z, &jpeg).unwrap();
+        s.set_content(z.finish().unwrap());
+        s.dict.set("Filter", vec![Object::Name(b"FlateDecode".to_vec()), Object::Name(b"DCTDecode".to_vec())]);
+        assert!(pdf.extrair_foto(2, id).is_some_and(|f| f.jpeg && f.dados == jpeg));
+        // Paleta de 2 bits (4 cores), 3 pixels por linha (a linha ocupa 1 byte), 2 linhas.
+        let paleta = pdf.documento.add_object(Object::String(vec![255, 0, 0, 0, 255, 0, 0, 0, 255, 9, 9, 9], lopdf::StringFormat::Hexadecimal));
+        let img = pdf.documento.add_object(lopdf::Stream::new(lopdf::dictionary! { "Type" => "XObject", "Subtype" => "Image", "Width" => 3, "Height" => 2,
+            "BitsPerComponent" => 2, "ColorSpace" => vec![Object::Name(b"Indexed".to_vec()), Object::Name(b"DeviceRGB".to_vec()), 3.into(), Object::Reference(paleta)] },
+            vec![0b00_01_10_00, 0b11_00_00_00]));
+        let f = pdf.extrair_foto(1, img).unwrap();
+        assert_eq!((f.largura, f.altura, f.componentes, f.jpeg), (3, 2, 3, false));
+        assert_eq!(f.dados, [255, 0, 0, 0, 255, 0, 0, 0, 255, 9, 9, 9, 255, 0, 0, 255, 0, 0]);
     }
 
     #[test]

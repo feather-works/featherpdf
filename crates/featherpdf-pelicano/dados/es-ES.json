@@ -2260,7 +2260,7 @@
  "Idioma inválido: “{i}”. Use um código como pt-BR, en-US ou es.": "Idioma no válido: “{i}”. Use un código como pt-BR, en-US o es.",
  "Metadados XMP": "Metadatos XMP",
  "O XMP diz outra coisa que os campos acima; alguns leitores mostram o XMP.": "El XMP dice otra cosa que los campos de arriba; algunos lectores muestran el XMP.",
- "Esta imagem está num formato que ainda não sai (paleta, 1 bit, CMYK, JPEG 2000 ou fax): use Copiar área.": "Esta imagen está en un formato que aún no se puede sacar (paleta, 1 bit, CMYK, JPEG 2000 o fax): use Copiar área.",
+ "Esta imagem está num formato que ainda não sai (1 bit, CMYK, JPEG 2000 ou fax): use Copiar área.": "Esta imagen está en un formato que aún no se puede sacar (1 bit, CMYK, JPEG 2000 o fax): use Copiar área.",
  "Imagem com {n} canais: use Copiar área.": "Imagen con {n} canales: use Copiar área.",
  "Copiando a imagem…": "Copiando la imagen…",
  "Imagem original copiada ({l} × {a} pixels): cole com Ctrl+V.": "Imagen original copiada ({l} × {a} píxeles): pegue con Ctrl+V.",

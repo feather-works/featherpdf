@@ -36,7 +36,7 @@ impl DocumentoPdf {
     pub fn foto_do_objeto(&self, pagina: u32, objeto: usize) -> Result<crate::ImagemExtraida, String> {
         let analise = self.imagem_da_pagina(pagina, objeto)?;
         let xid = self.id_da_imagem(pagina, &analise, objeto)?;
-        self.extrair_foto(pagina, xid).ok_or_else(|| "Esta imagem está num formato que ainda não sai (paleta, 1 bit, CMYK, JPEG 2000 ou fax): use Copiar área.".into())
+        self.extrair_foto(pagina, xid).ok_or_else(|| "Esta imagem está num formato que ainda não sai (1 bit, CMYK, JPEG 2000 ou fax): use Copiar área.".into())
     }
 
     /// Gira a imagem 90° em volta do centro dela (`horario`: no sentido do relógio).
