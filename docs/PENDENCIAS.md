@@ -73,6 +73,12 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
 - 02/12: a Nuvem de revisão virou comentário (/Polygon com /BE /S /C, como no Acrobat): entra na lista, troca
   de cor e sai; antes era desenho fixo na página. Também na aba Comentar. Fontes do sistema carregam em segundo
   plano ao abrir (20 ms aqui, com o cache quente; antes no view da faixa Editar).
+- Terceira revisão independente de 02/12 (fonte do computador, nuvem, Bates em lote), corrigida com teste: a
+  linha refeita usava o tamanho cru do Tf (com "1 Tf" + "12 0 0 12 Tm", do Quartz, saía com 1 pt) e descia ~2 pt;
+  agora o tamanho é a altura da caixa e a base fica no lugar. Bates em lote só avança o número com o arquivo
+  gravado (arquivo que falha não deixa buraco); primeiro número limitado a 6 dígitos, começa em 0 se quiser.
+  Fica: linha com Tm girado numa página sem /Rotate volta horizontal ao ser refeita; Tirar brancas depois do
+  Bates tira páginas já numeradas (a ordem é do usuário).
 - 02/12, conferência geral: suítes de core (185), io (34), ocr (4) e pelicano (102) verdes; clippy só com
   correctness/suspicious em core, io e pelicano: um aviso, `drop(tiff)` em io/lib.rs, proposital (fecha o
   empréstimo do buffer antes de gravar).

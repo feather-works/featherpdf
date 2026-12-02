@@ -94,14 +94,18 @@ pub fn fonte_que_tem(texto: &str, negrito: bool, italico: bool) -> Option<feathe
 pub fn reescrever_com_fonte_do_sistema(pdf: &mut featherpdf_core::DocumentoPdf, pagina: u32, objeto: usize, novo: &str, cor: [f32; 3]) -> Result<String, String> {
     let lista = pdf.objetos(pagina)?;
     let o = lista.get(objeto).ok_or("Linha não encontrada.")?;
-    let featherpdf_core::TipoObjeto::Texto { fonte, tamanho, .. } = &o.tipo else { return Err("Não é texto.".into()) };
+    let featherpdf_core::TipoObjeto::Texto { fonte, .. } = &o.tipo else { return Err("Não é texto.".into()) };
     let (negrito, italico) = { let (_, b, i) = ler_nome(fonte); (b, i) };
     let f = fonte_que_tem(novo, negrito, italico).ok_or("Nenhuma fonte do computador tem todas essas letras.")?;
     // O canto de cima à esquerda como a página aparece (com /Rotate), que é o ponto do texto novo.
+    // O tamanho de verdade é a altura da caixa (1 em, já com o Tm/cm da linha): o do Tf pode ser 1 com
+    // "12 0 0 12 Tm" (Quartz e outros). O topo da caixa fica 0,78 em acima da linha de base; o texto novo
+    // põe o ponto no topo da fonte nova (ascent), então ele sobe ou desce para a base ficar no mesmo lugar.
     let [x0, y0, x1, y1] = o.caixa;
     let (_, giro) = pdf.geometria(pagina)?;
-    let (x, y) = match giro { 90 => (x0, y0), 180 => (x1, y0), 270 => (x1, y1), _ => (x0, y1) };
-    let tamanho = *tamanho;
+    let tamanho = if matches!(giro, 90 | 270) { x1 - x0 } else { y1 - y0 };
+    let d = (f.ascent / 1000.0 - 0.78) * tamanho;
+    let (x, y) = match giro { 90 => (x0 - d, y0), 180 => (x1, y0 - d), 270 => (x1 + d, y1), _ => (x0, y1 + d) };
     pdf.excluir_objetos(pagina, &[objeto])?;
     pdf.inserir_texto_unicode(pagina, x, y, novo, tamanho, false, cor, &f)?;
     Ok(f.nome_ps)
@@ -224,6 +228,25 @@ mod testes {
         assert!(depois.len() < bytes.len() + 20_000, "{} → {}", bytes.len(), depois.len());
     }
 
+    /// PDF de uma página A4 com `conteudo` e /F1 Helvetica, escrito à mão (com o xref certo).
+    fn pdf_cru(conteudo: &str) -> Vec<u8> {
+        let objs = [
+            "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".into(),
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>".into(),
+            format!("<< /Length {} >>\nstream\n{conteudo}\nendstream", conteudo.len() + 1),
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>".into(),
+        ];
+        let mut b = b"%PDF-1.4\n".to_vec();
+        let mut pos = Vec::new();
+        for (i, o) in objs.iter().enumerate() { pos.push(b.len()); b.extend(format!("{} 0 obj\n{o}\nendobj\n", i + 1).bytes()); }
+        let xref = b.len();
+        b.extend(format!("xref\n0 {}\n0000000000 65535 f \n", objs.len() + 1).bytes());
+        for p in pos { b.extend(format!("{p:010} 00000 n \n").bytes()); }
+        b.extend(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", objs.len() + 1).bytes());
+        b
+    }
+
     #[test]
     fn editar_linha_com_letras_fora_da_fonte() {
         let Some(fonte) = super::fonte_que_tem("Seta → 5", false, false) else { return };
@@ -232,6 +255,14 @@ mod testes {
         let texto = |pdf: &featherpdf_core::DocumentoPdf| pdf.objetos(1).unwrap().into_iter().filter_map(|o| match o.tipo { featherpdf_core::TipoObjeto::Texto { texto, .. } => Some((texto, o.caixa)), _ => None }).collect::<Vec<_>>();
         let antes = texto(&pdf);
         assert!(pdf.editar_texto(1, 0, "Seta → 6").is_err(), "o núcleo sozinho não escreve a seta");
+        // Linha com "1 Tf" e a escala no Tm (Quartz): o texto refeito sai com 12 pt, não 1, na mesma base.
+        let mut quartz = featherpdf_core::DocumentoPdf::de_bytes(&pdf_cru("BT /F1 1 Tf 12 0 0 12 72 700 Tm (Seta 5) Tj ET"), None).unwrap();
+        let antes_q = quartz.objetos(1).unwrap()[0].caixa;
+        super::reescrever_com_fonte_do_sistema(&mut quartz, 1, 0, "Seta → 5", [0.0; 3]).unwrap();
+        let depois_q = quartz.objetos(1).unwrap()[0].clone();
+        assert!(matches!(depois_q.tipo, featherpdf_core::TipoObjeto::Texto { tamanho, .. } if (tamanho - 12.0).abs() < 0.1), "{:?}", depois_q.tipo);
+        // A base fica no lugar: a caixa (1 em, topo a 0,78 em da base) começa onde começava.
+        assert!((depois_q.caixa[1] - antes_q[1]).abs() < 0.3, "{antes_q:?} → {:?}", depois_q.caixa);
         super::reescrever_com_fonte_do_sistema(&mut pdf, 1, 0, "Seta → 6 ✓", [0.0; 3]).unwrap();
         let depois = texto(&pdf);
         assert_eq!(depois.len(), 1);

@@ -368,7 +368,7 @@ impl DocumentoPdf {
     /// seguindo de um lote para o outro pelo `primeiro`. Devolve o próximo número livre.
     pub fn numerar_bates(&mut self, prefixo: &str, primeiro: u32, digitos: usize, posicao: PosicaoNumero, tamanho: f32) -> Result<u32, String> {
         let ids = self.achatar()?;
-        let fim = primeiro + ids.len() as u32;
+        let fim = primeiro.checked_add(ids.len() as u32).ok_or("Número Bates grande demais.")?;
         let textos = ids.into_iter().zip(primeiro..).map(|(id, n)| (id, format!("{prefixo}{n:0digitos$}"))).collect();
         self.carimbar(textos, posicao, tamanho)?;
         Ok(fim)

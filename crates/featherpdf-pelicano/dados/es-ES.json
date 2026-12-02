@@ -2360,5 +2360,6 @@
  "Texto inserido com {} do computador (a Helvetica não tem todas as letras).": "Texto insertado con {} del equipo (Helvetica no tiene todas las letras).",
  "Texto trocado com {nome} do computador (a fonte do PDF e a Helvetica não têm todas as letras).": "Texto reemplazado con {nome} del equipo (la fuente del PDF y Helvetica no tienen todas las letras).",
  "{prefixo}{primeiro:06} em diante\nsegue de um arquivo ao outro": "{prefixo}{primeiro:06} en adelante\nsigue de un archivo al otro",
- "Rodapé à direita, 6 dígitos (DOC000001). No lote, cada arquivo continua do número em que o anterior parou.": "Pie a la derecha, 6 dígitos (DOC000001). En lote, cada archivo sigue del número donde paró el anterior."
+ "Rodapé à direita, 6 dígitos (DOC000001). No lote, cada arquivo continua do número em que o anterior parou.": "Pie a la derecha, 6 dígitos (DOC000001). En lote, cada archivo sigue del número donde paró el anterior.",
+ "Número Bates grande demais.": "Número Bates demasiado grande."
 }

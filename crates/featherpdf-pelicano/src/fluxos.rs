@@ -713,7 +713,7 @@ impl App {
                         let p = prefixo.clone();
                         c = c.push(text_input(tr("Prefixo"), prefixo).on_input(move |v| mudar(Passo::Bloco(Bloco::Bates { prefixo: v, primeiro }))).size(13).padding([5, 8]));
                         c = c.push(text_input(tr("Primeiro número"), primeiro.to_string()).on_input(move |v| mudar(Passo::Bloco(Bloco::Bates {
-                            prefixo: p.clone(), primeiro: v.chars().filter(char::is_ascii_digit).collect::<String>().parse().unwrap_or(1).max(1) }))).size(13).padding([5, 8]));
+                            prefixo: p.clone(), primeiro: v.chars().filter(char::is_ascii_digit).take(6).collect::<String>().parse().unwrap_or(0) }))).size(13).padding([5, 8]));
                         c = c.push(text(tr("Rodapé à direita, 6 dígitos (DOC000001). No lote, cada arquivo continua do número em que o anterior parou.")).size(12).color(muted));
                     }
                     Passo::Bloco(Bloco::MarcaDagua(t)) => {
@@ -961,8 +961,10 @@ fn rodar(trabalho: Vec<(String, Fonte)>, passos: &[Passo], modo: Modo, saida: &C
             Fonte::Pdf(pdf) => Ok(*pdf),
             Fonte::Juntar(v) => crate::juntar::juntar_arquivos(&v),
         };
-        match pdf.and_then(|pdf| processar(pdf, passos, &nome, &mut bates)).and_then(|(bytes, _)| gravar_saida(modo, &nome, bytes, saida, &finais)) {
-            Ok(n) => { ok += 1; arquivos += n; }
+        // O Bates só avança com o arquivo gravado: um que falha não deixa buraco na sequência.
+        let mut tentativa = bates;
+        match pdf.and_then(|pdf| processar(pdf, passos, &nome, &mut tentativa)).and_then(|(bytes, _)| gravar_saida(modo, &nome, bytes, saida, &finais)) {
+            Ok(n) => { ok += 1; arquivos += n; bates = tentativa; }
             Err(e) => falhas.push(format!("{nome}: {e}")),
         }
     }
