@@ -2418,5 +2418,8 @@
  "1 mm para a direita": "1 mm to the right",
  "Este campo tem vários pedaços (grupo de opções, ou o mesmo campo em mais de um lugar): duplique criando outro pela faixa.": "This field has several pieces (option group, or the same field in more than one place): duplicate it by creating another from the ribbon.",
  "Endireitar página torta (até 6°)": "Straighten crooked page (up to 6°)",
- " {} página(s) endireitada(s).": " {} page(s) straightened."
+ " {} página(s) endireitada(s).": " {} page(s) straightened.",
+ "Endireitar scan torto": "Straighten crooked scan",
+ "scan inclinado até 6°\ngira até as linhas ficarem retas": "scan tilted up to 6°\nrotates until the lines are level",
+ "{} página(s) endireitada(s)": "{} page(s) straightened"
 }

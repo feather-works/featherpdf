@@ -2418,5 +2418,8 @@
  "1 mm para a direita": "1 mm a la derecha",
  "Este campo tem vários pedaços (grupo de opções, ou o mesmo campo em mais de um lugar): duplique criando outro pela faixa.": "Este campo tiene varias partes (grupo de opciones, o el mismo campo en más de un lugar): duplíquelo creando otro desde la cinta.",
  "Endireitar página torta (até 6°)": "Enderezar página torcida (hasta 6°)",
- " {} página(s) endireitada(s).": " {} página(s) enderezada(s)."
+ " {} página(s) endireitada(s).": " {} página(s) enderezada(s).",
+ "Endireitar scan torto": "Enderezar escaneo torcido",
+ "scan inclinado até 6°\ngira até as linhas ficarem retas": "escaneo inclinado hasta 6°\ngira hasta que las líneas queden rectas",
+ "{} página(s) endireitada(s)": "{} página(s) enderezada(s)"
 }
