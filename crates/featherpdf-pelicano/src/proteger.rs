@@ -62,7 +62,7 @@ pub enum Janela { Comprimir(Comprimir), Senha(Senha) }
 pub enum Campo { Senha, Repetir, Dono }
 
 #[derive(Debug, Clone, Copy)]
-pub enum Marca { Limpar, Anexos, Copia, VerPeso, Abrir, Limitar, Imprimir, AltaQualidade, Copiar, Preencher, Comentar, Editar, Montar, Aes256 }
+pub enum Marca { Limpar, Anexos, Copia, VerPeso, Abrir, Limitar, Imprimir, AltaQualidade, Copiar, Preencher, Comentar, Editar, Montar, Leitor, Aes256 }
 
 #[derive(Debug, Clone)]
 pub enum Pr {
@@ -148,7 +148,7 @@ impl App {
             Pr::AbrirSenha => if self.aberto.is_some() {
                 self.protecao = Some(Janela::Senha(Senha {
                     abrir: true, senha: String::new(), repetir: String::new(), limitar: false,
-                    perm: Permissoes { imprimir: true, alta_qualidade: true, copiar: false, preencher: true, comentar: false, editar: false, montar: false },
+                    perm: Permissoes { imprimir: true, alta_qualidade: true, copiar: false, preencher: true, comentar: false, editar: false, montar: false, leitor_de_tela: true },
                     dono: String::new(), aes256: true, cifrando: false,
                 }));
                 return crate::focar(id_senha());
@@ -184,6 +184,7 @@ impl App {
                         Marca::Comentar => s.perm.comentar = v,
                         Marca::Editar => s.perm.editar = v,
                         Marca::Montar => s.perm.montar = v,
+                        Marca::Leitor => s.perm.leitor_de_tela = v,
                         Marca::Aes256 => s.aes256 = v,
                         _ => {}
                     },
@@ -426,11 +427,14 @@ fn dialogo_senha(s: &Senha, seguranca: Option<String>) -> Dialogo<'_, Msg> {
     corpo = corpo.push(marca(tr("Limitar o que se pode fazer"), s.limitar, Marca::Limitar));
     if s.limitar {
         let p = s.perm;
+        // Quem pode copiar já pode ler em voz alta: a caixa só aparece com a cópia bloqueada.
+        let leitor = (!p.copiar).then(|| marca(tr("Leitor de tela pode ler o texto"), p.leitor_de_tela, Marca::Leitor).into());
         let mut imprimir = row![marca(tr("Imprimir"), p.imprimir, Marca::Imprimir)].spacing(12);
         if p.imprimir { imprimir = imprimir.push(marca(tr("em alta qualidade"), p.alta_qualidade, Marca::AltaQualidade)); }
         corpo = corpo.push(column![
             imprimir,
             marca(tr("Copiar texto e imagens"), p.copiar, Marca::Copiar),
+            Element::from(column(leitor).padding(Padding { left: 24.0, ..Padding::ZERO })),
             marca(tr("Preencher formulários e assinar"), p.preencher, Marca::Preencher),
             marca(tr("Comentar"), p.comentar, Marca::Comentar),
             marca(tr("Editar o conteúdo"), p.editar, Marca::Editar),

@@ -38,15 +38,18 @@ pub struct OpcoesCompressao {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 /// `editar` muda o conteúdo; `montar` insere, gira e exclui páginas (bits separados, como no Acrobat).
-pub struct Permissoes { pub imprimir: bool, pub alta_qualidade: bool, pub copiar: bool, pub preencher: bool, pub comentar: bool, pub editar: bool, pub montar: bool }
+pub struct Permissoes { pub imprimir: bool, pub alta_qualidade: bool, pub copiar: bool, pub preencher: bool, pub comentar: bool, pub editar: bool, pub montar: bool,
+    /// Leitor de tela pode extrair o texto (ligado por padrão: desligar tira o acesso de quem não enxerga).
+    pub leitor_de_tela: bool }
 
 impl Permissoes {
     fn bits(self) -> Permissions {
-        let mut p = Permissions::COPYABLE_FOR_ACCESSIBILITY;
+        let mut p = Permissions::empty();
         for (sim, bit) in [
             (self.imprimir, Permissions::PRINTABLE), (self.imprimir && self.alta_qualidade, Permissions::PRINTABLE_IN_HIGH_QUALITY),
             (self.copiar, Permissions::COPYABLE), (self.preencher, Permissions::FILLABLE),
             (self.comentar, Permissions::ANNOTABLE), (self.editar, Permissions::MODIFIABLE), (self.montar, Permissions::ASSEMBLABLE),
+            (self.leitor_de_tela || self.copiar, Permissions::COPYABLE_FOR_ACCESSIBILITY),
         ] { if sim { p |= bit; } }
         p
     }
@@ -633,7 +636,7 @@ mod testes {
     fn senha_de_abrir_e_permissoes() {
         let pdf = exemplo();
         for aes256 in [true, false] {
-            let perm = Permissoes { imprimir: true, alta_qualidade: false, copiar: false, preencher: true, comentar: false, editar: false, montar: true };
+            let perm = Permissoes { imprimir: true, alta_qualidade: false, copiar: false, preencher: true, comentar: false, editar: false, montar: true, leitor_de_tela: false };
             let p = Protecao { senha_abrir: "abre".into(), limitar: Some((perm, "dono".into())), aes256 };
             let bytes = pdf.protegido(&p).unwrap();
             let abrir = |senha: &str| Document::load_mem_with_options(&bytes, lopdf::LoadOptions::with_password(senha));
@@ -641,7 +644,7 @@ mod testes {
             assert!(!abrir("abre").unwrap().get_pages().is_empty());
             let aberto = DocumentoPdf::de_bytes_com_senha(&bytes, None, Some("abre")).unwrap();
             let s = aberto.seguranca().unwrap();
-            assert!(s.contains(if aes256 { "AES-256" } else { "128 bits" }) && s.contains("copiar") && !s.contains("imprimir") && s.contains("alterar") && !s.contains("mexer nas páginas"), "{s}");
+            assert!(s.contains(if aes256 { "AES-256" } else { "128 bits" }) && s.contains("copiar") && !s.contains("imprimir") && s.contains("alterar") && !s.contains("mexer nas páginas") && s.contains("leitor de tela"), "{s}");
             // Trocar a senha de quem já tem: a nova abre, a antiga não.
             let nova = aberto.protegido(&Protecao { senha_abrir: "nova".into(), limitar: None, aes256 }).unwrap();
             assert!(DocumentoPdf::de_bytes_com_senha(&nova, None, Some("nova")).is_ok_and(|d| d.total_paginas() == 1));

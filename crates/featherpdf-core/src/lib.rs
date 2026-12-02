@@ -195,7 +195,8 @@ impl DocumentoPdf {
         let cifra = match e.version() { 5 => "AES-256", 4 => "128 bits (AES ou RC4)", _ => "RC4 antigo (fraco)" };
         let p = e.permissions();
         let negadas: Vec<&str> = [(P::PRINTABLE, "imprimir"), (P::COPYABLE, "copiar"), (P::MODIFIABLE, "alterar"),
-            (P::ANNOTABLE, "comentar"), (P::FILLABLE, "preencher campos"), (P::ASSEMBLABLE, "mexer nas páginas")]
+            (P::ANNOTABLE, "comentar"), (P::FILLABLE, "preencher campos"), (P::ASSEMBLABLE, "mexer nas páginas"),
+            (P::COPYABLE_FOR_ACCESSIBILITY, "leitor de tela ler o texto")]
             .into_iter().filter(|(f, _)| !p.contains(*f)).map(|(_, n)| n).collect();
         Some(if negadas.is_empty() { format!("Cifrado com {cifra}, sem restrições.") }
             else { format!("Cifrado com {cifra}; não deixa {}.", negadas.join(", ")) })
