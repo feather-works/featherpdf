@@ -2384,5 +2384,5 @@
  "Trocado": "Cambiado",
  "antes: {}": "antes: {}",
  "depois: {}": "después: {}",
- "{} parágrafo(s), {} figura(s) e {} campo(s) marcados na ordem do conteúdo. Ctrl+Z desfaz.": "{} párrafo(s), {} figura(s) y {} campo(s) etiquetados en el orden del contenido. Ctrl+Z deshace."
+ "{} título(s), {} parágrafo(s), {} figura(s) e {} campo(s) marcados na ordem do conteúdo. Ctrl+Z desfaz.": "{} título(s), {} párrafo(s), {} figura(s) y {} campo(s) etiquetados en el orden del contenido. Ctrl+Z deshace."
 }

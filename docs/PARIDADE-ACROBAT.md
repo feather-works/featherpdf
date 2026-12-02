@@ -613,7 +613,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Verificar acessibilidade. | ✅ feito | Otimizar ▸ Acessibilidade (preflight "Leitor de tela"): tags, idioma, título, texto de verdade, texto alternativo das figuras, descrição de campos e links, ordem de tabulação, marcadores (core acessibilidade.rs) (30/11) |
 | Gerar relatório de acessibilidade. | ✅ feito | painel com as páginas de cada problema e Salvar relatório (.txt, no idioma da interface) |
 | Identificar problemas estruturais. | ✅ feito | Acessibilidade lista os problemas com as páginas; Salvar relatório grava em texto (preflight.rs) |
-| Criar tags automaticamente. | 🟡 parcial | Acessibilidade ▸ Criar tags: texto vira /P e imagem /Figure na ordem do conteúdo (core criar_tags); sem títulos, listas nem tabelas |
+| Criar tags automaticamente. | 🟡 parcial | Acessibilidade ▸ Criar tags: texto vira /P, títulos (letra maior) H1/H2, imagem /Figure e campo /Form, na ordem do conteúdo (core criar_tags); sem listas nem tabelas |
 | Editar tags. | ❌ falta | não há no código |
 | Definir ordem de leitura. | 🟡 parcial | Criar tags usa a ordem do conteúdo; não dá para reordenar à mão |
 | Corrigir ordem de leitura. | ❌ falta | não há no código |
