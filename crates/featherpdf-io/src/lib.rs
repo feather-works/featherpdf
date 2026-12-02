@@ -170,8 +170,11 @@ pub fn reamostrar_jpeg(img: featherpdf_core::ImagemCrua<'_>, lado: u32, qualidad
     } else { original };
     // Scan colorido sem cor de verdade (papel e texto, só o ruído do scanner) vai em cinza: um terço dos dados.
     // Regra estrita para não perder cor de verdade (caneta azul, carimbo): no máximo 1 ponto em 10 mil com cor.
-    let cinza = img.componentes == 1 || quase_cinza(&menor.to_rgb8());
-    let menor = if cinza { DynamicImage::ImageLuma8(menor.to_luma8()) } else { DynamicImage::ImageRgb8(menor.to_rgb8()) };
+    let (cinza, menor) = if img.componentes == 1 { (true, DynamicImage::ImageLuma8(menor.into_luma8())) } else {
+        // Uma cópia RGB só: serve para a conferência e para gravar.
+        let rgb = menor.into_rgb8();
+        if quase_cinza(&rgb) { (true, DynamicImage::ImageLuma8(DynamicImage::ImageRgb8(rgb).into_luma8())) } else { (false, DynamicImage::ImageRgb8(rgb)) }
+    };
     // Tabelas de Huffman feitas para a imagem: 5–10% menor que as tabelas padrão, mesma qualidade.
     let mut jpeg = Vec::new();
     let mut codificador = jpeg_encoder::Encoder::new(&mut jpeg, qualidade.clamp(1, 100));
