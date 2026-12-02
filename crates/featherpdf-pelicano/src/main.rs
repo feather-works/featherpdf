@@ -2994,6 +2994,12 @@ mod testes {
             Ok("tarja") => { let _ = app.update(Msg::AlternarPainel(Painel::Tarja)); }
             Ok("assinar") => { let _ = app.update(Msg::Assin(assinar::As::Abrir)); }
             Ok("marca") => { let _ = app.update(Msg::Marca(marcas::Mc::Abrir(marcas::Modo::Marca))); }
+            Ok("marcaimg") => {
+                let _ = app.update(Msg::Marca(marcas::Mc::Abrir(marcas::Modo::Marca)));
+                let logo = featherpdf_core::ImagemNova::Pixels { largura: 40, altura: 20, rgb: [200u8, 30, 30].repeat(800), alfa: None };
+                let _ = app.update(Msg::Marca(marcas::Mc::ImagemLida(Some(Ok((std::sync::Arc::new(logo), 40, 20))))));
+                let _ = app.update(Msg::Marca(marcas::Mc::Aplicar));
+            }
             Ok("fundo") => { let _ = app.update(Msg::Marca(marcas::Mc::Abrir(marcas::Modo::Fundo))); let _ = app.update(Msg::Marca(marcas::Mc::Aplicar)); }
             Ok("comentarios") => { let _ = app.update(Msg::AlternarPainel(Painel::Comentarios)); }
             Ok("senha") => {

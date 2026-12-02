@@ -998,7 +998,7 @@
  "Número": "Number",
  "Números de página": "Page numbers",
  "Números de página escritos.": "Page numbers written.",
- "Números de página, Numeração Bates, Marca d'água (por cima ou atrás do conteúdo), Cabeçalho e rodapé (o painel abre com o que o PDF já tem; Remover tira) e Fundo (uma cor clara por baixo das páginas escolhidas).": "Page numbers, Bates numbering, Watermark (on top of or behind the content), Header and footer (the panel opens with what the PDF already has; Remove takes it out) and Background (a light colour beneath the chosen pages).",
+ "Números de página, Numeração Bates (Remover numeração Bates tira), Marca d'água de texto ou imagem (por cima ou atrás do conteúdo), Cabeçalho e rodapé (o painel abre com o que o PDF já tem; Remover tira) e Fundo (uma cor clara por baixo das páginas escolhidas).": "Page numbers, Bates numbering (Remove Bates numbering takes it off), Text or image watermark (on top of or behind the content), Header and footer (the panel opens with what the PDF already has; Remove takes it out) and Background (a light colour beneath the chosen pages).",
  "Números de página…": "Page numbers…",
  "O PDF aberto agora.": "The PDF open now.",
  "O PDF já está assinado e tem mudanças: assinar agora quebraria a assinatura anterior. Desfaça as mudanças para acrescentar sua assinatura.": "The PDF is already signed and has changes: signing now would break the previous signature. Undo the changes to add your signature.",
@@ -2461,5 +2461,10 @@
  "Camada própria: dá para esconder no painel Camadas. Atrás: o texto fica por cima; num scan de página inteira, a marca some.": "Own layer: it can be hidden in the Layers panel. Behind: the text stays on top; on a full-page scan the mark disappears.",
  "Nenhuma numeração Bates do FeatherPDF neste PDF (as feitas antes de dezembro de 2026 não são reconhecidas).": "No FeatherPDF Bates numbering in this PDF (numbering made before December 2026 is not recognised).",
  "Numeração Bates tirada de {n} página(s). Ctrl+Z desfaz.": "Bates numbering removed from {n} page(s). Ctrl+Z undoes.",
- "Remover numeração Bates": "Remove Bates numbering"
+ "Remover numeração Bates": "Remove Bates numbering",
+ "Imagem de {l} × {a} px": "Image of {l} × {a} px",
+ "Nenhuma imagem escolhida": "No image chosen",
+ "A imagem fica no meio de cada página, em pé. Atrás: o texto fica por cima; num scan de página inteira, a marca some.": "The image sits in the middle of each page, upright. Behind: the text stays on top; on a full-page scan the mark disappears.",
+ "Marca d'água de imagem em {n} página(s). Ctrl+Z desfaz.": "Image watermark on {n} page(s). Ctrl+Z undoes.",
+ "Entra como imagem da página, translúcida. Ctrl+Z desfaz.": "Goes in as a translucent page image. Ctrl+Z undoes."
 }

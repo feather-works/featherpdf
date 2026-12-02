@@ -4,7 +4,9 @@
 
 use feather_ui::dialogo as dlg;
 use feather_ui::tema;
-use featherpdf_core::{paginas_do_texto, CabecalhoRodape, MarcaDagua};
+use std::sync::Arc;
+
+use featherpdf_core::{paginas_do_texto, CabecalhoRodape, ImagemNova, MarcaDagua};
 
 use pelicano::*;
 use pelicano::column;
@@ -50,12 +52,18 @@ pub struct Marcas {
     /// Marca d'água por baixo do conteúdo.
     pub atras: bool,
     pub cor_fundo: usize,
+    /// Marca d'água de imagem em vez de texto.
+    pub de_imagem: bool,
+    pub imagem: Option<(Arc<ImagemNova>, u32, u32)>,
+    /// Largura da imagem como fração da largura da página.
+    pub largura_imagem: f32,
 }
 
 impl Default for Marcas {
     fn default() -> Self {
         Self { modo: Modo::Marca, texto: "CONFIDENCIAL".into(), tamanho: "72".into(), cor: 1, opacidade: 0.25, angulo: 45.0,
-            lugares: Default::default(), ultimo: 4, tamanho_cr: "9".into(), cor_cr: 4, paginas: String::new(), em_camada: true, atras: false, cor_fundo: 0 }
+            lugares: Default::default(), ultimo: 4, tamanho_cr: "9".into(), cor_cr: 4, paginas: String::new(), em_camada: true, atras: false, cor_fundo: 0,
+            de_imagem: false, imagem: None, largura_imagem: 0.5 }
     }
 }
 
@@ -76,6 +84,10 @@ pub enum Mc {
     EmCamada(bool),
     CorFundo(usize),
     Atras(bool),
+    DeImagem(bool),
+    EscolherImagem,
+    ImagemLida(Option<Result<(Arc<ImagemNova>, u32, u32), String>>),
+    LarguraImagem(f32),
     Aplicar,
     /// Tira o cabeçalho e rodapé que o FeatherPDF escreveu nas páginas escolhidas.
     Remover,
@@ -150,6 +162,17 @@ impl App {
             Mc::EmCamada(v) => e.em_camada = v,
             Mc::CorFundo(i) => e.cor_fundo = i,
             Mc::Atras(v) => e.atras = v,
+            Mc::DeImagem(v) => e.de_imagem = v,
+            Mc::LarguraImagem(v) => e.largura_imagem = v,
+            Mc::EscolherImagem => return Task::perform(async {
+                let arquivo = rfd::AsyncFileDialog::new().add_filter(tr("Imagem"), &["png", "jpg", "jpeg", "PNG", "JPG", "JPEG"]).pick_file().await?;
+                let bytes = arquivo.read().await;
+                Some(tokio::task::spawn_blocking(move || crate::inserir::ler_imagem(bytes)).await
+                    .unwrap_or_else(|e| Err(trf!("Falha ao ler a imagem: {e}"))))
+            }, |r| Msg::Marca(Mc::ImagemLida(r))),
+            Mc::ImagemLida(None) => {}
+            Mc::ImagemLida(Some(Ok(img))) => { e.imagem = Some(img); e.de_imagem = true; }
+            Mc::ImagemLida(Some(Err(erro))) => self.status = erro,
             Mc::Remover => {
                 let paginas = match paginas_do_texto(&e.paginas, total) {
                     Ok(p) => p,
@@ -176,6 +199,12 @@ impl App {
                 };
                 let e = self.marcas.clone();
                 return match e.modo {
+                    Modo::Marca if e.de_imagem => {
+                        let Some((img, l, a)) = e.imagem.clone() else { return Task::none() };
+                        let (largura, opacidade, atras) = (e.largura_imagem, e.opacidade, e.atras);
+                        self.editar(move |pdf| pdf.marca_imagem(&img, l, a, largura, opacidade, atras, &paginas)
+                            .map(|n| trf!("Marca d'água de imagem em {n} página(s). Ctrl+Z desfaz.")))
+                    }
                     Modo::Fundo => {
                         let cor = FUNDOS[e.cor_fundo].1;
                         self.editar(move |pdf| pdf.fundo(cor, &paginas).map(|n| trf!("Fundo em {n} página(s). Ctrl+Z desfaz.")))
@@ -232,9 +261,24 @@ impl App {
                     .push(text(tr(FUNDOS[e.cor_fundo].0)).size(12).color(muted));
                 (true, Space::with_height(0).into())
             }
+            Modo::Marca if e.de_imagem => {
+                corpo = corpo.push(row![escolha(tr("Texto"), false, mc(Mc::DeImagem(false))), escolha(tr("Imagem"), true, mc(Mc::DeImagem(true)))].spacing(6))
+                    .push(row![
+                        text(match &e.imagem { Some((_, l, a)) => trf!("Imagem de {l} × {a} px"), None => tr("Nenhuma imagem escolhida").into() }).size(12.5).width(Length::FILL),
+                        dlg::botao_secundario(tr("Escolher imagem…"), Some(mc(Mc::EscolherImagem))),
+                    ].align_y(Align::Center))
+                    .push(row![text(tr("Largura")).size(13).width(Length::FILL), text(format!("{:.0}%", e.largura_imagem * 100.0)).size(13)])
+                    .push(slider(0.1..=1.0, e.largura_imagem, |v| Msg::Marca(Mc::LarguraImagem(v))).step(0.05f32))
+                    .push(row![text(tr("Opacidade")).size(13).width(Length::FILL), text(format!("{:.0}%", e.opacidade * 100.0)).size(13)])
+                    .push(slider(0.05..=1.0, e.opacidade, |v| Msg::Marca(Mc::Opacidade(v))).step(0.05f32))
+                    .push(checkbox(tr("Atrás do conteúdo"), e.atras).on_toggle(|v| Msg::Marca(Mc::Atras(v))).size(15).text_size(12.5))
+                    .push(text(tr("A imagem fica no meio de cada página, em pé. Atrás: o texto fica por cima; num scan de página inteira, a marca some.")).size(11.5).color(muted));
+                (e.imagem.is_some(), Space::with_height(0).into())
+            }
             Modo::Marca => {
                 let tamanho_ok = numero(&e.tamanho).is_some_and(|t| (4.0..=400.0).contains(&t));
-                corpo = corpo.push(dlg::secao(tr("Texto")))
+                corpo = corpo.push(row![escolha(tr("Texto"), true, mc(Mc::DeImagem(false))), escolha(tr("Imagem"), false, mc(Mc::DeImagem(true)))].spacing(6))
+                    .push(dlg::secao(tr("Texto")))
                     .push(text_input(tr("Ex.: CONFIDENCIAL, RASCUNHO, CÓPIA"), &e.texto).on_input(|t| Msg::Marca(Mc::Texto(t))).padding([6, 8]).size(13))
                     .push(campo_num(tr("Tamanho (pt)"), &e.tamanho, Mc::Tamanho))
                     .push(dlg::secao(tr("Cor")))
@@ -285,6 +329,7 @@ impl App {
             .push(text(match e.modo {
                 Modo::Cabecalho => tr("Entra como texto da página, em Helvetica, no lugar do cabeçalho e rodapé que o FeatherPDF já tiver posto. Ctrl+Z desfaz."),
                 Modo::Fundo => tr("Pinta a página por baixo de tudo; uma página escaneada inteira cobre o fundo. Aplicar de novo troca a cor. Ctrl+Z desfaz."),
+                Modo::Marca if e.de_imagem => tr("Entra como imagem da página, translúcida. Ctrl+Z desfaz."),
                 Modo::Marca if e.atras => tr("Entra como texto da página, por baixo do conteúdo, em Helvetica. Ctrl+Z desfaz."),
                 Modo::Marca => tr("Entra como texto da página, por cima do conteúdo, em Helvetica. Ctrl+Z desfaz."),
             }).size(12).color(muted));

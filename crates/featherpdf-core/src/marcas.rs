@@ -98,6 +98,41 @@ impl DocumentoPdf {
         Ok(paginas.len() as u32)
     }
 
+    /// Marca d'água de imagem (um logotipo): centrada e em pé como a página aparece, com `largura` como fração
+    /// da largura da página (0,1 a 1), translúcida, por cima ou `atras` do conteúdo. Devolve quantas páginas.
+    pub fn marca_imagem(&mut self, imagem: &crate::ImagemNova, l: u32, a: u32, largura: f32, opacidade: f32, atras: bool, paginas: &[u32]) -> Result<u32, String> {
+        if l == 0 || a == 0 { return Err("Imagem vazia.".into()); }
+        if !(0.05..=1.0).contains(&largura) { return Err("Largura da imagem entre 5% e 100% da página.".into()); }
+        let escolhidas = self.escolhidas(paginas)?;
+        let img = self.objeto_imagem(imagem.clone())?;
+        let estado = self.documento.add_object(dictionary! {
+            "Type" => "ExtGState", "ca" => opacidade.clamp(0.0, 1.0), "CA" => opacidade.clamp(0.0, 1.0),
+        });
+        let abre = self.fluxo("q\n".into());
+        for &(n, id) in &escolhidas {
+            let (pagina, giro) = self.geometria(n)?;
+            // Na página em pé (u para a direita, v para cima), levada à do PDF pela matriz do giro.
+            let (m, lp, ap) = crate::inserir::em_pe(pagina, giro);
+            let (w, h) = { let w = lp * largura; let h = w * a as f32 / l as f32; if h > ap { (ap * l as f32 / a as f32, ap) } else { (w, h) } };
+            let (u0, v0) = ((lp - w) / 2.0, (ap - h) / 2.0);
+            let ponto = |u: f32, v: f32| (m[0] * u + m[2] * v + m[4], m[1] * u + m[3] * v + m[5]);
+            let ((ax, ay), (bx, by)) = (ponto(u0, v0), ponto(u0 + w, v0 + h));
+            let (mi, li, ai) = crate::inserir::em_pe([ax.min(bx), ay.min(by), ax.max(bx), ay.max(by)], giro);
+            let desenho = format!("q /FPmiG gs {} {li:.3} 0 0 {ai:.3} 0 0 cm /FPmiI Do Q\n", crate::inserir::cm(mi));
+            if atras {
+                let f = self.fluxo(format!("%FPmdImg\n{desenho}"));
+                self.antepor(id, f)?;
+            } else {
+                let fecha = self.fluxo(format!("Q\n%FPmdImg\n{desenho}"));
+                self.envolver(id, abre, fecha)?;
+            }
+            self.por_recurso(id, "XObject", "FPmiI", img)?;
+            self.por_recurso(id, "ExtGState", "FPmiG", estado)?;
+        }
+        self.modificado = true;
+        Ok(escolhidas.len() as u32)
+    }
+
     /// Escreve cabeçalho e rodapé nas páginas escolhidas; devolve quantas receberam.
     /// shortcut: posição na página sem giro, como a numeração.
     pub fn cabecalho_rodape(&mut self, op: &CabecalhoRodape) -> Result<u32, String> {
@@ -231,7 +266,9 @@ impl DocumentoPdf {
             props.get(b"FPmdC").ok()?.as_reference().ok()
         }).collect();
         let n = self.tirar_nossos(paginas, true, |t| t.starts_with(b"Q\n") && t.windows(20).any(|w| w == b"/FPmdG gs BT /FPmdF "))?
-            + self.tirar_nossos(paginas, false, |t| t.starts_with(b"%FPmdAtras\n"))?;
+            + self.tirar_nossos(paginas, false, |t| t.starts_with(b"%FPmdAtras\n"))?
+            + self.tirar_nossos(paginas, true, |t| t.starts_with(b"Q\n%FPmdImg\n"))?
+            + self.tirar_nossos(paginas, false, |t| t.starts_with(b"%FPmdImg\n"))?;
         // A camada sai da lista só quando a marca sai de todas as páginas (senão as outras ainda a usam).
         let soltas: std::collections::HashSet<ObjectId> = camadas.into_iter().collect();
         if n > 0 && paginas.is_empty() && !soltas.is_empty() {
@@ -328,6 +365,15 @@ mod testes {
         assert!(relido.texto_pagina(1).unwrap().contains("ATRAS"));
         assert!(pdf.tirar_marca_dagua(&[]).unwrap() >= 1);
         assert_eq!(partes(&pdf, 1).len(), 2, "só ficam o fundo e o conteúdo original");
+        // Imagem: por cima numa página, atrás noutra; Remover tira as duas.
+        let logo = crate::ImagemNova::Pixels { largura: 2, altura: 1, rgb: vec![255, 0, 0, 0, 0, 255], alfa: None };
+        assert_eq!(pdf.marca_imagem(&logo, 2, 1, 0.5, 0.3, false, &[1]).unwrap(), 1);
+        assert_eq!(pdf.marca_imagem(&logo, 2, 1, 0.5, 0.3, true, &[2]).unwrap(), 1);
+        assert!(pdf.marca_imagem(&logo, 2, 1, 2.0, 0.3, true, &[2]).is_err());
+        let relido = DocumentoPdf::de_bytes(&pdf.serializar().unwrap(), None).unwrap();
+        assert_eq!(relido.total_paginas(), 2);
+        assert_eq!(pdf.tirar_marca_dagua(&[]).unwrap(), 2);
+        assert_eq!(partes(&pdf, 1).len(), 2);
     }
 
     #[test]
