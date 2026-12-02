@@ -69,7 +69,7 @@ pub use navegacao::{Anexo, BordaLink, DestinoNomeado, EstiloBorda, LinkPdf, Marc
 pub use anotacoes::{cor_do_carimbo, data_civil, hoje, Anotacao, AnotacaoNova, Camada, FormaComentario, Marcacao};
 pub use formularios::{obrigatorios_vazios_de, AcaoBotao, Campo, CampoNovo, TipoCampo};
 pub use fluxo::{BlocoFluxo, CelulaFluxo, PaginaFluxo};
-pub use inserir::{de_win_ansi, DesenhoNovo, Destino, ImagemNova};
+pub use inserir::{de_win_ansi, DesenhoNovo, Destino, FonteUnicode, ImagemNova};
 pub use inspecao::{tamanho, Cor, DetalheObjeto, FonteInfo, Gravidade, ImagemInfo, Inspecao, LinhaArvore, NoEstrutura, Pedaco, Problema, Resumo};
 pub use medida::{comprimento, medir, numero, Escala, TipoMedida, Unidade};
 pub use objetos::{achar, achar_faixas, achar_sem_caixa, EstiloDesenho, ObjetoPdf, OpcoesBusca, TipoObjeto};

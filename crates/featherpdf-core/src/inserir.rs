@@ -52,6 +52,11 @@ pub(crate) fn win_ansi(c: char) -> Option<u8> {
     }
 }
 
+/// Fonte do computador para o texto novo com letras fora da Helvetica: o programa TrueType inteiro,
+/// as medidas em milésimos do em e, de cada letra do texto, `(letra, glifo, largura)`.
+#[derive(Debug, Clone)]
+pub struct FonteUnicode { pub nome_ps: String, pub programa: Vec<u8>, pub ascent: f32, pub descent: f32, pub caixa: [f32; 4], pub glifos: Vec<(char, u16, f32)> }
+
 pub fn de_win_ansi(b: u8) -> Option<char> {
     match b {
         0x20..=0x7E | 0xA0..=0xFF => Some(b as char),
@@ -223,6 +228,68 @@ impl DocumentoPdf {
             if !conteudo.is_empty() { self.acrescentar(n, conteudo, &[("Font", nome.clone(), f)])?; }
         }
         Ok(faltas)
+    }
+
+    /// Texto com letras que a Helvetica não tem (→, ≥, grego…), na fonte do computador que tem todas:
+    /// Type0/Identity-H com o programa TrueType embutido inteiro, as larguras de cada glifo usado e o
+    /// /ToUnicode, para o texto continuar copiável e pesquisável. O ponto é o topo da linha, como no outro.
+    pub fn inserir_texto_unicode(&mut self, pagina: u32, x: f32, y: f32, texto: &str, tamanho: f32, sublinhado: bool,
+        c: [f32; 3], fonte: &FonteUnicode) -> Result<(), String>
+    {
+        let texto = texto.trim_end();
+        if texto.is_empty() { return Err("Texto vazio.".into()); }
+        let mut usados: Vec<(u16, f32, char)> = Vec::new();
+        let mut hexa = String::new();
+        let mut largura = 0.0;
+        for ch in texto.chars() {
+            let &(_, g, w) = fonte.glifos.iter().find(|(k, _, _)| *k == ch).ok_or_else(|| format!("A fonte {} não tem: {ch}", fonte.nome_ps))?;
+            hexa += &format!("{g:04X}");
+            largura += w * tamanho / 1000.0;
+            if !usados.iter().any(|u| u.0 == g) { usados.push((g, w, ch)); }
+        }
+        usados.sort_by_key(|u| u.0);
+        // O programa inteiro tem centenas de KB: um texto novo na mesma fonte reaproveita o que já foi embutido.
+        let tamanho_programa = fonte.programa.len() as i64;
+        let ja = self.documento.objects.iter().find(|(_, o)| o.as_stream().is_ok_and(|s|
+            s.dict.get(b"Length1").and_then(Object::as_i64).ok() == Some(tamanho_programa) && s.content == fonte.programa)).map(|(id, _)| *id);
+        let programa = ja.unwrap_or_else(|| self.documento.add_object(Stream::new(dictionary! { "Length1" => tamanho_programa }, fonte.programa.clone())));
+        let descritor = self.documento.add_object(dictionary! {
+            "Type" => "FontDescriptor", "FontName" => Object::Name(fonte.nome_ps.clone().into_bytes()), "Flags" => 4,
+            "FontBBox" => fonte.caixa.iter().map(|&v| Object::Real(v)).collect::<Vec<Object>>(),
+            "ItalicAngle" => 0, "Ascent" => fonte.ascent, "Descent" => fonte.descent, "CapHeight" => fonte.ascent * 0.7, "StemV" => 80,
+            "FontFile2" => Object::Reference(programa),
+        });
+        let larguras: Vec<Object> = usados.iter().flat_map(|&(g, w, _)| [Object::Integer(g as i64), Object::Array(vec![Object::Real(w)])]).collect();
+        let cid = self.documento.add_object(dictionary! {
+            "Type" => "Font", "Subtype" => "CIDFontType2", "BaseFont" => Object::Name(fonte.nome_ps.clone().into_bytes()),
+            "CIDSystemInfo" => dictionary! { "Registry" => Object::string_literal("Adobe"), "Ordering" => Object::string_literal("Identity"), "Supplement" => 0 },
+            "FontDescriptor" => Object::Reference(descritor), "CIDToGIDMap" => "Identity", "DW" => 1000, "W" => larguras,
+        });
+        // De cada glifo de volta para a letra (UTF-16BE), para copiar e buscar.
+        let mut cmap = String::from("/CIDInit /ProcSet findresource begin 12 dict begin begincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n\
+            /CMapName /FeatherPDF-UCS def /CMapType 2 def\n1 begincodespacerange <0000> <FFFF> endcodespacerange\n");
+        for bloco in usados.chunks(100) {
+            cmap += &format!("{} beginbfchar\n", bloco.len());
+            for &(g, _, ch) in bloco {
+                let utf16: String = ch.encode_utf16(&mut [0; 2]).iter().map(|u| format!("{u:04X}")).collect();
+                cmap += &format!("<{g:04X}> <{utf16}>\n");
+            }
+            cmap += "endbfchar\n";
+        }
+        cmap += "endcmap CMapName currentdict /CMap defineresource pop end end";
+        let para_unicode = self.documento.add_object(Stream::new(Dictionary::new(), cmap.into_bytes()));
+        let f = self.documento.add_object(dictionary! {
+            "Type" => "Font", "Subtype" => "Type0", "BaseFont" => Object::Name(fonte.nome_ps.clone().into_bytes()), "Encoding" => "Identity-H",
+            "DescendantFonts" => vec![Object::Reference(cid)], "ToUnicode" => Object::Reference(para_unicode),
+        });
+        let (_, giro) = self.geometria(pagina)?;
+        let (m, _, _) = em_pe([x, y, x, y], giro);
+        let nome = format!("FPu{}", f.0);
+        let base = -fonte.ascent / 1000.0 * tamanho;
+        // O traço fica abaixo da linha de base desta fonte (a da Helvetica é outra).
+        let traco = if sublinhado { format!(" 0 {:.3} {largura:.3} {:.3} re f", base - 0.12 * tamanho, 0.06 * tamanho) } else { String::new() };
+        let conteudo = format!("q {} BT /{nome} {tamanho:.2} Tf {} rg 0 {base:.3} Td <{hexa}> Tj ET{traco} Q", cm([m[0], m[1], m[2], m[3], x, y]), cor(c));
+        self.acrescentar(pagina, conteudo, &[("Font", nome, f)])
     }
 
     /// Helvetica com as larguras: sem elas a caixa da linha (e a seleção) sairia errada.

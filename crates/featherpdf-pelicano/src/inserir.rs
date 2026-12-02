@@ -511,10 +511,17 @@ impl App {
                 let Some((x, y)) = self.ponto_na_pagina(pagina, ponto) else { return Task::none() };
                 let (tamanho, estilo, cor) = (self.ins.tamanho, (self.ins.negrito, self.ins.italico, self.ins.sublinhado), rgb(&self.ins.cor_texto));
                 let tarefa = self.inserir(pagina, |pdf| {
-                    pdf.inserir_texto_estilo(pagina, x, y, &texto, tamanho, estilo, cor)?;
-                    Ok(tr("Texto inserido · clique duplo edita").into())
+                    match pdf.inserir_texto_estilo(pagina, x, y, &texto, tamanho, estilo, cor) {
+                        Ok(()) => Ok(tr("Texto inserido · clique duplo edita").into()),
+                        // Letra fora da Helvetica (→, ≥, grego…): entra com uma fonte do computador que tem todas.
+                        Err(e) => {
+                            let fonte = featherpdf_io::fonte_que_tem(&texto, estilo.0, estilo.1).ok_or(e)?;
+                            pdf.inserir_texto_unicode(pagina, x, y, &texto, tamanho, estilo.2, cor, &fonte)?;
+                            Ok(trf!("Texto inserido com {} do computador (a Helvetica não tem todas as letras).", fonte.nome_ps))
+                        }
+                    }
                 });
-                // Letra fora da Helvetica: a caixa volta com o texto para corrigir.
+                // Letra que nenhuma fonte do computador tem: a caixa volta com o texto para corrigir.
                 if !self.ultima_edicao_ok {
                     self.ins.texto = Some((pagina, ponto, texto));
                     return Task::batch([tarefa, crate::focar(id_texto_novo())]);

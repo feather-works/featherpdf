@@ -7,14 +7,14 @@
 
 ## Resumo
 
-Total: **649** itens. ✅ feito: **364** · 🟡 parcial: **46** · ❌ falta: **239**.
+Total: **649** itens. ✅ feito: **365** · 🟡 parcial: **45** · ❌ falta: **239**.
 
 Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherPDF não tem nada que dependa de internet ou de IA: saíram da lista os serviços da Adobe (nuvem, compartilhamento, Acrobat Sign remoto, AI Assistant), as seções Compartilhamento e Inteligência artificial e os itens que pedem rede (PDF de página da internet, enviar formulário, procurar atualizações). O OCR local com o modelo latino embutido continua; os modelos baixados de outras línguas saíram. Contagem refeita a partir das linhas de cada seção.
 
 | Seção | Itens | ✅ feito | 🟡 parcial | ❌ falta |
 |---|---|---|---|---|
 | 1. Visualização e leitura de PDF | 35 | 29 | 4 | 2 |
-| 2. Edição de texto | 24 | 18 | 2 | 4 |
+| 2. Edição de texto | 24 | 19 | 1 | 4 |
 | 3. Edição de imagens | 18 | 13 | 1 | 4 |
 | 4. Organização de páginas | 27 | 25 | 1 | 1 |
 | 5. Criação de PDF | 21 | 8 | 3 | 10 |
@@ -37,7 +37,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 22. Recursos de engenharia, medições e PDF 3D | 28 | 8 | 1 | 19 |
 | 23. Multimídia e documentos interativos | 18 | 1 | 1 | 16 |
 | 24. Preferências e personalização | 15 | 4 | 2 | 9 |
-| **Total** | **649** | **364** | **46** | **239** |
+| **Total** | **649** | **365** | **45** | **239** |
 
 ## Próximos lotes sugeridos
 
@@ -147,7 +147,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Ajustar espaçamento entre caracteres. | ✅ feito | Editar ▸ Texto ▸ Mais espaço / Menos espaço (core tipografia.rs) |
 | Ajustar espaçamento entre linhas. | ✅ feito | Texto ▸ Linhas mais separadas / mais juntas nas linhas escolhidas (core espacar_linhas) |
 | Modificar dimensões da caixa de texto. | ❌ falta | não há no código |
-| Inserir caracteres especiais. | 🟡 parcial | Helvetica no texto novo, letras fora da fonte não entram (core inserir.rs) |
+| Inserir caracteres especiais. | ✅ feito | texto novo com letras fora da Helvetica (→, ≥, grego, ✓) entra com uma fonte do computador que tem todas, Type0 embutida com /ToUnicode (core inserir_texto_unicode, io fonte_que_tem) |
 | Editar textos identificados por OCR. | ✅ feito | OCR troca a imagem por texto editável (ocr.rs) |
 | Reorganizar texto dentro de blocos editáveis. | 🟡 parcial | Ctrl+H com “Refazer o parágrafo” refaz as linhas (core refluxo.rs); não dá para digitar dentro do bloco |
 | Localizar palavras. | ✅ feito | Ctrl+F (busca.rs) |

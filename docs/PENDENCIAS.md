@@ -61,6 +61,12 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
   defeitos, todos corrigidos com teste. A aparência rola até a opção escolhida quando ela não cabe; /Opt no campo
   pai passa a ser lido; as linhas clicáveis na tela saíram (escondiam opções que não cabiam e desalinhavam nas do
   Acrobat): a caixa de lista usa a suspensa na tela. Polígono não troca mais a escala da planta nem diz "Área".
+- 02/12: texto novo com letras fora da Helvetica entra com fonte do computador (Type0/Identity-H, programa
+  embutido uma vez só por documento, /ToUnicode). No caminho apareceu um defeito de ontem: o nome PostScript era
+  lido do primeiro registro, e na DejaVu (e outras) ele é o do Macintosh, que não decodifica: a fonte era
+  descartada também no "voltar à família" da edição. Agora vale o primeiro registro legível. A varredura geral
+  de fontes respeita itálico/negrito. Limite: se nenhuma fonte comum tiver a letra, a varredura lê todas as
+  fontes do computador na thread da janela (pode demorar na primeira vez).
 - 02/12, conferência geral: suítes de core (185), io (34), ocr (4) e pelicano (102) verdes; clippy só com
   correctness/suspicious em core, io e pelicano: um aviso, `drop(tiff)` em io/lib.rs, proposital (fecha o
   empréstimo do buffer antes de gravar).

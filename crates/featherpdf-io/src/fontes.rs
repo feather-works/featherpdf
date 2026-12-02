@@ -68,6 +68,44 @@ fn achar(db: &fontdb::Database, familia: &str, negrito: bool, italico: bool) -> 
     db.with_face_data(face, |dados, indice| medir(dados, indice)).flatten()
 }
 
+/// Uma fonte do computador que tem todas as letras de `texto` (para o texto novo com →, ≥, grego…
+/// que a Helvetica não tem): primeiro as famílias comuns, depois qualquer TrueType instalada.
+pub fn fonte_que_tem(texto: &str, negrito: bool, italico: bool) -> Option<featherpdf_core::FonteUnicode> {
+    let letras: Vec<char> = { let mut v: Vec<char> = texto.chars().filter(|c| *c != '\n').collect(); v.sort_unstable(); v.dedup(); v };
+    let db = banco();
+    let ler = |face: fontdb::ID| db.with_face_data(face, |dados, indice| unicode(dados, indice, &letras)).flatten();
+    let comuns = ["Liberation Sans", "DejaVu Sans", "Noto Sans", "Arial", "Segoe UI", "Arimo", "FreeSans"];
+    comuns.iter().find_map(|f| {
+        let consulta = fontdb::Query {
+            families: &[fontdb::Family::Name(f)],
+            weight: if negrito { fontdb::Weight::BOLD } else { fontdb::Weight::NORMAL },
+            style: if italico { fontdb::Style::Italic } else { fontdb::Style::Normal },
+            stretch: fontdb::Stretch::Normal,
+        };
+        ler(db.query(&consulta)?)
+    // Qualquer outra, com o mesmo estilo (sem isso uma itálica entrava num texto normal).
+    }).or_else(|| db.faces().filter(|f| (f.style != fontdb::Style::Normal) == italico && (f.weight.0 >= 600) == negrito).find_map(|f| ler(f.id)))
+}
+
+/// As medidas e, de cada letra, o glifo e a largura; `None` se faltar alguma ou não for TrueType (glyf).
+fn unicode(dados: &[u8], indice: u32, letras: &[char]) -> Option<featherpdf_core::FonteUnicode> {
+    if indice != 0 || dados.starts_with(b"ttcf") { return None; }
+    let face = ttf_parser::Face::parse(dados, 0).ok()?;
+    face.tables().glyf?;
+    let k = 1000.0 / face.units_per_em() as f32;
+    let glifos = letras.iter().map(|&c| {
+        let g = face.glyph_index(c)?;
+        Some((c, g.0, face.glyph_hor_advance(g)? as f32 * k))
+    }).collect::<Option<Vec<_>>>()?;
+    let nome_ps = face.names().into_iter().filter(|n| n.name_id == ttf_parser::name_id::POST_SCRIPT_NAME).find_map(|n| n.to_string())?;
+    let r = face.global_bounding_box();
+    Some(featherpdf_core::FonteUnicode {
+        nome_ps: nome_ps.replace(' ', ""), programa: dados.to_vec(),
+        ascent: face.ascender() as f32 * k, descent: face.descender() as f32 * k,
+        caixa: [r.x_min as f32 * k, r.y_min as f32 * k, r.x_max as f32 * k, r.y_max as f32 * k], glifos,
+    })
+}
+
 /// Famílias do sistema que dá para embutir (TrueType de arquivo próprio), em ordem.
 pub fn familias_do_sistema() -> &'static [String] {
     static FAMILIAS: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
@@ -125,7 +163,7 @@ fn medir(dados: &[u8], indice: u32) -> Option<FonteNova> {
     let k = 1000.0 / em;
     let largura = |c: char| face.glyph_index(c).and_then(|g| face.glyph_hor_advance(g)).map_or(0.0, |a| a as f32 * k);
     let larguras = (32u8..=255).map(|b| caractere_win_ansi(b).map_or(0.0, largura)).collect();
-    let nome_ps = face.names().into_iter().find(|n| n.name_id == ttf_parser::name_id::POST_SCRIPT_NAME).and_then(|n| n.to_string())?;
+    let nome_ps = face.names().into_iter().filter(|n| n.name_id == ttf_parser::name_id::POST_SCRIPT_NAME).find_map(|n| n.to_string())?;
     let r = face.global_bounding_box();
     Some(FonteNova {
         nome_ps: nome_ps.replace(' ', ""),
@@ -144,6 +182,27 @@ fn medir(dados: &[u8], indice: u32) -> Option<FonteNova> {
 #[cfg(test)]
 mod testes {
     use super::ler_nome;
+
+    #[test]
+    fn texto_com_letras_fora_da_helvetica() {
+        let texto = "Seta → ≥ α ✓ €";
+        let Some(fonte) = super::fonte_que_tem(texto, false, false) else { return }; // máquina sem fonte com essas letras
+        let mut pdf = crate::criar_a4().unwrap();
+        assert!(pdf.inserir_texto_estilo(1, 72.0, 700.0, texto, 14.0, (false, false, false), [0.0; 3]).is_err(), "a Helvetica recusa");
+        pdf.inserir_texto_unicode(1, 72.0, 700.0, texto, 14.0, true, [0.0; 3], &fonte).unwrap();
+        let bytes = pdf.serializar().unwrap();
+        let pdf = featherpdf_core::DocumentoPdf::de_bytes(&bytes, None).unwrap();
+        let lido: String = pdf.objetos(1).unwrap().iter().filter_map(|o| match &o.tipo { featherpdf_core::TipoObjeto::Texto { texto, .. } => Some(texto.clone()), _ => None }).collect();
+        assert_eq!(lido.trim(), texto, "o /ToUnicode devolve as letras");
+        crate::Visualizador::novo(bytes.clone()).unwrap().desenhar(1, 0.5).unwrap();
+        // Segundo texto na mesma fonte: o programa não entra de novo.
+        let mut pdf = pdf;
+        let outra = super::fonte_que_tem("α → β ✓", false, false).unwrap();
+        assert_eq!(outra.nome_ps, fonte.nome_ps);
+        pdf.inserir_texto_unicode(1, 72.0, 600.0, "α → β ✓", 14.0, false, [0.0; 3], &outra).unwrap();
+        let depois = pdf.serializar().unwrap();
+        assert!(depois.len() < bytes.len() + 20_000, "{} → {}", bytes.len(), depois.len());
+    }
 
     #[test]
     fn nome_da_fonte_vira_familia_e_estilo() {
