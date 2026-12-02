@@ -44,6 +44,8 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
   cor funcionou nos 3 com comentário. Extração de fotos: 117 de 537 não saíam; o diagnóstico mostrou JPEG
   embrulhado em Flate ([/FlateDecode /DCTDecode], 94) e paleta (/Indexed, 19). Os dois agora saem (só em
   Extrair imagens e Ctrl+C; o Comprimir não mudou): 531/537. Ficam 1 bit, JPEG 2000 e ASCII85.
+- 02/12, operações do dia a dia nos mesmos 40 PDFs (salvar, comprimir a 150 dpi, achatar, girar, excluir
+  página, tarjar uma área, ler objetos): todas salvam e reabrem, nenhum pânico.
 - 02/12, conferência geral: suítes de core (185), io (34), ocr (4) e pelicano (102) verdes; clippy só com
   correctness/suspicious em core, io e pelicano: um aviso, `drop(tiff)` em io/lib.rs, proposital (fecha o
   empréstimo do buffer antes de gravar).
