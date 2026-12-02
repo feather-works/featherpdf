@@ -1096,7 +1096,7 @@
  "PDF novo com {} página(s). Salve para escolher o nome.": "New PDF with {} page(s). Save it to choose the name.",
  "PDF {} · {} páginas · {} objetos · {}": "PDF {} · {} pages · {} objects · {}",
  "PDF/A (arquivamento)": "PDF/A (archiving)",
- "PDF/A para arquivamento (2b, ou 3b que guarda os anexos), Comprimir (fotos a menos dpi; a limpeza tira também links e marcadores que levam a página que não existe), Embutir fontes e Para a web (linearizar).": "PDF/A for archiving (2b, or 3b which keeps attachments), Compress (photos at lower dpi; the cleanup also removes links and bookmarks pointing to pages that don't exist), Embed fonts and For the web (linearize).",
+ "PDF/A para arquivamento (2b, ou 3b que guarda os anexos), Comprimir (fotos a menos dpi; scans sem cor em tons de cinza, com chave para desligar; a limpeza tira também links e marcadores que levam a página que não existe), Embutir fontes e Para a web (linearizar).": "PDF/A for archiving (2b, or 3b which keeps attachments), Compress (photos at lower dpi; no-colour scans in grayscale, with a switch to turn it off; the cleanup also removes links and bookmarks pointing to pages that don't exist), Embed fonts and For the web (linearize).",
  "PDF/A-2b": "PDF/A-2b",
  "PDF/A-2b, para arquivar\nembute as fontes": "PDF/A-2b, for archiving\nembeds the fonts",
  "PDFs recentes": "Recent PDFs",
