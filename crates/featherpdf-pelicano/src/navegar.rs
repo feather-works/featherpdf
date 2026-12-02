@@ -303,7 +303,7 @@ impl App {
                         .map(|()| tr("Marcador renomeado. Ctrl+Z desfaz.").to_string())),
                 };
             }
-            Nv::DosTitulos => return self.editar(|pdf| pdf.marcadores_dos_titulos()
+            Nv::DosTitulos => return self.editar_fora(tr("Procurando os títulos…"), |pdf| pdf.marcadores_dos_titulos()
                 .map(|n| trf!("{n} marcador(es) criado(s) pelos títulos (letra maior que o texto). Ctrl+Z desfaz."))),
             Nv::Excluir => if let Some(i) = self.navegacao.escolhido {
                 self.navegacao.edicao = None;
@@ -387,7 +387,7 @@ impl App {
             acao("link", tr("O escolhido passa a levar à página atual"), com_escolha(Msg::Nav(Nv::PaginaAtual))),
             acao("trash", tr("Excluir o marcador escolhido (e os de dentro)"), com_escolha(Msg::Nav(Nv::Excluir))),
             acao("wand", tr("Criar marcadores pelos títulos (letra maior que o texto)"),
-                (tem_doc && self.aberto.as_ref().is_some_and(|a| a.pdf.marcadores().is_empty())).then_some(Msg::Nav(Nv::DosTitulos))),
+                (tem_doc && nv.marcadores.is_empty()).then_some(Msg::Nav(Nv::DosTitulos))),
         ].spacing(4);
         let mover = row![
             acao("chevron-up", tr("Subir"), com_escolha(Msg::Nav(Nv::Mover(MoverMarcador::Subir)))),

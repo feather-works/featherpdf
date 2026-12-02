@@ -8,6 +8,8 @@ description = "Operacoes estruturais em documentos PDF sem acesso a arquivos nem
 
 [dependencies]
 lopdf = "0.45"
+# Conferir o LZW antes de regravar (o lopdf devolve o que decodificou, sem erro, quando o fluxo está danificado).
+weezl = "0.2"
 # Busca sem diferenciar acentos (ação = acao); a mesma versão que já vem por outra dependência.
 unicode-normalization = "0.1"
 # Chave da criptografia (a mesma versão que o lopdf já traz).
@@ -30,5 +32,3 @@ flate2 = "1"
 [dev-dependencies]
 # Os testes criam o PDF pelo exportador oficial da suíte, sem outro codificador.
 feather-io = { git = "https://github.com/feather-works/feather-io", tag = "v0.1.3" }
-# Só para gravar um fluxo LZW de teste (o lopdf já usa).
-weezl = "0.2"

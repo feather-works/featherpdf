@@ -2406,5 +2406,7 @@
  "Criar marcadores pelos títulos (letra maior que o texto)": "Crear marcadores a partir de los títulos (letra más grande que el texto)",
  "Este PDF já tem marcadores; apague-os antes para criar pelos títulos.": "Este PDF ya tiene marcadores; bórrelos antes para crearlos a partir de los títulos.",
  "Nenhum texto para achar títulos (página escaneada sem OCR?).": "Ningún texto para encontrar títulos (¿página escaneada sin OCR?).",
- "Não achei títulos: o texto todo tem o mesmo tamanho de letra.": "No encontré títulos: todo el texto tiene el mismo tamaño de letra."
+ "Não achei títulos: o texto todo tem o mesmo tamanho de letra.": "No encontré títulos: todo el texto tiene el mismo tamaño de letra.",
+ "Procurando os títulos…": "Buscando los títulos…",
+ "Fluxo LZW danificado ou com outros filtros: não dá para regravar sem perder conteúdo.": "Flujo LZW dañado o con otros filtros: no se puede volver a grabar sin perder contenido."
 }

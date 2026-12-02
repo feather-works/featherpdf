@@ -2406,5 +2406,7 @@
  "Criar marcadores pelos títulos (letra maior que o texto)": "Create bookmarks from the headings (text larger than the body)",
  "Este PDF já tem marcadores; apague-os antes para criar pelos títulos.": "This PDF already has bookmarks; delete them first to create them from the headings.",
  "Nenhum texto para achar títulos (página escaneada sem OCR?).": "No text to find headings in (scanned page without OCR?).",
- "Não achei títulos: o texto todo tem o mesmo tamanho de letra.": "No headings found: all the text has the same size."
+ "Não achei títulos: o texto todo tem o mesmo tamanho de letra.": "No headings found: all the text has the same size.",
+ "Procurando os títulos…": "Looking for the headings…",
+ "Fluxo LZW danificado ou com outros filtros: não dá para regravar sem perder conteúdo.": "Damaged LZW stream or one with other filters: it cannot be rewritten without losing content."
 }

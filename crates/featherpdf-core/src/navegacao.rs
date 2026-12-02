@@ -443,7 +443,8 @@ impl DocumentoPdf {
             let Ok((mut itens, _, _)) = self.conteudo(p) else { continue };
             itens.sort_by(|a, b| b.caixa[3].total_cmp(&a.caixa[3]).then(a.caixa[0].total_cmp(&b.caixa[0])));
             let mut da_pagina: Vec<(u32, String, f32, f32)> = Vec::new();
-            for i in itens {
+            // Texto em pé (nota de margem girada, página com /Rotate): a altura da caixa não é o tamanho da letra.
+            for i in itens.into_iter().filter(|i| i.caixa[3] - i.caixa[1] <= (i.caixa[2] - i.caixa[0]).max(1.0) * 1.5 || i.texto.chars().count() < 2) {
                 match da_pagina.last_mut() {
                     Some(l) if (l.2 - i.tamanho).abs() < 0.6 && (l.3 - i.caixa[3]).abs() < i.tamanho * 0.4 => { l.1.push(' '); l.1.push_str(&i.texto); }
                     _ => da_pagina.push((p, i.texto, i.tamanho, i.caixa[3])),
@@ -470,11 +471,13 @@ impl DocumentoPdf {
             }
             anterior = Some((p, tam, topo));
         }
-        // Página de cabeçalho repetido (o mesmo título grande em toda página) não é sumário.
-        let mut contagem: HashMap<&str, usize> = HashMap::new();
-        for t in &titulos { *contagem.entry(t.1.as_str()).or_default() += 1; }
-        let repetidos: HashSet<String> = contagem.into_iter().filter(|&(_, n)| n > 3).map(|(t, _)| t.to_string()).collect();
-        titulos.retain(|t| !repetidos.contains(&t.1));
+        // Cabeçalho corrido (o mesmo texto grande na mesma altura em várias páginas) não é sumário; o mesmo
+        // título em capítulos diferentes ("Introdução" em cada um) cai em alturas diferentes e fica.
+        let chave = |t: &(u32, String, u8, f32)| (t.1.clone(), (t.3 / 4.0).round() as i32);
+        let mut contagem: HashMap<(String, i32), usize> = HashMap::new();
+        for t in &titulos { *contagem.entry(chave(t)).or_default() += 1; }
+        let repetidos: HashSet<(String, i32)> = contagem.into_iter().filter(|&(_, n)| n > 3).map(|(k, _)| k).collect();
+        titulos.retain(|t| !repetidos.contains(&chave(t)));
         // Muitos de segundo nível: fica só o primeiro.
         if titulos.len() > 200 { titulos.retain(|t| t.2 == 1); }
         if titulos.is_empty() { return Err("Não achei títulos: o texto todo tem o mesmo tamanho de letra.".into()); }
@@ -970,6 +973,17 @@ mod testes {
         assert_eq!(dest[1].as_name().unwrap(), b"XYZ");
         assert!(dest[3].as_float().unwrap() > 750.0, "o topo do título, com folga");
         assert!(pdf.marcadores_dos_titulos().is_err(), "não cria por cima dos que existem");
+        // "Introducao" em quatro capítulos fica; nota de margem girada (em pé) não vira marcador.
+        let mut c = String::new();
+        for (k, y) in [760, 580, 400, 220].iter().enumerate() {
+            c += &format!("BT /F1 24 Tf 72 {y} Td (Capitulo {k}) Tj ET BT /F1 14 Tf 72 {} Td (Introducao) Tj ET \
+                BT /F1 10 Tf 72 {} Td (Texto comum do corpo, com bastante letra para a mediana) Tj ET ", y - 40, y - 70);
+        }
+        c += "BT /F1 10 Tf 0 1 -1 0 30 300 Tm (Documento confidencial em pe) Tj ET";
+        let mut caps = crate::objetos::testes::pdf_com(&c);
+        assert_eq!(caps.marcadores_dos_titulos(), Ok(8));
+        assert_eq!(caps.marcadores().iter().filter(|m| m.titulo == "Introducao").count(), 4);
+        assert!(!caps.marcadores().iter().any(|m| m.titulo.contains("confidencial")));
         let mut liso = crate::objetos::testes::pdf_com("BT /F1 10 Tf 72 700 Td (Tudo do mesmo tamanho) Tj ET");
         assert!(liso.marcadores_dos_titulos().is_err());
     }

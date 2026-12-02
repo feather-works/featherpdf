@@ -232,14 +232,47 @@ fn canais_jpeg(jpeg: &[u8]) -> Option<u8> {
     None
 }
 
-/// Fluxos LZW regravados em Flate (sem perda; o LZW é proibido no PDF/A e comprime pior). Com `estrito`,
-/// o primeiro que não abre vira erro; sem, ele fica como estava. Devolve quantos trocou.
+/// O LZW decodifica até o marcador de fim, sem erro e sem passar do teto (o lopdf devolve calado o que
+/// conseguiu quando o fluxo está danificado: regravar isso cortaria a página).
+fn lzw_inteiro(dados: &[u8], early_change: bool) -> bool {
+    use weezl::{decode::Decoder, BitOrder, LzwStatus};
+    let mut d = if early_change { Decoder::with_tiff_size_switch(BitOrder::Msb, 8) } else { Decoder::new(BitOrder::Msb, 8) };
+    let (mut entrada, mut saida, mut total) = (dados, vec![0u8; 1 << 16], 0usize);
+    loop {
+        let r = d.decode_bytes(entrada, &mut saida);
+        entrada = &entrada[r.consumed_in..];
+        total += r.consumed_out;
+        if total > crate::TETO_FLUXO { return false; }
+        match r.status {
+            Ok(LzwStatus::Done) => return true,
+            Ok(LzwStatus::Ok) if r.consumed_in > 0 || r.consumed_out > 0 => {}
+            _ => return false,
+        }
+    }
+}
+
+/// Fluxos LZW regravados em Flate (sem perda; o LZW é proibido no PDF/A e comprime pior). Só os de um filtro,
+/// inteiros (até o marcador de fim) e com /DecodeParms que o lopdf aplica (dicionário; `[<<…>>]` vira ele).
+/// Com `estrito`, o primeiro que não dá vira erro; sem, ele fica como estava. Devolve quantos trocou.
 pub(crate) fn lzw_para_flate(doc: &mut Document, estrito: bool) -> Result<usize, String> {
     let mut n = 0;
     for o in doc.objects.values_mut() {
         let Object::Stream(s) = o else { continue };
-        if !s.filters().is_ok_and(|f| f.iter().any(|x| x == b"LZWDecode")) { continue; }
+        let Ok(filtros) = s.filters() else { continue };
+        if !filtros.iter().any(|x| x == b"LZWDecode") { continue; }
+        let parametros = match s.dict.get(b"DecodeParms") {
+            Err(_) => Some(None),
+            Ok(Object::Dictionary(d)) => Some(Some(d.clone())),
+            Ok(Object::Array(a)) if a.len() == 1 => a[0].as_dict().ok().map(|d| Some(d.clone())),
+            _ => None,
+        };
+        let early = parametros.as_ref().and_then(|p| p.as_ref()).and_then(|p| p.get(b"EarlyChange").and_then(Object::as_i64).ok()) != Some(0);
+        if filtros.len() != 1 || parametros.is_none() || !lzw_inteiro(&s.content, early) {
+            if estrito { return Err("Fluxo LZW danificado ou com outros filtros: não dá para regravar sem perder conteúdo.".into()); }
+            continue;
+        }
         let antes = s.clone();
+        match parametros.flatten() { Some(p) => s.dict.set("DecodeParms", p), None => { s.dict.remove(b"DecodeParms"); } }
         match s.decompress_with_limit(crate::TETO_FLUXO).map_err(|e| e.to_string()).and_then(|_| s.compress().map_err(|e| e.to_string())) {
             Ok(_) => n += 1,
             Err(e) if estrito => return Err(format!("Fluxo LZW: {e}")),
@@ -732,8 +765,23 @@ mod testes {
         let texto = b"BT /F1 12 Tf 72 700 Td (LZW antigo) Tj ET ".repeat(50);
         let lzw = weezl::encode::Encoder::with_tiff_size_switch(weezl::BitOrder::Msb, 8).encode(&texto).unwrap();
         let id = pdf.documento.add_object(lopdf::Stream::new(lopdf::dictionary! { "Filter" => "LZWDecode" }, lzw));
+        // Cortado ao meio e com lixo no fim: fica como estava (o estrito recusa).
+        let codificar = |t: &[u8]| weezl::encode::Encoder::with_tiff_size_switch(weezl::BitOrder::Msb, 8).encode(t).unwrap();
+        let mut cortado = codificar(&texto); cortado.truncate(cortado.len() / 2);
+        let mut lixo = codificar(&texto); let meio = lixo.len() / 2; lixo.truncate(meio); lixo.extend([0xFF; 40]);
+        let c = pdf.documento.add_object(lopdf::Stream::new(lopdf::dictionary! { "Filter" => "LZWDecode" }, cortado.clone()));
+        let l = pdf.documento.add_object(lopdf::Stream::new(lopdf::dictionary! { "Filter" => "LZWDecode" }, lixo));
+        // Imagem com predictor PNG dentro de um array: o predictor é aplicado.
+        let linhas: Vec<u8> = vec![2, 10, 20, 30, 2, 1, 1, 1]; // duas linhas de 3 bytes, filtro PNG Up (2)
+        let png = pdf.documento.add_object(lopdf::Stream::new(lopdf::dictionary! { "Filter" => vec![Object::Name(b"LZWDecode".to_vec())],
+            "DecodeParms" => vec![Object::Dictionary(lopdf::dictionary! { "Predictor" => 12, "Columns" => 3 })] }, codificar(&linhas)));
+        assert!(lzw_para_flate(&mut pdf.documento.clone(), true).is_err());
         let d = &mut pdf.documento;
-        assert_eq!(lzw_para_flate(d, true), Ok(1));
+        assert_eq!(lzw_para_flate(d, false), Ok(2));
+        assert_eq!(d.get_object(c).unwrap().as_stream().unwrap().content, cortado, "cortado fica");
+        assert_eq!(d.get_object(l).unwrap().as_stream().unwrap().filters().unwrap(), vec![&b"LZWDecode"[..]], "com lixo fica");
+        let p = d.get_object(png).unwrap().as_stream().unwrap();
+        assert_eq!(p.decompressed_content().unwrap(), vec![10, 20, 30, 11, 21, 31], "o predictor foi aplicado");
         let s = d.get_object(id).unwrap().as_stream().unwrap();
         assert_eq!(s.filters().unwrap(), vec![&b"FlateDecode"[..]]);
         assert_eq!(s.decompressed_content().unwrap(), texto);
