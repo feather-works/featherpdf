@@ -2365,5 +2365,6 @@
  "Folha (MediaBox)": "Sheet (MediaBox)",
  "Folha mudada em {n} página(s).": "Sheet changed on {n} page(s).",
  "O papel da página. Positivo corta a folha, negativo acrescenta papel em volta; o conteúdo não se move. Se a página tem corte (CropBox), a tela continua mostrando o corte.": "The page's paper. Positive trims the sheet, negative adds paper around it; the content does not move. If the page has a crop (CropBox), the screen keeps showing the crop.",
- "Use números de -200 a 200 (vírgula ou ponto).": "Use numbers from -200 to 200 (comma or point)."
+ "Use números de -200 a 200 (vírgula ou ponto).": "Use numbers from -200 to 200 (comma or point).",
+ "Margens a partir da folha de hoje. Zero em tudo não muda nada.": "Margins from the current sheet. All zeros changes nothing."
 }

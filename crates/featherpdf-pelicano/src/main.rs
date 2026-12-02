@@ -2920,13 +2920,15 @@ mod testes {
             let geracao = app.geracao;
             let _ = app.update(Msg::Desenhada { geracao, pagina, escala: 1.0, trecho: None, resultado });
         }
-        // `FEATHERPDF_CAPTURA_PAINEL=acessibilidade|tarja|assinar|marca|comentarios`: com esse painel (ou diálogo) aberto.
+        // `FEATHERPDF_CAPTURA_PAINEL=acessibilidade|tarja|assinar|marca|comentarios|folha`: com esse painel (ou diálogo) aberto.
         match std::env::var("FEATHERPDF_CAPTURA_PAINEL").as_deref() {
             Ok("acessibilidade") => { let _ = app.update(Msg::Preflight(preflight::Pf::Acessibilidade)); }
             Ok("tarja") => { let _ = app.update(Msg::AlternarPainel(Painel::Tarja)); }
             Ok("assinar") => { let _ = app.update(Msg::Assin(assinar::As::Abrir)); }
             Ok("marca") => { let _ = app.update(Msg::Marca(marcas::Mc::Abrir(marcas::Modo::Marca))); }
             Ok("comentarios") => { let _ = app.update(Msg::AlternarPainel(Painel::Comentarios)); }
+            Ok("folha") => { let _ = app.update(Msg::Pag(organizar::Pag::Abrir(organizar::Dialogos::Margens {
+                mm: ["-10".into(), String::new(), String::new(), String::new()], todas: true, caixa: featherpdf_core::CaixaPagina::Midia }))); }
             Ok(outro) => panic!("FEATHERPDF_CAPTURA_PAINEL desconhecido: {outro}"),
             Err(_) => {}
         }

@@ -776,7 +776,7 @@ impl App {
                 let folha = caixa == CaixaPagina::Midia;
                 let valido = margens_pt(&mm, folha).is_some();
                 if !valido { corpo = corpo.push(dlg::aviso("alert-triangle", tr(if folha { "Use números de -200 a 200 (vírgula ou ponto)." } else { "Use números de 0 a 200 (vírgula ou ponto)." }))); }
-                corpo = corpo.push(text(tr("✓ = a página já tem essa caixa; escolher mostra as margens dela. Zero em tudo tira a caixa.")).size(12).color(muted))
+                corpo = corpo.push(text(tr(if folha { "Margens a partir da folha de hoje. Zero em tudo não muda nada." } else { "✓ = a página já tem essa caixa; escolher mostra as margens dela. Zero em tudo tira a caixa." })).size(12).color(muted))
                     .push(botoes(if caixa == CaixaPagina::Corte { tr("Cortar").into() } else { tr("Definir").into() }, valido.then_some(Msg::Pag(Pag::AplicarMargens))));
                 (tr("Caixas da página"), corpo)
             }
