@@ -72,7 +72,7 @@ pub fn modelo() -> &'static Catalogo {
                     topico("formas", "Formulários", vec![
                         t("Preencha, crie campos e faça cálculos."),
                         m("Clique num campo para digitar."),
-                        m("Crie campos de texto, caixa de marcar, opção, lista, data, assinatura e botão (Limpar formulário ou Imprimir, que funciona também no Acrobat); Detectar campos acha linhas e caixas de um formulário impresso."),
+                        m("Crie campos de texto, caixa de marcar, opção, lista suspensa, caixa de lista (opções à vista), data, assinatura e botão (Limpar formulário ou Imprimir, que funciona também no Acrobat); Detectar campos acha linhas e caixas de um formulário impresso."),
                         m("Máscara (em Regras e Tab) aceita qualquer formato: 9 é número, A é letra, O é letra ou número, X é qualquer sinal; o resto entra como está (ex.: 999.999.999-99)."),
                         m("Campo de data: digite do jeito que vier (5/3/85, 05032026, 5 março 2026) ou escolha no calendário; ao sair do campo a data é escrita no formato dele (o do Acrobat, como aaaa-mm-dd, ou dd/mm/aaaa nos campos criados aqui). Data que não existe, como 31/02, é recusada."),
                         m("Regras e Tab: formato (CPF, CNPJ, CEP, telefone, moeda, e-mail, número), ordem do Tab e cálculos (soma, média, produto, menor, maior)."),
