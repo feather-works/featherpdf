@@ -2355,5 +2355,6 @@
  "Texto novo: Negrito, Itálico e Sublinhado. Nas linhas escolhidas, Linhas mais separadas e Linhas mais juntas mudam o espaço entre elas.": "New text: Bold, Italic and Underline. On the chosen lines, Lines further apart and Lines closer together change the space between them.",
  "Ctrl+C com uma imagem escolhida copia os pixels originais dela; com linhas de texto escolhidas, o texto delas. ☰ Menu ▸ Novo da área de transferência faz um PDF com a imagem ou o texto copiado.": "Ctrl+C with a chosen image copies its original pixels; with chosen text lines, their text. ☰ Menu ▸ New from clipboard makes a PDF from the copied image or text.",
  "Copiar texto, linhas ou imagem escolhidas": "Copy selected text, lines or image",
- "Caixa de lista": "List box"
+ "Caixa de lista": "List box",
+ "Pontos de menos para a forma.": "Too few points for the shape."
 }

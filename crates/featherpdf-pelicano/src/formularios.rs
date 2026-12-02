@@ -423,18 +423,8 @@ impl App {
                         .style(move |_| Style { background: Some(Background::Color(fundo)), ..Default::default() });
                     caixa.into()
                 }
-                // Caixa de lista: o PDF já desenha as opções; aqui, uma linha clicável sobre cada uma (o mesmo passo da aparência).
-                TipoCampo::Lista { opcoes, aberta: true } => {
-                    let passo = c.tamanho * 1.15 * self.zoom;
-                    container(opcoes.iter().fold(column![Space::with_height(self.zoom)], |col, o| {
-                        let v = o.clone();
-                        col.push(button(Space::new(w, passo)).padding(0).on_press(Msg::Form(Fm::Valor(i, v)))
-                            .style(move |_, status| Style {
-                                background: (status == Status::Hovered).then_some(Background::Color(Color { a: 0.18, ..azul() })),
-                                ..Default::default()
-                            }))
-                    })).width(w).height(h).clip(true).into()
-                }
+                // shortcut: a caixa de lista também usa a suspensa na tela (mostra todas as opções, rola sozinha);
+                // linhas clicáveis sobre o desenho desalinhavam nas do Acrobat e escondiam as que não cabiam.
                 TipoCampo::Lista { opcoes, .. } => suspensa(opcoes.clone(), (!c.valor.is_empty()).then(|| c.valor.clone()),
                     move |v| Msg::Form(Fm::Valor(i, v))).text_size((h * 0.6).clamp(6.0, 14.0)).padding([0, 4]).width(w).into(),
                 TipoCampo::Caixa | TipoCampo::Opcao => button(Space::new(w, h)).padding(0).on_press(Msg::Form(Fm::Alternar(i)))

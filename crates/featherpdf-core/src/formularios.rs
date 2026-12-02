@@ -187,7 +187,9 @@ impl DocumentoPdf {
             return;
         }
         if d.get(b"Subtype").and_then(Object::as_name).ok() != Some(b"Widget") && !d.has(b"Rect") { return; }
-        let pares = self.pares_opt(d);
+        // /Opt pode estar no campo pai (widget filho só com /Rect): sem ele a lista vinha vazia.
+        let pares = Some(self.pares_opt(d)).filter(|p| !p.is_empty()).or_else(|| d.get(b"Parent").ok()
+            .and_then(|p| self.dict(p)).map(|pai| self.pares_opt(&pai))).unwrap_or_default();
         let opcoes: Vec<String> = pares.iter().map(|(_, mostra)| mostra.clone()).collect();
         let tipo = match ft.as_deref() {
             Some(b"Tx") => TipoCampo::Texto { multilinha: ff & FF_MULTILINHA != 0 },
@@ -251,8 +253,11 @@ impl DocumentoPdf {
         let t = match tamanho_do_da(da) { t if t > 0.0 => t, _ => 10.0 };
         let passo = t * 1.15;
         let mut conteudo = format!("/Tx BMC q 0.4 0.4 {:.2} {:.2} re W n\n", l - 0.8, a - 0.8);
+        // Com mais opções do que cabem, a lista rola até a escolhida (como o /TI do Acrobat), para ela aparecer.
+        let cabem = ((a - 1.0) / passo).floor().max(1.0) as usize;
+        let inicio = opcoes.iter().position(|o| o == valor).map_or(0, |i| (i + 1).saturating_sub(cabem));
         let mut topo = a - 1.0;
-        for o in opcoes {
+        for o in &opcoes[inicio..] {
             if topo - passo < -passo { break; }
             if o == valor { conteudo += &format!("0.6 0.75 0.95 rg 1 {:.2} {:.2} {passo:.2} re f\n", topo - passo, l - 2.0); }
             conteudo += &format!("BT /Helv {t:.2} Tf 0 g 1 0 0 1 3 {:.2} Tm {} Tj ET\n", topo - passo + (passo - t * 0.7) / 2.0, hexa(o));
@@ -863,5 +868,32 @@ mod testes {
         let conteudo = String::from_utf8_lossy(&pdf.documento.get_object(ap).unwrap().as_stream().unwrap().decompressed_content().unwrap_or_else(|_| pdf.documento.get_object(ap).unwrap().as_stream().unwrap().content.clone())).into_owned();
         assert_eq!(conteudo.matches(" Tj").count(), 3);
         assert_eq!(conteudo.matches(" re f").count(), 1);
+        // Escolhida abaixo do que cabe (60 pt cabem 5 linhas de 11,5): a lista rola e ela aparece realçada.
+        let mut pdf = pdf;
+        let muitas: Vec<String> = (1..=10).map(|i| format!("Opção {i}")).collect();
+        pdf.criar_campo(1, [300.0, 600.0, 450.0, 660.0], &CampoNovo::ListaAberta(muitas), "Muitas").unwrap();
+        let c = pdf.campos().into_iter().find(|c| c.nome == "Muitas").unwrap();
+        pdf.preencher(&c, "Opção 9").unwrap();
+        let c = pdf.campos().into_iter().find(|c| c.nome == "Muitas").unwrap();
+        let ap = pdf.documento.get_dictionary(c.widget).unwrap().get(b"AP").unwrap().as_dict().unwrap().get(b"N").unwrap().as_reference().unwrap();
+        let conteudo = String::from_utf8_lossy(&pdf.documento.get_object(ap).unwrap().as_stream().unwrap().content).into_owned();
+        assert!(conteudo.contains(&crate::anotacoes::hexa("Opção 9")) && conteudo.contains(" re f"));
+        assert!(!conteudo.contains(&crate::anotacoes::hexa("Opção 1")), "a primeira saiu de vista");
+    }
+
+    #[test]
+    fn lista_com_opt_no_pai() {
+        let mut pdf = crate::testes::pdf_teste();
+        pdf.criar_campo(1, [100.0, 600.0, 250.0, 660.0], &CampoNovo::ListaAberta(vec!["A".into(), "B".into()]), "Pai").unwrap();
+        let w = pdf.campos().remove(0).widget;
+        // Separa em pai (nome, tipo, /Opt) e widget filho (só a parte visual).
+        let d = pdf.documento.get_dictionary_mut(w).unwrap();
+        let (t, ft, opt) = (d.remove(b"T").unwrap(), d.remove(b"FT").unwrap(), d.remove(b"Opt").unwrap());
+        let pai = pdf.documento.add_object(lopdf::dictionary! { "T" => t, "FT" => ft, "Opt" => opt, "Kids" => vec![Object::Reference(w)] });
+        pdf.documento.get_dictionary_mut(w).unwrap().set("Parent", Object::Reference(pai));
+        let af = pdf.garantir_acroform().unwrap();
+        pdf.documento.get_dictionary_mut(af).unwrap().set("Fields", vec![Object::Reference(pai)]);
+        let c = pdf.campos().remove(0);
+        assert!(matches!(&c.tipo, TipoCampo::Lista { opcoes, aberta: true } if opcoes == &["A", "B"]), "{:?}", c.tipo);
     }
 }

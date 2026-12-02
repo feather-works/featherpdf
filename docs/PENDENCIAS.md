@@ -56,7 +56,11 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
   caixa de marcar dos formulários e saía "Casilla" em espanhol.
 - 02/12: Caixa de lista (campo /Ch sem combo). Antes, preencher uma caixa de lista vinda do Acrobat trocava a
   aparência por uma linha só com o valor (o sinal de combo nunca era lido); agora desenha todas as opções com a
-  escolhida realçada, e na tela cada opção é uma linha clicável.
+  escolhida realçada.
+- Segunda revisão independente de 02/12 (formas, polígonos, extração, caixa de lista): só a caixa de lista tinha
+  defeitos, todos corrigidos com teste. A aparência rola até a opção escolhida quando ela não cabe; /Opt no campo
+  pai passa a ser lido; as linhas clicáveis na tela saíram (escondiam opções que não cabiam e desalinhavam nas do
+  Acrobat): a caixa de lista usa a suspensa na tela. Polígono não troca mais a escala da planta nem diz "Área".
 - 02/12, conferência geral: suítes de core (185), io (34), ocr (4) e pelicano (102) verdes; clippy só com
   correctness/suspicious em core, io e pelicano: um aviso, `drop(tiff)` em io/lib.rs, proposital (fecha o
   empréstimo do buffer antes de gravar).

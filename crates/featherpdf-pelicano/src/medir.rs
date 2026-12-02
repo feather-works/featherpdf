@@ -355,7 +355,7 @@ impl App {
                 let Some(medidor) = self.medidor() else { return Task::none() };
                 let comecando = !matches!(&self.medidas.atual, Some((pag, _)) if *pag == pagina);
                 // Planta do CAD com escala gravada onde a medida começa: usa ela (calibrar continua mandando).
-                let da_planta = (comecando && !self.medidas.escala_manual && medidor != Medidor::Calibrar)
+                let da_planta = (comecando && !self.medidas.escala_manual && !matches!(medidor, Medidor::Calibrar | Medidor::Poligono | Medidor::Polilinha))
                     .then(|| self.aberto.as_ref()?.pdf.escala_da_planta(pagina, ponto)).flatten();
                 let m = &mut self.medidas;
                 if let Some(e) = da_planta.filter(|e| *e != m.escala) {
@@ -376,7 +376,11 @@ impl App {
                 // O clique duplo também chegou como ponto: o último repetido sai.
                 if pontos.len() > 1 && pontos[pontos.len() - 1] == pontos[pontos.len() - 2] { pontos.pop(); }
                 let tipo = medidor.tipo();
-                if pontos.len() < tipo.minimo() { self.status = trf!("{} precisa de {} pontos.", tr(tipo.nome()), tipo.minimo()); return Task::none(); }
+                if pontos.len() < tipo.minimo() {
+                    let nome = match medidor { Medidor::Poligono => "Polígono", Medidor::Polilinha => "Polilinha", _ => tipo.nome() };
+                    self.status = trf!("{} precisa de {} pontos.", tr(nome), tipo.minimo());
+                    return Task::none();
+                }
                 if medidor == Medidor::Nuvem { return self.gravar_nuvem(pagina, &pontos); }
                 if matches!(medidor, Medidor::Poligono | Medidor::Polilinha) {
                     let nova = featherpdf_core::AnotacaoNova::Poligono { pontos, fechado: medidor == Medidor::Poligono };
