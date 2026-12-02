@@ -568,7 +568,7 @@
  "Este PDF não tem campo de formulário. Crie um pela faixa (Campo de texto, Caixa…) e volte aqui.": "Este PDF no tiene campos de formulario. Cree uno desde la cinta (Campo de texto, Casilla…) y vuelva aquí.",
  "Este PDF não tem fontes (é só imagem ou desenho?).": "Este PDF no tiene fuentes (¿es solo imagen o dibujo?).",
  "Este PDF não tem imagens.": "Este PDF no tiene imágenes.",
- "Este PDF não tem marcadores (sumário). Use + para criar um na página atual.": "Este PDF no tiene marcadores (índice). Usa + para crear uno en la página actual.",
+ "Este PDF não tem marcadores (sumário). Use + para criar um na página atual, ou a varinha para criar pelos títulos.": "Este PDF no tiene marcadores (índice). Use + para crear uno en la página actual, o la varita para crearlos a partir de los títulos.",
  "Este PDF não tem marcação de estrutura (tags)": "Este PDF no tiene marcado de estructura (etiquetas)",
  "Este PDF não tem numeração lógica.": "Este PDF no tiene numeración lógica.",
  "Este PDF não tem texto nem imagem para levar ao documento.": "Este PDF no tiene texto ni imágenes para llevar al documento.",
@@ -834,7 +834,7 @@
  "Marcador novo na página {}, dentro do escolhido": "Marcador nuevo en la página {}, dentro del elegido",
  "Marcador renomeado. Ctrl+Z desfaz.": "Marcador renombrado. Ctrl+Z deshace.",
  "Marcadores": "Marcadores",
- "Marcadores: + cria um na página atual (ou dentro do escolhido), o lápis renomeia, o elo faz o escolhido levar à página atual e a lixeira exclui (com os de dentro).": "Marcadores: + crea uno en la página actual (o dentro del elegido), el lápiz renombra, el eslabón hace que el elegido lleve a la página actual y la papelera lo elimina (con los de dentro).",
+ "Marcadores: + cria um na página atual (ou dentro do escolhido), o lápis renomeia, o elo faz o escolhido levar à página atual e a lixeira exclui (com os de dentro). A varinha, num PDF sem marcadores, cria todos pelos títulos (letra maior que o texto).": "Marcadores: + crea uno en la página actual (o dentro del elegido), el lápiz renombra, el eslabón hace que el elegido lleve a la página actual y la papelera lo elimina (con los de dentro). La varita, en un PDF sin marcadores, los crea todos a partir de los títulos (letra más grande que el texto).",
  "Marcar na página": "Marcar en la página",
  "Marcar para tarjar": "Marcar para censurar",
  "Marcar área": "Marcar área",
@@ -2401,5 +2401,10 @@
  "Linha não encontrada.": "Línea no encontrada.",
  "Nenhuma fonte do computador tem todas essas letras.": "Ninguna fuente del equipo tiene todas estas letras.",
  "Página clara": "Página clara",
- "Páginas escaneadas sem cor (papel e texto) em tons de cinza": "Páginas escaneadas sin color (papel y texto) en escala de grises"
+ "Páginas escaneadas sem cor (papel e texto) em tons de cinza": "Páginas escaneadas sin color (papel y texto) en escala de grises",
+ "{n} marcador(es) criado(s) pelos títulos (letra maior que o texto). Ctrl+Z desfaz.": "{n} marcador(es) creado(s) a partir de los títulos (letra más grande que el texto). Ctrl+Z deshace.",
+ "Criar marcadores pelos títulos (letra maior que o texto)": "Crear marcadores a partir de los títulos (letra más grande que el texto)",
+ "Este PDF já tem marcadores; apague-os antes para criar pelos títulos.": "Este PDF ya tiene marcadores; bórrelos antes para crearlos a partir de los títulos.",
+ "Nenhum texto para achar títulos (página escaneada sem OCR?).": "Ningún texto para encontrar títulos (¿página escaneada sin OCR?).",
+ "Não achei títulos: o texto todo tem o mesmo tamanho de letra.": "No encontré títulos: todo el texto tiene el mismo tamaño de letra."
 }

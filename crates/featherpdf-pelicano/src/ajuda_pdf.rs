@@ -157,7 +157,7 @@ pub fn modelo() -> &'static Catalogo {
                         m("Imprimir (Ctrl+P): Papel escolhe A4, Carta, Ofício/Legal, A3 ou A5 (ou deixa o da impressora); Comentários: Imprimir ou Só o documento; num formulário, Só os campos imprime só os valores preenchidos, para o formulário que já está no papel."),
                         m("Ctrl+F também procura nos campos de formulário (leva à página) e no nome e no texto dos anexos."),
                         m("Comentários: 100%, 70% e 40% mudam a opacidade de cada um. Configurações ▸ Documentos ▸ Links de sites liga ou desliga abrir o navegador pelo link."),
-                        m("Marcadores: + cria um na página atual (ou dentro do escolhido), o lápis renomeia, o elo faz o escolhido levar à página atual e a lixeira exclui (com os de dentro)."),
+                        m("Marcadores: + cria um na página atual (ou dentro do escolhido), o lápis renomeia, o elo faz o escolhido levar à página atual e a lixeira exclui (com os de dentro). A varinha, num PDF sem marcadores, cria todos pelos títulos (letra maior que o texto)."),
                         m("As setas sobem e descem o marcador; recuar põe dentro do de cima e o outro botão tira de dentro."),
                         m("Procurar nos marcadores filtra a lista pelo título. No Ctrl+F: Maiúsculas/minúsculas, Palavra inteira, Acentos (sem ela, \"acao\" acha \"ação\"), Variações (contrato acha contratos, contratada) e salvar os achados em CSV."),
                         m("Ctrl+K pesquisa comandos pelo nome."),

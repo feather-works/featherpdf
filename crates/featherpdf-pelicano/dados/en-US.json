@@ -568,7 +568,7 @@
  "Este PDF não tem campo de formulário. Crie um pela faixa (Campo de texto, Caixa…) e volte aqui.": "This PDF has no form fields. Create one from the ribbon (Text field, Checkbox…) and come back here.",
  "Este PDF não tem fontes (é só imagem ou desenho?).": "This PDF has no fonts (is it only images or drawings?).",
  "Este PDF não tem imagens.": "This PDF has no images.",
- "Este PDF não tem marcadores (sumário). Use + para criar um na página atual.": "This PDF has no bookmarks (outline). Use + to create one on the current page.",
+ "Este PDF não tem marcadores (sumário). Use + para criar um na página atual, ou a varinha para criar pelos títulos.": "This PDF has no bookmarks (outline). Use + to create one on the current page, or the wand to create them from the headings.",
  "Este PDF não tem marcação de estrutura (tags)": "This PDF has no structure tags",
  "Este PDF não tem numeração lógica.": "This PDF has no page labels.",
  "Este PDF não tem texto nem imagem para levar ao documento.": "This PDF has no text or images to send to the document.",
@@ -834,7 +834,7 @@
  "Marcador novo na página {}, dentro do escolhido": "New bookmark on page {}, inside the selected one",
  "Marcador renomeado. Ctrl+Z desfaz.": "Bookmark renamed. Ctrl+Z undoes.",
  "Marcadores": "Bookmarks",
- "Marcadores: + cria um na página atual (ou dentro do escolhido), o lápis renomeia, o elo faz o escolhido levar à página atual e a lixeira exclui (com os de dentro).": "Bookmarks: + creates one on the current page (or inside the selected one), the pencil renames, the link icon makes the selected one go to the current page and the trash deletes it (with the ones inside).",
+ "Marcadores: + cria um na página atual (ou dentro do escolhido), o lápis renomeia, o elo faz o escolhido levar à página atual e a lixeira exclui (com os de dentro). A varinha, num PDF sem marcadores, cria todos pelos títulos (letra maior que o texto).": "Bookmarks: + creates one on the current page (or inside the selected one), the pencil renames, the link icon makes the selected one go to the current page and the trash deletes it (with the ones inside). The wand, in a PDF without bookmarks, creates them all from the headings (text larger than the body).",
  "Marcar na página": "Mark on the page",
  "Marcar para tarjar": "Mark for redaction",
  "Marcar área": "Mark area",
@@ -2401,5 +2401,10 @@
  "Linha não encontrada.": "Line not found.",
  "Nenhuma fonte do computador tem todas essas letras.": "No font on this computer has all these letters.",
  "Página clara": "Light page",
- "Páginas escaneadas sem cor (papel e texto) em tons de cinza": "Scanned pages with no colour (paper and text) in grayscale"
+ "Páginas escaneadas sem cor (papel e texto) em tons de cinza": "Scanned pages with no colour (paper and text) in grayscale",
+ "{n} marcador(es) criado(s) pelos títulos (letra maior que o texto). Ctrl+Z desfaz.": "{n} bookmark(s) created from the headings (text larger than the body). Ctrl+Z undoes.",
+ "Criar marcadores pelos títulos (letra maior que o texto)": "Create bookmarks from the headings (text larger than the body)",
+ "Este PDF já tem marcadores; apague-os antes para criar pelos títulos.": "This PDF already has bookmarks; delete them first to create them from the headings.",
+ "Nenhum texto para achar títulos (página escaneada sem OCR?).": "No text to find headings in (scanned page without OCR?).",
+ "Não achei títulos: o texto todo tem o mesmo tamanho de letra.": "No headings found: all the text has the same size."
 }

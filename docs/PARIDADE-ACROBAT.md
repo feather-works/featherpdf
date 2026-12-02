@@ -7,7 +7,7 @@
 
 ## Resumo
 
-Total: **649** itens. ✅ feito: **379** · 🟡 parcial: **32** · ❌ falta: **238**.
+Total: **649** itens. ✅ feito: **380** · 🟡 parcial: **32** · ❌ falta: **237**.
 
 Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherPDF não tem nada que dependa de internet ou de IA: saíram da lista os serviços da Adobe (nuvem, compartilhamento, Acrobat Sign remoto, AI Assistant), as seções Compartilhamento e Inteligência artificial e os itens que pedem rede (PDF de página da internet, enviar formulário, procurar atualizações). O OCR local com o modelo latino embutido continua; os modelos baixados de outras línguas saíram. Contagem refeita a partir das linhas de cada seção.
 
@@ -17,7 +17,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 2. Edição de texto | 24 | 19 | 1 | 4 |
 | 3. Edição de imagens | 18 | 13 | 1 | 4 |
 | 4. Organização de páginas | 27 | 25 | 1 | 1 |
-| 5. Criação de PDF | 21 | 8 | 3 | 10 |
+| 5. Criação de PDF | 21 | 9 | 3 | 9 |
 | 6. Conversão e exportação | 33 | 19 | 3 | 11 |
 | 7. Compressão e otimização de PDF | 41 | 25 | 0 | 16 |
 | 8. OCR e digitalização | 22 | 11 | 2 | 9 |
@@ -37,7 +37,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 22. Recursos de engenharia, medições e PDF 3D | 28 | 8 | 1 | 19 |
 | 23. Multimídia e documentos interativos | 18 | 1 | 1 | 16 |
 | 24. Preferências e personalização | 15 | 4 | 2 | 9 |
-| **Total** | **649** | **379** | **32** | **238** |
+| **Total** | **649** | **380** | **32** | **237** |
 
 ## Próximos lotes sugeridos
 
@@ -228,7 +228,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Criar PDF usando impressão virtual. | ❌ falta | não há no código |
 | Converter múltiplos documentos em lote. | 🟡 parcial | Fluxos em lote junta pastas de fotos em PDF; Word e Excel não entram |
 | Combinar arquivos durante a criação. | ✅ feito | Imagens para PDF e Juntar arquivos (PDF e imagens num só) |
-| Criar documentos PDF com marcadores. | ❌ falta | não há no código |
+| Criar documentos PDF com marcadores. | ✅ feito | Marcadores ▸ varinha: cria o sumário pelos títulos (letra 1,6× o texto = 1º nível, 1,25× = 2º), num PDF sem marcadores (core navegacao.rs marcadores_dos_titulos) |
 | Criar documentos PDF com links. | 🟡 parcial | Novo PDF + Editar ▸ Link; a conversão de outros formatos não existe |
 | Criar documentos PDF com formulários. | ✅ feito | modelos de formulário A4 (core modelos.rs) |
 | Criar documentos PDF com anexos. | ✅ feito | painel Anexos ▸ Anexar arquivo… e a lixeira tira um (11/11; core navegacao.rs anexar/remover_anexo) |

@@ -13,6 +13,8 @@ use crate::{App, Msg};
 
 #[derive(Debug, Clone)]
 pub enum Nv {
+    /// Marcadores tirados dos títulos (letra maior), num PDF sem marcadores.
+    DosTitulos,
     Salvar(usize),
     /// Abre a escolha do arquivo a anexar.
     Anexar,
@@ -301,6 +303,8 @@ impl App {
                         .map(|()| tr("Marcador renomeado. Ctrl+Z desfaz.").to_string())),
                 };
             }
+            Nv::DosTitulos => return self.editar(|pdf| pdf.marcadores_dos_titulos()
+                .map(|n| trf!("{n} marcador(es) criado(s) pelos títulos (letra maior que o texto). Ctrl+Z desfaz."))),
             Nv::Excluir => if let Some(i) = self.navegacao.escolhido {
                 self.navegacao.edicao = None;
                 let tarefa = self.editar(move |pdf| pdf.excluir_marcador(i).map(|()| tr("Marcador excluído (com os de dentro). Ctrl+Z desfaz.").to_string()));
@@ -382,6 +386,8 @@ impl App {
             acao("pencil", tr("Renomear o marcador escolhido"), com_escolha(Msg::Nav(Nv::Renomear))),
             acao("link", tr("O escolhido passa a levar à página atual"), com_escolha(Msg::Nav(Nv::PaginaAtual))),
             acao("trash", tr("Excluir o marcador escolhido (e os de dentro)"), com_escolha(Msg::Nav(Nv::Excluir))),
+            acao("wand", tr("Criar marcadores pelos títulos (letra maior que o texto)"),
+                (tem_doc && self.aberto.as_ref().is_some_and(|a| a.pdf.marcadores().is_empty())).then_some(Msg::Nav(Nv::DosTitulos))),
         ].spacing(4);
         let mover = row![
             acao("chevron-up", tr("Subir"), com_escolha(Msg::Nav(Nv::Mover(MoverMarcador::Subir)))),
@@ -407,7 +413,7 @@ impl App {
             ].spacing(4));
         }
         if nv.marcadores.is_empty() {
-            return corpo.push(text(tr("Este PDF não tem marcadores (sumário). Use + para criar um na página atual.")).size(13).color(muted)).into();
+            return corpo.push(text(tr("Este PDF não tem marcadores (sumário). Use + para criar um na página atual, ou a varinha para criar pelos títulos.")).size(13).color(muted)).into();
         }
         // Destaque: o escolhido; sem escolha, o último marcador que começa até a página atual.
         let atual_i = nv.escolhido.or_else(|| nv.marcadores.iter().enumerate().filter(|(_, m)| m.pagina > 0 && m.pagina <= self.pagina)

@@ -1,5 +1,7 @@
 //! Marcadores (o sumário do PDF) e arquivos anexados, para os painéis laterais.
 
+use std::collections::{HashMap, HashSet};
+
 use lopdf::{dictionary, Dictionary, Object};
 
 use super::DocumentoPdf;
@@ -428,6 +430,65 @@ impl DocumentoPdf {
         self.recontar_sumario();
         self.modificado = true;
         self.posicao_no_sumario(id)
+    }
+
+    /// Marcadores tirados dos títulos (letra maior que o texto comum, a mesma régua do Criar tags): 1,6× vira
+    /// marcador de primeiro nível; 1,25×, de segundo, dentro do último de primeiro. Só num PDF sem marcadores.
+    /// Linhas seguidas do mesmo tamanho viram um título só. Devolve quantos criou.
+    // shortcut: o marcador leva à página, não ao ponto do título; usar /XYZ com o topo da caixa se pedirem.
+    pub fn marcadores_dos_titulos(&mut self) -> Result<usize, String> {
+        if !self.itens_do_sumario().is_empty() { return Err("Este PDF já tem marcadores; apague-os antes para criar pelos títulos.".into()); }
+        // Linhas de cada página: texto, tamanho e o topo da caixa.
+        let mut linhas: Vec<(u32, String, f32, f32)> = Vec::new();
+        for p in 1..=self.total_paginas() {
+            let Ok((mut itens, _, _)) = self.conteudo(p) else { continue };
+            itens.sort_by(|a, b| b.caixa[3].total_cmp(&a.caixa[3]).then(a.caixa[0].total_cmp(&b.caixa[0])));
+            let mut da_pagina: Vec<(u32, String, f32, f32)> = Vec::new();
+            for i in itens {
+                match da_pagina.last_mut() {
+                    Some(l) if (l.2 - i.tamanho).abs() < 0.6 && (l.3 - i.caixa[3]).abs() < i.tamanho * 0.4 => { l.1.push(' '); l.1.push_str(&i.texto); }
+                    _ => da_pagina.push((p, i.texto, i.tamanho, i.caixa[3])),
+                }
+            }
+            linhas.extend(da_pagina);
+        }
+        let letras = |t: &str| t.chars().filter(|c| c.is_alphanumeric()).count();
+        let mut tamanhos: Vec<(f32, usize)> = linhas.iter().map(|l| (l.2, letras(&l.1))).collect();
+        tamanhos.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let total: usize = tamanhos.iter().map(|t| t.1).sum();
+        let mut soma = 0;
+        let comum = tamanhos.iter().find(|t| { soma += t.1; soma * 2 >= total }).map_or(0.0, |t| t.0);
+        if comum <= 0.0 { return Err("Nenhum texto para achar títulos (página escaneada sem OCR?).".into()); }
+        // Título: curto, com letra, e maior que o comum. Duas linhas seguidas do mesmo título se juntam.
+        let mut titulos: Vec<(u32, String, u8)> = Vec::new();
+        let mut anterior: Option<(u32, f32, f32)> = None;
+        for (p, t, tam, topo) in linhas {
+            let nivel = if tam >= comum * 1.6 { 1 } else if tam >= comum * 1.25 { 2 } else { anterior = None; continue };
+            if !(2..=120).contains(&letras(&t)) { anterior = None; continue; }
+            match (titulos.last_mut(), anterior) {
+                (Some(u), Some((ap, at, atopo))) if ap == p && (at - tam).abs() < 0.6 && atopo - topo < tam * 1.8 && u.1.len() < 160 => { u.1.push(' '); u.1.push_str(&t); }
+                _ => titulos.push((p, t, nivel)),
+            }
+            anterior = Some((p, tam, topo));
+        }
+        // Página de cabeçalho repetido (o mesmo título grande em toda página) não é sumário.
+        let mut contagem: HashMap<&str, usize> = HashMap::new();
+        for t in &titulos { *contagem.entry(t.1.as_str()).or_default() += 1; }
+        let repetidos: HashSet<String> = contagem.into_iter().filter(|&(_, n)| n > 3).map(|(t, _)| t.to_string()).collect();
+        titulos.retain(|t| !repetidos.contains(&t.1));
+        // Muitos de segundo nível: fica só o primeiro.
+        if titulos.len() > 200 { titulos.retain(|t| t.2 == 1); }
+        if titulos.is_empty() { return Err("Não achei títulos: o texto todo tem o mesmo tamanho de letra.".into()); }
+        let mut pai: Option<usize> = None;
+        for (p, t, nivel) in &titulos {
+            let t: String = t.split_whitespace().collect::<Vec<_>>().join(" ");
+            match (nivel, pai) {
+                (2, Some(i)) => { self.criar_marcador_dentro(&t, *p, i)?; }
+                (1, _) => pai = Some(self.criar_marcador(&t, *p, None)?),
+                _ => { self.criar_marcador(&t, *p, None)?; }
+            }
+        }
+        Ok(titulos.len())
     }
 
     /// Marcador novo dentro do marcador `pai` (o último dos filhos dele). Devolve o índice.
@@ -890,6 +951,20 @@ impl DocumentoPdf {
 
 #[cfg(test)]
 mod testes {
+    #[test]
+    fn marcadores_pelos_titulos() {
+        let mut pdf = crate::objetos::testes::pdf_com("BT /F1 24 Tf 72 750 Td (Capitulo Um) Tj ET \
+            BT /F1 10 Tf 72 720 Td (O texto comum do corpo vem aqui e tem muitas letras) Tj ET \
+            BT /F1 14 Tf 72 690 Td (Secao A) Tj ET BT /F1 10 Tf 72 670 Td (Mais texto comum do corpo para pesar a mediana) Tj ET \
+            BT /F1 24 Tf 72 600 Td (Capitulo Dois) Tj ET BT /F1 10 Tf 72 570 Td (E o resto do texto comum do corpo, bem longo) Tj ET");
+        assert_eq!(pdf.marcadores_dos_titulos(), Ok(3));
+        let m: Vec<(usize, String)> = pdf.marcadores().into_iter().map(|m| (m.nivel, m.titulo)).collect();
+        assert_eq!(m, vec![(1, "Capitulo Um".into()), (2, "Secao A".into()), (1, "Capitulo Dois".into())]);
+        assert!(pdf.marcadores_dos_titulos().is_err(), "não cria por cima dos que existem");
+        let mut liso = crate::objetos::testes::pdf_com("BT /F1 10 Tf 72 700 Td (Tudo do mesmo tamanho) Tj ET");
+        assert!(liso.marcadores_dos_titulos().is_err());
+    }
+
     use lopdf::{dictionary, Object, Stream};
     use super::{resolver, BordaLink, EstiloBorda};
 

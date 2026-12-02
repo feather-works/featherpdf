@@ -2920,7 +2920,7 @@ mod testes {
             let geracao = app.geracao;
             let _ = app.update(Msg::Desenhada { geracao, pagina, escala: 1.0, trecho: None, resultado });
         }
-        // `FEATHERPDF_CAPTURA_PAINEL=acessibilidade|tarja|assinar|marca|comentarios|folha|senha|comparar|leitura|comprimir`: com esse painel (ou diálogo) aberto.
+        // `FEATHERPDF_CAPTURA_PAINEL=acessibilidade|tarja|assinar|marca|comentarios|folha|senha|comparar|leitura|comprimir|marcadores`: com esse painel (ou diálogo) aberto.
         match std::env::var("FEATHERPDF_CAPTURA_PAINEL").as_deref() {
             Ok("acessibilidade") => { let _ = app.update(Msg::Preflight(preflight::Pf::Acessibilidade)); }
             Ok("tarja") => { let _ = app.update(Msg::AlternarPainel(Painel::Tarja)); }
@@ -2931,6 +2931,7 @@ mod testes {
                 let _ = app.update(Msg::Prot(proteger::Pr::AbrirSenha));
                 let _ = app.update(Msg::Prot(proteger::Pr::Marcar(proteger::Marca::Limitar, true)));
             }
+            Ok("marcadores") => { let _ = app.update(Msg::AlternarPainel(Painel::Marcadores)); }
             Ok("comprimir") => { let _ = app.update(Msg::Prot(proteger::Pr::AbrirComprimir)); }
             Ok("leitura") => { let _ = app.update(Msg::Leitura); }
             Ok("comparar") => {
