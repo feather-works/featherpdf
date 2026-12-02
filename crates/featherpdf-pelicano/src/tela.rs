@@ -96,7 +96,8 @@ pub fn janela(app: &App) -> Element<'_, Msg> {
                 text(texto_corrido(&app.texto_da_pagina.1)).size((16.0 * app.zoom).clamp(12.0, 48.0)).line_height(1.5),
                 nav,
             ].spacing(24);
-            scrollable(container(container(corpo).max_width(760.0)).width(Length::FILL).align_x(Align::Center).padding([56u16, 24])).height(Length::FILL).into()
+            scrollable(container(container(corpo).max_width(760.0)).width(Length::FILL).align_x(Align::Center).padding([56u16, 24]))
+                .id(crate::ID_CORRIDO).height(Length::FILL).into()
         } else { mesa(app) };
         column![barra_documento(app), stack![fundo, container(barra).width(Length::FILL).align_x(Align::End).padding(12u16)]].into()
     } else {

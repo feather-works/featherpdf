@@ -103,6 +103,8 @@ fn aparar_historico(historico: &mut Vec<DocumentoPdf>, teto: usize) {
     }
 }
 pub const ID_MESA: &str = "featherpdf.mesa";
+/// A rolagem do texto corrido da leitura (volta ao topo a cada página).
+pub const ID_CORRIDO: &str = "featherpdf.corrido";
 
 /// Desenho de uma página inteira, ou só do trecho à vista quando a página
 /// inteira passaria de [`LIMITE_INTEIRA`] pixels (zoom alto numa planta A1).
@@ -1750,6 +1752,7 @@ impl App {
             Msg::IrPagina(p) => if (1..=self.total_paginas()).contains(&p) {
                 self.pagina = p;
                 self.campo_pagina = None;
+                if self.leitura && self.leitura_corrida { return Task::scroll_to(ID_CORRIDO, Point::new(0.0, 0.0)); }
                 return self.rolar_para(p);
             },
             Msg::Anterior => return self.update_interno(Msg::IrPagina(self.pagina.saturating_sub(1))),
@@ -1841,8 +1844,17 @@ impl App {
                 return self.rolar_para(self.pagina);
             }
             Msg::AlternarFaixa => { self.faixa_aberta = !self.faixa_aberta; self.config.faixa = self.faixa_aberta; self.config.gravar(); }
-            Msg::Leitura => self.leitura = !self.leitura,
-            Msg::LeituraCorrida => { self.leitura_corrida = !self.leitura_corrida; self.texto_da_pagina.0 = 0; }
+            Msg::Leitura => {
+                self.leitura = !self.leitura;
+                // Saindo do texto corrido: a mesa vai para a página que estava sendo lida.
+                if !self.leitura && self.leitura_corrida { return self.rolar_para(self.pagina); }
+            }
+            // De volta à página: a mesa ainda está onde estava antes do texto corrido; vai para a página lida.
+            Msg::LeituraCorrida => {
+                self.leitura_corrida = !self.leitura_corrida;
+                self.texto_da_pagina.0 = 0;
+                if !self.leitura_corrida { return self.rolar_para(self.pagina); }
+            }
             Msg::RolagemAuto => {
                 if self.rolagem_auto.take().is_some() { self.status = tr("Rolagem automática desligada.").into(); }
                 else if self.aberto.is_some() {
