@@ -529,6 +529,23 @@ impl DocumentoPdf {
         Ok(nome)
     }
 
+    /// Para imprimir sobre o formulário já impresso: cada página fica só com os campos
+    /// (o conteúdo e os comentários saem). Usar numa cópia. Devolve quantas páginas mudaram.
+    pub fn so_os_campos(&mut self) -> Result<u32, String> {
+        let paginas: Vec<ObjectId> = self.documento.get_pages().into_values().collect();
+        let vazio = self.documento.add_object(Stream::new(Dictionary::new(), Vec::new()));
+        for &pid in &paginas {
+            let campos: Vec<Object> = self.lista_anotacoes(pid).into_iter().filter(|o| o.as_reference().ok()
+                .and_then(|r| self.documento.get_dictionary(r).ok())
+                .is_some_and(|d| d.get(b"Subtype").and_then(Object::as_name).ok() == Some(b"Widget"))).collect();
+            let d = self.documento.get_dictionary_mut(pid).map_err(|e| e.to_string())?;
+            d.set("Contents", Object::Reference(vazio));
+            d.set("Annots", campos);
+        }
+        self.modificado = true;
+        Ok(paginas.len() as u32)
+    }
+
     /// A ação de um botão que o FeatherPDF sabe fazer (limpar o formulário ou imprimir).
     pub fn acao_do_botao(&self, c: &Campo) -> Option<AcaoBotao> {
         let a = self.documento.get_dictionary(c.widget).ok()?.get(b"A").ok().and_then(|o| self.dict(o))?;
@@ -761,5 +778,17 @@ mod testes {
             [("Limpar formulário", Some(AcaoBotao::Limpar)), ("Imprimir", Some(AcaoBotao::Imprimir))]);
         let texto = pdf.campos().into_iter().find(|c| c.nome == "Nome").unwrap();
         assert_eq!(pdf.acao_do_botao(&texto), None);
+    }
+
+    #[test]
+    fn so_os_campos_tira_o_conteudo_e_os_comentarios() {
+        let mut pdf = pdf_com("BT /F1 12 Tf 72 700 Td (Nome:) Tj ET");
+        pdf.criar_campo(1, [120.0, 695.0, 300.0, 715.0], &CampoNovo::Texto, "Nome").unwrap();
+        pdf.anotar(1, &crate::AnotacaoNova::Nota { ponto: (300.0, 300.0), texto: "comentário".into() }, "").unwrap();
+        assert_eq!(pdf.so_os_campos().unwrap(), 1);
+        let pdf = DocumentoPdf::de_bytes(&pdf.serializar().unwrap(), None).unwrap();
+        assert!(pdf.objetos(1).unwrap().is_empty(), "sem o texto da página");
+        assert!(pdf.anotacoes().is_empty(), "sem o comentário");
+        assert_eq!(pdf.campos().len(), 1, "o campo fica");
     }
 }

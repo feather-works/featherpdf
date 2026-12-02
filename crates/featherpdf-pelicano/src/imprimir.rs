@@ -61,6 +61,8 @@ pub enum Im {
     Papel(Papel),
     /// Com ou sem os comentários no papel.
     Comentarios(bool),
+    /// Só os campos preenchidos, para o formulário já impresso no papel.
+    SoCampos(bool),
     Cinza(bool),
     Ajustar(bool),
     PorFolha(u32),
@@ -84,6 +86,7 @@ pub struct Impressao {
     orientacao: Orientacao,
     papel: Papel,
     comentarios: bool,
+    so_campos: bool,
     cinza: bool,
     ajustar: bool,
     por_folha: u32,
@@ -99,7 +102,7 @@ pub struct Impressao {
 impl Default for Impressao {
     fn default() -> Self {
         Self { impressoras: vec![], impressora: None, procurando: false, copias: 1, agrupar: true, paginas: Paginas::Todas, intervalo: String::new(),
-            lados: Lados::Um, orientacao: Orientacao::Automatica, papel: Papel::Impressora, comentarios: true, cinza: false, ajustar: true, por_folha: 1, inversa: false, previa: 0, imagem: None, enviando: false, resultado: None }
+            lados: Lados::Um, orientacao: Orientacao::Automatica, papel: Papel::Impressora, comentarios: true, so_campos: false, cinza: false, ajustar: true, por_folha: 1, inversa: false, previa: 0, imagem: None, enviando: false, resultado: None }
     }
 }
 
@@ -177,9 +180,15 @@ impl App {
         let cinza = p.cinza;
         if p.imagem.as_ref().is_some_and(|i| i.0 == n && i.1 == cinza) { return Task::none(); }
         let Some(a) = &self.aberto else { return Task::none() };
-        let vis = a.vis.clone();
+        // Só os campos: a prévia sai de uma cópia sem o conteúdo das páginas.
+        let (vis, copia) = (a.vis.clone(), p.so_campos.then(|| a.pdf.clone()));
         Task::perform(async move {
-            tokio::task::spawn_blocking(move || vis.desenhar(n, 0.6).ok().map(|mut r| {
+            tokio::task::spawn_blocking(move || {
+                let vis = match copia {
+                    Some(mut pdf) => { pdf.so_os_campos().ok()?; featherpdf_io::Visualizador::novo(pdf.serializar().ok()?).ok()? }
+                    None => vis,
+                };
+                vis.desenhar(n, 0.6).ok().map(|mut r| {
                 if cinza {
                     for px in r.rgba.chunks_exact_mut(4) {
                         let y = (0.299 * px[0] as f32 + 0.587 * px[1] as f32 + 0.114 * px[2] as f32) as u8;
@@ -187,7 +196,7 @@ impl App {
                     }
                 }
                 imagem_rgba(r.largura, r.altura, r.rgba)
-            })).await.ok().flatten()
+            })}).await.ok().flatten()
         }, move |h| Msg::Imp(Im::PreviaPronta(n, cinza, h.map(Quadro))))
     }
 
@@ -217,6 +226,7 @@ impl App {
             Im::Orientacao(v) => p.orientacao = v,
             Im::Papel(v) => p.papel = v,
             Im::Comentarios(v) => p.comentarios = v,
+            Im::SoCampos(v) => { p.so_campos = v; p.imagem = None; return self.pedir_previa(); }
             Im::Cinza(v) => { p.cinza = v; return self.pedir_previa(); }
             Im::Agrupar(v) => p.agrupar = v,
             Im::Ajustar(v) => p.ajustar = v,
@@ -237,12 +247,13 @@ impl App {
                 {
                     let pedido = crate::imprimir_windows::Pedido { impressora, paginas: p.escolhidas(total, atual).unwrap_or_default(), copias: p.copias,
                         agrupar: p.agrupar, lados: p.lados, orientacao: p.orientacao, papel: p.papel, cinza: p.cinza, ajustar: p.ajustar, por_folha: p.por_folha, inversa: p.inversa };
-                    let (pdf, tamanhos, comentarios) = (a.pdf.clone(), a.tamanhos.clone(), p.comentarios);
+                    let (pdf, tamanhos, comentarios, so_campos) = (a.pdf.clone(), a.tamanhos.clone(), p.comentarios, p.so_campos);
                     return Task::perform(async move {
                         tokio::task::spawn_blocking(move || -> Result<String, String> {
                             // A impressão sai de uma cópia com (ou sem) os comentários, desenhada de novo.
                             let mut pdf = pdf;
                             pdf.comentarios_na_impressao(comentarios)?;
+                            if so_campos { pdf.so_os_campos()?; }
                             let vis = featherpdf_io::Visualizador::novo(pdf.serializar()?)?;
                             crate::imprimir_windows::imprimir(&vis, &tamanhos, pedido)
                         }).await.unwrap_or_else(|e| Err(e.to_string()))
@@ -251,7 +262,7 @@ impl App {
                 #[cfg(not(windows))]
                 let args = p.argumentos(&impressora, atual);
                 #[cfg(not(windows))]
-                let (pdf, comentarios) = (a.pdf.clone(), p.comentarios);
+                let (pdf, comentarios, so_campos) = (a.pdf.clone(), p.comentarios, p.so_campos);
                 #[cfg(not(windows))]
                 return Task::perform(async move {
                     tokio::task::spawn_blocking(move || -> Result<String, String> {
@@ -260,6 +271,7 @@ impl App {
                         let arquivo = pasta.join(format!("imprimir-{}.pdf", std::process::id()));
                         let mut pdf = pdf;
                         pdf.comentarios_na_impressao(comentarios)?;
+                        if so_campos { pdf.so_os_campos()?; }
                         std::fs::write(&arquivo, pdf.serializar()?).map_err(|e| e.to_string())?;
                         let saida = std::process::Command::new("lp").args(&args).arg(&arquivo).output();
                         // O lp já copiou o arquivo para a fila: a cópia (com o que não foi salvo nem tarjado) não fica no /tmp.
@@ -356,6 +368,11 @@ impl App {
                 escolha(tr("Só o documento").into(), 0.0, !p.comentarios, Im::Comentarios(false))].spacing(6).into()),
             ajuste(tr("Cor"), row![escolha(tr("Colorido").into(), 0.0, !p.cinza, Im::Cinza(false)), escolha(tr("Preto e branco").into(), 0.0, p.cinza, Im::Cinza(true))].spacing(6).into()),
         ].spacing(12);
+        // Só com campos no PDF: imprimir os valores sobre o formulário que já está no papel.
+        let ajustes = if self.form.campos.as_ref().is_some_and(|c| !c.is_empty()) {
+            ajustes.push(ajuste(tr("Formulário"), row![escolha(tr("Página inteira").into(), 0.0, !p.so_campos, Im::SoCampos(false)),
+                escolha(tr("Só os campos").into(), 0.0, p.so_campos, Im::SoCampos(true))].spacing(6).into()))
+        } else { ajustes };
         let mut form = column![
             column![secao(tr("Impressora")), impressora].spacing(6), copias, paginas, ajustes,
             checkbox(tr("Ordem inversa (a última sai primeiro)"), p.inversa).on_toggle(|v| Msg::Imp(Im::Inversa(v))).size(15).text_size(13),

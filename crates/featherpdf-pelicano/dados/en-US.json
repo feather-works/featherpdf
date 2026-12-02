@@ -2340,5 +2340,7 @@
  "Código": "Code",
  "Dado pessoal": "Personal data",
  "Confidencial": "Confidential",
- "Sigiloso": "Classified"
+ "Sigiloso": "Classified",
+ "Página inteira": "Whole page",
+ "Só os campos": "Fields only"
 }
