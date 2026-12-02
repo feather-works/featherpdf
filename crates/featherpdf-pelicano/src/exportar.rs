@@ -154,8 +154,10 @@ impl App {
         if let Ex::Abrir(Formato::PdfA) | Ex::Formato(Formato::PdfA) | Ex::Pdfa3(_) = m {
             let parte = if self.exportar.pdfa3 { 3 } else { 2 };
             // Como no bloco PDF/A dos Fluxos: as fontes que faltam vêm do computador (numa cópia, só se faltar alguma).
+            // Só quando a verificação barra por fonte (uma sem uso não conta): a cópia e a embutida custam.
             self.exportar.pdfa = self.aberto.as_ref().map(|a| {
-                if a.pdf.fontes_sem_embutir().is_empty() { return a.pdf.verificar_pdfa_parte(parte); }
+                let v = a.pdf.verificar_pdfa_parte(parte);
+                if !featherpdf_io::pdfa_falta_fonte(&v) { return v; }
                 let mut copia = a.pdf.clone();
                 let feitas = featherpdf_io::embutir_fontes_do_sistema(&mut copia).map(|r| r.0).unwrap_or_default();
                 let mut v = copia.verificar_pdfa_parte(parte);
@@ -254,7 +256,7 @@ impl App {
                         match formato {
                             Formato::PdfA => {
                                 let mut pdf = pdf;
-                                let _ = featherpdf_io::embutir_fontes_do_sistema(&mut pdf);
+                                if featherpdf_io::pdfa_falta_fonte(&pdf.verificar_pdfa_parte(parte_pdfa)) { let _ = featherpdf_io::embutir_fontes_do_sistema(&mut pdf); }
                                 pdf.converter_pdfa_parte(featherpdf_io::PERFIL_SRGB, parte_pdfa)?;
                                 featherpdf_io::gravar_pdf(&destino, &pdf.serializar()?).map(|_| salvo)
                             }

@@ -32,6 +32,12 @@ fn candidatas(familia: &str) -> Vec<String> {
     std::iter::once(familia.to_string()).chain(parecidas.iter().map(|s| s.to_string())).collect()
 }
 
+/// A verificação de PDF/A barra por fonte não embutida (só aí vale embutir as do computador: uma fonte sem uso
+/// não barra, e embuti-la só pesa o arquivo).
+pub fn pdfa_falta_fonte(itens: &[featherpdf_core::ItemPdfa]) -> bool {
+    itens.iter().any(|i| i.regra == "Todas as fontes embutidas" && i.situacao == featherpdf_core::SituacaoPdfa::Impede)
+}
+
 /// Embute cada fonte de fora que achar. Devolve (original, a que entrou) de cada uma e as que
 /// não acharam nenhuma.
 pub fn embutir_fontes_do_sistema(pdf: &mut DocumentoPdf) -> Result<(Vec<(String, String)>, Vec<String>), String> {

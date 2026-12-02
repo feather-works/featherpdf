@@ -153,6 +153,12 @@ impl DocumentoPdf {
                     for k in [&b"PieceInfo"[..], b"LastModified", b"Thumb", b"Metadata"] { if p.remove(k).is_some() { n += 1; } }
                 }
             }
+            // O PieceInfo de formas e imagens (Illustrator guarda ali o original editável).
+            for o in self.documento.objects.values_mut() {
+                if let Some(d) = match o { Object::Dictionary(d) => Some(d), Object::Stream(s) => Some(&mut s.dict), _ => None } {
+                    if d.remove(b"PieceInfo").is_some() { n += 1; }
+                }
+            }
             if n > 0 { relatorio.push(format!("Histórico de edição: {n} item(ns) (dados privados de programas, miniaturas, revisões anteriores).")); }
         }
         if op.anexos {

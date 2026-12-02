@@ -107,7 +107,7 @@ pub fn executar_fluxo(mut pdf: DocumentoPdf, blocos: &[Bloco]) -> Result<(Vec<u8
             }
             Bloco::PdfA => {
                 // PDF/A exige fonte embutida: as do sistema entram antes; uma que falte vira o erro da conversão.
-                let _ = crate::embutir_fontes_do_sistema(&mut pdf);
+                if crate::pdfa_falta_fonte(&pdf.verificar_pdfa()) { let _ = crate::embutir_fontes_do_sistema(&mut pdf); }
                 pdf.converter_pdfa(crate::PERFIL_SRGB)?;
                 "convertido para PDF/A-2b".into()
             }

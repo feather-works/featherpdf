@@ -24,66 +24,85 @@ fn dicionario<'a>(doc: &'a Document, o: &'a Object) -> Option<&'a Dictionary> {
     match o { Object::Reference(id) => doc.get_dictionary(*id).ok(), o => o.as_dict().ok() }
 }
 
-/// Fontes do /Resources da página: nome do recurso → id (fontes diretas, sem id, ficam de fora).
-fn fontes_da_pagina(doc: &Document, pagina: ObjectId) -> HashMap<Vec<u8>, ObjectId> {
+/// Nome do recurso → id, da categoria `cat` (/Font, /XObject) dos dicionários de recursos `recursos`.
+fn mapa(doc: &Document, recursos: &[&Dictionary], cat: &[u8]) -> HashMap<Vec<u8>, ObjectId> {
     let mut saida = HashMap::new();
-    let Ok((direto, ids)) = doc.get_page_resources(pagina) else { return saida };
-    let recursos = direto.into_iter().chain(ids.iter().filter_map(|id| doc.get_dictionary(*id).ok()));
     for r in recursos {
-        let Some(fontes) = r.get(b"Font").ok().and_then(|f| dicionario(doc, f)) else { continue };
-        for (k, v) in fontes.iter() {
-            if let Ok(id) = v.as_reference() { saida.entry(k.clone()).or_insert(id); }
-        }
+        let Some(d) = r.get(cat).ok().and_then(|f| dicionario(doc, f)) else { continue };
+        for (k, v) in d.iter() { if let Ok(id) = v.as_reference() { saida.entry(k.clone()).or_insert(id); } }
     }
     saida
 }
 
-/// Fontes usadas no conteúdo das páginas com texto visível (modo diferente de 3).
-/// shortcut: não entra em Form XObjects nem em aparências de anotação; fonte só usada lá conta como visível.
-fn fontes_visiveis(doc: &Document) -> (HashSet<ObjectId>, HashSet<ObjectId>) {
-    let (mut visiveis, mut vistas) = (HashSet::new(), HashSet::new());
-    for pagina in doc.get_pages().into_values() {
-        let fontes = fontes_da_pagina(doc, pagina);
-        let Ok(c) = crate::objetos::conteudo_da_pagina(doc, pagina, crate::TETO_FLUXO) else { continue };
-        let (mut fonte, mut modo, mut pilha) = (None::<ObjectId>, 0i64, Vec::new());
-        for op in &c.operations {
-            match op.operator.as_str() {
-                "q" => pilha.push((fonte, modo)),
-                "Q" => if let Some((f, m)) = pilha.pop() { fonte = f; modo = m },
-                "Tf" => fonte = op.operands.first().and_then(|o| o.as_name().ok()).and_then(|n| fontes.get(n).copied()),
-                "Tr" => modo = op.operands.first().and_then(|o| o.as_i64().ok()).unwrap_or(0),
-                "Tj" | "TJ" | "'" | "\"" => if let Some(f) = fonte {
-                    vistas.insert(f);
-                    if modo != 3 { visiveis.insert(f); }
-                },
-                _ => {}
+/// O que [`fontes_visiveis`] leu: fontes com texto visível, fontes usadas (visível ou não) e os objetos
+/// percorridos (páginas, nós, recursos e formas desenhadas), cujas fontes sem uso são sobra.
+struct Leitura { visiveis: HashSet<ObjectId>, vistas: HashSet<ObjectId>, percorridos: HashSet<ObjectId> }
+
+/// Segue o conteúdo e, por `Do`, as formas (Form XObject) que ele desenha, com os recursos delas ou os
+/// herdados de quem desenha. shortcut: aparências de anotação não são lidas (as fontes delas contam como citadas fora).
+fn ler_conteudo(doc: &Document, ops: &[lopdf::content::Operation], fontes: &HashMap<Vec<u8>, ObjectId>,
+    xobjetos: &HashMap<Vec<u8>, ObjectId>, nivel: u8, l: &mut Leitura) {
+    let (mut fonte, mut modo, mut pilha) = (None::<ObjectId>, 0i64, Vec::new());
+    for op in ops {
+        match op.operator.as_str() {
+            "q" => pilha.push((fonte, modo)),
+            "Q" => if let Some((f, m)) = pilha.pop() { fonte = f; modo = m },
+            "Tf" => fonte = op.operands.first().and_then(|o| o.as_name().ok()).and_then(|n| fontes.get(n).copied()),
+            "Tr" => modo = op.operands.first().and_then(|o| o.as_i64().ok()).unwrap_or(0),
+            "Tj" | "TJ" | "'" | "\"" => if let Some(f) = fonte {
+                l.vistas.insert(f);
+                if modo != 3 { l.visiveis.insert(f); }
+            },
+            "Do" if nivel < 12 => {
+                let Some(id) = op.operands.first().and_then(|o| o.as_name().ok()).and_then(|n| xobjetos.get(n).copied()) else { continue };
+                if !l.percorridos.insert(id) { continue; }
+                let Ok(s) = doc.get_object(id).and_then(Object::as_stream) else { continue };
+                if nome(&s.dict, b"Subtype") != Some(b"Form") { continue; }
+                let proprios = s.dict.get(b"Resources").ok().and_then(|r| doc.dereference(r).ok());
+                if let Some((Some(rid), _)) = proprios { l.percorridos.insert(rid); }
+                let proprios = proprios.and_then(|(_, r)| r.as_dict().ok());
+                let (f, x) = match proprios { Some(r) => (mapa(doc, &[r], b"Font"), mapa(doc, &[r], b"XObject")), None => (fontes.clone(), xobjetos.clone()) };
+                let conteudo = s.decompressed_content().unwrap_or_else(|_| s.content.clone());
+                match lopdf::content::Content::decode(&conteudo) {
+                    Ok(c) => ler_conteudo(doc, &c.operations, &f, &x, nivel + 1, l),
+                    // Forma ilegível: as fontes dela contam como visíveis.
+                    Err(_) => { l.vistas.extend(f.values()); l.visiveis.extend(f.values()); }
+                }
             }
+            _ => {}
         }
     }
-    (visiveis, vistas)
+}
+
+/// Fontes usadas no conteúdo das páginas (e das formas que elas desenham) com texto visível (modo diferente de 3).
+fn fontes_visiveis(doc: &Document) -> Leitura {
+    let mut l = Leitura { visiveis: HashSet::new(), vistas: HashSet::new(), percorridos: HashSet::new() };
+    l.percorridos.extend(doc.objects.iter().filter(|(_, o)| o.as_dict().is_ok_and(|d| nome(d, b"Type") == Some(b"Pages"))).map(|(id, _)| *id));
+    for pagina in doc.get_pages().into_values() {
+        l.percorridos.insert(pagina);
+        let Ok((direto, ids)) = doc.get_page_resources(pagina) else { continue };
+        l.percorridos.extend(ids.iter().copied());
+        let recursos: Vec<&Dictionary> = direto.into_iter().chain(ids.iter().filter_map(|id| doc.get_dictionary(*id).ok())).collect();
+        let (fontes, xobjetos) = (mapa(doc, &recursos, b"Font"), mapa(doc, &recursos, b"XObject"));
+        match crate::objetos::conteudo_da_pagina(doc, pagina, crate::TETO_FLUXO) {
+            Ok(c) => ler_conteudo(doc, &c.operations, &fontes, &xobjetos, 0, &mut l),
+            // Página ilegível: todas as fontes dela contam como visíveis.
+            Err(_) => { l.vistas.extend(fontes.values()); l.visiveis.extend(fontes.values()); }
+        }
+    }
+    l
 }
 
 /// Fontes citadas por algum dicionário /Font de recursos (as soltas, que a gravação descarta, não contam).
 fn fontes_citadas(doc: &Document) -> HashSet<ObjectId> { citadas_exceto(doc, &HashSet::new()) }
-
-/// Páginas, nós de páginas e os dicionários de recursos delas: o conteúdo que [`fontes_visiveis`] lê.
-fn das_paginas(doc: &Document) -> HashSet<ObjectId> {
-    let mut saida = HashSet::new();
-    for pagina in doc.get_pages().into_values() {
-        saida.insert(pagina);
-        if let Ok((_, ids)) = doc.get_page_resources(pagina) { saida.extend(ids); }
-    }
-    saida.extend(doc.objects.iter().filter(|(_, o)| o.as_dict().is_ok_and(|d| nome(d, b"Type") == Some(b"Pages"))).map(|(id, _)| *id));
-    saida
-}
 
 fn citadas_exceto(doc: &Document, fora: &HashSet<ObjectId>) -> HashSet<ObjectId> {
     let mut saida = HashSet::new();
     for (id, o) in &doc.objects {
         if fora.contains(id) { continue; }
         let d = match o { Object::Stream(s) => &s.dict, Object::Dictionary(d) => d, _ => continue };
-        // O /Font vem no próprio dicionário de recursos ou no /Resources direto da página/forma.
-        let recursos = d.get(b"Resources").ok().and_then(|r| r.as_dict().ok());
+        // O /Font vem no próprio dicionário de recursos ou no /Resources (direto ou por referência) da página/forma.
+        let recursos = d.get(b"Resources").ok().and_then(|r| dicionario(doc, r));
         for r in std::iter::once(d).chain(recursos) {
             let Some(fontes) = r.get(b"Font").ok().and_then(|f| dicionario(doc, f)) else { continue };
             saida.extend(fontes.iter().filter_map(|(_, v)| v.as_reference().ok()));
@@ -182,6 +201,9 @@ use crate::xml;
 /// entra no /AF do catálogo. shortcut: só especificações por referência (as escritas direto na árvore de
 /// nomes ficam como estão); promovê-las a objeto se um validador reclamar.
 fn preparar_anexos_pdfa3(doc: &mut Document, agora_pdf: &str) {
+    // Só os anexos que o arquivo ainda cita: um removido (ou de página excluída) fica solto até a gravação, e
+    // pô-lo no /AF o traria de volta.
+    crate::podar(doc);
     let especificacoes: Vec<ObjectId> = doc.objects.iter()
         .filter(|(_, o)| o.as_dict().is_ok_and(|d| d.has(b"EF") && nome(d, b"Type").is_none_or(|t| t == b"Filespec")))
         .map(|(id, _)| *id).collect();
@@ -195,9 +217,11 @@ fn preparar_anexos_pdfa3(doc: &mut Document, agora_pdf: &str) {
             if !s.dict.has(b"Params") { s.dict.set("Params", dictionary! { "ModDate" => Object::string_literal(agora_pdf) }); }
         }
     }
-    if let Ok(c) = doc.catalog_mut() {
-        if !especificacoes.is_empty() { c.set("AF", especificacoes.into_iter().map(Object::Reference).collect::<Vec<_>>()); }
-    }
+    // O /AF que já existia fica; entram as que faltam.
+    let mut af: Vec<Object> = doc.catalog().ok().and_then(|c| c.get(b"AF").ok()).and_then(|o| doc.dereference(o).ok())
+        .and_then(|(_, o)| o.as_array().ok().cloned()).unwrap_or_default();
+    for id in especificacoes { if !af.iter().any(|o| o.as_reference().ok() == Some(id)) { af.push(Object::Reference(id)); } }
+    if let Ok(c) = doc.catalog_mut() { if !af.is_empty() { c.set("AF", af); } }
 }
 
 impl DocumentoPdf {
@@ -213,15 +237,15 @@ impl DocumentoPdf {
         item("Sem senha nem criptografia", if criptografado { Situacao::Impede } else { Situacao::Ok },
             if criptografado { "Tire a proteção em Proteger antes.".into() } else { String::new() });
 
-        let (visiveis, vistas) = fontes_visiveis(doc);
+        let Leitura { visiveis, vistas, percorridos } = fontes_visiveis(doc);
         let citadas = fontes_citadas(doc);
-        let citadas_fora = citadas_exceto(doc, &das_paginas(doc));
+        let citadas_fora = citadas_exceto(doc, &percorridos);
         let mut faltam: Vec<String> = doc.objects.iter()
             .filter(|(id, _)| citadas.contains(id))
             .filter_map(|(id, o)| Some((id, o.as_dict().ok()?)))
             .filter(|(_, d)| nome(d, b"Type") == Some(b"Font") && nome(d, b"Subtype") != Some(b"CIDFontType0") && nome(d, b"Subtype") != Some(b"CIDFontType2"))
-            // Não vista: conta se citada fora das páginas (forma, aparência, campos: conteúdo que não é lido aqui);
-            // citada só pelas páginas e nunca usada é sobra (o PDF em branco do FeatherIO lista as 14 padrão).
+            // Não vista: conta se citada fora do que foi lido (aparências, campos, formas que ninguém desenha);
+            // citada só pelas páginas e formas lidas e nunca usada é sobra (o PDF em branco do FeatherIO lista as 14 padrão).
             .filter(|(id, d)| !embutida(doc, d) && (visiveis.contains(id) || !vistas.contains(id) && citadas_fora.contains(id)))
             .map(|(_, d)| d.get(b"BaseFont").and_then(Object::as_name).map_or("sem nome".into(), |n| String::from_utf8_lossy(n).into_owned()))
             .collect();
@@ -452,6 +476,28 @@ mod testes {
     }
 
     #[test]
+    fn fonte_desenhada_por_forma_impede() {
+        let impede = |p: &DocumentoPdf| p.verificar_pdfa().iter().any(|i| i.regra == "Todas as fontes embutidas" && i.situacao == Situacao::Impede);
+        for herdada in [false, true] {
+            let mut pdf = crate::testes::pdf_teste();
+            let doc = &mut pdf.documento;
+            let fonte = doc.add_object(dictionary! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica" });
+            // (a) o mesmo /Resources por referência na página e na forma; (b) forma sem /Resources, herdando os da página.
+            let recursos = doc.add_object(dictionary! { "Font" => dictionary! { "F1" => fonte } });
+            let mut d = dictionary! { "Type" => "XObject", "Subtype" => "Form", "BBox" => vec![0.into(), 0.into(), 100.into(), 100.into()] };
+            if !herdada { d.set("Resources", recursos); }
+            let forma = doc.add_object(lopdf::Stream::new(d, b"BT /F1 9 Tf 10 10 Td (oi) Tj ET".to_vec()));
+            if let Ok(Object::Dictionary(r)) = doc.get_object_mut(recursos) { r.set("XObject", dictionary! { "Fm1" => forma }); }
+            let conteudo = doc.add_object(lopdf::Stream::new(dictionary! {}, b"q /Fm1 Do Q".to_vec()));
+            let pagina = doc.get_pages()[&1];
+            let p = doc.get_dictionary_mut(pagina).unwrap();
+            p.set("Resources", recursos);
+            p.set("Contents", conteudo);
+            assert!(impede(&pdf), "forma desenhada pela página com Helvetica visível (herdada: {herdada})");
+        }
+    }
+
+    #[test]
     fn fonte_sem_uso_so_na_pagina_nao_impede() {
         // Como o PDF em branco do FeatherIO: Helvetica nos recursos da página, nenhum texto.
         let mut pdf = crate::testes::pdf_teste();
@@ -472,6 +518,10 @@ mod testes {
         let mut base = crate::testes::pdf_teste();
         com_texto(&mut base, 3);
         base.anexar("nota.xml", b"<nfe/>".to_vec()).unwrap();
+        // Anexo removido antes não volta no /AF.
+        base.anexar("segredo.txt", b"apagado".to_vec()).unwrap();
+        let i = base.anexos().iter().position(|a| a.nome == "segredo.txt").unwrap();
+        base.remover_anexo(i).unwrap();
         let mut a2 = base.clone();
         a2.converter_pdfa(b"icc").unwrap();
         assert!(a2.anexos().is_empty(), "PDF/A-2b tira os anexos");
@@ -479,6 +529,7 @@ mod testes {
         base.converter_pdfa_parte(b"icc", 3).unwrap();
         let lido = DocumentoPdf::de_bytes(&base.serializar().unwrap(), None).unwrap();
         assert_eq!(lido.anexos().len(), 1, "PDF/A-3b guarda");
+        assert!(!String::from_utf8_lossy(&lido.serializar().unwrap()).contains("segredo"), "o anexo removido não volta");
         let af = lido.documento.catalog().unwrap().get(b"AF").unwrap().as_array().unwrap().clone();
         let fs = lido.documento.get_dictionary(af[0].as_reference().unwrap()).unwrap();
         assert_eq!(fs.get(b"AFRelationship").unwrap().as_name().unwrap(), b"Unspecified");

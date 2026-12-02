@@ -73,6 +73,13 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
 - 02/12: a Nuvem de revisão virou comentário (/Polygon com /BE /S /C, como no Acrobat): entra na lista, troca
   de cor e sai; antes era desenho fixo na página. Também na aba Comentar. Fontes do sistema carregam em segundo
   plano ao abrir (20 ms aqui, com o cache quente; antes no view da faixa Editar).
+- Quinta revisão independente de 02/12 (PDF/A-3b, fontes, tags, limpeza), corrigida com teste: o PDF/A-3b punha no
+  /AF anexo já removido (o objeto solto voltava ao arquivo; agora poda antes e mantém o /AF que havia); a regra
+  das fontes sem uso deixava passar fonte visível desenhada por forma (recursos por referência ou herdados) —
+  a verificação agora segue as formas desenhadas (Do) e página ilegível conta todas as fontes; o Converter só
+  embute fontes do computador quando a verificação barra por fonte (página em branco: 888 KB → 25 KB); widget
+  em duas páginas vira um /Form só; Tarja e Limpar tiram o PieceInfo de formas e imagens (o original do
+  Illustrator com o texto tarjado). Fica: filespec direta na árvore de nomes não ganha /AFRelationship.
 - 02/12, PDF/A em 25 PDFs reais (só contagens): a verificação dava "fonte não embutida" para Type0 com
   /DescendantFonts por referência (fontes de subconjunto, já embutidas); corrigido com teste. A janela Converter
   ▸ PDF/A agora embute as fontes do computador antes, como o bloco dos Fluxos (o item "Fontes do computador" lista

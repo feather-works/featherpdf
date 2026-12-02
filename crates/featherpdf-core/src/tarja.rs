@@ -219,6 +219,13 @@ impl DocumentoPdf {
         let mut por_pagina: BTreeMap<u32, Vec<[f32; 4]>> = BTreeMap::new();
         for &(p, c) in marcas { por_pagina.entry(p).or_default().push(c); }
         let mut letras = 0;
+        // PieceInfo: o original editável do Illustrator e de outros editores, com o texto tarjado; fica também
+        // em formas e imagens, não só na página. Nada o desenha: sai de todo o arquivo.
+        if !por_pagina.is_empty() {
+            for o in self.documento.objects.values_mut() {
+                if let Some(d) = match o { Object::Dictionary(d) => Some(d), Object::Stream(s) => Some(&mut s.dict), _ => None } { d.remove(b"PieceInfo"); }
+            }
+        }
         // Elementos da estrutura (PDF com tags) por página, lidos uma vez: varrer o arquivo a cada
         // página tarjada ficava quadrático num documento grande.
         let mut por_pg: std::collections::HashMap<ObjectId, Vec<ObjectId>> = std::collections::HashMap::new();
@@ -644,12 +651,15 @@ mod testes {
         doc.get_dictionary_mut(nota).unwrap().set("Popup", popup);
         let lista = doc.add_object(vec![Object::Reference(nota), Object::Reference(popup)]);
         let miniatura = doc.add_object(Stream::new(dictionary! { "Width" => 7, "Height" => 1, "ColorSpace" => "DeviceGray", "BitsPerComponent" => 8 }, b"SEGREDO".to_vec()));
+        let forma = doc.add_object(Stream::new(dictionary! { "Type" => "XObject", "Subtype" => "Form",
+            "PieceInfo" => dictionary! { "Illustrator" => dictionary! { "Private" => Object::string_literal("SEGREDO da forma") } } }, b"".to_vec()));
         let pagina = doc.get_dictionary_mut(id).unwrap();
         pagina.set("Annots", lista);
         pagina.set("Thumb", miniatura);
         pagina.set("PieceInfo", dictionary! { "Illustrator" => dictionary! { "Private" => Object::string_literal("SEGREDO do editor") } });
         pagina.get_mut(b"Resources").unwrap().as_dict_mut().unwrap()
             .set("Properties", dictionary! { "MC0" => dictionary! { "ActualText" => Object::string_literal("SEGREDO alternativo") } });
+        pdf.documento.get_dictionary_mut(id).unwrap().get_mut(b"Resources").unwrap().as_dict_mut().unwrap().set("XObject", dictionary! { "Fm9" => forma });
         pdf.tarjar(&[(1, [60.0, 690.0, 200.0, 720.0])], "", &|_, _| None).unwrap();
         assert!(!pdf.documento.objects.values().any(tem), "o segredo ficou no arquivo");
         assert!(pdf.lista_anotacoes(id).is_empty());

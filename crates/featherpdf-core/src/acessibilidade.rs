@@ -343,6 +343,7 @@ impl DocumentoPdf {
         let raiz = self.documento.new_object_id();
         let doc_elem = self.documento.new_object_id();
         let mut feito = TagsCriadas::default();
+        let mut campos_vistos: std::collections::HashSet<ObjectId> = std::collections::HashSet::new();
         let (mut filhos, mut numeros) = (Vec::new(), Vec::new());
         for (i, id) in self.ids_paginas().into_iter().enumerate() {
             let pagina = i as u32 + 1;
@@ -409,6 +410,8 @@ impl DocumentoPdf {
             }
             // Campos: o /Form leva o widget (OBJR) e o widget aponta de volta pelo /StructParent.
             for w in widgets {
+                // Widget citado no /Annots de mais de uma página: um /Form só (o /StructParent é um só).
+                if !campos_vistos.insert(w) { continue; }
                 let chave = numeros.len() as i64 / 2;
                 let e = self.documento.add_object(dictionary! { "Type" => "StructElem", "S" => "Form", "P" => doc_elem, "Pg" => id,
                     "K" => dictionary! { "Type" => "OBJR", "Obj" => w, "Pg" => id } });
