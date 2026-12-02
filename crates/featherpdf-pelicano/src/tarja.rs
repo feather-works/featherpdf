@@ -22,6 +22,9 @@ pub struct Marca { pub pagina: u32, pub caixa: [f32; 4], texto: String, origem: 
 pub struct Tarjas { pub marcas: Vec<Marca>, busca: String, rotulo: String, metadados: bool, cor: usize }
 
 /// Cores da tarja: rótulo e RGB (0–1).
+/// Códigos de classificação prontos para o texto sobre a tarja (o texto continua livre).
+const CODIGOS: [&str; 3] = ["Dado pessoal", "Confidencial", "Sigiloso"];
+
 const CORES: [(&str, [f32; 3]); 3] = [("Preta", [0.0; 3]), ("Branca", [1.0; 3]), ("Cinza", [0.5; 3])];
 
 #[derive(Debug, Clone)]
@@ -223,6 +226,8 @@ impl App {
                 button(text(tr("Limpar lista")).size(12)).padding([3, 8]).style(tema::estilo_botao_pequeno(false))
                     .on_press_maybe((!t.marcas.is_empty()).then_some(Msg::Tarja(Tj::Limpar)))].align_y(Align::Center),
             text_input(tr("nada (só a cor)"), &t.rotulo).on_input(|s| Msg::Tarja(Tj::Rotulo(s))).padding([5, 8]).size(13),
+            CODIGOS.iter().fold(row![text(tr("Código")).size(12)].spacing(4).align_y(Align::Center), |r, c| r.push(
+                button(text(tr(c)).size(12)).padding([3, 5]).style(tema::estilo_botao_pequeno(t.rotulo == tr(c))).on_press(Msg::Tarja(Tj::Rotulo(tr(c).into()))))),
             CORES.iter().enumerate().fold(row![text(tr("Cor da tarja")).size(12)].spacing(4).align_y(Align::Center), |r, (i, (nome, _))| r.push(
                 button(text(tr(nome)).size(12)).padding([3, 8]).style(tema::estilo_botao_pequeno(t.cor == i)).on_press(Msg::Tarja(Tj::Cor(i))))),
             checkbox(tr("Também tirar metadados e anexos"), t.metadados).on_toggle(|v| Msg::Tarja(Tj::Metadados(v))).size(15).text_size(13),

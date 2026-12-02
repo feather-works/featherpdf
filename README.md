@@ -27,7 +27,7 @@ Every version and the `SHA256SUMS` are on the [releases page](https://github.com
 - **Copy and paste:** Ctrl+C on an image chosen with *Select* copies its original pixels; on chosen text lines, their text. *File ▸ New from clipboard* makes a PDF from the copied image or text.
 - **Comments:** change the color of a comment already on the page (and the thickness of a freehand drawing); *Insert* puts a caret (^) with suggested text without striking anything.
 - **Forms and signing:** *Button* field that clears the form or prints (it works in Acrobat too); field *Mask* for any format (9 digit, A letter, O letter or digit, X any), also understood by Acrobat; *Initial every page* puts your signature, small, in the bottom-right corner of each page.
-- **More:** Document properties (Ctrl+D) show the XMP metadata; redaction color (black, white, gray); a PDF attachment opens in a new tab; *Remove* takes off the watermark FeatherPDF added.
+- **More:** Document properties (Ctrl+D) show the XMP metadata; redaction color (black, white, gray) and ready codes (Personal data, Confidential, Classified); a PDF attachment opens in a new tab; *Remove* takes off the watermark FeatherPDF added.
 
 ### New in 0.1.11
 

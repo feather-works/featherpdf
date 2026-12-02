@@ -7,7 +7,7 @@
 
 ## Resumo
 
-Total: **649** itens. ✅ feito: **353** · 🟡 parcial: **57** · ❌ falta: **239**.
+Total: **649** itens. ✅ feito: **354** · 🟡 parcial: **56** · ❌ falta: **239**.
 
 Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherPDF não tem nada que dependa de internet ou de IA: saíram da lista os serviços da Adobe (nuvem, compartilhamento, Acrobat Sign remoto, AI Assistant), as seções Compartilhamento e Inteligência artificial e os itens que pedem rede (PDF de página da internet, enviar formulário, procurar atualizações). O OCR local com o modelo latino embutido continua; os modelos baixados de outras línguas saíram. Contagem refeita a partir das linhas de cada seção.
 
@@ -24,7 +24,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 9. Comentários e anotações | 40 | 24 | 8 | 8 |
 | 10. Formulários PDF | 42 | 28 | 3 | 11 |
 | 11. Assinaturas eletrônicas e digitais | 25 | 15 | 4 | 6 |
-| 12. Segurança e proteção de documentos | 33 | 20 | 4 | 9 |
+| 12. Segurança e proteção de documentos | 33 | 21 | 3 | 9 |
 | 13. Hiperlinks, marcadores e navegação | 21 | 18 | 0 | 3 |
 | 14. Camadas PDF | 18 | 9 | 0 | 9 |
 | 15. Cabeçalhos, rodapés, marcas d'água e numeração | 33 | 20 | 1 | 12 |
@@ -37,7 +37,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 22. Recursos de engenharia, medições e PDF 3D | 28 | 8 | 1 | 19 |
 | 23. Multimídia e documentos interativos | 18 | 1 | 1 | 16 |
 | 24. Preferências e personalização | 15 | 4 | 2 | 9 |
-| **Total** | **649** | **353** | **57** | **239** |
+| **Total** | **649** | **354** | **56** | **239** |
 
 ## Próximos lotes sugeridos
 
@@ -499,7 +499,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Remover ocorrências de palavras específicas. | ✅ feito | busca de palavra (tarja.rs) |
 | Remover padrões identificáveis. | ✅ feito | padrões (tarja.rs) |
 | Configurar a aparência das tarjas de remoção. | ✅ feito | Tarja ▸ Cor da tarja (preta, branca, cinza) e texto por cima, que fica branco ou preto conforme a cor |
-| Utilizar códigos de classificação nas remoções. | 🟡 parcial | o texto sobre a tarja serve de código, sem lista de códigos |
+| Utilizar códigos de classificação nas remoções. | ✅ feito | Tarja ▸ Código: Dado pessoal, Confidencial ou Sigiloso (no idioma da tela) sobre a tarja; o texto segue livre |
 | Remover informações ocultas. | ✅ feito | Limpar e sanitizar: metadados, histórico, anexos, JavaScript, camadas ocultas e links (sanitizar.rs) |
 | Remover metadados confidenciais. | ✅ feito | limpar_metadados (documento.rs) |
 | Remover comentários e anexos sensíveis. | ✅ feito | Sanitizar: anexos e, se marcado, comentários |

@@ -2336,5 +2336,9 @@
  "Botão": "Button",
  "Limpar formulário": "Clear form",
  "Ao clicar": "When clicked",
- "Este botão faz algo que o FeatherPDF não roda (script ou envio).": "This button does something FeatherPDF doesn't run (a script or a submit)."
+ "Este botão faz algo que o FeatherPDF não roda (script ou envio).": "This button does something FeatherPDF doesn't run (a script or a submit).",
+ "Código": "Code",
+ "Dado pessoal": "Personal data",
+ "Confidencial": "Confidential",
+ "Sigiloso": "Classified"
 }
