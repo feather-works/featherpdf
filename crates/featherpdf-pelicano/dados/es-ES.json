@@ -2390,5 +2390,14 @@
  "certificado válido de {}": "certificado válido de {}",
  "O certificado já venceu. Se a assinatura foi feita antes, ela vale; sem carimbo de tempo, a data é a que quem assinou declarou.": "El certificado ya venció. Si la firma se hizo antes, vale; sin sello de tiempo, la fecha es la que declaró quien firmó.",
  "O arquivo foi regravado inteiro depois de assinado (o trecho assinado não existe mais como era): a assinatura não vale nesta cópia.": "El archivo se volvió a grabar entero después de firmado (la parte firmada ya no existe como era): la firma no vale en esta copia.",
- "/ByteRange inválido.": "/ByteRange no válido."
+ "/ByteRange inválido.": "/ByteRange no válido.",
+ "/ByteRange sem espaço.": "/ByteRange sin espacio.",
+ "/ByteRange não encontrado.": "/ByteRange no encontrado.",
+ "/ByteRange malformado.": "/ByteRange mal formado.",
+ "Escolha o arquivo.": "Elija el archivo.",
+ "Chave “}” sem “{” antes.": "Llave “}” sin “{” antes.",
+ "A linha não diz a fonte (Tf); não dá para mudar o tamanho.": "La línea no indica la fuente (Tf); no se puede cambiar el tamaño.",
+ "Não é texto.": "No es texto.",
+ "Linha não encontrada.": "Línea no encontrada.",
+ "Nenhuma fonte do computador tem todas essas letras.": "Ninguna fuente del equipo tiene todas estas letras."
 }
