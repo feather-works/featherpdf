@@ -41,6 +41,9 @@ impl Voz {
         };
         for mut c in tentativas {
             let windows = cfg!(target_os = "windows");
+            // Sem isto o Windows abre uma janela de console preta enquanto o PowerShell fala.
+            #[cfg(windows)]
+            { use std::os::windows::process::CommandExt; c.creation_flags(0x0800_0000); }
             c.stdin(if windows { Stdio::piped() } else { Stdio::null() }).stdout(Stdio::null()).stderr(Stdio::null());
             if let Ok(mut filho) = c.spawn() {
                 if windows {
