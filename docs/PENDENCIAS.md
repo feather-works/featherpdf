@@ -37,7 +37,11 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
   documento sem campos; prévia aceitava desenho atrasado do outro modo; ResetForm com /Fields limpava tudo;
   rótulo do botão novo sem tradução; marca Adobe procurada como palavra solta (e sem exigir CMYK; /Decode
   neutro recusado); molduras vazias e botões iam para o papel em "Só os campos" (agora só campos com valor).
-  Limite: a prévia em "Só os campos" clona e reabre o PDF a cada página (lento em PDF grande).
+  Limite: a prévia em "Só os campos" clona e reabre o PDF a cada página (lento em PDF grande). Guardar a cópia pela geração foi
+  descartado: a geração não identifica o documento da aba, e uma prévia de outro PDF seria pior que a lentidão.
+- 02/12, conferência geral: suítes de core (185), io (34), ocr (4) e pelicano (102) verdes; clippy só com
+  correctness/suspicious em core, io e pelicano: um aviso, `drop(tiff)` em io/lib.rs, proposital (fecha o
+  empréstimo do buffer antes de gravar).
 - Captura sem janela (01/12, `FEATHERPDF_CAPTURA_ABAS`): botões novos de Editar e Comentar e o atalho da tela inicial
   aparecem certos (a moldura de tecla vazia do atalho novo foi tirada). A faixa Editar passa de 1672 px: a coluna
   "Linhas mais separadas/juntas" empurrou Fonte para a borda (a faixa rola na horizontal, nada some).
