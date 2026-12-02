@@ -73,6 +73,8 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
 - 02/12: a Nuvem de revisão virou comentário (/Polygon com /BE /S /C, como no Acrobat): entra na lista, troca
   de cor e sai; antes era desenho fixo na página. Também na aba Comentar. Fontes do sistema carregam em segundo
   plano ao abrir (20 ms aqui, com o cache quente; antes no view da faixa Editar).
+- Depois da 1.0: subconjunto de fonte no texto novo com letras fora da Helvetica (hoje o programa TrueType vai
+  inteiro, centenas de KB por fonte); pede um subsetter (crate nova), não entra perto do congelamento.
 - 02/12, tarde, varredura nos 25 PDFs reais (só ok/erro): marcadores pelos títulos, endireitar, tirar pontinhos,
   descrever links, criar tags e, nos 3 com formulário, duplicar/mover/excluir campo — sem travamento, todos relidos
   com o mesmo número de páginas.
