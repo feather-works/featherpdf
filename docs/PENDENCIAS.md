@@ -79,7 +79,7 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
   a verificação agora segue as formas desenhadas (Do) e página ilegível conta todas as fontes; o Converter só
   embute fontes do computador quando a verificação barra por fonte (página em branco: 888 KB → 25 KB); widget
   em duas páginas vira um /Form só; Tarja e Limpar tiram o PieceInfo de formas e imagens (o original do
-  Illustrator com o texto tarjado). Fica: filespec direta na árvore de nomes não ganha /AFRelationship.
+  Illustrator com o texto tarjado). Filespec escrita direto (árvore de nomes, /FS de comentário) vira objeto próprio e entra no /AF.
 - 02/12, PDF/A em 25 PDFs reais (só contagens): a verificação dava "fonte não embutida" para Type0 com
   /DescendantFonts por referência (fontes de subconjunto, já embutidas); corrigido com teste. A janela Converter
   ▸ PDF/A agora embute as fontes do computador antes, como o bloco dos Fluxos (o item "Fontes do computador" lista

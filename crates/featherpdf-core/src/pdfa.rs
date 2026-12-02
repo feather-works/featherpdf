@@ -197,13 +197,43 @@ use crate::propriedades::{objeto_texto, texto as texto_pdf};
 use crate::xml;
 
 
+/// Especificação de arquivo escrita direto dentro de outro objeto (na árvore de nomes, no /FS de um comentário)
+/// vira objeto próprio: o /AF só aceita referências.
+fn promover_especificacoes(doc: &mut Document) {
+    fn trocar(o: &mut Object, prox: &mut u32, novos: &mut Vec<(ObjectId, Object)>) {
+        match o {
+            Object::Dictionary(d) if d.has(b"EF") => {
+                let id = (*prox, 0);
+                *prox += 1;
+                novos.push((id, std::mem::replace(o, Object::Reference(id))));
+            }
+            Object::Dictionary(d) => d.iter_mut().for_each(|(_, v)| trocar(v, prox, novos)),
+            Object::Array(a) => a.iter_mut().for_each(|v| trocar(v, prox, novos)),
+            _ => {}
+        }
+    }
+    let mut prox = doc.max_id + 1;
+    let mut novos = Vec::new();
+    for o in doc.objects.values_mut() {
+        // O próprio objeto pode ser a especificação: só o que está dentro dele é trocado.
+        match o {
+            Object::Dictionary(d) => d.iter_mut().for_each(|(_, v)| trocar(v, &mut prox, &mut novos)),
+            Object::Stream(s) => s.dict.iter_mut().for_each(|(_, v)| trocar(v, &mut prox, &mut novos)),
+            Object::Array(a) => a.iter_mut().for_each(|v| trocar(v, &mut prox, &mut novos)),
+            _ => {}
+        }
+    }
+    doc.max_id = prox - 1;
+    doc.objects.extend(novos);
+}
+
 /// PDF/A-3: cada arquivo embutido ganha relação (/AFRelationship), tipo (/Subtype) e data (/Params), e
-/// entra no /AF do catálogo. shortcut: só especificações por referência (as escritas direto na árvore de
-/// nomes ficam como estão); promovê-las a objeto se um validador reclamar.
+/// entra no /AF do catálogo.
 fn preparar_anexos_pdfa3(doc: &mut Document, agora_pdf: &str) {
     // Só os anexos que o arquivo ainda cita: um removido (ou de página excluída) fica solto até a gravação, e
     // pô-lo no /AF o traria de volta.
     crate::podar(doc);
+    promover_especificacoes(doc);
     let especificacoes: Vec<ObjectId> = doc.objects.iter()
         .filter(|(_, o)| o.as_dict().is_ok_and(|d| d.has(b"EF") && nome(d, b"Type").is_none_or(|t| t == b"Filespec")))
         .map(|(id, _)| *id).collect();
@@ -214,7 +244,10 @@ fn preparar_anexos_pdfa3(doc: &mut Document, agora_pdf: &str) {
         let fluxo = d.get(b"EF").ok().and_then(|ef| ef.as_dict().ok()).and_then(|ef| ef.get(b"F").ok()).and_then(|f| f.as_reference().ok());
         if let Some(Ok(s)) = fluxo.map(|f| doc.get_object_mut(f).and_then(Object::as_stream_mut)) {
             if !s.dict.has(b"Subtype") { s.dict.set("Subtype", Object::Name(b"application/octet-stream".to_vec())); }
-            if !s.dict.has(b"Params") { s.dict.set("Params", dictionary! { "ModDate" => Object::string_literal(agora_pdf) }); }
+            match s.dict.get_mut(b"Params") {
+                Ok(Object::Dictionary(p)) => if !p.has(b"ModDate") { p.set("ModDate", Object::string_literal(agora_pdf)); },
+                _ => s.dict.set("Params", dictionary! { "ModDate" => Object::string_literal(agora_pdf) }),
+            }
         }
     }
     // O /AF que já existia fica; entram as que faltam.
@@ -511,6 +544,26 @@ mod testes {
         pdf.documento.add_object(lopdf::Stream::new(dictionary! { "Type" => "XObject", "Subtype" => "Form",
             "Resources" => dictionary! { "Font" => dictionary! { "F1" => fonte } } }, b"BT /F1 9 Tf (x) Tj ET".to_vec()));
         assert!(impede(&pdf));
+    }
+
+    #[test]
+    fn pdfa3_promove_especificacao_direta() {
+        let mut pdf = crate::testes::pdf_teste();
+        com_texto(&mut pdf, 3);
+        let doc = &mut pdf.documento;
+        let arquivo = doc.add_object(Stream::new(dictionary! { "Type" => "EmbeddedFile" }, b"<x/>".to_vec()));
+        let ap = doc.add_object(Stream::new(dictionary! { "Type" => "XObject", "Subtype" => "Form", "BBox" => vec![0.into(), 0.into(), 10.into(), 10.into()] }, b"".to_vec()));
+        let nota = doc.add_object(dictionary! { "Type" => "Annot", "Subtype" => "FileAttachment", "Rect" => vec![0.into(), 0.into(), 10.into(), 10.into()],
+            "F" => 4, "AP" => dictionary! { "N" => ap },
+            "FS" => dictionary! { "Type" => "Filespec", "F" => Object::string_literal("x.xml"), "EF" => dictionary! { "F" => arquivo } } });
+        let pagina = doc.get_pages()[&1];
+        doc.get_dictionary_mut(pagina).unwrap().set("Annots", vec![Object::Reference(nota)]);
+        pdf.converter_pdfa_parte(b"icc", 3).unwrap();
+        let doc = &pdf.documento;
+        let fs = doc.get_dictionary(nota).unwrap().get(b"FS").unwrap().as_reference().expect("virou objeto próprio");
+        assert_eq!(doc.get_dictionary(fs).unwrap().get(b"AFRelationship").unwrap().as_name().unwrap(), b"Unspecified");
+        let af = doc.catalog().unwrap().get(b"AF").unwrap().as_array().unwrap();
+        assert!(af.iter().any(|o| o.as_reference().ok() == Some(fs)));
     }
 
     #[test]
