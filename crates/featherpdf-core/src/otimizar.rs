@@ -219,8 +219,27 @@ pub(crate) fn ler_imagem(doc: &Document, id: ObjectId) -> Option<(u32, u32, u8, 
 /// O maior bitmap de imagem que se descomprime (400 MB: uma foto de 10.000 × 13.000 em RGB).
 const TETO_IMAGEM: u64 = 400 << 20;
 
+/// Canais do JPEG, lidos do cabeçalho do quadro (SOF0…SOF2).
+fn canais_jpeg(jpeg: &[u8]) -> Option<u8> {
+    let mut i = 2;
+    while i + 9 < jpeg.len() {
+        if jpeg[i] != 0xFF { return None; }
+        let marca = jpeg[i + 1];
+        let tam = u16::from_be_bytes([jpeg[i + 2], jpeg[i + 3]]) as usize;
+        if matches!(marca, 0xC0..=0xC2) { return Some(jpeg[i + 9]); }
+        i += 2 + tam;
+    }
+    None
+}
+
 pub(crate) fn trocar_por_jpeg(doc: &mut Document, id: ObjectId, jpeg: Vec<u8>, largura: u32, altura: u32) {
     let Ok(s) = doc.get_object_mut(id).and_then(Object::as_stream_mut) else { return };
+    // Colorida que veio de volta em cinza (scan sem cor de verdade): o espaço de cor acompanha; um /Decode
+    // de três canais fica só com o par do primeiro.
+    if canais_jpeg(&jpeg) == Some(1) && !s.dict.get(b"ColorSpace").and_then(Object::as_name).is_ok_and(|n| n == b"DeviceGray") {
+        s.dict.set("ColorSpace", "DeviceGray");
+        if let Ok(d) = s.dict.get(b"Decode").and_then(Object::as_array).map(|a| a.iter().take(2).cloned().collect::<Vec<_>>()) { s.dict.set("Decode", d); }
+    }
     s.dict.remove(b"DecodeParms");
     s.dict.set("Filter", Object::Name(b"DCTDecode".to_vec()));
     s.dict.set("Width", largura as i64);
@@ -664,6 +683,20 @@ mod testes {
         }
         assert!(pdf.seguranca().is_none());
         assert!(pdf.protegido(&Protecao { senha_abrir: String::new(), limitar: None, aes256: true }).is_err());
+    }
+
+    #[test]
+    fn jpeg_em_cinza_troca_o_espaco_de_cor() {
+        let mut pdf = exemplo();
+        let img = pdf.documento.add_object(lopdf::Stream::new(lopdf::dictionary! { "Type" => "XObject", "Subtype" => "Image", "Width" => 40, "Height" => 40,
+            "BitsPerComponent" => 8, "ColorSpace" => "DeviceRGB", "Decode" => vec![1.into(), 0.into(), 1.into(), 0.into(), 1.into(), 0.into()] }, vec![128; 40 * 40 * 3]));
+        // Cabeçalho de um JPEG de 1 canal (SOF0): é só o que trocar_por_jpeg lê.
+        let cinza = vec![0xFF, 0xD8, 0xFF, 0xC0, 0x00, 0x0B, 8, 0, 20, 0, 20, 1, 1, 0x11, 0, 0xFF, 0xD9];
+        trocar_por_jpeg(&mut pdf.documento, img, cinza, 20, 20);
+        let d = &pdf.documento.get_object(img).unwrap().as_stream().unwrap().dict;
+        assert_eq!(d.get(b"ColorSpace").unwrap().as_name().unwrap(), b"DeviceGray");
+        assert_eq!(d.get(b"Decode").unwrap().as_array().unwrap().len(), 2);
+        assert_eq!(canais_jpeg(&[0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x04, 0, 0, 0xFF, 0xC2, 0x00, 0x11, 8, 0, 1, 0, 1, 3]), Some(3), "pula o APP0");
     }
 
     #[test]

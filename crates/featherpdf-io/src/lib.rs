@@ -168,15 +168,28 @@ pub fn reamostrar_jpeg(img: featherpdf_core::ImagemCrua<'_>, lado: u32, qualidad
     let menor = if lado < original.width().max(original.height()) {
         original.resize(lado, lado, image::imageops::FilterType::CatmullRom)
     } else { original };
-    let menor = if img.componentes == 1 { DynamicImage::ImageLuma8(menor.to_luma8()) } else { DynamicImage::ImageRgb8(menor.to_rgb8()) };
+    // Scan colorido sem cor de verdade (papel e texto, só o ruído do scanner) vai em cinza: um terço dos dados.
+    // Regra estrita para não perder cor de verdade (caneta azul, carimbo): no máximo 1 ponto em 10 mil com cor.
+    let cinza = img.componentes == 1 || quase_cinza(&menor.to_rgb8());
+    let menor = if cinza { DynamicImage::ImageLuma8(menor.to_luma8()) } else { DynamicImage::ImageRgb8(menor.to_rgb8()) };
     // Tabelas de Huffman feitas para a imagem: 5–10% menor que as tabelas padrão, mesma qualidade.
     let mut jpeg = Vec::new();
     let mut codificador = jpeg_encoder::Encoder::new(&mut jpeg, qualidade.clamp(1, 100));
     codificador.set_optimized_huffman_tables(true);
     let (lado_x, lado_y) = (u16::try_from(menor.width()).ok()?, u16::try_from(menor.height()).ok()?);
-    let cor = if img.componentes == 1 { jpeg_encoder::ColorType::Luma } else { jpeg_encoder::ColorType::Rgb };
+    let cor = if cinza { jpeg_encoder::ColorType::Luma } else { jpeg_encoder::ColorType::Rgb };
     codificador.encode(menor.as_bytes(), lado_x, lado_y, cor).ok()?;
     Some((jpeg, menor.width(), menor.height()))
+}
+
+/// Quase nenhum ponto com cor: diferença entre canais acima de 40 em no máximo 1 a cada 10 mil.
+fn quase_cinza(img: &image::RgbImage) -> bool {
+    let total = (img.width() as usize * img.height() as usize).max(1);
+    let coloridos = img.pixels().filter(|p| {
+        let [r, g, b] = p.0.map(i16::from);
+        (r - g).abs().max((g - b).abs()).max((r - b).abs()) > 40
+    }).count();
+    coloridos * 10_000 <= total
 }
 
 /// Para a tarja: pinta de preto os retângulos (pixels, origem no alto à
@@ -965,6 +978,25 @@ pub fn dados_do_computador() -> String {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn scan_sem_cor_vai_em_cinza_e_caneta_azul_fica() {
+        let canais = |dados: Vec<u8>, w: u32, h: u32| {
+            let img = featherpdf_core::ImagemCrua { largura: w, altura: h, componentes: 3, jpeg: false, dados: &dados };
+            let (jpeg, ..) = super::reamostrar_jpeg(img, w, 85).unwrap();
+            image::load_from_memory(&jpeg).unwrap().color().channel_count()
+        };
+        let (w, h) = (200u32, 100u32);
+        // Papel quase branco com texto preto e um leve tom do scanner (diferença de até 12 entre canais).
+        let scan: Vec<u8> = (0..w * h).flat_map(|i| { let v = if i % 7 == 0 { 30 } else { 235 }; [v, v + 6, (v + 12).min(255)] }).collect();
+        assert_eq!(canais(scan.clone(), w, h), 1, "scan sem cor de verdade vai em cinza");
+        // O mesmo com um traço de caneta azul (1% dos pontos): fica colorido.
+        let mut caneta = scan;
+        for i in 0..(w * h / 100) as usize { let k = (i * 97 % (w * h) as usize) * 3; caneta[k..k + 3].copy_from_slice(&[20, 40, 200]); }
+        assert_eq!(canais(caneta, w, h), 3, "cor de verdade fica");
+        let foto: Vec<u8> = (0..w * h).flat_map(|i| [(i % 256) as u8, (i / 3 % 256) as u8, (i * 7 % 256) as u8]).collect();
+        assert_eq!(canais(foto, w, h), 3);
+    }
 
     #[test]
     fn desenhador_em_segundo_plano_ou_fica_o_anterior() {
