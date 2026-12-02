@@ -89,9 +89,9 @@ pub fn fonte_que_tem(texto: &str, negrito: bool, italico: bool) -> Option<feathe
 
 /// Edição de uma linha que nem a fonte dela nem a Helvetica conseguem escrever (→, ≥, grego…): a linha sai
 /// e o texto novo entra com uma fonte do computador que tem todas, no mesmo canto e tamanho. Devolve o nome
-/// da fonte. shortcut: a cor e o espaçamento da linha original não são lidos (o texto volta preto); ler o
-/// `rg` da linha quando alguém editar muito texto colorido assim.
-pub fn reescrever_com_fonte_do_sistema(pdf: &mut featherpdf_core::DocumentoPdf, pagina: u32, objeto: usize, novo: &str) -> Result<String, String> {
+/// da fonte. `cor` é a da linha (a tela a lê do desenho). shortcut: o espaçamento de letras original não é
+/// lido; ler o `Tc`/`Tz` da linha se alguém reclamar.
+pub fn reescrever_com_fonte_do_sistema(pdf: &mut featherpdf_core::DocumentoPdf, pagina: u32, objeto: usize, novo: &str, cor: [f32; 3]) -> Result<String, String> {
     let lista = pdf.objetos(pagina)?;
     let o = lista.get(objeto).ok_or("Linha não encontrada.")?;
     let featherpdf_core::TipoObjeto::Texto { fonte, tamanho, .. } = &o.tipo else { return Err("Não é texto.".into()) };
@@ -103,7 +103,7 @@ pub fn reescrever_com_fonte_do_sistema(pdf: &mut featherpdf_core::DocumentoPdf, 
     let (x, y) = match giro { 90 => (x0, y0), 180 => (x1, y0), 270 => (x1, y1), _ => (x0, y1) };
     let tamanho = *tamanho;
     pdf.excluir_objetos(pagina, &[objeto])?;
-    pdf.inserir_texto_unicode(pagina, x, y, novo, tamanho, false, [0.0; 3], &f)?;
+    pdf.inserir_texto_unicode(pagina, x, y, novo, tamanho, false, cor, &f)?;
     Ok(f.nome_ps)
 }
 
@@ -232,7 +232,7 @@ mod testes {
         let texto = |pdf: &featherpdf_core::DocumentoPdf| pdf.objetos(1).unwrap().into_iter().filter_map(|o| match o.tipo { featherpdf_core::TipoObjeto::Texto { texto, .. } => Some((texto, o.caixa)), _ => None }).collect::<Vec<_>>();
         let antes = texto(&pdf);
         assert!(pdf.editar_texto(1, 0, "Seta → 6").is_err(), "o núcleo sozinho não escreve a seta");
-        super::reescrever_com_fonte_do_sistema(&mut pdf, 1, 0, "Seta → 6 ✓").unwrap();
+        super::reescrever_com_fonte_do_sistema(&mut pdf, 1, 0, "Seta → 6 ✓", [0.0; 3]).unwrap();
         let depois = texto(&pdf);
         assert_eq!(depois.len(), 1);
         assert_eq!(depois[0].0.trim(), "Seta → 6 ✓");

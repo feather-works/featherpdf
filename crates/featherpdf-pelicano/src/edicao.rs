@@ -648,12 +648,17 @@ impl App {
         // A fonte da linha antes de editar: se a escrita cair na Helvetica, volta para a família dela.
         let original = self.objetos.get(&ed.pagina).and_then(|o| o.lista.get(ed.objeto)).and_then(|o| match &o.tipo {
             featherpdf_core::TipoObjeto::Texto { fonte, .. } => Some(fonte.clone()), _ => None });
+        // A cor da letra, lida do desenho como na caixa de edição: a linha refeita com outra fonte não volta preta.
+        let cor = self.objetos.get(&ed.pagina).and_then(|o| {
+            let r = na_tela(o.lista.get(ed.objeto)?.caixa, o.caixa, o.giro, self.zoom);
+            self.cor_da_tinta(ed.pagina, r, self.cor_do_papel(ed.pagina, r).unwrap_or(Color::WHITE))
+        }).map_or([0.0; 3], |c| [c.r, c.g, c.b]);
         let tarefa = self.editar(|pdf| {
             let caiu = match pdf.editar_texto(ed.pagina, ed.objeto, &ed.texto) {
                 Ok(caiu) => caiu,
                 // Letra que nem a fonte da linha nem a Helvetica têm (→, ≥, grego…): a linha é refeita com uma
                 // fonte do computador que tem todas.
-                Err(e) if e.starts_with("Nem a fonte") => return featherpdf_io::reescrever_com_fonte_do_sistema(pdf, ed.pagina, ed.objeto, &ed.texto)
+                Err(e) if e.starts_with("Nem a fonte") => return featherpdf_io::reescrever_com_fonte_do_sistema(pdf, ed.pagina, ed.objeto, &ed.texto, cor)
                     .map(|nome| trf!("Texto trocado com {nome} do computador (a fonte do PDF e a Helvetica não têm todas as letras).")).map_err(|_| e),
                 Err(e) => return Err(e),
             };
