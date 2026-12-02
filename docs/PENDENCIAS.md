@@ -73,6 +73,9 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
 - 02/12: a Nuvem de revisão virou comentário (/Polygon com /BE /S /C, como no Acrobat): entra na lista, troca
   de cor e sai; antes era desenho fixo na página. Também na aba Comentar. Fontes do sistema carregam em segundo
   plano ao abrir (20 ms aqui, com o cache quente; antes no view da faixa Editar).
+- 02/12: Clarear fundo, Limpar caderno e Tirar pontinhos só mexem na imagem que cobre metade da página ou mais
+  (o scan). Nos 25 PDFs reais o filtro antigo (qualquer imagem com cara de papel) clareava 191 imagens, das quais só
+  16 eram scans: um fluxo com "Clarear fundo" em documentos comuns desbotava gráficos e logotipos.
 - Sétima revisão (02/12), corrigida com teste: LZW danificado (o lopdf devolve calado o que decodificou) ou com
   /DecodeParms em array virava fluxo cortado ou imagem errada no Comprimir; agora o weezl confere o marcador de fim
   antes, só converte filtro único e o array de um dicionário vira o dicionário. Varinha: "Introdução" em vários

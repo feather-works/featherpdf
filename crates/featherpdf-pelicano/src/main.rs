@@ -1958,7 +1958,7 @@ impl App {
             }),
             Msg::TirarPontinhos => return self.editar_fora(tr("Procurando pontinhos…"), |pdf| {
                 let paginas: Vec<u32> = (1..=pdf.total_paginas()).collect();
-                match pdf.limpar_scans(&paginas, &featherpdf_io::tirar_pontinhos_jpeg) {
+                match pdf.limpar_fundo(&paginas, &featherpdf_io::tirar_pontinhos_jpeg) {
                     0 => Err(tr("Nenhum pontinho solto para tirar (só funciona em páginas escaneadas).").into()),
                     n => Ok(trf!("Pontinhos soltos tirados de {n} página(s) escaneada(s); ponto final e pingo do i ficam (Ctrl+Z desfaz).")),
                 }

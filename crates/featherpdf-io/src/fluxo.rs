@@ -72,7 +72,7 @@ pub fn executar_fluxo(mut pdf: DocumentoPdf, blocos: &[Bloco]) -> Result<(Vec<u8
             }
             Bloco::ClarearFundo => format!("{} foto(s) clareadas", pdf.limpar_fundo(&todas, &crate::clarear_fundo_jpeg)),
             Bloco::LimparCaderno => format!("{} foto(s) de caderno limpas", pdf.limpar_fundo(&todas, &crate::limpar_caderno_jpeg)),
-            Bloco::TirarPontinhos => format!("{} página(s) sem pontinhos soltos", pdf.limpar_scans(&todas, &crate::tirar_pontinhos_jpeg)),
+            Bloco::TirarPontinhos => format!("{} página(s) sem pontinhos soltos", pdf.limpar_fundo(&todas, &crate::tirar_pontinhos_jpeg)),
             Bloco::Endireitar => format!("{} página(s) endireitada(s)", pdf.endireitar(&todas, &crate::inclinacao)?.len()),
             Bloco::Numerar => {
                 pdf.numerar(Numeracao { formato: FormatoNumero::PaginaDeTotal, posicao: PosicaoNumero::RodapeCentro, a_partir_de: 1, primeiro: 1, tamanho: 9.0 })?;
