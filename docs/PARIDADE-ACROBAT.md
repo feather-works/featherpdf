@@ -77,9 +77,9 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 ## Observações
 
 
-- Esta é uma leitura estática do código (grep e leitura de arquivos). Nenhum build, teste ou execução foi feito. Os itens ✅ podem ter bugs que só aparecem rodando.
+- A lista começou como leitura estática do código (08/11). Desde então os ✅ novos entram com teste automático e, quando têm tela, captura sem janela; o teste no app rodando fica para 11–12/12, antes da 1.0.
 - Caminhos das evidências, relativos a `crates/`: gui = `featherpdf-pelicano/src`, core = `featherpdf-core/src`, io = `featherpdf-io/src`, ocr = `featherpdf-ocr/src`.
-- O `README.md` do repositório diz que o projeto não tem OCR, anotações, formulários nem redação. O código já tem esses recursos (seções 8, 9, 10 e 12). Vale atualizar o README.
+- O `README.md` já descreve OCR, anotações, formulários e tarja (a nota antiga sobre isso foi resolvida).
 
 ## Detalhe por seção
 
