@@ -7,7 +7,7 @@
 
 ## Resumo
 
-Total: **649** itens. ✅ feito: **400** · 🟡 parcial: **36** · ❌ falta: **213**.
+Total: **649** itens. ✅ feito: **401** · 🟡 parcial: **37** · ❌ falta: **211**.
 
 Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherPDF não tem nada que dependa de internet ou de IA: saíram da lista os serviços da Adobe (nuvem, compartilhamento, Acrobat Sign remoto, AI Assistant), as seções Compartilhamento e Inteligência artificial e os itens que pedem rede (PDF de página da internet, enviar formulário, procurar atualizações). O OCR local com o modelo latino embutido continua; os modelos baixados de outras línguas saíram. Contagem refeita a partir das linhas de cada seção.
 
@@ -33,11 +33,11 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 18. Produção gráfica profissional | 41 | 12 | 3 | 26 |
 | 19. Comparação e análise de documentos | 14 | 8 | 2 | 4 |
 | 20. Automação, processamento em lote e JavaScript | 32 | 10 | 2 | 20 |
-| 21. Pesquisa avançada | 18 | 10 | 0 | 8 |
+| 21. Pesquisa avançada | 18 | 11 | 1 | 6 |
 | 22. Recursos de engenharia, medições e PDF 3D | 28 | 8 | 1 | 19 |
 | 23. Multimídia e documentos interativos | 18 | 1 | 1 | 16 |
 | 24. Preferências e personalização | 15 | 5 | 2 | 8 |
-| **Total** | **649** | **400** | **36** | **213** |
+| **Total** | **649** | **401** | **37** | **211** |
 
 ## Próximos lotes sugeridos
 
@@ -792,8 +792,8 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Pesquisar variações de palavras. | ✅ feito | Ctrl+F ▸ Variações: plural, gênero e conjugação comuns (contrato acha contratos, contratada, contratou); acentos ignorados por padrão (core objetos.rs raiz) |
 | Criar índices de pesquisa. | ❌ falta | não há no código |
 | Pesquisar índices existentes. | ❌ falta | não há no código |
-| Salvar resultados de pesquisa. | ❌ falta | não há no código |
-| Exportar resultados para PDF. | ❌ falta | não há no código |
+| Salvar resultados de pesquisa. | ✅ feito | barra de busca (Ctrl+F) ▸ ícone de exportar: os achados em CSV, com página e linha (pelicano busca.rs Exportar) |
+| Exportar resultados para PDF. | 🟡 parcial | os achados saem em CSV (Ctrl+F ▸ exportar), não em PDF |
 | Exportar resultados para CSV. | ✅ feito | Ctrl+F ▸ botão de salvar: página, posição e linha (10/11) |
 
 
