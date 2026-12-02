@@ -608,6 +608,7 @@ mod testes {
         let mut so = quatro();
         so.numerar(Numeracao { a_partir_de: 1, primeiro: 1, posicao: PosicaoNumero::RodapeCentro, tamanho: 10.0, formato: FormatoNumero::Simples }).unwrap();
         so.numerar_bates("X-", "-A", 1, 4, PosicaoNumero::RodapeDireita, 9.0).unwrap();
+        assert!(so.texto_pagina(2).unwrap().contains("X-0002-A"));
         assert_eq!(so.tirar_bates().unwrap(), 4);
         assert!(!so.texto_pagina(2).unwrap().contains("X-0002"));
         assert!(!so.texto_pagina(2).unwrap().contains("-A"));
