@@ -227,10 +227,11 @@ impl DocumentoPdf {
     }
 
     /// Põe em cada link sem descrição (/Contents) o texto que `rotulo` dá para o destino dele.
-    /// Links escritos direto em /Annots (sem objeto à parte) e de destino desconhecido ficam. Devolve quantos.
+    /// Link escrito direto em /Annots vira objeto à parte antes; os de destino desconhecido ficam. Devolve quantos.
     pub fn descrever_links(&mut self, rotulo: impl Fn(&crate::Destino) -> String) -> usize {
         let mut n = 0;
         for (i, id) in self.ids_paginas().into_iter().enumerate() {
+            self.promover_links_diretos(id);
             let anotacoes = self.lista_anotacoes(id);
             for l in self.links_da_pagina(i as u32 + 1) {
                 let (Some(destino), Some(Object::Reference(r))) = (&l.destino, anotacoes.get(l.indice)) else { continue };
@@ -242,6 +243,31 @@ impl DocumentoPdf {
         }
         if n > 0 { self.modificado = true; }
         n
+    }
+
+    /// Os /Link escritos como dicionário dentro do /Annots da página (ou do array a que ele aponta) viram objetos.
+    fn promover_links_diretos(&mut self, pagina: ObjectId) {
+        let onde = match self.documento.get_dictionary(pagina).ok().and_then(|d| d.get(b"Annots").ok()) {
+            Some(Object::Reference(r)) => Some(*r),
+            Some(Object::Array(_)) => None,
+            _ => return,
+        };
+        let eh_link = |o: &Object| o.as_dict().is_ok_and(|d| d.get(b"Subtype").and_then(Object::as_name).ok() == Some(b"Link"));
+        let lista = match onde {
+            Some(r) => self.documento.get_object(r).ok().and_then(|o| o.as_array().ok()),
+            None => self.documento.get_dictionary(pagina).ok().and_then(|d| d.get(b"Annots").ok()).and_then(|o| o.as_array().ok()),
+        };
+        let Some(mut lista) = lista.cloned() else { return };
+        if !lista.iter().any(eh_link) { return; }
+        for o in lista.iter_mut().filter(|o| eh_link(o)) {
+            let d = std::mem::replace(o, Object::Null);
+            *o = Object::Reference(self.documento.add_object(d));
+        }
+        match onde {
+            Some(r) => { self.documento.objects.insert(r, Object::Array(lista)); }
+            None => if let Ok(d) = self.documento.get_dictionary_mut(pagina) { d.set("Annots", lista); },
+        }
+        self.modificado = true;
     }
 
     /// Campos sem descrição (/TU): o campo, a página e o nome interno, na ordem de `campos`.
@@ -684,6 +710,17 @@ mod testes {
         assert_eq!(nivel(&pdf, "Ordem de tabulação"), Some(Aviso));
         assert_eq!(pdf.descrever_links(|d| format!("{d:?}")), 1);
         assert_eq!(pdf.descrever_links(|_| "outro".into()), 0, "não troca o que já tem");
+        // Link escrito direto no /Annots (sem objeto à parte), num array que é ele mesmo um objeto.
+        let mut direto = crate::testes::pdf_teste();
+        let pg = direto.id_pagina(1).unwrap();
+        let link = dictionary! { "Type" => "Annot", "Subtype" => "Link", "Rect" => vec![10.into(), 10.into(), 50.into(), 20.into()],
+            "Dest" => vec![Object::Reference(pg), Object::Name(b"Fit".to_vec())] };
+        let arr = direto.documento.add_object(Object::Array(vec![Object::Dictionary(link)]));
+        direto.documento.get_dictionary_mut(pg).unwrap().set("Annots", arr);
+        assert_eq!(direto.descrever_links(|_| "Página 1".into()), 1);
+        let a = direto.documento.get_object(arr).unwrap().as_array().unwrap();
+        let l = direto.documento.get_dictionary(a[0].as_reference().unwrap()).unwrap();
+        assert_eq!(lopdf::decode_text_string(l.get(b"Contents").unwrap()).unwrap(), "Página 1");
         assert_eq!(nivel(&pdf, "Descrição dos links"), Some(Ok));
         assert_eq!(pdf.tab_pela_estrutura(), 1);
         assert_eq!(pdf.tab_pela_estrutura(), 0, "já estava");
