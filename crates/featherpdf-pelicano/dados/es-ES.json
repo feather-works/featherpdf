@@ -2361,5 +2361,9 @@
  "Texto trocado com {nome} do computador (a fonte do PDF e a Helvetica não têm todas as letras).": "Texto reemplazado con {nome} del equipo (la fuente del PDF y Helvetica no tienen todas las letras).",
  "{prefixo}{primeiro:06} em diante\nsegue de um arquivo ao outro": "{prefixo}{primeiro:06} en adelante\nsigue de un archivo al otro",
  "Rodapé à direita, 6 dígitos (DOC000001). No lote, cada arquivo continua do número em que o anterior parou.": "Pie a la derecha, 6 dígitos (DOC000001). En lote, cada archivo sigue del número donde paró el anterior.",
- "Número Bates grande demais.": "Número Bates demasiado grande."
+ "Número Bates grande demais.": "Número Bates demasiado grande.",
+ "Folha (MediaBox)": "Hoja (MediaBox)",
+ "Folha mudada em {n} página(s).": "Hoja cambiada en {n} página(s).",
+ "O papel da página. Positivo corta a folha, negativo acrescenta papel em volta; o conteúdo não se move. Se a página tem corte (CropBox), a tela continua mostrando o corte.": "El papel de la página. Positivo recorta la hoja, negativo añade papel alrededor; el contenido no se mueve. Si la página tiene recorte (CropBox), la pantalla sigue mostrando el recorte.",
+ "Use números de -200 a 200 (vírgula ou ponto).": "Use números de -200 a 200 (coma o punto)."
 }

@@ -2361,5 +2361,9 @@
  "Texto trocado com {nome} do computador (a fonte do PDF e a Helvetica não têm todas as letras).": "Text replaced with {nome} from your computer (the PDF's font and Helvetica lack some letters).",
  "{prefixo}{primeiro:06} em diante\nsegue de um arquivo ao outro": "{prefixo}{primeiro:06} onward\ncontinues from file to file",
  "Rodapé à direita, 6 dígitos (DOC000001). No lote, cada arquivo continua do número em que o anterior parou.": "Bottom right, 6 digits (DOC000001). In a batch, each file continues from where the previous one stopped.",
- "Número Bates grande demais.": "Bates number too large."
+ "Número Bates grande demais.": "Bates number too large.",
+ "Folha (MediaBox)": "Sheet (MediaBox)",
+ "Folha mudada em {n} página(s).": "Sheet changed on {n} page(s).",
+ "O papel da página. Positivo corta a folha, negativo acrescenta papel em volta; o conteúdo não se move. Se a página tem corte (CropBox), a tela continua mostrando o corte.": "The page's paper. Positive trims the sheet, negative adds paper around it; the content does not move. If the page has a crop (CropBox), the screen keeps showing the crop.",
+ "Use números de -200 a 200 (vírgula ou ponto).": "Use numbers from -200 to 200 (comma or point)."
 }

@@ -7,7 +7,7 @@
 
 ## Resumo
 
-Total: **649** itens. ✅ feito: **367** · 🟡 parcial: **43** · ❌ falta: **239**.
+Total: **649** itens. ✅ feito: **368** · 🟡 parcial: **42** · ❌ falta: **239**.
 
 Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherPDF não tem nada que dependa de internet ou de IA: saíram da lista os serviços da Adobe (nuvem, compartilhamento, Acrobat Sign remoto, AI Assistant), as seções Compartilhamento e Inteligência artificial e os itens que pedem rede (PDF de página da internet, enviar formulário, procurar atualizações). O OCR local com o modelo latino embutido continua; os modelos baixados de outras línguas saíram. Contagem refeita a partir das linhas de cada seção.
 
@@ -30,14 +30,14 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 15. Cabeçalhos, rodapés, marcas d'água e numeração | 33 | 21 | 0 | 12 |
 | 16. Acessibilidade | 25 | 8 | 4 | 13 |
 | 17. Impressão | 25 | 17 | 0 | 8 |
-| 18. Produção gráfica profissional | 41 | 11 | 4 | 26 |
+| 18. Produção gráfica profissional | 41 | 12 | 3 | 26 |
 | 19. Comparação e análise de documentos | 14 | 6 | 4 | 4 |
 | 20. Automação, processamento em lote e JavaScript | 32 | 10 | 2 | 20 |
 | 21. Pesquisa avançada | 18 | 9 | 1 | 8 |
 | 22. Recursos de engenharia, medições e PDF 3D | 28 | 8 | 1 | 19 |
 | 23. Multimídia e documentos interativos | 18 | 1 | 1 | 16 |
 | 24. Preferências e personalização | 15 | 4 | 2 | 9 |
-| **Total** | **649** | **367** | **43** | **239** |
+| **Total** | **649** | **368** | **42** | **239** |
 
 ## Próximos lotes sugeridos
 
@@ -700,7 +700,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Configurar caixas da página. | ✅ feito | core caixas.rs (Bleed, Trim, Art) |
 | Configurar sangria (*bleed*). | ✅ feito | Caixas da página ▸ Sangria (BleedBox) (core caixas.rs) |
 | Configurar área de corte (*trim*). | ✅ feito | Caixas da página ▸ Refile (TrimBox) (core caixas.rs) |
-| Configurar área de mídia (*media box*). | 🟡 parcial | Padronizar tamanho muda a folha; sem campo próprio para a MediaBox |
+| Configurar área de mídia (*media box*). | ✅ feito | Páginas ▸ Caixas da página ▸ Folha (MediaBox): positivo corta, negativo acrescenta papel (core caixas.rs) |
 | Configurar área de arte (*art box*). | ✅ feito | Caixas da página ▸ Arte (ArtBox) (core caixas.rs) |
 | Configurar trapping. | ❌ falta | não há no código |
 | Criar configurações de trapping. | ❌ falta | não há no código |

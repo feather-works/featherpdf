@@ -367,13 +367,14 @@ impl App {
                 });
             },
             Pag::AplicarMargens => if let Some(Dialogos::Margens { mm, todas, caixa }) = self.org.dialogo.clone() {
-                let Some(pt) = margens_pt(&mm) else { return Task::none() };
+                let Some(pt) = margens_pt(&mm, caixa == featherpdf_core::CaixaPagina::Midia) else { return Task::none() };
                 let paginas: Vec<u32> = if todas { (1..=total).collect() } else { self.alvo() };
                 self.fechar_dialogo();
                 return self.editar(|pdf| {
                     let n = pdf.definir_caixa(&paginas, caixa, pt)?;
                     let zero = pt.iter().all(|v| *v == 0.0);
                     Ok(match caixa {
+                        featherpdf_core::CaixaPagina::Midia => trf!("Folha mudada em {n} página(s)."),
                         featherpdf_core::CaixaPagina::Corte if zero => trf!("Corte desfeito em {n} página(s)."),
                         featherpdf_core::CaixaPagina::Corte => trf!("Margens cortadas em {n} página(s). O conteúdo continua no arquivo, só escondido."),
                         _ if zero => trf!("{} tirada de {n} página(s).", tr(caixa.nome())),
@@ -758,6 +759,7 @@ impl App {
                     corpo = corpo.push(opcao(rotulo, c == caixa, Msg::Pag(Pag::Mudar(Dialogos::Margens { mm: mm_atual, todas, caixa: c }))));
                 }
                 corpo = corpo.push(text(tr(match caixa {
+                    CaixaPagina::Midia => "O papel da página. Positivo corta a folha, negativo acrescenta papel em volta; o conteúdo não se move. Se a página tem corte (CropBox), a tela continua mostrando o corte.",
                     CaixaPagina::Corte => "Esconde a borda das páginas (área branca, carimbo de scanner). O conteúdo continua no arquivo; zero em tudo desfaz o corte.",
                     CaixaPagina::Sangria => "Até onde a impressão vai antes do corte da gráfica (costuma ser 3 mm além do refile). Não muda a tela.",
                     CaixaPagina::Refile => "O tamanho final da folha depois de cortada na gráfica. Não muda a tela.",
@@ -771,8 +773,9 @@ impl App {
                 corpo = corpo.push(dlg::secao(tr("Em quais páginas")))
                     .push(opcao(trf!("Todas ({total})"), todas, com(mm.clone(), true)))
                     .push(opcao(trf!("Escolhidas ({escolhidas})"), !todas, com(mm.clone(), false)));
-                let valido = margens_pt(&mm).is_some();
-                if !valido { corpo = corpo.push(dlg::aviso("alert-triangle", tr("Use números de 0 a 200 (vírgula ou ponto)."))); }
+                let folha = caixa == CaixaPagina::Midia;
+                let valido = margens_pt(&mm, folha).is_some();
+                if !valido { corpo = corpo.push(dlg::aviso("alert-triangle", tr(if folha { "Use números de -200 a 200 (vírgula ou ponto)." } else { "Use números de 0 a 200 (vírgula ou ponto)." }))); }
                 corpo = corpo.push(text(tr("✓ = a página já tem essa caixa; escolher mostra as margens dela. Zero em tudo tira a caixa.")).size(12).color(muted))
                     .push(botoes(if caixa == CaixaPagina::Corte { tr("Cortar").into() } else { tr("Definir").into() }, valido.then_some(Msg::Pag(Pag::AplicarMargens))));
                 (tr("Caixas da página"), corpo)
@@ -896,12 +899,13 @@ fn megabytes(t: &str) -> Option<f64> {
 }
 
 /// Os quatro campos de margem em pontos, ou `None` se algum não for número de 0 a 200 mm.
-fn margens_pt(mm: &[String; 4]) -> Option<[f32; 4]> {
+/// `negativo`: na folha (MediaBox), margem negativa acrescenta papel.
+fn margens_pt(mm: &[String; 4], negativo: bool) -> Option<[f32; 4]> {
     let mut v = [0.0; 4];
     for (i, t) in mm.iter().enumerate() {
         let t = t.trim().replace(',', ".");
         let n: f32 = if t.is_empty() { 0.0 } else { t.parse().ok()? };
-        if !(0.0..=200.0).contains(&n) { return None; }
+        if !((if negativo { -200.0 } else { 0.0 })..=200.0).contains(&n) { return None; }
         v[i] = n * 72.0 / 25.4;
     }
     Some(v)
