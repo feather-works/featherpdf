@@ -9,6 +9,7 @@ The interface is in English, Portuguese and Spanish: it follows the system langu
 ## Download
 
 [![Get it from the Snap Store](https://snapcraft.io/static/images/badges/en/snap-store-black.svg)](https://snapcraft.io/featherpdf)
+[![Download FeatherPDF](https://a.fsdn.com/con/app/sf-download-button)](https://sourceforge.net/projects/featherpdf/)
 
 | System | File | How to install |
 |---|---|---|
@@ -17,7 +18,7 @@ The interface is in English, Portuguese and Spanish: it follows the system langu
 | **Linux** (Ubuntu, Debian, Mint…) | [featherpdf-linux-amd64.deb](https://github.com/feather-works/featherpdf/releases/latest/download/featherpdf-linux-amd64.deb) | `sudo apt install ./featherpdf-linux-amd64.deb` |
 | **Linux** (any distribution) | [featherpdf-linux-x86_64.tar.gz](https://github.com/feather-works/featherpdf/releases/latest/download/featherpdf-linux-x86_64.tar.gz) | extract it and run `./instalar.sh` |
 
-Every version and the `SHA256SUMS` are on the [releases page](https://github.com/feather-works/featherpdf/releases).
+Every version and the `SHA256SUMS` are on the [releases page](https://github.com/feather-works/featherpdf/releases). FeatherPDF is also on [SourceForge](https://sourceforge.net/projects/featherpdf/).
 
 ### In the next version
 
