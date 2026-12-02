@@ -570,6 +570,100 @@ impl DocumentoPdf {
         Ok(nome)
     }
 
+    /// Move o campo (o widget) `dx`, `dy` pontos na página. A aparência acompanha (é relativa ao /Rect).
+    pub fn mover_campo(&mut self, c: &Campo, dx: f32, dy: f32) -> Result<(), String> {
+        let w = self.documento.get_dictionary_mut(c.widget).map_err(|_| "O campo não existe mais (o PDF mudou).".to_string())?;
+        let [x0, y0, x1, y1] = c.caixa;
+        w.set("Rect", retangulo([x0 + dx, y0 + dy, x1 + dx, y1 + dy]));
+        self.modificado = true;
+        Ok(())
+    }
+
+    /// Cópia do campo logo abaixo dele, com nome novo ("Nome 2") e vazia. Só campo simples (um widget, sem
+    /// pai): grupo de opções e campo de vários pedaços dividem o nome e o valor. Devolve o nome novo.
+    pub fn duplicar_campo(&mut self, c: &Campo) -> Result<String, String> {
+        let w = self.documento.get_dictionary(c.widget).map_err(|_| "O campo não existe mais (o PDF mudou).".to_string())?.clone();
+        if c.widget != c.campo || w.has(b"Parent") || w.has(b"Kids") {
+            return Err("Este campo tem vários pedaços (grupo de opções, ou o mesmo campo em mais de um lugar): duplique criando outro pela faixa.".into());
+        }
+        let pid = self.id_pagina(c.pagina)?;
+        let af = self.garantir_acroform()?;
+        let nome = self.nome_livre(&c.nome);
+        let mut novo = w;
+        // Aparências próprias: preencher um não pode redesenhar o outro.
+        if let Ok(ap) = novo.get(b"AP").and_then(Object::as_dict).cloned() {
+            let mut ap2 = Dictionary::new();
+            for (k, v) in ap.iter() {
+                let copia = |doc: &mut lopdf::Document, o: &Object| match o {
+                    Object::Reference(r) => doc.get_object(*r).ok().cloned().map_or(o.clone(), |x| Object::Reference(doc.add_object(x))),
+                    o => o.clone(),
+                };
+                let v = match self.documento.dereference(v).map(|(_, x)| x.clone()) {
+                    Ok(Object::Dictionary(estados)) => Object::Dictionary(estados.iter().map(|(e, o)| (e.clone(), copia(&mut self.documento, o))).collect()),
+                    _ => copia(&mut self.documento, v),
+                };
+                ap2.set(k.clone(), v);
+            }
+            novo.set("AP", ap2);
+        }
+        let altura = c.caixa[3] - c.caixa[1];
+        let [x0, y0, x1, y1] = c.caixa;
+        novo.set("Rect", retangulo([x0, y0 - altura - 6.0, x1, y1 - altura - 6.0]));
+        novo.set("T", lopdf::text_string(&nome));
+        novo.remove(b"StructParent");
+        let id = self.documento.add_object(novo);
+        self.por_anotacao(pid, id)?;
+        self.por_campo(af, id)?;
+        // Vazio: texto sem valor; caixa desmarcada.
+        if let Some(copia) = self.campos().into_iter().find(|x| x.widget == id) {
+            match copia.tipo {
+                TipoCampo::Texto { .. } | TipoCampo::Lista { .. } => { let _ = self.preencher(&copia, ""); }
+                TipoCampo::Caixa => if let Ok(d) = self.documento.get_dictionary_mut(id) { d.set("V", "Off"); d.set("AS", "Off"); },
+                _ => {}
+            }
+        }
+        Ok(nome)
+    }
+
+    /// Tira o campo: o widget sai das anotações da página e o campo do /Fields (ou do /Kids do pai, e o pai
+    /// some junto se ficar sem nenhum), e da ordem de cálculo (/CO).
+    pub fn excluir_campo(&mut self, c: &Campo) -> Result<(), String> {
+        if self.documento.get_object(c.widget).is_err() { return Err("O campo não existe mais (o PDF mudou).".into()); }
+        let pid = self.id_pagina(c.pagina)?;
+        let sem = |lista: Vec<Object>, id: ObjectId| -> Vec<Object> { lista.into_iter().filter(|o| o.as_reference().ok() != Some(id)).collect() };
+        // Anotações da página (o /Annots pode ser um array à parte).
+        match self.documento.get_dictionary(pid).ok().and_then(|p| p.get(b"Annots").ok()).cloned() {
+            Some(Object::Reference(r)) => { let l = sem(self.lista_anotacoes(pid), c.widget); self.documento.objects.insert(r, Object::Array(l)); }
+            Some(_) => { let l = sem(self.lista_anotacoes(pid), c.widget); self.documento.get_dictionary_mut(pid).map_err(|e| e.to_string())?.set("Annots", l); }
+            None => {}
+        }
+        // Sobe pelos pais enquanto o de cima ficar vazio; no topo, sai do /Fields e do /CO.
+        let af = self.garantir_acroform()?;
+        let mut tirar = c.widget;
+        loop {
+            let pai = self.documento.get_dictionary(tirar).ok().and_then(|d| d.get(b"Parent").ok()).and_then(|p| p.as_reference().ok());
+            match pai {
+                Some(p) => {
+                    let kids = self.documento.get_dictionary(p).ok().and_then(|d| d.get(b"Kids").ok()).and_then(|k| self.resolver_array(k)).unwrap_or_default();
+                    let kids = sem(kids, tirar);
+                    let vazio = kids.is_empty();
+                    self.documento.get_dictionary_mut(p).map_err(|e| e.to_string())?.set("Kids", kids);
+                    if !vazio { break; }
+                    tirar = p;
+                }
+                None => {
+                    for chave in [&b"Fields"[..], b"CO"] {
+                        let l = self.documento.get_dictionary(af).ok().and_then(|d| d.get(chave).ok()).and_then(|o| self.resolver_array(o));
+                        if let Some(l) = l { self.documento.get_dictionary_mut(af).map_err(|e| e.to_string())?.set(chave, sem(l, tirar)); }
+                    }
+                    break;
+                }
+            }
+        }
+        self.modificado = true;
+        Ok(())
+    }
+
     /// Para imprimir sobre o formulário já impresso: cada página fica só com os campos que têm
     /// valor (o conteúdo, os comentários, os botões e as molduras vazias saem). Usar numa cópia.
     /// Devolve quantas páginas mudaram.
@@ -702,6 +796,41 @@ impl DocumentoPdf {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn mover_duplicar_e_excluir_campo() {
+        let mut pdf = crate::testes::pdf_teste();
+        pdf.criar_campo(1, [100.0, 700.0, 250.0, 720.0], &CampoNovo::Texto, "Nome").unwrap();
+        let c = pdf.campos()[0].clone();
+        pdf.preencher(&c, "Ana").unwrap();
+        let c = pdf.campos()[0].clone();
+        assert_eq!(pdf.duplicar_campo(&c), Ok("Nome 2".into()));
+        let campos = pdf.campos();
+        let (a, b) = (campos.iter().find(|x| x.nome == "Nome").unwrap().clone(), campos.iter().find(|x| x.nome == "Nome 2").unwrap().clone());
+        assert_eq!((a.valor.as_str(), b.valor.as_str()), ("Ana", ""), "a cópia sai vazia e o original fica");
+        assert!(b.caixa[3] < a.caixa[1], "logo abaixo");
+        let ap = |w: ObjectId| pdf.documento.get_dictionary(w).unwrap().get(b"AP").unwrap().as_dict().unwrap().get(b"N").unwrap().as_reference().unwrap();
+        assert_ne!(ap(a.widget), ap(b.widget), "aparência própria");
+        pdf.mover_campo(&b, 10.0, -5.0).unwrap();
+        let b2 = pdf.campos().into_iter().find(|x| x.nome == "Nome 2").unwrap();
+        assert_eq!(b2.caixa[0], b.caixa[0] + 10.0);
+        pdf.excluir_campo(&b2).unwrap();
+        assert_eq!(pdf.campos().len(), 1);
+        assert_eq!(pdf.lista_anotacoes(pdf.id_pagina(1).unwrap()).len(), 1);
+        // Grupo de opções: não duplica; excluir um pedaço deixa o grupo, o último leva o grupo junto.
+        pdf.criar_campo(1, [100.0, 600.0, 112.0, 612.0], &CampoNovo::Opcao, "Sexo").unwrap();
+        pdf.criar_campo(1, [130.0, 600.0, 142.0, 612.0], &CampoNovo::Opcao, "Sexo").unwrap();
+        let opcoes: Vec<Campo> = pdf.campos().into_iter().filter(|x| x.nome == "Sexo").collect();
+        assert_eq!(opcoes.len(), 2);
+        assert!(pdf.duplicar_campo(&opcoes[0]).is_err());
+        pdf.excluir_campo(&opcoes[0]).unwrap();
+        assert_eq!(pdf.campos().iter().filter(|x| x.nome == "Sexo").count(), 1);
+        let resto = pdf.campos().into_iter().find(|x| x.nome == "Sexo").unwrap();
+        pdf.excluir_campo(&resto).unwrap();
+        assert_eq!(pdf.campos().len(), 1);
+        let af = pdf.acroform().unwrap();
+        assert_eq!(pdf.resolver_array(af.get(b"Fields").unwrap()).unwrap().len(), 1, "o grupo saiu do /Fields");
+    }
     use crate::objetos::testes::pdf_com;
 
     #[test]

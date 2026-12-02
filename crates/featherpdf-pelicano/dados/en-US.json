@@ -1255,7 +1255,7 @@
  "Regras de “{}” gravadas (Ctrl+Z desfaz).": "Rules for “{}” saved (Ctrl+Z undoes).",
  "Regras dos campos": "Field rules",
  "Regras e Tab": "Rules and Tab",
- "Regras e Tab: formato (CPF, CNPJ, CEP, telefone, moeda, e-mail, número), ordem do Tab e cálculos (soma, média, produto, menor, maior).": "Rules and Tab: format (CPF, CNPJ, CEP, phone, currency, e-mail, number), Tab order and calculations (sum, average, product, min, max).",
+ "Regras e Tab: formato (CPF, CNPJ, CEP, telefone, moeda, e-mail, número), ordem do Tab e cálculos (soma, média, produto, menor, maior). As setas empurram o campo escolhido 1 mm; Duplicar faz uma cópia vazia logo abaixo e Excluir tira o campo.": "Rules and Tab: format (CPF, CNPJ, CEP, phone, currency, e-mail, number), Tab order and calculations (sum, average, product, min, max). The arrows nudge the chosen field 1 mm; Duplicate makes an empty copy right below and Delete removes the field.",
  "Rejeitado": "Rejected",
  "Remover": "Remove",
  "Remover anexos": "Remove attachments",
@@ -2408,5 +2408,13 @@
  "Nenhum texto para achar títulos (página escaneada sem OCR?).": "No text to find headings in (scanned page without OCR?).",
  "Não achei títulos: o texto todo tem o mesmo tamanho de letra.": "No headings found: all the text has the same size.",
  "Procurando os títulos…": "Looking for the headings…",
- "Fluxo LZW danificado ou com outros filtros: não dá para regravar sem perder conteúdo.": "Damaged LZW stream or one with other filters: it cannot be rewritten without losing content."
+ "Fluxo LZW danificado ou com outros filtros: não dá para regravar sem perder conteúdo.": "Damaged LZW stream or one with other filters: it cannot be rewritten without losing content.",
+ "“{}” movido 1 mm (Ctrl+Z desfaz).": "“{}” moved 1 mm (Ctrl+Z undoes).",
+ "“{n}” criado logo abaixo, vazio (Ctrl+Z desfaz).": "“{n}” created right below, empty (Ctrl+Z undoes).",
+ "Campo “{}” excluído (Ctrl+Z desfaz).": "Field “{}” deleted (Ctrl+Z undoes).",
+ "1 mm para a esquerda": "1 mm to the left",
+ "1 mm para cima": "1 mm up",
+ "1 mm para baixo": "1 mm down",
+ "1 mm para a direita": "1 mm to the right",
+ "Este campo tem vários pedaços (grupo de opções, ou o mesmo campo em mais de um lugar): duplique criando outro pela faixa.": "This field has several pieces (option group, or the same field in more than one place): duplicate it by creating another from the ribbon."
 }

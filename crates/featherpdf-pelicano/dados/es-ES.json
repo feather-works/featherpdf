@@ -1255,7 +1255,7 @@
  "Regras de “{}” gravadas (Ctrl+Z desfaz).": "Reglas de “{}” guardadas (Ctrl+Z deshace).",
  "Regras dos campos": "Reglas de los campos",
  "Regras e Tab": "Reglas y Tab",
- "Regras e Tab: formato (CPF, CNPJ, CEP, telefone, moeda, e-mail, número), ordem do Tab e cálculos (soma, média, produto, menor, maior).": "Reglas y Tab: formato (CPF, CNPJ, CEP, teléfono, moneda, correo, número), orden del Tab y cálculos (suma, promedio, producto, mínimo, máximo).",
+ "Regras e Tab: formato (CPF, CNPJ, CEP, telefone, moeda, e-mail, número), ordem do Tab e cálculos (soma, média, produto, menor, maior). As setas empurram o campo escolhido 1 mm; Duplicar faz uma cópia vazia logo abaixo e Excluir tira o campo.": "Reglas y Tab: formato (CPF, CNPJ, CEP, teléfono, moneda, correo, número), orden del Tab y cálculos (suma, promedio, producto, mínimo, máximo). Las flechas mueven el campo elegido 1 mm; Duplicar hace una copia vacía justo debajo y Eliminar quita el campo.",
  "Rejeitado": "Rechazado",
  "Remover": "Quitar",
  "Remover anexos": "Quitar adjuntos",
@@ -2408,5 +2408,13 @@
  "Nenhum texto para achar títulos (página escaneada sem OCR?).": "Ningún texto para encontrar títulos (¿página escaneada sin OCR?).",
  "Não achei títulos: o texto todo tem o mesmo tamanho de letra.": "No encontré títulos: todo el texto tiene el mismo tamaño de letra.",
  "Procurando os títulos…": "Buscando los títulos…",
- "Fluxo LZW danificado ou com outros filtros: não dá para regravar sem perder conteúdo.": "Flujo LZW dañado o con otros filtros: no se puede volver a grabar sin perder contenido."
+ "Fluxo LZW danificado ou com outros filtros: não dá para regravar sem perder conteúdo.": "Flujo LZW dañado o con otros filtros: no se puede volver a grabar sin perder contenido.",
+ "“{}” movido 1 mm (Ctrl+Z desfaz).": "“{}” movido 1 mm (Ctrl+Z deshace).",
+ "“{n}” criado logo abaixo, vazio (Ctrl+Z desfaz).": "“{n}” creado justo debajo, vacío (Ctrl+Z deshace).",
+ "Campo “{}” excluído (Ctrl+Z desfaz).": "Campo “{}” eliminado (Ctrl+Z deshace).",
+ "1 mm para a esquerda": "1 mm a la izquierda",
+ "1 mm para cima": "1 mm hacia arriba",
+ "1 mm para baixo": "1 mm hacia abajo",
+ "1 mm para a direita": "1 mm a la derecha",
+ "Este campo tem vários pedaços (grupo de opções, ou o mesmo campo em mais de um lugar): duplique criando outro pela faixa.": "Este campo tiene varias partes (grupo de opciones, o el mismo campo en más de un lugar): duplíquelo creando otro desde la cinta."
 }

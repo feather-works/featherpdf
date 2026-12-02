@@ -44,6 +44,10 @@ pub enum Rg {
     Texto(String),
     AplicarCalc,
     Mover(ObjectId, i32),
+    /// Empurra o campo escolhido 1 mm (dx, dy em passos; y para cima).
+    Empurrar(i8, i8),
+    Duplicar,
+    Excluir,
     PorLinhas,
     Obrigatorio(bool),
     SoLeitura(bool),
@@ -139,6 +143,24 @@ impl App {
                     Ok(tr("Ordem do Tab mudada (Ctrl+Z desfaz).").into())
                 });
             }
+            Rg::Empurrar(dx, dy) => {
+                let Some(c) = self.campo_escolhido() else { return Task::none() };
+                let mm = 72.0 / 25.4;
+                return self.editar(move |pdf| { pdf.mover_campo(&c, dx as f32 * mm, dy as f32 * mm)?; Ok(trf!("“{}” movido 1 mm (Ctrl+Z desfaz).", c.nome)) });
+            }
+            Rg::Duplicar => {
+                let Some(c) = self.campo_escolhido() else { return Task::none() };
+                let mut novo = None;
+                let tarefa = self.editar(|pdf| { let n = pdf.duplicar_campo(&c)?; novo = Some(n.clone()); Ok(trf!("“{n}” criado logo abaixo, vazio (Ctrl+Z desfaz).")) });
+                if novo.is_some() { self.regras.campo = novo; }
+                return tarefa;
+            }
+            Rg::Excluir => {
+                let Some(c) = self.campo_escolhido() else { return Task::none() };
+                let tarefa = self.editar(move |pdf| { pdf.excluir_campo(&c)?; Ok(trf!("Campo “{}” excluído (Ctrl+Z desfaz).", c.nome)) });
+                if self.ultima_edicao_ok { self.regras.campo = self.aberto.as_ref().and_then(|a| a.pdf.campos().into_iter().next()).map(|c| c.nome); }
+                return tarefa;
+            }
             Rg::Obrigatorio(v) => return self.gravar_comportamento(Some(v), None, None),
             Rg::SoLeitura(v) => return self.gravar_comportamento(None, Some(v), None),
             Rg::Padrao(t) => self.regras.padrao = t,
@@ -168,6 +190,17 @@ impl App {
         } else if let Some(c) = escolhido(&campos) {
             corpo = corpo.push(dlg::secao(tr("Campo")))
                 .push(suspensa(nomes, self.regras.campo.clone(), |n| Msg::Regras(Rg::Campo(n))).width(Length::FILL).text_size(13));
+            let seta = |icone: &'static str, dica: &'static str, dx: i8, dy: i8| -> Element<'_, Msg> {
+                tooltip(button(text(icone).size(14)).padding([2, 8]).style(tema::estilo_botao_pequeno(false)).on_press(Msg::Regras(Rg::Empurrar(dx, dy))),
+                    dica, TooltipPosition::Bottom).style(tema::estilo_dica).into()
+            };
+            let botao = |rotulo: &'static str, msg: Msg| button(text(rotulo).size(12)).padding([4, 10]).style(tema::estilo_botao_pequeno(false)).on_press(msg);
+            corpo = corpo.push(row![
+                seta("←", tr("1 mm para a esquerda"), -1, 0), seta("↑", tr("1 mm para cima"), 0, 1),
+                seta("↓", tr("1 mm para baixo"), 0, -1), seta("→", tr("1 mm para a direita"), 1, 0),
+                Space::new(Length::FILL, 1.0),
+                botao(tr("Duplicar"), Msg::Regras(Rg::Duplicar)), botao(tr("Excluir"), Msg::Regras(Rg::Excluir)),
+            ].spacing(4).align_y(Align::Center));
             corpo = corpo.push(dlg::secao(tr("Comportamento")))
                 .push(checkbox(tr("Obrigatório"), c.obrigatorio).on_toggle(|v| Msg::Regras(Rg::Obrigatorio(v))).size(15).text_size(13))
                 .push(checkbox(tr("Somente leitura (não aceita digitação)"), c.so_leitura).on_toggle(|v| Msg::Regras(Rg::SoLeitura(v))).size(15).text_size(13));

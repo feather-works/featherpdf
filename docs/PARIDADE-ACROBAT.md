@@ -7,7 +7,7 @@
 
 ## Resumo
 
-Total: **649** itens. ✅ feito: **380** · 🟡 parcial: **32** · ❌ falta: **237**.
+Total: **649** itens. ✅ feito: **382** · 🟡 parcial: **32** · ❌ falta: **235**.
 
 Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherPDF não tem nada que dependa de internet ou de IA: saíram da lista os serviços da Adobe (nuvem, compartilhamento, Acrobat Sign remoto, AI Assistant), as seções Compartilhamento e Inteligência artificial e os itens que pedem rede (PDF de página da internet, enviar formulário, procurar atualizações). O OCR local com o modelo latino embutido continua; os modelos baixados de outras línguas saíram. Contagem refeita a partir das linhas de cada seção.
 
@@ -22,7 +22,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 7. Compressão e otimização de PDF | 41 | 25 | 0 | 16 |
 | 8. OCR e digitalização | 22 | 11 | 2 | 9 |
 | 9. Comentários e anotações | 40 | 32 | 0 | 8 |
-| 10. Formulários PDF | 42 | 30 | 1 | 11 |
+| 10. Formulários PDF | 42 | 32 | 1 | 9 |
 | 11. Assinaturas eletrônicas e digitais | 25 | 16 | 3 | 6 |
 | 12. Segurança e proteção de documentos | 33 | 24 | 0 | 9 |
 | 13. Hiperlinks, marcadores e navegação | 21 | 18 | 0 | 3 |
@@ -37,7 +37,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 22. Recursos de engenharia, medições e PDF 3D | 28 | 8 | 1 | 19 |
 | 23. Multimídia e documentos interativos | 18 | 1 | 1 | 16 |
 | 24. Preferências e personalização | 15 | 4 | 2 | 9 |
-| **Total** | **649** | **380** | **32** | **237** |
+| **Total** | **649** | **382** | **32** | **235** |
 
 ## Próximos lotes sugeridos
 
@@ -415,8 +415,8 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Adicionar botões de ação. | ✅ feito | Formulários ▸ Botão: Limpar formulário ou Imprimir, também no Acrobat (core CampoNovo::Botao) |
 | Adicionar campos de assinatura. | ✅ feito | Novo::Assinatura (/FT /Sig) |
 | Adicionar campos de código de barras. | ❌ falta | não há no código |
-| Copiar campos. | ❌ falta | não há no código |
-| Mover campos. | ❌ falta | não há no código |
+| Copiar campos. | ✅ feito | Regras e Tab ▸ Duplicar: cópia vazia logo abaixo, com nome novo e aparência própria (core duplicar_campo); Excluir tira o campo |
+| Mover campos. | ✅ feito | Regras e Tab ▸ setas empurram o campo escolhido 1 mm (core formularios.rs mover_campo) |
 | Redimensionar campos. | ❌ falta | não há no código |
 | Alinhar campos. | ❌ falta | não há no código |
 | Definir ordem de navegação entre campos. | ✅ feito | Regras e Tab ▸ ordem do Tab (core regras.rs) |

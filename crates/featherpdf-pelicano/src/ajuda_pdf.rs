@@ -75,7 +75,7 @@ pub fn modelo() -> &'static Catalogo {
                         m("Crie campos de texto, caixa de marcar, opção, lista suspensa, caixa de lista (opções à vista), data, assinatura e botão (Limpar formulário ou Imprimir, que funciona também no Acrobat); Detectar campos acha linhas e caixas de um formulário impresso."),
                         m("Máscara (em Regras e Tab) aceita qualquer formato: 9 é número, A é letra, O é letra ou número, X é qualquer sinal; o resto entra como está (ex.: 999.999.999-99)."),
                         m("Campo de data: digite do jeito que vier (5/3/85, 05032026, 5 março 2026) ou escolha no calendário; ao sair do campo a data é escrita no formato dele (o do Acrobat, como aaaa-mm-dd, ou dd/mm/aaaa nos campos criados aqui). Data que não existe, como 31/02, é recusada."),
-                        m("Regras e Tab: formato (CPF, CNPJ, CEP, telefone, moeda, e-mail, número), ordem do Tab e cálculos (soma, média, produto, menor, maior)."),
+                        m("Regras e Tab: formato (CPF, CNPJ, CEP, telefone, moeda, e-mail, número), ordem do Tab e cálculos (soma, média, produto, menor, maior). As setas empurram o campo escolhido 1 mm; Duplicar faz uma cópia vazia logo abaixo e Excluir tira o campo."),
                         m("No mesmo painel: campo obrigatório (o painel avisa os que estão vazios), somente leitura e valor padrão (o que Limpar campos devolve)."),
                         m("Importar e exportar dados (JSON, XFDF, CSV) e Pasta de fichas para ler vários formulários de uma vez."),
                     ]),
