@@ -121,17 +121,19 @@ vectors and objects stay in the document.
 
 ## Features
 
-- Open PDF files up to **128 MiB**, read from disk.
-- Zoom from **50% to 300%**, page navigation, side panel, text view.
+- Open PDF files up to **2 GB**, mapped from disk (not copied into memory).
+- Zoom from **25% to 800%**, page navigation, side panel, text view.
 - Rotate pages in 90° steps and delete pages (keeping at least one); copy, cut and paste pages.
 - Replace text when the stream and the font allow it; insert text, images, drawings and equations; comments and markup.
 - Forms: create, fill, calculated fields, import and export data.
 - Local OCR. FeatherPDF never touches the internet.
 - Redaction that removes the content from the file; cleanup of JavaScript, attachments and metadata; passwords
   (AES-256/AES-128) and PAdES digital signatures with an A1 certificate.
+- Accessibility check and fixes (tags, language, title, descriptions, tab order); compare two versions; measure
+  distance, area and angle; bookmarks, links, layers, attachments.
 - JavaScript in the suite's macro sandbox (no files, no network).
 - Convert: FeatherSheet/Excel, Word/ODT, PowerPoint, PDF/A, text, Markdown, HTML and images.
-- Print through CUPS (`lp`).
+- Print through CUPS (`lp`) on Linux and the system printer on Windows; fields only, several pages per sheet, grayscale, two-sided.
 - **Atomic** saving: written to a temporary file and renamed only when the operation ends without error; symbolic
   links and the existing file's permissions are kept.
 - Heavy rendering off the window thread; stale results are dropped when the page, document or zoom change.
