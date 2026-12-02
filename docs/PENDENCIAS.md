@@ -39,6 +39,9 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
   neutro recusado); molduras vazias e botões iam para o papel em "Só os campos" (agora só campos com valor).
   Limite: a prévia em "Só os campos" clona e reabre o PDF a cada página (lento em PDF grande). Guardar a cópia pela geração foi
   descartado: a geração não identifica o documento da aba, e uma prévia de outro PDF seria pior que a lentidão.
+- 02/12, robustez em 40 PDFs reais (só na memória): nenhum pânico. Criar tags recusa com aviso os que já têm
+  tags e os com imagem embutida no conteúdo (BI/ID/EI); Só os campos salva, reabre e desenha em todos; trocar a
+  cor funcionou nos 3 com comentário; fotos que não saem (paleta, 1 bit…) são o limite antigo da extração.
 - 02/12, conferência geral: suítes de core (185), io (34), ocr (4) e pelicano (102) verdes; clippy só com
   correctness/suspicious em core, io e pelicano: um aviso, `drop(tiff)` em io/lib.rs, proposital (fecha o
   empréstimo do buffer antes de gravar).
