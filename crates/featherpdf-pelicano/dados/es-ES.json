@@ -2386,5 +2386,7 @@
  "depois: {}": "después: {}",
  "{} título(s), {} parágrafo(s), {} figura(s) e {} campo(s) marcados na ordem do conteúdo. Ctrl+Z desfaz.": "{} título(s), {} párrafo(s), {} figura(s) y {} campo(s) etiquetados en el orden del contenido. Ctrl+Z deshace.",
  "Fontes do computador": "Fuentes del equipo",
- "Embute do computador: {}": "Incrusta del equipo: {}"
+ "Embute do computador: {}": "Incrusta del equipo: {}",
+ "certificado válido de {}": "certificado válido de {}",
+ "O certificado já venceu. Se a assinatura foi feita antes, ela vale; sem carimbo de tempo, a data é a que quem assinou declarou.": "El certificado ya venció. Si la firma se hizo antes, vale; sin sello de tiempo, la fecha es la que declaró quien firmó."
 }

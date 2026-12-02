@@ -342,6 +342,10 @@ pub struct AssinaturaLida {
     /// Emissor igual ao titular: qualquer um gera um desses com o nome que quiser.
     /// Mesmo sem isso a identidade não é verificada (não há cadeia até uma raiz confiável).
     pub autoassinado: bool,
+    /// Validade do certificado de quem assinou, "dd/mm/aaaa a dd/mm/aaaa" (vazia se não deu para ler).
+    pub validade: String,
+    /// O certificado já venceu hoje (a assinatura pode ter sido feita antes; sem carimbo de tempo não se sabe).
+    pub vencido: bool,
     /// Por que não deu para conferir, quando não deu.
     pub problema: Option<String>,
 }
@@ -389,7 +393,7 @@ pub fn verificar_assinaturas(bytes: &[u8]) -> Result<Vec<AssinaturaLida>, String
             campo: nomes.get(id).cloned().unwrap_or_else(|| "Assinatura".into()),
             quem: texto(b"Name").unwrap_or_default(), emissor: String::new(),
             data: texto(b"M").and_then(|m| data_pdf(&m)), motivo: texto(b"Reason"), dispositivo: texto(b"FeatherDispositivo"),
-            integra: false, confere: false, cobre_tudo: false, autoassinado: false, problema: None,
+            integra: false, confere: false, cobre_tudo: false, autoassinado: false, validade: String::new(), vencido: false, problema: None,
         };
         if let Err(e) = conferir(bytes, faixa, conteudo, &mut a) { a.problema = Some(e); }
         lista.push(a);
@@ -430,6 +434,11 @@ fn conferir(bytes: &[u8], faixa: &[Object], conteudo: &[u8], a: &mut AssinaturaL
     a.quem = nome_comum(cert.tbs_certificate().subject());
     a.emissor = nome_comum(cert.tbs_certificate().issuer());
     a.autoassinado = cert.tbs_certificate().issuer() == cert.tbs_certificate().subject();
+    let v = cert.tbs_certificate().validity();
+    let dia = |t: x509_cert::time::Time| { let d = t.to_date_time(); format!("{:02}/{:02}/{}", d.day(), d.month(), d.year()) };
+    a.validade = format!("{} a {}", dia(v.not_before), dia(v.not_after));
+    let agora = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+    a.vencido = v.not_after.to_unix_duration() < agora;
 
     let h = Hash::de(si.digest_alg.oid)?;
     let resumo = h.resumo(&partes);
@@ -583,6 +592,8 @@ mod testes {
         let a = &verificar_assinaturas(&assinado).unwrap()[0];
         assert!(a.valida() && a.cobre_tudo, "{a:?}");
         assert_eq!(a.campo, "Assinatura2", "nome livre");
+        assert!(a.validade.contains(" a ") && a.validade.len() == 23, "{}", a.validade);
+        assert_eq!(a.vencido, cert.vencido(), "mesma conta da janela de assinar");
 
         let mut certificado = crate::testes::pdf_teste();
         let params = certificado.documento.add_object(dictionary! { "P" => 1 });

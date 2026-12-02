@@ -295,6 +295,7 @@ fn cartao(a: &AssinaturaLida) -> Element<'_, Msg> {
     };
     let mut detalhes = vec![];
     if !a.emissor.is_empty() { detalhes.push(trf!("emitido por {}", a.emissor)); }
+    if !a.validade.is_empty() { detalhes.push(trf!("certificado válido de {}", a.validade)); }
     if let Some(d) = &a.data { detalhes.push(d.clone()); }
     if let Some(m) = &a.motivo { detalhes.push(m.clone()); }
     if let Some(d) = &a.dispositivo { detalhes.push(d.clone()); }
@@ -304,6 +305,9 @@ fn cartao(a: &AssinaturaLida) -> Element<'_, Msg> {
         text(situacao).size(13).color(cor),
         text(detalhes.join(" · ")).size(12).color(tema::COR_TEXTO_MUTED()),
     ].spacing(3);
+    if a.vencido {
+        c = c.push(text(tr("O certificado já venceu. Se a assinatura foi feita antes, ela vale; sem carimbo de tempo, a data é a que quem assinou declarou.")).size(12).color(AMBAR));
+    }
     // Íntegra diz que o conteúdo não mudou; quem assinou só uma cadeia até uma raiz confiável confirmaria.
     if a.valida() {
         c = c.push(text(if a.autoassinado { tr("Certificado autoassinado: qualquer um gera um com esse nome. Identidade não verificada.") }

@@ -463,7 +463,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Criar identificações digitais autoassinadas. | ❌ falta | não há no código |
 | Importar certificados. | 🟡 parcial | importa um .pfx pela janela (assinar.rs) |
 | Gerenciar certificados. | ❌ falta | não há no código |
-| Verificar certificados. | 🟡 parcial | titular, emissor e validade (core assinatura.rs Certificado) |
+| Verificar certificados. | 🟡 parcial | titular, emissor, período de validade e aviso de vencido, também nas assinaturas do documento (core assinatura.rs); sem conferir a cadeia até a raiz |
 | Adicionar carimbo de tempo. | ❌ falta | não há no código |
 | Validar assinaturas. | ✅ feito | verificar_assinaturas (core assinatura.rs, Validar) |
 | Verificar integridade do documento. | ✅ feito | conferência de integridade (core assinatura.rs) |
