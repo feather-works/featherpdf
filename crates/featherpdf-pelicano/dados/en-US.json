@@ -2384,5 +2384,7 @@
  "Trocado": "Changed",
  "antes: {}": "before: {}",
  "depois: {}": "after: {}",
- "{} título(s), {} parágrafo(s), {} figura(s) e {} campo(s) marcados na ordem do conteúdo. Ctrl+Z desfaz.": "{} heading(s), {} paragraph(s), {} figure(s) and {} field(s) tagged in content order. Ctrl+Z undoes."
+ "{} título(s), {} parágrafo(s), {} figura(s) e {} campo(s) marcados na ordem do conteúdo. Ctrl+Z desfaz.": "{} heading(s), {} paragraph(s), {} figure(s) and {} field(s) tagged in content order. Ctrl+Z undoes.",
+ "Fontes do computador": "Computer fonts",
+ "Embute do computador: {}": "Embeds from the computer: {}"
 }

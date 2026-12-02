@@ -2384,5 +2384,7 @@
  "Trocado": "Cambiado",
  "antes: {}": "antes: {}",
  "depois: {}": "después: {}",
- "{} título(s), {} parágrafo(s), {} figura(s) e {} campo(s) marcados na ordem do conteúdo. Ctrl+Z desfaz.": "{} título(s), {} párrafo(s), {} figura(s) y {} campo(s) etiquetados en el orden del contenido. Ctrl+Z deshace."
+ "{} título(s), {} parágrafo(s), {} figura(s) e {} campo(s) marcados na ordem do conteúdo. Ctrl+Z desfaz.": "{} título(s), {} párrafo(s), {} figura(s) y {} campo(s) etiquetados en el orden del contenido. Ctrl+Z deshace.",
+ "Fontes do computador": "Fuentes del equipo",
+ "Embute do computador: {}": "Incrusta del equipo: {}"
 }

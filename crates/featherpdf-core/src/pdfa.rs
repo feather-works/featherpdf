@@ -96,7 +96,8 @@ fn citadas_exceto(doc: &Document, fora: &HashSet<ObjectId>) -> HashSet<ObjectId>
 fn embutida(doc: &Document, fonte: &Dictionary) -> bool {
     if nome(fonte, b"Subtype") == Some(b"Type3") { return true; }
     let alvo = if nome(fonte, b"Subtype") == Some(b"Type0") {
-        fonte.get(b"DescendantFonts").and_then(Object::as_array).ok()
+        // O vetor pode vir por referência (`/DescendantFonts 12 0 R`), comum nas fontes de subconjunto.
+        fonte.get(b"DescendantFonts").ok().and_then(|o| doc.dereference(o).ok()).and_then(|(_, o)| o.as_array().ok())
             .and_then(|a| a.first()).and_then(|d| dicionario(doc, d))
     } else { Some(fonte) };
     alvo.and_then(|f| f.get(b"FontDescriptor").ok()).and_then(|d| dicionario(doc, d))
@@ -431,6 +432,23 @@ mod testes {
         assert!(texto.contains("<pdfaid:part>2</pdfaid:part>") && texto.contains("GTS_PDFA1"));
         let lido = DocumentoPdf::de_bytes(&bytes, None).unwrap();
         assert!(lido.documento.trailer.has(b"ID") && lido.documento.version.as_str() <= "1.7");
+    }
+
+    #[test]
+    fn type0_com_descendentes_por_referencia_conta_como_embutida() {
+        let mut pdf = crate::testes::pdf_teste();
+        let doc = &mut pdf.documento;
+        let programa = doc.add_object(lopdf::Stream::new(dictionary! {}, vec![0; 8]));
+        let descritor = doc.add_object(dictionary! { "Type" => "FontDescriptor", "FontName" => "ABCDEF+Calibri", "FontFile2" => programa });
+        let cid = doc.add_object(dictionary! { "Type" => "Font", "Subtype" => "CIDFontType2", "BaseFont" => "ABCDEF+Calibri", "FontDescriptor" => descritor });
+        let vetor = doc.add_object(vec![Object::Reference(cid)]);
+        let fonte = doc.add_object(dictionary! { "Type" => "Font", "Subtype" => "Type0", "BaseFont" => "ABCDEF+Calibri", "Encoding" => "Identity-H", "DescendantFonts" => vetor });
+        let pagina = doc.get_pages()[&1];
+        let conteudo = doc.add_object(lopdf::Stream::new(dictionary! {}, b"BT /F1 9 Tf <0001> Tj ET".to_vec()));
+        let p = doc.get_dictionary_mut(pagina).unwrap();
+        p.set("Resources", dictionary! { "Font" => dictionary! { "F1" => fonte } });
+        p.set("Contents", conteudo);
+        assert!(!pdf.verificar_pdfa().iter().any(|i| i.regra == "Todas as fontes embutidas" && i.situacao == Situacao::Impede));
     }
 
     #[test]

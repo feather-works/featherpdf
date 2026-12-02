@@ -73,6 +73,10 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
 - 02/12: a Nuvem de revisão virou comentário (/Polygon com /BE /S /C, como no Acrobat): entra na lista, troca
   de cor e sai; antes era desenho fixo na página. Também na aba Comentar. Fontes do sistema carregam em segundo
   plano ao abrir (20 ms aqui, com o cache quente; antes no view da faixa Editar).
+- 02/12, PDF/A em 25 PDFs reais (só contagens): a verificação dava "fonte não embutida" para Type0 com
+  /DescendantFonts por referência (fontes de subconjunto, já embutidas); corrigido com teste. A janela Converter
+  ▸ PDF/A agora embute as fontes do computador antes, como o bloco dos Fluxos (o item "Fontes do computador" lista
+  quais). Resultado: 25 de 25 convertem; antes 20.
 - 02/12: PDF/A-3b (guarda anexos, com /AFRelationship e /AF). A verificação de PDF/A não impede mais por fonte
   sem uso citada só nos recursos das páginas (o PDF em branco do FeatherIO lista as 14 padrão e não virava PDF/A);
   fonte citada em forma, aparência ou campos continua contando. Os itens da verificação agora saem traduzidos.

@@ -210,6 +210,10 @@ mod testes {
     /// Cada item da verificação de PDF/A (2b e 3b, com anexo e sem) sai traduzido nas duas línguas.
     #[test]
     fn verificacao_pdfa_traduzida() {
+        for t in ["Fontes do computador", "Embute do computador: Calibri, Arial"] {
+            for l in [1, 2] { assert_ne!(erro_em(l, t), t, "sem tradução ({l}): {t}"); }
+        }
+        assert_eq!(erro_em(1, "Embute do computador: Calibri, Arial"), "Embeds from the computer: Calibri, Arial");
         let mut pdf = featherpdf_io::criar_a4().unwrap();
         let limpo = pdf.clone();
         pdf.anexar("nota.xml", b"<nfe/>".to_vec()).unwrap();

@@ -153,7 +153,19 @@ impl App {
         if let Ex::Pdfa3(v) = m { self.exportar.pdfa3 = v; }
         if let Ex::Abrir(Formato::PdfA) | Ex::Formato(Formato::PdfA) | Ex::Pdfa3(_) = m {
             let parte = if self.exportar.pdfa3 { 3 } else { 2 };
-            self.exportar.pdfa = self.aberto.as_ref().map(|a| a.pdf.verificar_pdfa_parte(parte)).unwrap_or_default();
+            // Como no bloco PDF/A dos Fluxos: as fontes que faltam vêm do computador (numa cópia, só se faltar alguma).
+            self.exportar.pdfa = self.aberto.as_ref().map(|a| {
+                if a.pdf.fontes_sem_embutir().is_empty() { return a.pdf.verificar_pdfa_parte(parte); }
+                let mut copia = a.pdf.clone();
+                let feitas = featherpdf_io::embutir_fontes_do_sistema(&mut copia).map(|r| r.0).unwrap_or_default();
+                let mut v = copia.verificar_pdfa_parte(parte);
+                if !feitas.is_empty() {
+                    let nomes: Vec<&str> = feitas.iter().map(|f| f.0.as_str()).collect();
+                    v.push(featherpdf_core::ItemPdfa { regra: "Fontes do computador", situacao: featherpdf_core::SituacaoPdfa::Corrige,
+                        detalhe: format!("Embute do computador: {}", nomes.join(", ")) });
+                }
+                v
+            }).unwrap_or_default();
         }
         let (base, total, atual, doc) = (self.base_nome(), self.total_paginas(), self.pagina, self.id_aberto().unwrap_or(0));
         let e = &mut self.exportar;
@@ -242,6 +254,7 @@ impl App {
                         match formato {
                             Formato::PdfA => {
                                 let mut pdf = pdf;
+                                let _ = featherpdf_io::embutir_fontes_do_sistema(&mut pdf);
                                 pdf.converter_pdfa_parte(featherpdf_io::PERFIL_SRGB, parte_pdfa)?;
                                 featherpdf_io::gravar_pdf(&destino, &pdf.serializar()?).map(|_| salvo)
                             }
