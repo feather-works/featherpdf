@@ -46,6 +46,10 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
   Extrair imagens e Ctrl+C; o Comprimir não mudou): 531/537. Ficam 1 bit, JPEG 2000 e ASCII85.
 - 02/12, operações do dia a dia nos mesmos 40 PDFs (salvar, comprimir a 150 dpi, achatar, girar, excluir
   página, tarjar uma área, ler objetos): todas salvam e reabrem, nenhum pânico.
+- 02/12, tema escuro (captura): painéis e faixas novos certos. O aviso âmbar da tarja estava em 2,6:1; agora
+  usa o texto do tema (4,9:1). Clarear `texto_escuro` para todos foi testado e descartado: o vermelho dos erros
+  virava quase branco. Fica: o botão primário desligado ("Nada marcado", "Colocar na página") tem pouco
+  contraste no escuro; vem do estilo do feather-ui, ver lá depois da 1.0.
 - 02/12, conferência geral: suítes de core (185), io (34), ocr (4) e pelicano (102) verdes; clippy só com
   correctness/suspicious em core, io e pelicano: um aviso, `drop(tiff)` em io/lib.rs, proposital (fecha o
   empréstimo do buffer antes de gravar).
