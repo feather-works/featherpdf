@@ -163,8 +163,33 @@ use crate::propriedades::{objeto_texto, texto as texto_pdf};
 use crate::xml;
 
 
+/// PDF/A-3: cada arquivo embutido ganha relação (/AFRelationship), tipo (/Subtype) e data (/Params), e
+/// entra no /AF do catálogo. shortcut: só especificações por referência (as escritas direto na árvore de
+/// nomes ficam como estão); promovê-las a objeto se um validador reclamar.
+fn preparar_anexos_pdfa3(doc: &mut Document, agora_pdf: &str) {
+    let especificacoes: Vec<ObjectId> = doc.objects.iter()
+        .filter(|(_, o)| o.as_dict().is_ok_and(|d| d.has(b"EF") && nome(d, b"Type").is_none_or(|t| t == b"Filespec")))
+        .map(|(id, _)| *id).collect();
+    for &id in &especificacoes {
+        let Ok(d) = doc.get_dictionary_mut(id) else { continue };
+        if !d.has(b"AFRelationship") { d.set("AFRelationship", "Unspecified"); }
+        if !d.has(b"UF") { if let Ok(f) = d.get(b"F").cloned() { d.set("UF", f); } }
+        let fluxo = d.get(b"EF").ok().and_then(|ef| ef.as_dict().ok()).and_then(|ef| ef.get(b"F").ok()).and_then(|f| f.as_reference().ok());
+        if let Some(Ok(s)) = fluxo.map(|f| doc.get_object_mut(f).and_then(Object::as_stream_mut)) {
+            if !s.dict.has(b"Subtype") { s.dict.set("Subtype", Object::Name(b"application/octet-stream".to_vec())); }
+            if !s.dict.has(b"Params") { s.dict.set("Params", dictionary! { "ModDate" => Object::string_literal(agora_pdf) }); }
+        }
+    }
+    if let Ok(c) = doc.catalog_mut() {
+        if !especificacoes.is_empty() { c.set("AF", especificacoes.into_iter().map(Object::Reference).collect::<Vec<_>>()); }
+    }
+}
+
 impl DocumentoPdf {
-    pub fn verificar_pdfa(&self) -> Vec<ItemPdfa> {
+    pub fn verificar_pdfa(&self) -> Vec<ItemPdfa> { self.verificar_pdfa_parte(2) }
+
+    /// Verificação para PDF/A-2b (`parte` 2) ou PDF/A-3b (3, que guarda os anexos).
+    pub fn verificar_pdfa_parte(&self, parte: u8) -> Vec<ItemPdfa> {
         let doc = &self.documento;
         let mut v = Vec::new();
         let mut item = |regra, situacao, detalhe: String| v.push(ItemPdfa { regra, situacao, detalhe });
@@ -196,7 +221,11 @@ impl DocumentoPdf {
 
         let anexos = doc.catalog().ok().and_then(|c| c.get(b"Names").ok()).and_then(|n| dicionario(doc, n)).is_some_and(|n| n.has(b"EmbeddedFiles"))
             || anotacoes(doc).iter().any(|a| doc.get_dictionary(*a).is_ok_and(|d| nome(d, b"Subtype") == Some(b"FileAttachment")));
-        item("Sem anexos", if anexos { Situacao::Corrige } else { Situacao::Ok }, if anexos { "Os anexos saem.".into() } else { String::new() });
+        if parte == 3 {
+            item("Anexos descritos", if anexos { Situacao::Corrige } else { Situacao::Ok }, if anexos { "Os anexos ficam, com tipo e relação (PDF/A-3).".into() } else { String::new() });
+        } else {
+            item("Sem anexos", if anexos { Situacao::Corrige } else { Situacao::Ok }, if anexos { "Os anexos saem (o PDF/A-3b os guarda).".into() } else { String::new() });
+        }
 
         let js = doc.catalog().ok().and_then(|c| c.get(b"Names").ok()).and_then(|n| dicionario(doc, n)).is_some_and(|n| n.has(b"JavaScript"))
             || doc.objects.values().any(|o| {
@@ -225,13 +254,17 @@ impl DocumentoPdf {
         let versao = doc.version.as_str() > "1.7";
         item("Versão até PDF 1.7", if versao { Situacao::Corrige } else { Situacao::Ok }, if versao { format!("Está em {}.", doc.version) } else { String::new() });
 
-        item("Identificação e metadados XMP", Situacao::Corrige, "Grava o XMP de PDF/A-2b e o ID do arquivo.".into());
+        item("Identificação e metadados XMP", Situacao::Corrige, format!("Grava o XMP de PDF/A-{parte}b e o ID do arquivo."));
         v
     }
 
     /// Converte para PDF/A-2b se nada impedir; `icc` é o perfil sRGB da intenção de saída.
-    pub fn converter_pdfa(&mut self, icc: &[u8]) -> Result<(), String> {
-        if let Some(i) = self.verificar_pdfa().into_iter().find(|i| i.situacao == Situacao::Impede) {
+    pub fn converter_pdfa(&mut self, icc: &[u8]) -> Result<(), String> { self.converter_pdfa_parte(icc, 2) }
+
+    /// Converte para PDF/A-2b (`parte` 2: os anexos saem) ou PDF/A-3b (3: os anexos ficam, descritos).
+    pub fn converter_pdfa_parte(&mut self, icc: &[u8], parte: u8) -> Result<(), String> {
+        let parte = if parte == 3 { 3 } else { 2 };
+        if let Some(i) = self.verificar_pdfa_parte(parte).into_iter().find(|i| i.situacao == Situacao::Impede) {
             return Err(format!("{}: {}", i.regra, i.detalhe));
         }
         let doc = &mut self.documento;
@@ -246,7 +279,7 @@ impl DocumentoPdf {
                 }
             }
         }
-        crate::otimizar::tirar_anexos(doc);
+        if parte == 2 { crate::otimizar::tirar_anexos(doc); }
         // Scripts, ações automáticas e ações proibidas.
         // Ação que é ou encadeia (por /Next, também dentro do /A de um link) uma proibida. A própria
         // proibida (ou um vetor /Next) sai inteira; uma permitida (URI, GoTo) fica e perde só o /Next.
@@ -319,9 +352,9 @@ impl DocumentoPdf {
             "<?xpacket begin=\"\u{feff}\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?><x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">",
             "<rdf:Description rdf:about=\"\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\" ",
             "xmlns:pdf=\"http://ns.adobe.com/pdf/1.3/\" xmlns:pdfaid=\"http://www.aiim.org/pdfa/ns/id/\">",
-            "<pdfaid:part>2</pdfaid:part><pdfaid:conformance>B</pdfaid:conformance><pdf:Producer>{produtor}</pdf:Producer>",
+            "<pdfaid:part>{parte}</pdfaid:part><pdfaid:conformance>B</pdfaid:conformance><pdf:Producer>{produtor}</pdf:Producer>",
             "<xmp:ModifyDate>{agora}</xmp:ModifyDate>{extra}</rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end=\"w\"?>"),
-            produtor = produtor, agora = agora_iso, extra = extra);
+            produtor = produtor, agora = agora_iso, extra = extra, parte = parte);
         let mut fluxo = Stream::new(dictionary! { "Type" => "Metadata", "Subtype" => "XML" }, xmp.into_bytes());
         fluxo.allows_compression = false;
         let metadados = doc.add_object(fluxo);
@@ -330,6 +363,7 @@ impl DocumentoPdf {
         let catalogo = doc.catalog_mut().map_err(|e| e.to_string())?;
         catalogo.set("Metadata", metadados);
         catalogo.set("OutputIntents", vec![Object::Reference(intencao)]);
+        if parte == 3 { preparar_anexos_pdfa3(doc, &agora_pdf); }
         // ID do arquivo: dois valores iguais quando não havia.
         if !doc.trailer.has(b"ID") {
             let semente: Vec<u8> = format!("{agora_pdf}{}", doc.objects.len()).bytes().collect();
@@ -380,6 +414,27 @@ mod testes {
         assert!(texto.contains("<pdfaid:part>2</pdfaid:part>") && texto.contains("GTS_PDFA1"));
         let lido = DocumentoPdf::de_bytes(&bytes, None).unwrap();
         assert!(lido.documento.trailer.has(b"ID") && lido.documento.version.as_str() <= "1.7");
+    }
+
+    #[test]
+    fn pdfa3_guarda_os_anexos_descritos() {
+        let mut base = crate::testes::pdf_teste();
+        com_texto(&mut base, 3);
+        base.anexar("nota.xml", b"<nfe/>".to_vec()).unwrap();
+        let mut a2 = base.clone();
+        a2.converter_pdfa(b"icc").unwrap();
+        assert!(a2.anexos().is_empty(), "PDF/A-2b tira os anexos");
+        assert!(base.verificar_pdfa_parte(3).iter().any(|i| i.regra == "Anexos descritos" && i.situacao == Situacao::Corrige));
+        base.converter_pdfa_parte(b"icc", 3).unwrap();
+        let lido = DocumentoPdf::de_bytes(&base.serializar().unwrap(), None).unwrap();
+        assert_eq!(lido.anexos().len(), 1, "PDF/A-3b guarda");
+        let af = lido.documento.catalog().unwrap().get(b"AF").unwrap().as_array().unwrap().clone();
+        let fs = lido.documento.get_dictionary(af[0].as_reference().unwrap()).unwrap();
+        assert_eq!(fs.get(b"AFRelationship").unwrap().as_name().unwrap(), b"Unspecified");
+        let ef = fs.get(b"EF").unwrap().as_dict().unwrap().get(b"F").unwrap().as_reference().unwrap();
+        let f = lido.documento.get_object(ef).unwrap().as_stream().unwrap();
+        assert!(f.dict.has(b"Subtype") && f.dict.has(b"Params"));
+        assert!(String::from_utf8_lossy(&lido.serializar().unwrap()).contains("<pdfaid:part>3</pdfaid:part>"));
     }
 
     #[test]

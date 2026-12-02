@@ -56,6 +56,7 @@ pub enum Ex {
     Html(bool),
     Markdown(bool),
     Odt(bool),
+    Pdfa3(bool),
     Tabelas(u64, Result<Vec<TabelaPdf>, String>),
     Escolher(usize),
     Tipo(usize, usize, TipoColuna),
@@ -85,6 +86,8 @@ pub struct Exportar {
     odt: bool,
     /// Verificação do PDF/A, refeita ao escolher o formato.
     pdfa: Vec<featherpdf_core::ItemPdfa>,
+    /// PDF/A-3b (guarda os anexos) em vez de 2b.
+    pdfa3: bool,
     pub(crate) trabalhando: bool,
     resultado: Option<Result<String, String>>,
     /// Onde a última exportação gravou (fora do arquivo de passagem para o FeatherSheet).
@@ -102,7 +105,7 @@ pub struct Exportar {
 
 impl Default for Exportar {
     fn default() -> Self {
-        Self { formato: Formato::Sheet, imagem: TipoImagem::Png, dpi: 150, so_atual: false, intervalo: None, html: false, markdown: false, odt: false, pdfa: vec![], trabalhando: false, resultado: None, salvo_em: None,
+        Self { formato: Formato::Sheet, imagem: TipoImagem::Png, dpi: 150, so_atual: false, intervalo: None, html: false, markdown: false, odt: false, pdfa: vec![], pdfa3: false, trabalhando: false, resultado: None, salvo_em: None,
             brutas: None, tabelas: vec![], escolhida: 0, modo: ModoPlanilha::PorTabela, juntar: true, ocr_tabelas: false, leitura: 0 }
     }
 }
@@ -147,8 +150,10 @@ impl App {
             self.exportar.trabalhando = true;
             return self.para_featherdocs().map(|r| Msg::Exp(Ex::Pronto(r)));
         }
-        if let Ex::Abrir(Formato::PdfA) | Ex::Formato(Formato::PdfA) = m {
-            self.exportar.pdfa = self.aberto.as_ref().map(|a| a.pdf.verificar_pdfa()).unwrap_or_default();
+        if let Ex::Pdfa3(v) = m { self.exportar.pdfa3 = v; }
+        if let Ex::Abrir(Formato::PdfA) | Ex::Formato(Formato::PdfA) | Ex::Pdfa3(_) = m {
+            let parte = if self.exportar.pdfa3 { 3 } else { 2 };
+            self.exportar.pdfa = self.aberto.as_ref().map(|a| a.pdf.verificar_pdfa_parte(parte)).unwrap_or_default();
         }
         let (base, total, atual, doc) = (self.base_nome(), self.total_paginas(), self.pagina, self.id_aberto().unwrap_or(0));
         let e = &mut self.exportar;
@@ -161,6 +166,7 @@ impl App {
                 return Task::batch([self.alternar_auxiliar(Auxiliar::Converter), ler]);
             }
             Ex::Formato(f) => { e.formato = f; e.resultado = None; return self.ler_tabelas(); }
+            Ex::Pdfa3(_) => e.resultado = None,
             Ex::Imagem(v) => e.imagem = v,
             Ex::Dpi(d) => e.dpi = d,
             Ex::SoAtual(v) => { e.so_atual = v; e.intervalo = None; }
@@ -223,6 +229,7 @@ impl App {
                     None => (1..=total).collect(),
                 };
                 let (formato, tipo, dpi, html, markdown, odt, modo) = (e.formato, e.imagem, e.dpi, e.html, e.markdown, e.odt, e.modo);
+                let parte_pdfa = if e.pdfa3 { 3 } else { 2 };
                 let tabelas = e.tabelas.clone();
                 // "Abrir no FeatherSheet" grava num temporário e abre lá; o resto vai para onde a pessoa escolheu.
                 let no_sheet = crate::recentes::pasta_temporaria().is_ok_and(|p| destino.starts_with(p));
@@ -235,7 +242,7 @@ impl App {
                         match formato {
                             Formato::PdfA => {
                                 let mut pdf = pdf;
-                                pdf.converter_pdfa(featherpdf_io::PERFIL_SRGB)?;
+                                pdf.converter_pdfa_parte(featherpdf_io::PERFIL_SRGB, parte_pdfa)?;
                                 featherpdf_io::gravar_pdf(&destino, &pdf.serializar()?).map(|_| salvo)
                             }
                             Formato::Slides => {
@@ -444,23 +451,27 @@ impl App {
                 let mut itens = column![];
                 for i in e.pdfa.iter().filter(|i| i.situacao == S::Impede) {
                     let (_, _, escura, _) = cores(S::Impede);
-                    let mut t = column![text(i.regra).size(13).font(negrito)].spacing(3);
-                    if !i.detalhe.is_empty() { t = t.push(text(i.detalhe.clone()).size(13).color(escura)); }
+                    let mut t = column![text(crate::idioma::tr_erro(i.regra)).size(13).font(negrito)].spacing(3);
+                    if !i.detalhe.is_empty() { t = t.push(text(crate::idioma::tr_erro(&i.detalhe)).size(13).color(escura)); }
                     itens = itens.push(container(row![icone(S::Impede), t].spacing(12)).width(Length::FILL).padding([12, 14])
                         .style(|_| Style { background: Some(Background::Color(crate::inicio::fundo_claro(Color::rgb8(0xff, 0xfa, 0xf9)))), ..Default::default() })).push(separador());
                 }
                 for i in e.pdfa.iter().filter(|i| i.situacao == S::Corrige) {
                     let (_, _, escura, _) = cores(S::Corrige);
-                    itens = itens.push(container(row![icone(S::Corrige), text(i.regra).size(13).width(Length::FILL), text(i.detalhe.clone()).size(12).color(escura)]
+                    itens = itens.push(container(row![icone(S::Corrige), text(crate::idioma::tr_erro(i.regra)).size(13).width(Length::FILL), text(crate::idioma::tr_erro(&i.detalhe)).size(12).color(escura)]
                         .spacing(12).align_y(Align::Center)).padding([10, 14])).push(separador());
                 }
-                let certos: Vec<&str> = e.pdfa.iter().filter(|i| i.situacao == S::Ok).map(|i| i.regra).collect();
+                let certos: Vec<String> = e.pdfa.iter().filter(|i| i.situacao == S::Ok).map(|i| crate::idioma::tr_erro(i.regra)).collect();
                 if !certos.is_empty() {
                     itens = itens.push(container(row![icone(S::Ok), text(certos.join(" · ")).size(13).color(muted)].spacing(12).align_y(Align::Center)).padding([10, 14]));
                 }
                 (column![
-                    row![text(tr("PDF/A-2b")).size(18).font(negrito), text(tr("o padrão de arquivamento que tribunais, órgãos públicos e arquivos pedem")).size(13).color(muted)]
+                    row![text(tr("PDF/A")).size(18).font(negrito), text(tr("o padrão de arquivamento que tribunais, órgãos públicos e arquivos pedem")).size(13).color(muted)]
                         .spacing(10).align_y(Align::End),
+                    row![
+                        button(text(tr("PDF/A-2b")).size(13)).padding([5, 10]).style(tema::estilo_botao_pequeno(!e.pdfa3)).on_press(Msg::Exp(Ex::Pdfa3(false))),
+                        button(text(tr("PDF/A-3b (guarda os anexos)")).size(13)).padding([5, 10]).style(tema::estilo_botao_pequeno(e.pdfa3)).on_press(Msg::Exp(Ex::Pdfa3(true))),
+                    ].spacing(6),
                     row![cartao(S::Ok, tr("já estão certos")), cartao(S::Corrige, tr("o FeatherPDF corrige ao salvar")), cartao(S::Impede, tr("impede a conversão"))].spacing(10),
                     container(itens).width(Length::FILL).clip(true).style(|_| Style {
                         border: Border { color: tema::COR_BORDA_SUAVE(), width: 1.0, radius: [8.0; 4] }, ..Default::default() }),

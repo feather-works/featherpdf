@@ -207,6 +207,23 @@ macro_rules! trf {
 mod testes {
     use super::*;
 
+    /// Cada item da verificação de PDF/A (2b e 3b, com anexo e sem) sai traduzido nas duas línguas.
+    #[test]
+    fn verificacao_pdfa_traduzida() {
+        let mut pdf = featherpdf_io::criar_a4().unwrap();
+        let limpo = pdf.clone();
+        pdf.anexar("nota.xml", b"<nfe/>".to_vec()).unwrap();
+        for doc in [&limpo, &pdf] {
+            for parte in [2, 3] {
+                for i in doc.verificar_pdfa_parte(parte) {
+                    for t in [i.regra, i.detalhe.as_str()].into_iter().filter(|t| !t.is_empty()) {
+                        for l in [1, 2] { assert_ne!(erro_em(l, t), t, "sem tradução ({l}): {t}"); }
+                    }
+                }
+            }
+        }
+    }
+
     /// Os dois dicionários têm as mesmas chaves e, em cada tradução, os mesmos marcadores.
     #[test]
     fn dicionarios_cobrem_os_mesmos_textos_com_os_mesmos_marcadores() {

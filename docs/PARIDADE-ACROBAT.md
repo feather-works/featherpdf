@@ -235,7 +235,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Criar PDFs com configurações personalizadas de compressão. | ❌ falta | não há no código |
 | Configurar qualidade de imagens durante a criação. | ❌ falta | não há no código |
 | Configurar incorporação de fontes. | ❌ falta | não há no código |
-| Criar documentos em formatos PDF padronizados. | 🟡 parcial | Converter ▸ PDF/A, só PDF/A-2b (core pdfa.rs, exportar.rs) |
+| Criar documentos em formatos PDF padronizados. | 🟡 parcial | Converter ▸ PDF/A-2b ou PDF/A-3b (guarda anexos, como XML de nota); sem PDF/A-1 nem as variantes a/u (core pdfa.rs, exportar.rs) |
 
 
 ## 6. Conversão e exportação
@@ -704,7 +704,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Configurar área de arte (*art box*). | ✅ feito | Caixas da página ▸ Arte (ArtBox) (core caixas.rs) |
 | Configurar trapping. | ❌ falta | não há no código |
 | Criar configurações de trapping. | ❌ falta | não há no código |
-| Converter documentos para PDF/A. | 🟡 parcial | Converter ▸ PDF/A, só PDF/A-2b (core pdfa.rs) |
+| Converter documentos para PDF/A. | 🟡 parcial | Converter ▸ PDF/A-2b ou PDF/A-3b (anexos com /AFRelationship e /AF); sem PDF/A-1 nem a/u (core pdfa.rs) |
 | Validar PDF/A. | 🟡 parcial | verificação própria, não substitui veraPDF |
 | Converter documentos para PDF/X. | ❌ falta | não há no código |
 | Validar PDF/X. | ❌ falta | não há no código |

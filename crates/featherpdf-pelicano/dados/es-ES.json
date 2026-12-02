@@ -1096,7 +1096,7 @@
  "PDF novo com {} página(s). Salve para escolher o nome.": "PDF nuevo con {} página(s). Guárdelo para elegir el nombre.",
  "PDF {} · {} páginas · {} objetos · {}": "PDF {} · {} páginas · {} objetos · {}",
  "PDF/A (arquivamento)": "PDF/A (archivo)",
- "PDF/A para arquivamento, Comprimir (fotos a menos dpi; a limpeza tira também links e marcadores que levam a página que não existe), Embutir fontes e Para a web (linearizar).": "PDF/A para archivo, Comprimir (fotos a menos dpi; la limpieza también quita enlaces y marcadores que llevan a páginas que no existen), Incrustar fuentes y Para la web (linealizar).",
+ "PDF/A para arquivamento (2b, ou 3b que guarda os anexos), Comprimir (fotos a menos dpi; a limpeza tira também links e marcadores que levam a página que não existe), Embutir fontes e Para a web (linearizar).": "PDF/A para archivo (2b, o 3b que conserva los adjuntos), Comprimir (fotos a menos dpi; la limpieza también quita enlaces y marcadores que llevan a páginas que no existen), Incrustar fuentes y Para la web (linealizar).",
  "PDF/A-2b": "PDF/A-2b",
  "PDF/A-2b, para arquivar\nembute as fontes": "PDF/A-2b, para archivar\nincrusta las fuentes",
  "PDFs recentes": "PDF recientes",
@@ -2374,5 +2374,11 @@
  "Acha a palavra no plural, no feminino e conjugada: contrato, contratos, contratada, contratou. Ignora maiúsculas e acentos.": "Encuentra la palabra en plural, femenino y conjugada: contrato, contratos, contratada, contrató. Ignora mayúsculas y acentos.",
  "Desligue Variações para trocar: cada forma da palavra viraria o mesmo texto.": "Desactive Variaciones para reemplazar: cada forma de la palabra se volvería el mismo texto.",
  "Leitor de tela pode ler o texto": "El lector de pantalla puede leer el texto",
- "leitor de tela ler o texto": "que el lector de pantalla lea el texto"
+ "leitor de tela ler o texto": "que el lector de pantalla lea el texto",
+ "PDF/A": "PDF/A",
+ "PDF/A-3b (guarda os anexos)": "PDF/A-3b (conserva los adjuntos)",
+ "Anexos descritos": "Adjuntos descritos",
+ "Os anexos ficam, com tipo e relação (PDF/A-3).": "Los adjuntos se quedan, con tipo y relación (PDF/A-3).",
+ "Os anexos saem (o PDF/A-3b os guarda).": "Los adjuntos salen (PDF/A-3b los conserva).",
+ "Grava o XMP de PDF/A-{parte}b e o ID do arquivo.": "Graba el XMP de PDF/A-{parte}b y el ID del archivo."
 }
