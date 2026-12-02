@@ -649,7 +649,15 @@ impl App {
         let original = self.objetos.get(&ed.pagina).and_then(|o| o.lista.get(ed.objeto)).and_then(|o| match &o.tipo {
             featherpdf_core::TipoObjeto::Texto { fonte, .. } => Some(fonte.clone()), _ => None });
         let tarefa = self.editar(|pdf| {
-            if !pdf.editar_texto(ed.pagina, ed.objeto, &ed.texto)? { return Ok(tr("Texto trocado.").into()); }
+            let caiu = match pdf.editar_texto(ed.pagina, ed.objeto, &ed.texto) {
+                Ok(caiu) => caiu,
+                // Letra que nem a fonte da linha nem a Helvetica têm (→, ≥, grego…): a linha é refeita com uma
+                // fonte do computador que tem todas.
+                Err(e) if e.starts_with("Nem a fonte") => return featherpdf_io::reescrever_com_fonte_do_sistema(pdf, ed.pagina, ed.objeto, &ed.texto)
+                    .map(|nome| trf!("Texto trocado com {nome} do computador (a fonte do PDF e a Helvetica não têm todas as letras).")).map_err(|_| e),
+                Err(e) => return Err(e),
+            };
+            if !caiu { return Ok(tr("Texto trocado.").into()); }
             Ok(match original.as_deref().map(|f| featherpdf_io::voltar_a_familia(pdf, ed.pagina, ed.objeto, f)) {
                 Some(Ok(nome)) => trf!("Texto trocado. A fonte do PDF não tinha todas as letras: a linha usa {nome} do computador (embutida)."),
                 _ => tr("Texto trocado em Helvetica: a fonte do PDF não tinha todas as letras.").into(),

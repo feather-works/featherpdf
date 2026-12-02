@@ -67,6 +67,9 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
   descartada também no "voltar à família" da edição. Agora vale o primeiro registro legível. A varredura geral
   de fontes respeita itálico/negrito. Limite: se nenhuma fonte comum tiver a letra, a varredura lê todas as
   fontes do computador na thread da janela (pode demorar na primeira vez).
+  Editar (clique duplo) uma linha com letra que nem a fonte dela nem a Helvetica têm: a linha é refeita com
+  fonte do computador no mesmo canto e tamanho (io reescrever_com_fonte_do_sistema). Limite: volta preta e sem o
+  espaçamento original de letras; a cor não é lida.
 - 02/12, conferência geral: suítes de core (185), io (34), ocr (4) e pelicano (102) verdes; clippy só com
   correctness/suspicious em core, io e pelicano: um aviso, `drop(tiff)` em io/lib.rs, proposital (fecha o
   empréstimo do buffer antes de gravar).

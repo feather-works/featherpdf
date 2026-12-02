@@ -87,6 +87,26 @@ pub fn fonte_que_tem(texto: &str, negrito: bool, italico: bool) -> Option<feathe
     }).or_else(|| db.faces().filter(|f| (f.style != fontdb::Style::Normal) == italico && (f.weight.0 >= 600) == negrito).find_map(|f| ler(f.id)))
 }
 
+/// Edição de uma linha que nem a fonte dela nem a Helvetica conseguem escrever (→, ≥, grego…): a linha sai
+/// e o texto novo entra com uma fonte do computador que tem todas, no mesmo canto e tamanho. Devolve o nome
+/// da fonte. shortcut: a cor e o espaçamento da linha original não são lidos (o texto volta preto); ler o
+/// `rg` da linha quando alguém editar muito texto colorido assim.
+pub fn reescrever_com_fonte_do_sistema(pdf: &mut featherpdf_core::DocumentoPdf, pagina: u32, objeto: usize, novo: &str) -> Result<String, String> {
+    let lista = pdf.objetos(pagina)?;
+    let o = lista.get(objeto).ok_or("Linha não encontrada.")?;
+    let featherpdf_core::TipoObjeto::Texto { fonte, tamanho, .. } = &o.tipo else { return Err("Não é texto.".into()) };
+    let (negrito, italico) = { let (_, b, i) = ler_nome(fonte); (b, i) };
+    let f = fonte_que_tem(novo, negrito, italico).ok_or("Nenhuma fonte do computador tem todas essas letras.")?;
+    // O canto de cima à esquerda como a página aparece (com /Rotate), que é o ponto do texto novo.
+    let [x0, y0, x1, y1] = o.caixa;
+    let (_, giro) = pdf.geometria(pagina)?;
+    let (x, y) = match giro { 90 => (x0, y0), 180 => (x1, y0), 270 => (x1, y1), _ => (x0, y1) };
+    let tamanho = *tamanho;
+    pdf.excluir_objetos(pagina, &[objeto])?;
+    pdf.inserir_texto_unicode(pagina, x, y, novo, tamanho, false, [0.0; 3], &f)?;
+    Ok(f.nome_ps)
+}
+
 /// As medidas e, de cada letra, o glifo e a largura; `None` se faltar alguma ou não for TrueType (glyf).
 fn unicode(dados: &[u8], indice: u32, letras: &[char]) -> Option<featherpdf_core::FonteUnicode> {
     if indice != 0 || dados.starts_with(b"ttcf") { return None; }
@@ -202,6 +222,21 @@ mod testes {
         pdf.inserir_texto_unicode(1, 72.0, 600.0, "α → β ✓", 14.0, false, [0.0; 3], &outra).unwrap();
         let depois = pdf.serializar().unwrap();
         assert!(depois.len() < bytes.len() + 20_000, "{} → {}", bytes.len(), depois.len());
+    }
+
+    #[test]
+    fn editar_linha_com_letras_fora_da_fonte() {
+        let Some(fonte) = super::fonte_que_tem("Seta → 5", false, false) else { return };
+        let mut pdf = crate::criar_a4().unwrap();
+        pdf.inserir_texto_unicode(1, 72.0, 750.0, "Seta → 5", 16.0, false, [0.0; 3], &fonte).unwrap();
+        let texto = |pdf: &featherpdf_core::DocumentoPdf| pdf.objetos(1).unwrap().into_iter().filter_map(|o| match o.tipo { featherpdf_core::TipoObjeto::Texto { texto, .. } => Some((texto, o.caixa)), _ => None }).collect::<Vec<_>>();
+        let antes = texto(&pdf);
+        assert!(pdf.editar_texto(1, 0, "Seta → 6").is_err(), "o núcleo sozinho não escreve a seta");
+        super::reescrever_com_fonte_do_sistema(&mut pdf, 1, 0, "Seta → 6 ✓").unwrap();
+        let depois = texto(&pdf);
+        assert_eq!(depois.len(), 1);
+        assert_eq!(depois[0].0.trim(), "Seta → 6 ✓");
+        assert!((depois[0].1[0] - antes[0].1[0]).abs() < 1.0 && (depois[0].1[3] - antes[0].1[3]).abs() < 3.0, "{:?} → {:?}", antes[0].1, depois[0].1);
     }
 
     #[test]

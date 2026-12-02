@@ -2357,5 +2357,6 @@
  "Caixa de lista": "Cuadro de lista",
  "Pontos de menos para a forma.": "Pocos puntos para la forma.",
  "Crie campos de texto, caixa de marcar, opção, lista suspensa, caixa de lista (opções à vista), data, assinatura e botão (Limpar formulário ou Imprimir, que funciona também no Acrobat); Detectar campos acha linhas e caixas de um formulário impresso.": "Cree campos de texto, casillas, opciones, listas desplegables, cuadros de lista (opciones a la vista), fechas, firmas y botones (Limpiar formulario o Imprimir, que también funcionan en Acrobat); Detectar campos encuentra las líneas y casillas de un formulario impreso.",
- "Texto inserido com {} do computador (a Helvetica não tem todas as letras).": "Texto insertado con {} del equipo (Helvetica no tiene todas las letras)."
+ "Texto inserido com {} do computador (a Helvetica não tem todas as letras).": "Texto insertado con {} del equipo (Helvetica no tiene todas las letras).",
+ "Texto trocado com {nome} do computador (a fonte do PDF e a Helvetica não têm todas as letras).": "Texto reemplazado con {nome} del equipo (la fuente del PDF y Helvetica no tienen todas las letras)."
 }
