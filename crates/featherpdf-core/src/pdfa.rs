@@ -352,15 +352,7 @@ impl DocumentoPdf {
         let doc = &mut self.documento;
         if doc.version.as_str() > "1.7" { doc.version = "1.7".into(); }
 
-        // LZW → Flate.
-        for o in doc.objects.values_mut() {
-            if let Object::Stream(s) = o {
-                if s.filters().is_ok_and(|f| f.iter().any(|x| x == b"LZWDecode")) {
-                    s.decompress_with_limit(crate::TETO_FLUXO).map_err(|e| format!("Fluxo LZW: {e}"))?;
-                    s.compress().map_err(|e| format!("Fluxo LZW: {e}"))?;
-                }
-            }
-        }
+        crate::otimizar::lzw_para_flate(doc, true)?;
         if parte == 2 { crate::otimizar::tirar_anexos(doc); }
         // Scripts, ações automáticas e ações proibidas.
         // Ação que é ou encadeia (por /Next, também dentro do /A de um link) uma proibida. A própria

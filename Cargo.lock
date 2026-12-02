@@ -2018,6 +2018,7 @@ dependencies = [
  "sha2",
  "spki",
  "unicode-normalization",
+ "weezl 0.2.1",
  "x509-cert",
  "zopfli",
 ]

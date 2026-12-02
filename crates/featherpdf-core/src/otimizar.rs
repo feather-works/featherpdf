@@ -232,6 +232,23 @@ fn canais_jpeg(jpeg: &[u8]) -> Option<u8> {
     None
 }
 
+/// Fluxos LZW regravados em Flate (sem perda; o LZW é proibido no PDF/A e comprime pior). Com `estrito`,
+/// o primeiro que não abre vira erro; sem, ele fica como estava. Devolve quantos trocou.
+pub(crate) fn lzw_para_flate(doc: &mut Document, estrito: bool) -> Result<usize, String> {
+    let mut n = 0;
+    for o in doc.objects.values_mut() {
+        let Object::Stream(s) = o else { continue };
+        if !s.filters().is_ok_and(|f| f.iter().any(|x| x == b"LZWDecode")) { continue; }
+        let antes = s.clone();
+        match s.decompress_with_limit(crate::TETO_FLUXO).map_err(|e| e.to_string()).and_then(|_| s.compress().map_err(|e| e.to_string())) {
+            Ok(_) => n += 1,
+            Err(e) if estrito => return Err(format!("Fluxo LZW: {e}")),
+            Err(_) => *s = antes,
+        }
+    }
+    Ok(n)
+}
+
 pub(crate) fn trocar_por_jpeg(doc: &mut Document, id: ObjectId, jpeg: Vec<u8>, largura: u32, altura: u32) {
     // Já era de um canal (DeviceGray, CalGray, ICCBased com /N 1): fica como está, com o perfil.
     let um_canal = doc.get_object(id).and_then(Object::as_stream).ok().and_then(|s| s.dict.get(b"ColorSpace").ok()).is_some_and(|cs| {
@@ -567,6 +584,9 @@ impl DocumentoPdf {
             if let Ok(c) = doc.catalog_mut() { c.remove(b"SpiderInfo"); }
         }
         if opcoes.anexos { tirar_anexos(&mut doc); }
+        // Antes da redução: imagem que era LZW vira Flate e também pode ser reamostrada. Fluxo LZW que não
+        // abre fica como estava.
+        let _ = lzw_para_flate(&mut doc, false);
         if let Some(dpi) = opcoes.dpi { reduzir_imagens(&mut doc, dpi, opcoes.qualidade, reamostrar); }
         crate::podar(&mut doc);
         juntar_iguais(&mut doc);
@@ -704,6 +724,19 @@ mod testes {
         }
         assert!(pdf.seguranca().is_none());
         assert!(pdf.protegido(&Protecao { senha_abrir: String::new(), limitar: None, aes256: true }).is_err());
+    }
+
+    #[test]
+    fn lzw_vira_flate_sem_perder_nada() {
+        let mut pdf = exemplo();
+        let texto = b"BT /F1 12 Tf 72 700 Td (LZW antigo) Tj ET ".repeat(50);
+        let lzw = weezl::encode::Encoder::with_tiff_size_switch(weezl::BitOrder::Msb, 8).encode(&texto).unwrap();
+        let id = pdf.documento.add_object(lopdf::Stream::new(lopdf::dictionary! { "Filter" => "LZWDecode" }, lzw));
+        let d = &mut pdf.documento;
+        assert_eq!(lzw_para_flate(d, true), Ok(1));
+        let s = d.get_object(id).unwrap().as_stream().unwrap();
+        assert_eq!(s.filters().unwrap(), vec![&b"FlateDecode"[..]]);
+        assert_eq!(s.decompressed_content().unwrap(), texto);
     }
 
     #[test]
