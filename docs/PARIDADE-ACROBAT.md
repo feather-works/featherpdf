@@ -7,7 +7,7 @@
 
 ## Resumo
 
-Total: **649** itens. ✅ feito: **365** · 🟡 parcial: **45** · ❌ falta: **239**.
+Total: **649** itens. ✅ feito: **366** · 🟡 parcial: **44** · ❌ falta: **239**.
 
 Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherPDF não tem nada que dependa de internet ou de IA: saíram da lista os serviços da Adobe (nuvem, compartilhamento, Acrobat Sign remoto, AI Assistant), as seções Compartilhamento e Inteligência artificial e os itens que pedem rede (PDF de página da internet, enviar formulário, procurar atualizações). O OCR local com o modelo latino embutido continua; os modelos baixados de outras línguas saíram. Contagem refeita a partir das linhas de cada seção.
 
@@ -21,7 +21,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 6. Conversão e exportação | 33 | 19 | 3 | 11 |
 | 7. Compressão e otimização de PDF | 41 | 23 | 1 | 17 |
 | 8. OCR e digitalização | 22 | 10 | 3 | 9 |
-| 9. Comentários e anotações | 40 | 31 | 1 | 8 |
+| 9. Comentários e anotações | 40 | 32 | 0 | 8 |
 | 10. Formulários PDF | 42 | 30 | 1 | 11 |
 | 11. Assinaturas eletrônicas e digitais | 25 | 15 | 4 | 6 |
 | 12. Segurança e proteção de documentos | 33 | 22 | 2 | 9 |
@@ -37,7 +37,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 22. Recursos de engenharia, medições e PDF 3D | 28 | 8 | 1 | 19 |
 | 23. Multimídia e documentos interativos | 18 | 1 | 1 | 16 |
 | 24. Preferências e personalização | 15 | 4 | 2 | 9 |
-| **Total** | **649** | **365** | **45** | **239** |
+| **Total** | **649** | **366** | **44** | **239** |
 
 ## Próximos lotes sugeridos
 
@@ -375,7 +375,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Desenhar círculos. | ✅ feito | Comentar ▸ Elipse: comentário /Circle |
 | Desenhar polígonos. | ✅ feito | Comentar ▸ Polígono: clique nos cantos, comentário /Polygon (core AnotacaoNova::Poligono) |
 | Desenhar linhas poligonais. | ✅ feito | Comentar ▸ Polilinha: comentário /PolyLine |
-| Desenhar nuvens de revisão. | 🟡 parcial | nuvem de revisão na Medir (medir.rs gravar_nuvem) |
+| Desenhar nuvens de revisão. | ✅ feito | Comentar (ou Medir) ▸ Nuvem: comentário /Polygon com borda de nuvem (/BE /S /C), como o do Acrobat |
 | Alterar cores das anotações. | ✅ feito | Comentários ▸ cartão do comentário: 5 cores, também depois de desenhado (core definir_cor) |
 | Alterar espessura das linhas. | ✅ feito | escolhida antes de desenhar e, no desenho à mão já feito, Fino / Médio / Grosso no cartão |
 | Alterar opacidade. | ✅ feito | painel Comentários: 100%, 70% ou 40% em cada comentário (/CA) (10/11; core revisao.rs definir_opacidade) |

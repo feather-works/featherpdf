@@ -25,12 +25,42 @@ pub enum AnotacaoNova {
     Carimbo { caixa: [f32; 4], titulo: String, detalhe: String },
     /// Forma de revisão (retângulo, elipse, linha, seta) de `de` até `ate`, no espaço da página.
     Forma { tipo: FormaComentario, de: (f32, f32), ate: (f32, f32) },
-    /// Polígono (`fechado`) ou polilinha de revisão pelos vértices, no espaço da página.
-    Poligono { pontos: Vec<(f32, f32)>, fechado: bool },
+    /// Polígono (`fechado`) ou polilinha de revisão pelos vértices, no espaço da página. `nuvem`: o
+    /// polígono com borda de nuvem (/BE /S /C), a nuvem de revisão do Acrobat.
+    Poligono { pontos: Vec<(f32, f32)>, fechado: bool, nuvem: bool },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FormaComentario { Retangulo, Elipse, Linha, Seta }
+
+/// Cada lado vira arcos de ~2r para fora do polígono (a mesma nuvem que a aba Medir desenhava), em PDF:
+/// a curva quadrática de cada arco escrita como cúbica.
+fn arcos_de_nuvem(pontos: &[(f32, f32)], r: f32) -> String {
+    let n = pontos.len() as f32;
+    let centro = (pontos.iter().map(|p| p.0).sum::<f32>() / n, pontos.iter().map(|p| p.1).sum::<f32>() / n);
+    let mut s = String::new();
+    for i in 0..pontos.len() {
+        let (a, b) = (pontos[i], pontos[(i + 1) % pontos.len()]);
+        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        let len = dx.hypot(dy);
+        if len < 0.5 { continue; }
+        let arcos = (len / (2.0 * r)).round().max(1.0) as usize;
+        let (mut nx, mut ny) = (dy / len, -dx / len);
+        let meio = ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0);
+        if (meio.0 - centro.0) * nx + (meio.1 - centro.1) * ny < 0.0 { nx = -nx; ny = -ny; }
+        for k in 0..arcos {
+            let (t0, t1) = (k as f32 / arcos as f32, (k + 1) as f32 / arcos as f32);
+            let tm = (t0 + t1) / 2.0;
+            let p0 = (a.0 + dx * t0, a.1 + dy * t0);
+            let q = (a.0 + dx * tm + nx * r * 1.6, a.1 + dy * tm + ny * r * 1.6);
+            let p1 = (a.0 + dx * t1, a.1 + dy * t1);
+            let c1 = (p0.0 + 2.0 / 3.0 * (q.0 - p0.0), p0.1 + 2.0 / 3.0 * (q.1 - p0.1));
+            let c2 = (p1.0 + 2.0 / 3.0 * (q.0 - p1.0), p1.1 + 2.0 / 3.0 * (q.1 - p1.1));
+            s += &format!(" {:.2} {:.2} {:.2} {:.2} {:.2} {:.2} c", c1.0, c1.1, c2.0, c2.1, p1.0, p1.1);
+        }
+    }
+    s
+}
 
 /// Comentário existente, para o painel. `responde_a` é o índice (na mesma página) do
 /// comentário respondido (/IRT); `estado` vem da última marca de revisão (/State).
@@ -302,20 +332,27 @@ impl DocumentoPdf {
                 }
                 (c, self.aparencia(c, conteudo, Dictionary::new()))
             }
-            AnotacaoNova::Poligono { pontos, fechado } => {
+            AnotacaoNova::Poligono { pontos, fechado, nuvem } => {
                 // O ponto de fechar (igual ao primeiro) sai: /Polygon já se fecha sozinho.
                 let mut pontos = pontos.clone();
                 if *fechado && pontos.len() > 1 && pontos.first() == pontos.last() { pontos.pop(); }
                 if pontos.len() < if *fechado { 3 } else { 2 } { return Err("Pontos de menos para a forma.".into()); }
-                let w = 2.0;
+                let (w, raio) = (if *nuvem { 1.5 } else { 2.0 }, 7.0);
+                // A nuvem passa para fora dos lados (os arcos vão até 1,6 raio).
+                let m = w + if *nuvem { raio * 1.6 } else { 0.0 };
                 let c = pontos.iter().fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |k, p| [k[0].min(p.0), k[1].min(p.1), k[2].max(p.0), k[3].max(p.1)]);
-                let c = [c[0] - w, c[1] - w, c[2] + w, c[3] + w];
+                let c = [c[0] - m, c[1] - m, c[2] + m, c[3] + m];
                 d.set("Subtype", if *fechado { "Polygon" } else { "PolyLine" });
                 d.set("C", VERMELHO.iter().map(|&v| v.into()).collect::<Vec<Object>>());
                 d.set("BS", dictionary! { "W" => w });
                 d.set("Vertices", pontos.iter().flat_map(|p| [p.0.into(), p.1.into()]).collect::<Vec<Object>>());
                 let mut conteudo = format!("{} RG {w} w 1 J 1 j\n{:.2} {:.2} m", cor(VERMELHO), pontos[0].0, pontos[0].1);
-                for p in &pontos[1..] { conteudo += &format!(" {:.2} {:.2} l", p.0, p.1); }
+                if *nuvem && *fechado {
+                    d.set("BE", dictionary! { "S" => "C", "I" => 1 });
+                    conteudo += &arcos_de_nuvem(&pontos, raio);
+                } else {
+                    for p in &pontos[1..] { conteudo += &format!(" {:.2} {:.2} l", p.0, p.1); }
+                }
                 conteudo += if *fechado { " s" } else { " S" };
                 (c, self.aparencia(c, conteudo, Dictionary::new()))
             }
@@ -510,11 +547,17 @@ mod testes {
         assert_eq!(a.iter().map(|a| a.tipo).collect::<Vec<_>>(), ["Retângulo", "Elipse", "Linha", "Linha"]);
         assert_eq!(a[1].caixa, [98.0, 248.0, 202.0, 302.0], "caixa em ordem mesmo arrastando para trás, com a folga do traço");
         assert!(a[3].caixa[3] >= 400.0 + 10.0, "a seta tem folga para a ponta");
-        pdf.anotar(1, &AnotacaoNova::Poligono { pontos: vec![(10.0, 10.0), (60.0, 10.0), (35.0, 50.0), (10.0, 10.0)], fechado: true }, "").unwrap();
-        pdf.anotar(1, &AnotacaoNova::Poligono { pontos: vec![(10.0, 100.0), (60.0, 120.0), (90.0, 100.0)], fechado: false }, "").unwrap();
-        assert!(pdf.anotar(1, &AnotacaoNova::Poligono { pontos: vec![(1.0, 1.0), (5.0, 5.0), (1.0, 1.0)], fechado: true }, "").is_err(), "dois pontos não fecham");
+        pdf.anotar(1, &AnotacaoNova::Poligono { pontos: vec![(10.0, 10.0), (60.0, 10.0), (35.0, 50.0), (10.0, 10.0)], fechado: true, nuvem: false }, "").unwrap();
+        pdf.anotar(1, &AnotacaoNova::Poligono { pontos: vec![(10.0, 100.0), (60.0, 120.0), (90.0, 100.0)], fechado: false, nuvem: false }, "").unwrap();
+        pdf.anotar(1, &AnotacaoNova::Poligono { pontos: vec![(200.0, 200.0), (300.0, 200.0), (300.0, 260.0)], fechado: true, nuvem: true }, "").unwrap();
+        assert!(pdf.anotar(1, &AnotacaoNova::Poligono { pontos: vec![(1.0, 1.0), (5.0, 5.0), (1.0, 1.0)], fechado: true, nuvem: false }, "").is_err(), "dois pontos não fecham");
         let tipos: Vec<_> = pdf.anotacoes().iter().map(|a| a.tipo).collect();
-        assert_eq!(&tipos[4..], ["Polígono", "Polilinha"]);
+        assert_eq!(&tipos[4..], ["Polígono", "Polilinha", "Polígono"]);
+        let nuvem = pdf.lista_anotacoes(pdf.id_pagina(1).unwrap())[6].as_reference().unwrap();
+        let d = pdf.documento.get_dictionary(nuvem).unwrap();
+        assert_eq!(d.get(b"BE").unwrap().as_dict().unwrap().get(b"S").unwrap().as_name().unwrap(), b"C", "borda de nuvem do Acrobat");
+        let r: Vec<f32> = d.get(b"Rect").unwrap().as_array().unwrap().iter().map(|x| x.as_float().unwrap()).collect();
+        assert!(r[0] < 200.0 - 11.0 && r[3] > 260.0 + 11.0, "a caixa cobre os arcos: {r:?}");
         let id = pdf.id_pagina(1).unwrap();
         let ultimo = pdf.lista_anotacoes(id)[4].as_reference().unwrap();
         assert_eq!(pdf.documento.get_dictionary(ultimo).unwrap().get(b"Vertices").unwrap().as_array().unwrap().len(), 6, "o ponto de fechar repetido sai");

@@ -541,7 +541,8 @@ fn faixa_comentar(app: &App) -> Vec<Element<'_, Msg>> {
             botao("pencil", None, "Desenhar", A::Desenhar),
             column![fino("square", "Retângulo", A::Forma(featherpdf_core::FormaComentario::Retangulo)), fino("circle", "Elipse", A::Forma(featherpdf_core::FormaComentario::Elipse))],
             column![fino("minus", "Linha", A::Forma(featherpdf_core::FormaComentario::Linha)), fino("arrow-up-right", "Seta", A::Forma(featherpdf_core::FormaComentario::Seta))],
-            column![poli("shapes", "Polígono", crate::medir::Medidor::Poligono), poli("arrow-step", "Polilinha", crate::medir::Medidor::Polilinha)],
+            column![poli("shapes", "Polígono", crate::medir::Medidor::Poligono), poli("arrow-step", "Polilinha", crate::medir::Medidor::Polilinha),
+                poli("circle", "Nuvem", crate::medir::Medidor::Nuvem)],
             botao("tag", Some(ROXO), "Carimbo", A::Carimbo),
         ].spacing(4), "Anotar"),
         grupo(row![

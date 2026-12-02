@@ -337,7 +337,7 @@ impl App {
                 self.ferramenta = Ferramenta::Medir(f);
                 self.escolhidos = None;
                 self.edicao = None;
-                if !matches!(f, Medidor::Poligono | Medidor::Polilinha) { self.painel = Some(Painel::Medidas); }
+                if !matches!(f, Medidor::Poligono | Medidor::Polilinha | Medidor::Nuvem) { self.painel = Some(Painel::Medidas); }
                 self.status = match f {
                     Medidor::Poligono => tr("Polígono: clique nos cantos; clique no primeiro ponto, clique duplo ou Enter fecha e grava o comentário.").into(),
                     Medidor::Polilinha => tr("Polilinha: clique nos pontos; clique duplo, Enter ou botão direito termina e grava o comentário.").into(),
@@ -355,7 +355,7 @@ impl App {
                 let Some(medidor) = self.medidor() else { return Task::none() };
                 let comecando = !matches!(&self.medidas.atual, Some((pag, _)) if *pag == pagina);
                 // Planta do CAD com escala gravada onde a medida começa: usa ela (calibrar continua mandando).
-                let da_planta = (comecando && !self.medidas.escala_manual && !matches!(medidor, Medidor::Calibrar | Medidor::Poligono | Medidor::Polilinha))
+                let da_planta = (comecando && !self.medidas.escala_manual && !matches!(medidor, Medidor::Calibrar | Medidor::Poligono | Medidor::Polilinha | Medidor::Nuvem))
                     .then(|| self.aberto.as_ref()?.pdf.escala_da_planta(pagina, ponto)).flatten();
                 let m = &mut self.medidas;
                 if let Some(e) = da_planta.filter(|e| *e != m.escala) {
@@ -383,7 +383,7 @@ impl App {
                 }
                 if medidor == Medidor::Nuvem { return self.gravar_nuvem(pagina, &pontos); }
                 if matches!(medidor, Medidor::Poligono | Medidor::Polilinha) {
-                    let nova = featherpdf_core::AnotacaoNova::Poligono { pontos, fechado: medidor == Medidor::Poligono };
+                    let nova = featherpdf_core::AnotacaoNova::Poligono { pontos, fechado: medidor == Medidor::Poligono, nuvem: false };
                     return self.anotar(pagina, nova, tr("Forma anotada. Ctrl+Z desfaz."));
                 }
                 if medidor == Medidor::Calibrar {
@@ -548,33 +548,6 @@ fn circulo(c: &mut Caminho, centro: Ponto, r: f32) {
     }
 }
 
-/// Contorno de nuvem: cada lado vira arcos de ~2r para fora do polígono.
-fn nuvem(pontos: &[Ponto], r: f32) -> Caminho {
-    let n = pontos.len() as f32;
-    let centro = Ponto { x: pontos.iter().map(|p| p.x).sum::<f32>() / n, y: pontos.iter().map(|p| p.y).sum::<f32>() / n };
-    let mut c = Caminho::novo();
-    c.adicionar(Comando::Mover(pontos[0]));
-    for i in 0..pontos.len() {
-        let (a, b) = (pontos[i], pontos[(i + 1) % pontos.len()]);
-        let (dx, dy) = (b.x - a.x, b.y - a.y);
-        let len = dx.hypot(dy);
-        if len < 0.5 { continue; }
-        let arcos = (len / (2.0 * r)).round().max(1.0) as usize;
-        let (mut nx, mut ny) = (dy / len, -dx / len);
-        let meio = Ponto { x: (a.x + b.x) / 2.0, y: (a.y + b.y) / 2.0 };
-        if (meio.x - centro.x) * nx + (meio.y - centro.y) * ny < 0.0 { nx = -nx; ny = -ny; }
-        for k in 0..arcos {
-            let t0 = k as f32 / arcos as f32;
-            let t1 = (k + 1) as f32 / arcos as f32;
-            let tm = (t0 + t1) / 2.0;
-            let controle = Ponto { x: a.x + dx * tm + nx * r * 1.6, y: a.y + dy * tm + ny * r * 1.6 };
-            c.adicionar(Comando::Quadratica { controle, fim: Ponto { x: a.x + dx * t1, y: a.y + dy * t1 } });
-        }
-    }
-    c.adicionar(Comando::Fechar);
-    c
-}
-
 const AZUL_PDF: [f32; 3] = [0.11, 0.45, 0.84];
 
 impl App {
@@ -590,15 +563,10 @@ impl App {
     }
 
     /// Nuvem de revisão vermelha gravada na página (um Ctrl+Z), já escolhida para mover.
+    /// A nuvem é um comentário (/Polygon com borda de nuvem, como no Acrobat): entra na lista, troca de cor e sai.
     fn gravar_nuvem(&mut self, pagina: u32, pontos: &[(f32, f32)]) -> Task<Msg> {
-        let Some(Ok((pag, giro))) = self.aberto.as_ref().map(|a| a.pdf.geometria(pagina)) else { return Task::none() };
-        let raio = 7.0;
-        let (caixa, locais) = na_caixa(pontos, raio * 1.6, pag, giro);
-        let desenho = DesenhoNovo {
-            preenchida: Caminho::novo(), tracos: nuvem(&locais, raio),
-            preenchimento: None, contorno: Some([0.85, 0.1, 0.1]), espessura: 1.5,
-        };
-        self.editar(|pdf| { pdf.inserir_desenho(pagina, caixa, &desenho)?; Ok(tr("Nuvem de revisão inserida.").into()) })
+        let nova = featherpdf_core::AnotacaoNova::Poligono { pontos: pontos.to_vec(), fechado: true, nuvem: true };
+        self.anotar(pagina, nova, tr("Nuvem de revisão inserida."))
     }
 
     /// Desenha as medidas da lista na página (traços azuis e o valor), um Ctrl+Z para todas.
@@ -644,7 +612,7 @@ mod testes {
     fn poligono_e_polilinha_viram_comentario() {
         let (mut app, _) = crate::App::novo();
         let _ = app.update(Msg::NovoA4);
-        for (f, tipo) in [(Medidor::Poligono, "Polígono"), (Medidor::Polilinha, "Polilinha")] {
+        for (f, tipo) in [(Medidor::Poligono, "Polígono"), (Medidor::Polilinha, "Polilinha"), (Medidor::Nuvem, "Polígono")] {
             let _ = app.update(Msg::Medir(Med::Ferramenta(f)));
             for p in [Point::new(100.0, 100.0), Point::new(200.0, 120.0), Point::new(150.0, 220.0)] {
                 let _ = app.update(Msg::Medir(Med::Ponto { pagina: 1, p }));

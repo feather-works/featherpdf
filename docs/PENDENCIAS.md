@@ -70,6 +70,9 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
   Editar (clique duplo) uma linha com letra que nem a fonte dela nem a Helvetica têm: a linha é refeita com
   fonte do computador no mesmo canto, tamanho e cor (a cor lida do desenho, como na caixa de edição). Limite: o
   espaçamento de letras original (Tc/Tz) não é lido.
+- 02/12: a Nuvem de revisão virou comentário (/Polygon com /BE /S /C, como no Acrobat): entra na lista, troca
+  de cor e sai; antes era desenho fixo na página. Também na aba Comentar. Fontes do sistema carregam em segundo
+  plano ao abrir (20 ms aqui, com o cache quente; antes no view da faixa Editar).
 - 02/12, conferência geral: suítes de core (185), io (34), ocr (4) e pelicano (102) verdes; clippy só com
   correctness/suspicious em core, io e pelicano: um aviso, `drop(tiff)` em io/lib.rs, proposital (fecha o
   empréstimo do buffer antes de gravar).
