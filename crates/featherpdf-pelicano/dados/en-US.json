@@ -2388,5 +2388,7 @@
  "Fontes do computador": "Computer fonts",
  "Embute do computador: {}": "Embeds from the computer: {}",
  "certificado válido de {}": "certificate valid from {}",
- "O certificado já venceu. Se a assinatura foi feita antes, ela vale; sem carimbo de tempo, a data é a que quem assinou declarou.": "The certificate has expired. If the signature was made before, it is valid; without a timestamp, the date is the one the signer declared."
+ "O certificado já venceu. Se a assinatura foi feita antes, ela vale; sem carimbo de tempo, a data é a que quem assinou declarou.": "The certificate has expired. If the signature was made before, it is valid; without a timestamp, the date is the one the signer declared.",
+ "O arquivo foi regravado inteiro depois de assinado (o trecho assinado não existe mais como era): a assinatura não vale nesta cópia.": "The file was rewritten after it was signed (the signed part no longer exists as it was): the signature is not valid in this copy.",
+ "/ByteRange inválido.": "Invalid /ByteRange."
 }

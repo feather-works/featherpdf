@@ -405,7 +405,7 @@ fn conferir(bytes: &[u8], faixa: &[Object], conteudo: &[u8], a: &mut AssinaturaL
     let n: Vec<usize> = faixa.iter().filter_map(|o| o.as_i64().ok()).filter(|v| *v >= 0).map(|v| v as usize).collect();
     let [i0, l0, i1, l1] = n[..] else { return Err("/ByteRange inválido.".into()) };
     if i0 + l0 > bytes.len() || i1 + l1 > bytes.len() || i0 + l0 > i1 {
-        return Err("/ByteRange aponta para fora do arquivo.".into());
+        return Err("O arquivo foi regravado inteiro depois de assinado (o trecho assinado não existe mais como era): a assinatura não vale nesta cópia.".into());
     }
     // A faixa começa no início do arquivo e só pula o próprio /Contents (`<hex>`); senão a
     // assinatura "íntegra" pode estar protegendo nada (ex.: [0 0 L 0]).

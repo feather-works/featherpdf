@@ -285,7 +285,7 @@ pub(crate) fn tem_assinatura(pdf: &featherpdf_core::DocumentoPdf) -> bool {
 
 fn cartao(a: &AssinaturaLida) -> Element<'_, Msg> {
         let (situacao, cor) = match (&a.problema, a.integra, a.confere) {
-        (Some(p), _, _) => (trf!("Não foi possível conferir: {p}"), AMBAR),
+        (Some(p), _, _) => { let p = crate::idioma::tr_erro(p); (trf!("Não foi possível conferir: {p}"), AMBAR) }
         (None, false, _) => (tr("O documento foi alterado depois da assinatura").to_string(), tema::COR_ERRO()),
         (None, true, false) => (tr("A assinatura não confere com o certificado").to_string(), tema::COR_ERRO()),
         // Mudança depois da assinatura (atualização incremental) pode trocar o que aparece na tela: não fica verde.

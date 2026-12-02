@@ -2388,5 +2388,7 @@
  "Fontes do computador": "Fuentes del equipo",
  "Embute do computador: {}": "Incrusta del equipo: {}",
  "certificado válido de {}": "certificado válido de {}",
- "O certificado já venceu. Se a assinatura foi feita antes, ela vale; sem carimbo de tempo, a data é a que quem assinou declarou.": "El certificado ya venció. Si la firma se hizo antes, vale; sin sello de tiempo, la fecha es la que declaró quien firmó."
+ "O certificado já venceu. Se a assinatura foi feita antes, ela vale; sem carimbo de tempo, a data é a que quem assinou declarou.": "El certificado ya venció. Si la firma se hizo antes, vale; sin sello de tiempo, la fecha es la que declaró quien firmó.",
+ "O arquivo foi regravado inteiro depois de assinado (o trecho assinado não existe mais como era): a assinatura não vale nesta cópia.": "El archivo se volvió a grabar entero después de firmado (la parte firmada ya no existe como era): la firma no vale en esta copia.",
+ "/ByteRange inválido.": "/ByteRange no válido."
 }
