@@ -2343,7 +2343,7 @@
  "Arraste para desenhar a forma.": "Arrastre para dibujar la forma.",
  "Polígono: clique nos cantos; clique no primeiro ponto, clique duplo ou Enter fecha e grava o comentário.": "Polígono: haga clic en las esquinas; clic en el primer punto, doble clic o Enter lo cierra y guarda el comentario.",
  "Polilinha: clique nos pontos; clique duplo, Enter ou botão direito termina e grava o comentário.": "Polilínea: haga clic en los puntos; doble clic, Enter o clic derecho termina y guarda el comentario.",
- "Aba Comentar: Destacar, Sublinhar, Riscar, Ondular, Substituir, Inserir (^ com o texto sugerido), Nota, Caixa de texto, Desenhar, Retângulo, Elipse, Linha, Seta, Polígono, Polilinha, Nuvem e Carimbo. Polígono, polilinha e nuvem: clique ponto a ponto; clique duplo ou Enter termina.": "Pestaña Comentar: Resaltar, Subrayar, Tachar, Ondulado, Reemplazar, Insertar (^ con el texto sugerido), Nota, Cuadro de texto, Dibujar, Rectángulo, Elipse, Línea, Flecha, Polígono, Polilínea, Nube y Sello. Polígono, polilínea y nube: haga clic punto a punto; doble clic o Enter termina.",
+ "Aba Comentar: Destacar, Sublinhar, Riscar, Ondular, Substituir, Inserir (^ com o texto sugerido), Nota, Caixa de texto, Desenhar, Retângulo, Elipse, Linha, Seta, Polígono, Polilinha, Nuvem, Carimbo e Anexo (um clipe no canto da página com o arquivo escolhido; o arquivo aparece no painel Anexos). Polígono, polilinha e nuvem: clique ponto a ponto; clique duplo ou Enter termina.": "Pestaña Comentar: Resaltar, Subrayar, Tachar, Ondulado, Reemplazar, Insertar (^ con el texto sugerido), Nota, Cuadro de texto, Dibujar, Rectángulo, Elipse, Línea, Flecha, Polígono, Polilínea, Nube, Sello y Adjunto (un clip en la esquina de la página con el archivo elegido; el archivo aparece en el panel Adjuntos). Polígono, polilínea y nube: haga clic punto a punto; doble clic o Enter termina.",
  "No painel Comentários, os quadradinhos de cor trocam a cor de um comentário já feito; no desenho, Fino, Médio e Grosso trocam a espessura.": "En el panel Comentarios, los cuadraditos de color cambian el color de un comentario ya hecho; en el dibujo, Fino, Medio y Grueso cambian el grosor.",
  "Máscara (em Regras e Tab) aceita qualquer formato: 9 é número, A é letra, O é letra ou número, X é qualquer sinal; o resto entra como está (ex.: 999.999.999-99).": "Máscara (en Reglas y Tab) acepta cualquier formato: 9 es número, A es letra, O es letra o número, X es cualquier signo; el resto entra tal cual (ej.: 999.999.999-99).",
  "Preencher e assinar ▸ Rubricar todas as páginas põe a sua assinatura, pequena, no canto de baixo à direita de cada página.": "Rellenar y firmar ▸ Rubricar todas las páginas pone su firma, pequeña, en la esquina inferior derecha de cada página.",
@@ -2436,5 +2436,7 @@
  "Texto corrido": "Texto corrido",
  "Página": "Página",
  "Página {} de {}": "Página {} de {}",
- "{tamanho} · comentário na página {p}": "{tamanho} · comentario en la página {p}"
+ "{tamanho} · comentário na página {p}": "{tamanho} · comentario en la página {p}",
+ "Arquivo para o comentário de clipe": "Archivo para el comentario de clip",
+ "Clipe com \"{nome}\" no canto da página {pagina}; o arquivo está no painel Anexos. Ctrl+Z desfaz.": "Clip con \"{nome}\" en la esquina de la página {pagina}; el archivo está en el panel Adjuntos. Ctrl+Z deshace."
 }

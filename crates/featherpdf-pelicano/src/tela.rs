@@ -582,6 +582,7 @@ fn faixa_comentar(app: &App) -> Vec<Element<'_, Msg>> {
             column![poli("shapes", "Polígono", crate::medir::Medidor::Poligono), poli("arrow-step", "Polilinha", crate::medir::Medidor::Polilinha),
                 poli("circle", "Nuvem", crate::medir::Medidor::Nuvem)],
             botao("tag", Some(ROXO), "Carimbo", A::Carimbo),
+            grande("paperclip", None, "Anexo", Some(Msg::Nav(crate::navegar::Nv::AnexarComentario)), false),
         ].spacing(4), "Anotar"),
         grupo(row![
             grande("list-details", None, "Lista", Some(Msg::AlternarPainel(Painel::Comentarios)), app.painel == Some(Painel::Comentarios)),

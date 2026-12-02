@@ -20,6 +20,10 @@ pub enum Nv {
     Anexar,
     /// Id do documento e arquivo escolhido.
     Anexado(u64, Option<PathBuf>),
+    /// Escolhe o arquivo para prender num comentário de clipe na página atual.
+    AnexarComentario,
+    /// Documento, página e arquivo escolhido.
+    AnexadoComentario(u64, u32, Option<PathBuf>),
     /// Tira o anexo da lista do PDF.
     RemoverAnexo(usize),
     /// Anexo que é PDF abre numa aba nova (outros tipos só se salvam: podem ser programas).
@@ -178,6 +182,24 @@ impl App {
                 return Task::perform(async move {
                     rfd::AsyncFileDialog::new().set_title(tr("Anexar arquivo ao PDF")).pick_file().await.map(|h| h.path().to_path_buf())
                 }, move |c| Msg::Nav(Nv::Anexado(doc, c)));
+            }
+            Nv::AnexarComentario => {
+                let (Some(doc), pagina) = (self.id_aberto(), self.pagina) else { return Task::none() };
+                return Task::perform(async move {
+                    rfd::AsyncFileDialog::new().set_title(tr("Arquivo para o comentário de clipe")).pick_file().await.map(|h| h.path().to_path_buf())
+                }, move |c| Msg::Nav(Nv::AnexadoComentario(doc, pagina, c)));
+            }
+            Nv::AnexadoComentario(_, _, None) => {}
+            Nv::AnexadoComentario(doc, _, Some(_)) if Some(doc) != self.id_aberto() => self.status = tr("O documento mudou: nada foi anexado.").into(),
+            Nv::AnexadoComentario(_, pagina, Some(caminho)) => {
+                return self.editar_fora(tr("Anexando…"), move |pdf| {
+                    const TETO: u64 = 256 << 20;
+                    let m = std::fs::metadata(&caminho).map_err(|e| trf!("Não consegui ler o arquivo: {e}"))?;
+                    if m.len() > TETO { return Err(tr("Arquivo grande demais para anexar (mais de 256 MB).").into()); }
+                    let bytes = std::fs::read(&caminho).map_err(|e| trf!("Não consegui ler o arquivo: {e}"))?;
+                    let nome = caminho.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "anexo".into());
+                    pdf.anexar_em_comentario(pagina, &nome, bytes).map(|()| trf!("Clipe com \"{nome}\" no canto da página {pagina}; o arquivo está no painel Anexos. Ctrl+Z desfaz."))
+                });
             }
             Nv::Anexado(_, None) => {}
             Nv::Anexado(doc, Some(_)) if Some(doc) != self.id_aberto() => self.status = tr("O documento mudou: nada foi anexado.").into(),

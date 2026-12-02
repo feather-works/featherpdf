@@ -7,7 +7,7 @@
 
 ## Resumo
 
-Total: **649** itens. ✅ feito: **385** · 🟡 parcial: **32** · ❌ falta: **232**.
+Total: **649** itens. ✅ feito: **386** · 🟡 parcial: **32** · ❌ falta: **231**.
 
 Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherPDF não tem nada que dependa de internet ou de IA: saíram da lista os serviços da Adobe (nuvem, compartilhamento, Acrobat Sign remoto, AI Assistant), as seções Compartilhamento e Inteligência artificial e os itens que pedem rede (PDF de página da internet, enviar formulário, procurar atualizações). O OCR local com o modelo latino embutido continua; os modelos baixados de outras línguas saíram. Contagem refeita a partir das linhas de cada seção.
 
@@ -21,7 +21,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 6. Conversão e exportação | 33 | 19 | 3 | 11 |
 | 7. Compressão e otimização de PDF | 41 | 25 | 0 | 16 |
 | 8. OCR e digitalização | 22 | 13 | 2 | 7 |
-| 9. Comentários e anotações | 40 | 32 | 0 | 8 |
+| 9. Comentários e anotações | 40 | 33 | 0 | 7 |
 | 10. Formulários PDF | 42 | 32 | 1 | 9 |
 | 11. Assinaturas eletrônicas e digitais | 25 | 16 | 3 | 6 |
 | 12. Segurança e proteção de documentos | 33 | 24 | 0 | 9 |
@@ -37,7 +37,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 22. Recursos de engenharia, medições e PDF 3D | 28 | 8 | 1 | 19 |
 | 23. Multimídia e documentos interativos | 18 | 1 | 1 | 16 |
 | 24. Preferências e personalização | 15 | 4 | 2 | 9 |
-| **Total** | **649** | **385** | **32** | **232** |
+| **Total** | **649** | **386** | **32** | **231** |
 
 ## Próximos lotes sugeridos
 
@@ -382,7 +382,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Adicionar carimbos. | ✅ feito | Carimbo (comentar.rs, cor_do_carimbo) |
 | Criar carimbos personalizados. | ✅ feito | Carimbo: texto próprio ou imagem PNG/JPG (comentar.rs) |
 | Criar carimbos dinâmicos. | ✅ feito | Carimbo com linha de baixo “Nome e data” ou “Só a data” (comentar.rs) |
-| Inserir anexos como comentários. | ❌ falta | não há no código |
+| Inserir anexos como comentários. | ✅ feito | Comentar ▸ Anexo: clipe (/FileAttachment com aparência própria) no canto da página atual; o arquivo aparece no painel Anexos (core anexar_em_comentario) |
 | Adicionar comentários a vídeos. | ❌ falta | não há no código |
 | Responder comentários. | ✅ feito | painel Comentários ▸ Responder (/IRT, core revisao.rs) |
 | Editar comentários. | ✅ feito | painel Comentários ▸ Editar (`DocumentoPdf::editar_comentario`; a caixa de texto redesenha o texto novo) |

@@ -876,6 +876,36 @@ impl DocumentoPdf {
         Ok(unico)
     }
 
+    /// Arquivo preso num comentário de clipe (/FileAttachment) no canto de cima à direita da página `pagina`,
+    /// com aparência própria (o desenho do clipe). Aparece no painel Anexos com a página.
+    pub fn anexar_em_comentario(&mut self, pagina: u32, nome: &str, bytes: Vec<u8>) -> Result<(), String> {
+        let nome = nome.trim();
+        if nome.is_empty() { return Err("O anexo precisa de um nome.".into()); }
+        let id_pg = self.id_pagina(pagina)?;
+        let caixa = self.herdado(id_pg, b"CropBox").or_else(|| self.herdado(id_pg, b"MediaBox"))
+            .and_then(|c| c.as_array().ok()).map(|c| c.iter().filter_map(|v| v.as_float().ok()).collect::<Vec<f32>>())
+            .filter(|c| c.len() == 4).unwrap_or(vec![0.0, 0.0, 595.0, 842.0]);
+        let (x1, y1) = (caixa[0].max(caixa[2]), caixa[1].max(caixa[3]));
+        let tamanho = bytes.len() as i64;
+        let mut fluxo = lopdf::Stream::new(dictionary! { "Type" => "EmbeddedFile", "Params" => dictionary! { "Size" => tamanho } }, bytes);
+        let _ = fluxo.compress();
+        let doc = &mut self.documento;
+        let arquivo = doc.add_object(fluxo);
+        let spec = doc.add_object(dictionary! {
+            "Type" => "Filespec", "F" => lopdf::text_string(nome), "UF" => lopdf::text_string(nome), "EF" => dictionary! { "F" => arquivo, "UF" => arquivo },
+        });
+        // O clipe: 16 × 24 pt, traço cinza-escuro.
+        let desenho = "0.25 0.25 0.3 RG 1.6 w 1 J 1 j 5 4 m 5 18 l 5 22.5 11 22.5 11 18 c 11 7 l 11 4.5 8 4.5 8 7 c 8 16 l S";
+        let ap = doc.add_object(lopdf::Stream::new(dictionary! { "Type" => "XObject", "Subtype" => "Form",
+            "BBox" => vec![0.into(), 0.into(), 16.into(), 24.into()] }, desenho.as_bytes().to_vec()));
+        let anotacao = doc.add_object(dictionary! {
+            "Type" => "Annot", "Subtype" => "FileAttachment", "F" => 4, "Name" => "Paperclip",
+            "Rect" => vec![Object::Real(x1 - 36.0), Object::Real(y1 - 40.0), Object::Real(x1 - 20.0), Object::Real(y1 - 16.0)],
+            "FS" => spec, "Contents" => lopdf::text_string(nome), "AP" => dictionary! { "N" => ap },
+        });
+        self.por_anotacao(id_pg, anotacao)
+    }
+
     /// Tira o anexo `i` (na ordem de `anexos`) da lista do PDF.
     pub fn remover_anexo(&mut self, i: usize) -> Result<(), String> {
         let mut pares: Vec<(Object, Object)> = self.pares_anexos().into_iter().map(|(a, b)| (a.clone(), b.clone())).collect();
@@ -1012,6 +1042,11 @@ mod testes {
         pdf.remover_anexo(1).unwrap();
         assert!(pdf.lista_anotacoes(pg).is_empty(), "o comentário saiu");
         assert_eq!(pdf.anexos().len(), 1);
+        // Criado pelo app: entra na lista com a página e sobrevive a gravar e reler.
+        pdf.anexar_em_comentario(1, "planilha.csv", b"a;b".to_vec()).unwrap();
+        let pdf = crate::DocumentoPdf::de_bytes(&pdf.serializar().unwrap(), None).unwrap();
+        assert_eq!(pdf.anexos().last().map(|a| (a.nome.clone(), a.pagina)), Some(("planilha.csv".into(), Some(1))));
+        assert_eq!(pdf.anexo(1).unwrap().1, b"a;b");
     }
 
     #[test]

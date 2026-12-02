@@ -2343,7 +2343,7 @@
  "Arraste para desenhar a forma.": "Drag to draw the shape.",
  "Polígono: clique nos cantos; clique no primeiro ponto, clique duplo ou Enter fecha e grava o comentário.": "Polygon: click the corners; click the first point, double-click or Enter closes it and saves the comment.",
  "Polilinha: clique nos pontos; clique duplo, Enter ou botão direito termina e grava o comentário.": "Polyline: click the points; double-click, Enter or right-click finishes and saves the comment.",
- "Aba Comentar: Destacar, Sublinhar, Riscar, Ondular, Substituir, Inserir (^ com o texto sugerido), Nota, Caixa de texto, Desenhar, Retângulo, Elipse, Linha, Seta, Polígono, Polilinha, Nuvem e Carimbo. Polígono, polilinha e nuvem: clique ponto a ponto; clique duplo ou Enter termina.": "Comment tab: Highlight, Underline, Strikethrough, Squiggly, Replace, Insert (^ with the suggested text), Note, Text box, Draw, Rectangle, Ellipse, Line, Arrow, Polygon, Polyline, Cloud and Stamp. Polygon, polyline and cloud: click point by point; double-click or Enter finishes.",
+ "Aba Comentar: Destacar, Sublinhar, Riscar, Ondular, Substituir, Inserir (^ com o texto sugerido), Nota, Caixa de texto, Desenhar, Retângulo, Elipse, Linha, Seta, Polígono, Polilinha, Nuvem, Carimbo e Anexo (um clipe no canto da página com o arquivo escolhido; o arquivo aparece no painel Anexos). Polígono, polilinha e nuvem: clique ponto a ponto; clique duplo ou Enter termina.": "Comment tab: Highlight, Underline, Strikethrough, Squiggly, Replace, Insert (^ with the suggested text), Note, Text box, Draw, Rectangle, Ellipse, Line, Arrow, Polygon, Polyline, Cloud, Stamp and Attachment (a paperclip in the page corner holding the chosen file; the file shows in the Attachments panel). Polygon, polyline and cloud: click point by point; double-click or Enter finishes.",
  "No painel Comentários, os quadradinhos de cor trocam a cor de um comentário já feito; no desenho, Fino, Médio e Grosso trocam a espessura.": "In the Comments panel, the color squares change the color of an existing comment; for a drawing, Thin, Medium and Thick change the line width.",
  "Máscara (em Regras e Tab) aceita qualquer formato: 9 é número, A é letra, O é letra ou número, X é qualquer sinal; o resto entra como está (ex.: 999.999.999-99).": "Mask (in Rules and Tab) takes any format: 9 is a digit, A a letter, O a letter or digit, X any sign; everything else goes in as is (e.g. 999.999.999-99).",
  "Preencher e assinar ▸ Rubricar todas as páginas põe a sua assinatura, pequena, no canto de baixo à direita de cada página.": "Fill and sign ▸ Initial every page puts your signature, small, in the bottom-right corner of each page.",
@@ -2436,5 +2436,7 @@
  "Texto corrido": "Flowing text",
  "Página": "Page",
  "Página {} de {}": "Page {} of {}",
- "{tamanho} · comentário na página {p}": "{tamanho} · comment on page {p}"
+ "{tamanho} · comentário na página {p}": "{tamanho} · comment on page {p}",
+ "Arquivo para o comentário de clipe": "File for the paperclip comment",
+ "Clipe com \"{nome}\" no canto da página {pagina}; o arquivo está no painel Anexos. Ctrl+Z desfaz.": "Paperclip with \"{nome}\" in the corner of page {pagina}; the file is in the Attachments panel. Ctrl+Z undoes."
 }

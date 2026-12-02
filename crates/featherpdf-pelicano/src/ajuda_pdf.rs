@@ -64,7 +64,7 @@ pub fn modelo() -> &'static Catalogo {
                     ]),
                     topico("preencher", "Comentar e anotar", vec![
                         t("Destaque, risque, escreva notas e desenhe."),
-                        m("Aba Comentar: Destacar, Sublinhar, Riscar, Ondular, Substituir, Inserir (^ com o texto sugerido), Nota, Caixa de texto, Desenhar, Retângulo, Elipse, Linha, Seta, Polígono, Polilinha, Nuvem e Carimbo. Polígono, polilinha e nuvem: clique ponto a ponto; clique duplo ou Enter termina."),
+                        m("Aba Comentar: Destacar, Sublinhar, Riscar, Ondular, Substituir, Inserir (^ com o texto sugerido), Nota, Caixa de texto, Desenhar, Retângulo, Elipse, Linha, Seta, Polígono, Polilinha, Nuvem, Carimbo e Anexo (um clipe no canto da página com o arquivo escolhido; o arquivo aparece no painel Anexos). Polígono, polilinha e nuvem: clique ponto a ponto; clique duplo ou Enter termina."),
                         m("Carimbos prontos: Aprovado, Revisado, Recebido, Pago, Conferido, Rascunho, Confidencial e Reprovado."),
                         m("No painel Comentários, os quadradinhos de cor trocam a cor de um comentário já feito; no desenho, Fino, Médio e Grosso trocam a espessura."),
                         m("O painel Comentários lista tudo: Responder, Editar (troca o texto de uma nota ou caixa de texto já criada) e a lixeira; a lista pode ir para CSV, para o FeatherSheet ou virar um PDF de resumo (Resumo PDF…: cada comentário com página, autor, data, estado e respostas, pronto para imprimir)."),
