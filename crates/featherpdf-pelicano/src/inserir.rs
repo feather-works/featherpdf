@@ -252,7 +252,12 @@ struct Colocar { pagina: u32, linha: bool, msg: fn(u32, Point, Point) -> Msg }
 
 /// Camada que marca uma caixa arrastando sobre a página `n` e manda `msg` ao soltar.
 pub fn camada_arrastar<'a>(n: u32, msg: fn(u32, Point, Point) -> Msg, l: f32, a: f32) -> Element<'a, Msg> {
-    canvas::Canvas::new(Colocar { pagina: n, linha: false, msg }).width(l).height(a).into()
+    camada_arrastar_linha(n, msg, l, a, false)
+}
+
+/// O mesmo, com `linha`: o rascunho do arrasto é a linha de ponta a ponta, não a caixa.
+pub fn camada_arrastar_linha<'a>(n: u32, msg: fn(u32, Point, Point) -> Msg, l: f32, a: f32, linha: bool) -> Element<'a, Msg> {
+    canvas::Canvas::new(Colocar { pagina: n, linha, msg }).width(l).height(a).into()
 }
 
 impl canvas::Program<Msg> for Colocar {

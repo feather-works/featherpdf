@@ -2342,5 +2342,8 @@
  "Confidencial": "Confidential",
  "Sigiloso": "Classified",
  "Página inteira": "Whole page",
- "Só os campos": "Fields only"
+ "Só os campos": "Fields only",
+ "Seta": "Arrow",
+ "Forma anotada. Ctrl+Z desfaz.": "Shape added. Ctrl+Z undoes.",
+ "Arraste para desenhar a forma.": "Drag to draw the shape."
 }

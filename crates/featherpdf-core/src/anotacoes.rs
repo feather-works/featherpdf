@@ -23,7 +23,12 @@ pub enum AnotacaoNova {
     /// Traços à mão livre, no espaço da página.
     Tinta { tracos: Vec<Vec<(f32, f32)>> },
     Carimbo { caixa: [f32; 4], titulo: String, detalhe: String },
+    /// Forma de revisão (retângulo, elipse, linha, seta) de `de` até `ate`, no espaço da página.
+    Forma { tipo: FormaComentario, de: (f32, f32), ate: (f32, f32) },
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FormaComentario { Retangulo, Elipse, Linha, Seta }
 
 /// Comentário existente, para o painel. `responde_a` é o índice (na mesma página) do
 /// comentário respondido (/IRT); `estado` vem da última marca de revisão (/State).
@@ -251,6 +256,50 @@ impl DocumentoPdf {
                 }
                 (c, self.aparencia(c, conteudo, Dictionary::new()))
             }
+            AnotacaoNova::Forma { tipo, de, ate } => {
+                let ((x0, y0), (x1, y1)) = (*de, *ate);
+                let (dx, dy) = (x1 - x0, y1 - y0);
+                let comprimento = dx.hypot(dy);
+                if comprimento < 3.0 { return Err("Arraste para desenhar a forma.".into()); }
+                let (w, ponta) = (2.0, 10.0);
+                // Folga para a espessura e, na seta, para a ponta.
+                let m = w + if *tipo == FormaComentario::Seta { ponta } else { 0.0 };
+                let c = [x0.min(x1) - m, y0.min(y1) - m, x0.max(x1) + m, y0.max(y1) + m];
+                d.set("C", VERMELHO.iter().map(|&v| v.into()).collect::<Vec<Object>>());
+                d.set("BS", dictionary! { "W" => w });
+                let mut conteudo = format!("{} RG {w} w 1 J 1 j\n", cor(VERMELHO));
+                let (l, b, r, t) = (x0.min(x1), y0.min(y1), x0.max(x1), y0.max(y1));
+                match tipo {
+                    FormaComentario::Retangulo => {
+                        d.set("Subtype", "Square");
+                        conteudo += &format!("{l:.2} {b:.2} {:.2} {:.2} re S", r - l, t - b);
+                    }
+                    FormaComentario::Elipse => {
+                        d.set("Subtype", "Circle");
+                        // Quatro Béziers (k = 0,5523 do raio) em volta do centro.
+                        let (cx, cy, rx, ry, k) = ((l + r) / 2.0, (b + t) / 2.0, (r - l) / 2.0, (t - b) / 2.0, 0.5523);
+                        conteudo += &format!("{:.2} {cy:.2} m {:.2} {:.2} {:.2} {:.2} {cx:.2} {:.2} c {:.2} {:.2} {:.2} {:.2} {:.2} {cy:.2} c \
+                            {:.2} {:.2} {:.2} {:.2} {cx:.2} {:.2} c {:.2} {:.2} {:.2} {:.2} {:.2} {cy:.2} c S",
+                            cx + rx, cx + rx, cy + k * ry, cx + k * rx, cy + ry, cy + ry, cx - k * rx, cy + ry, cx - rx, cy + k * ry, cx - rx,
+                            cx - rx, cy - k * ry, cx - k * rx, cy - ry, cy - ry, cx + k * rx, cy - ry, cx + rx, cy - k * ry, cx + rx);
+                    }
+                    FormaComentario::Linha | FormaComentario::Seta => {
+                        d.set("Subtype", "Line");
+                        d.set("L", vec![x0.into(), y0.into(), x1.into(), y1.into()]);
+                        conteudo += &format!("{x0:.2} {y0:.2} m {x1:.2} {y1:.2} l S");
+                        if *tipo == FormaComentario::Seta {
+                            d.set("LE", vec![Object::Name(b"None".to_vec()), Object::Name(b"OpenArrow".to_vec())]);
+                            // As duas abas da ponta, a 25° da linha, voltando de `ate`.
+                            let (ux, uy) = (dx / comprimento, dy / comprimento);
+                            let (cs, sn) = (25f32.to_radians().cos(), 25f32.to_radians().sin());
+                            let aba = |s: f32| (x1 - ponta * (ux * cs - s * uy * sn), y1 - ponta * (uy * cs + s * ux * sn));
+                            let ((ax, ay), (bx, by)) = (aba(1.0), aba(-1.0));
+                            conteudo += &format!("\n{ax:.2} {ay:.2} m {x1:.2} {y1:.2} l {bx:.2} {by:.2} l S");
+                        }
+                    }
+                }
+                (c, self.aparencia(c, conteudo, Dictionary::new()))
+            }
             AnotacaoNova::Carimbo { caixa: c, titulo, detalhe } => {
                 let tinta = cor_do_carimbo(titulo);
                 d.set("Subtype", "Stamp");
@@ -427,5 +476,23 @@ mod testes {
         pdf.mostrar_camada(g, false).unwrap();
         let pdf = DocumentoPdf::de_bytes(&pdf.serializar().unwrap(), None).unwrap();
         assert_eq!((pdf.camadas()[0].nome.as_str(), pdf.camadas()[0].visivel), ("Elétrica", false));
+    }
+
+    #[test]
+    fn formas_de_revisao() {
+        let mut pdf = crate::testes::pdf_teste();
+        for (tipo, de, ate) in [(FormaComentario::Retangulo, (100.0, 100.0), (200.0, 150.0)), (FormaComentario::Elipse, (200.0, 300.0), (100.0, 250.0)),
+                                (FormaComentario::Linha, (50.0, 50.0), (150.0, 60.0)), (FormaComentario::Seta, (300.0, 300.0), (300.0, 400.0))] {
+            pdf.anotar(1, &AnotacaoNova::Forma { tipo, de, ate }, "Ana").unwrap();
+        }
+        assert!(pdf.anotar(1, &AnotacaoNova::Forma { tipo: FormaComentario::Linha, de: (5.0, 5.0), ate: (6.0, 6.0) }, "").is_err(), "clique sem arrastar");
+        let mut pdf = DocumentoPdf::de_bytes(&pdf.serializar().unwrap(), None).unwrap();
+        let a = pdf.anotacoes();
+        assert_eq!(a.iter().map(|a| a.tipo).collect::<Vec<_>>(), ["Retângulo", "Elipse", "Linha", "Linha"]);
+        assert_eq!(a[1].caixa, [98.0, 248.0, 202.0, 302.0], "caixa em ordem mesmo arrastando para trás, com a folga do traço");
+        assert!(a[3].caixa[3] >= 400.0 + 10.0, "a seta tem folga para a ponta");
+        // A cor troca depois, como nas outras formas.
+        pdf.definir_cor(1, a[0].indice, [0.1, 0.35, 0.85], None).unwrap();
+        assert_eq!(pdf.anotacoes()[0].cor, [0.1, 0.35, 0.85]);
     }
 }

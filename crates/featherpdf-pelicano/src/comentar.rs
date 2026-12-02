@@ -13,7 +13,7 @@ use crate::compat::{event, canvas::{self, Frame, Geometry, Path, Stroke}};
 use crate::{App, Ferramenta, Msg};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Anotador { Destacar, Sublinhar, Riscar, Ondular, Substituir, Inserir, Nota, Caixa, Desenhar, Carimbo }
+pub enum Anotador { Destacar, Sublinhar, Riscar, Ondular, Substituir, Inserir, Nota, Caixa, Desenhar, Carimbo, Forma(featherpdf_core::FormaComentario) }
 
 pub const CARIMBOS: [&str; 8] = ["Aprovado", "Revisado", "Recebido", "Pago", "Conferido", "Rascunho", "Confidencial", "Reprovado"];
 
@@ -112,7 +112,8 @@ impl App {
     pub fn camada_comentar(&self, n: u32, l: f32, a: f32) -> Option<Element<'_, Msg>> {
         Some(match self.anotador()? {
             Anotador::Desenhar => canvas::Canvas::new(Mao { pagina: n }).width(l).height(a).into(),
-            _ => crate::inserir::camada_arrastar(n, |pagina, a, b| Msg::Com(Cm::Caixa { pagina, a, b }), l, a),
+            t => crate::inserir::camada_arrastar_linha(n, |pagina, a, b| Msg::Com(Cm::Caixa { pagina, a, b }), l, a,
+                matches!(t, Anotador::Forma(featherpdf_core::FormaComentario::Linha | featherpdf_core::FormaComentario::Seta))),
         })
     }
 
@@ -130,6 +131,11 @@ impl App {
                 // Clique sem arrastar: tamanho padrão a partir do ponto.
                 let (l, al) = match tipo { Anotador::Caixa => (180.0, 50.0), Anotador::Carimbo => (150.0, 50.0), _ => (0.0, 0.0) };
                 let b = if clique { Point::new(a.x + l * z, a.y + al * z) } else { b };
+                // A forma guarda os dois pontos como foram arrastados (a seta aponta para onde o mouse parou).
+                if let Anotador::Forma(forma) = tipo {
+                    let (Some(de), Some(ate)) = (self.ponto_na_pagina(pagina, a), self.ponto_na_pagina(pagina, b)) else { return Task::none() };
+                    return self.anotar(pagina, AnotacaoNova::Forma { tipo: forma, de, ate }, tr("Forma anotada. Ctrl+Z desfaz."));
+                }
                 let Some(caixa) = self.caixa_na_pagina(pagina, a, b) else { return Task::none() };
                 match tipo {
                     Anotador::Destacar | Anotador::Sublinhar | Anotador::Riscar | Anotador::Ondular => {
@@ -177,7 +183,7 @@ impl App {
                         self.comentarios.pendente = Some(Pendente { pagina, tipo, caixa, texto: String::new(), detalhe });
                         return crate::focar(id_texto());
                     }
-                    Anotador::Desenhar => {}
+                    Anotador::Desenhar | Anotador::Forma(_) => {}
                 }
             }
             Cm::Tinta { pagina, pontos } => {

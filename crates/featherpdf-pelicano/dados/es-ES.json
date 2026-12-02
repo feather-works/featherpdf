@@ -2342,5 +2342,8 @@
  "Confidencial": "Confidencial",
  "Sigiloso": "Reservado",
  "Página inteira": "Página entera",
- "Só os campos": "Solo los campos"
+ "Só os campos": "Solo los campos",
+ "Seta": "Flecha",
+ "Forma anotada. Ctrl+Z desfaz.": "Forma añadida. Ctrl+Z deshace.",
+ "Arraste para desenhar a forma.": "Arrastre para dibujar la forma."
 }
