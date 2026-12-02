@@ -7,7 +7,7 @@
 
 ## Resumo
 
-Total: **649** itens. ✅ feito: **366** · 🟡 parcial: **44** · ❌ falta: **239**.
+Total: **649** itens. ✅ feito: **367** · 🟡 parcial: **43** · ❌ falta: **239**.
 
 Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherPDF não tem nada que dependa de internet ou de IA: saíram da lista os serviços da Adobe (nuvem, compartilhamento, Acrobat Sign remoto, AI Assistant), as seções Compartilhamento e Inteligência artificial e os itens que pedem rede (PDF de página da internet, enviar formulário, procurar atualizações). O OCR local com o modelo latino embutido continua; os modelos baixados de outras línguas saíram. Contagem refeita a partir das linhas de cada seção.
 
@@ -27,7 +27,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 12. Segurança e proteção de documentos | 33 | 22 | 2 | 9 |
 | 13. Hiperlinks, marcadores e navegação | 21 | 18 | 0 | 3 |
 | 14. Camadas PDF | 18 | 9 | 0 | 9 |
-| 15. Cabeçalhos, rodapés, marcas d'água e numeração | 33 | 20 | 1 | 12 |
+| 15. Cabeçalhos, rodapés, marcas d'água e numeração | 33 | 21 | 0 | 12 |
 | 16. Acessibilidade | 25 | 8 | 4 | 13 |
 | 17. Impressão | 25 | 17 | 0 | 8 |
 | 18. Produção gráfica profissional | 41 | 11 | 4 | 26 |
@@ -37,7 +37,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 22. Recursos de engenharia, medições e PDF 3D | 28 | 8 | 1 | 19 |
 | 23. Multimídia e documentos interativos | 18 | 1 | 1 | 16 |
 | 24. Preferências e personalização | 15 | 4 | 2 | 9 |
-| **Total** | **649** | **366** | **44** | **239** |
+| **Total** | **649** | **367** | **43** | **239** |
 
 ## Próximos lotes sugeridos
 
@@ -596,7 +596,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Configurar numeração sequencial. | ✅ feito | Bates: primeiro número e algarismos (organizar.rs) |
 | Configurar prefixos. | ✅ feito | Bates: prefixo (organizar.rs) |
 | Configurar sufixos. | ❌ falta | não há no código |
-| Aplicar numeração a múltiplos documentos. | 🟡 parcial | Bates diz onde o próximo arquivo começa; um arquivo de cada vez |
+| Aplicar numeração a múltiplos documentos. | ✅ feito | Fluxos em lote ▸ Numeração Bates: cada arquivo da pasta continua do número em que o anterior parou |
 | Remover numeração Bates. | ❌ falta | não há no código |
 | Pesquisar documentos numerados. | ❌ falta | não há no código |
 | Adicionar fundo colorido. | ❌ falta | não há no código |

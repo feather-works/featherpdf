@@ -2358,5 +2358,7 @@
  "Pontos de menos para a forma.": "Too few points for the shape.",
  "Crie campos de texto, caixa de marcar, opção, lista suspensa, caixa de lista (opções à vista), data, assinatura e botão (Limpar formulário ou Imprimir, que funciona também no Acrobat); Detectar campos acha linhas e caixas de um formulário impresso.": "Create text fields, check boxes, options, dropdown lists, list boxes (options in view), dates, signatures and buttons (Clear form or Print, which also work in Acrobat); Detect fields finds the lines and boxes of a printed form.",
  "Texto inserido com {} do computador (a Helvetica não tem todas as letras).": "Text inserted with {} from your computer (Helvetica lacks some letters).",
- "Texto trocado com {nome} do computador (a fonte do PDF e a Helvetica não têm todas as letras).": "Text replaced with {nome} from your computer (the PDF's font and Helvetica lack some letters)."
+ "Texto trocado com {nome} do computador (a fonte do PDF e a Helvetica não têm todas as letras).": "Text replaced with {nome} from your computer (the PDF's font and Helvetica lack some letters).",
+ "{prefixo}{primeiro:06} em diante\nsegue de um arquivo ao outro": "{prefixo}{primeiro:06} onward\ncontinues from file to file",
+ "Rodapé à direita, 6 dígitos (DOC000001). No lote, cada arquivo continua do número em que o anterior parou.": "Bottom right, 6 digits (DOC000001). In a batch, each file continues from where the previous one stopped."
 }

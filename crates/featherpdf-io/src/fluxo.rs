@@ -26,6 +26,9 @@ pub enum Bloco {
     Girar { graus: i64, quais: u8 },
     /// Quais de [`Padrao::TODOS`] tarjar, na mesma ordem.
     TarjarPadroes([bool; 6]),
+    /// Numeração Bates (jurídico) no rodapé à direita: prefixo e o primeiro número, com 6 dígitos.
+    /// Num lote, a tela passa o número em que o arquivo anterior parou.
+    Bates { prefixo: String, primeiro: u32 },
 }
 
 impl Bloco {
@@ -45,6 +48,7 @@ impl Bloco {
             Bloco::Linearizar => "Linearizar (web)",
             Bloco::Girar { .. } => "Girar páginas",
             Bloco::TarjarPadroes(_) => "Tarjar padrões",
+            Bloco::Bates { .. } => "Numeração Bates",
         }
     }
 }
@@ -71,6 +75,10 @@ pub fn executar_fluxo(mut pdf: DocumentoPdf, blocos: &[Bloco]) -> Result<(Vec<u8
                 format!("{} página(s) numeradas", todas.len())
             }
             Bloco::LimparMetadados => { pdf.limpar_metadados(); "metadados apagados".into() }
+            Bloco::Bates { prefixo, primeiro } => {
+                let proximo = pdf.numerar_bates(prefixo, *primeiro, 6, PosicaoNumero::RodapeDireita, 9.0)?;
+                format!("Bates {prefixo}{primeiro:06} a {prefixo}{:06}", proximo.saturating_sub(1))
+            }
             Bloco::EmbutirFontes => format!("{} fonte(s) embutidas", crate::embutir_fontes_do_sistema(&mut pdf)?.0.len()),
             Bloco::Comprimir(nivel) => {
                 let (_, dpi, qualidade) = NIVEIS_COMPRESSAO[(*nivel as usize).min(2)];

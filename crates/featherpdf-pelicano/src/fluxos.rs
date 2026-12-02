@@ -172,7 +172,8 @@ fn paleta() -> [(&'static str, Vec<Passo>); 3] {
     use Bloco::*;
     [
         ("Páginas", vec![Passo::Bloco(Girar { graus: 90, quais: 0 }), Passo::Bloco(Numerar), Passo::Bloco(TirarBrancas), Passo::Bloco(Normalizar(0)),
-            Passo::Bloco(Cabecalho { cabecalho: "{arquivo}".into(), rodape: "Página {pagina} de {total}".into() })]),
+            Passo::Bloco(Cabecalho { cabecalho: "{arquivo}".into(), rodape: "Página {pagina} de {total}".into() }),
+            Passo::Bloco(Bates { prefixo: "DOC".into(), primeiro: 1 })]),
         ("Conteúdo", vec![Passo::Ocr { so_sem_texto: true }, Passo::Bloco(TarjarPadroes([true; 6])),
             Passo::Bloco(MarcaDagua("CONFIDENCIAL".into())), Passo::Bloco(ClarearFundo), Passo::Bloco(LimparCaderno),
             Passo::Bloco(LimparMetadados), Passo::Bloco(EmbutirFontes), Passo::Bloco(Comprimir(1)), Passo::Bloco(PdfA), Passo::Bloco(Linearizar)]),
@@ -186,7 +187,7 @@ impl Passo {
     }
     fn grupo(&self) -> &'static str {
         match self {
-            Passo::Bloco(Bloco::Girar { .. } | Bloco::Numerar | Bloco::TirarBrancas | Bloco::Normalizar(_) | Bloco::Cabecalho { .. }) => "Páginas",
+            Passo::Bloco(Bloco::Girar { .. } | Bloco::Numerar | Bloco::TirarBrancas | Bloco::Normalizar(_) | Bloco::Cabecalho { .. } | Bloco::Bates { .. }) => "Páginas",
             Passo::Senha(_) | Passo::Assinar { .. } => "Proteger",
             _ => "Conteúdo",
         }
@@ -200,6 +201,7 @@ impl Passo {
                 trf!("{graus}° no sentido horário\n{q}")
             }
             Passo::Bloco(Bloco::Numerar) => tr("“Página N de T”\nrodapé, centro").into(),
+            Passo::Bloco(Bloco::Bates { prefixo, primeiro }) => trf!("{prefixo}{primeiro:06} em diante\nsegue de um arquivo ao outro"),
             Passo::Bloco(Bloco::TirarBrancas) => tr("páginas sem nada\nsaem do arquivo").into(),
             Passo::Bloco(Bloco::TarjarPadroes(q)) => {
                 let n: Vec<&str> = Padrao::TODOS.iter().zip(q).filter(|(_, q)| *q).map(|(p, _)| tr(p.nome())).collect();
@@ -399,7 +401,7 @@ impl App {
                 return Task::perform(async move {
                     tokio::task::spawn_blocking(move || {
                         let finais = Finais::de(&passos)?;
-                        let (bytes, mut relato) = processar(abrir()?, &passos, &rotulo)?;
+                        let (bytes, mut relato) = processar(abrir()?, &passos, &rotulo, &mut None)?;
                         let paginas = DocumentoPdf::de_bytes(&bytes, None)?.total_paginas();
                         let bytes = finais.aplicar(bytes, &mut relato)?;
                         Ok((trf!("{rotulo} → {paginas} página(s), {}", featherpdf_core::tamanho(bytes.len())), relato))
@@ -707,6 +709,13 @@ impl App {
                     Passo::Bloco(Bloco::Normalizar(t)) => for (k, (nome, l, a)) in TAMANHOS_PAGINA.iter().enumerate() {
                         c = c.push(radio(format!("{} ({:.0} × {:.0} mm)", tr(nome), l / 72.0 * 25.4, a / 72.0 * 25.4), k as u8, Some(t), move |v| mudar(Passo::Bloco(Bloco::Normalizar(v)))).size(15).text_size(12.5));
                     },
+                    Passo::Bloco(Bloco::Bates { prefixo, primeiro }) => {
+                        let p = prefixo.clone();
+                        c = c.push(text_input(tr("Prefixo"), prefixo).on_input(move |v| mudar(Passo::Bloco(Bloco::Bates { prefixo: v, primeiro }))).size(13).padding([5, 8]));
+                        c = c.push(text_input(tr("Primeiro número"), primeiro.to_string()).on_input(move |v| mudar(Passo::Bloco(Bloco::Bates {
+                            prefixo: p.clone(), primeiro: v.chars().filter(char::is_ascii_digit).collect::<String>().parse().unwrap_or(1).max(1) }))).size(13).padding([5, 8]));
+                        c = c.push(text(tr("Rodapé à direita, 6 dígitos (DOC000001). No lote, cada arquivo continua do número em que o anterior parou.")).size(12).color(muted));
+                    }
                     Passo::Bloco(Bloco::MarcaDagua(t)) => {
                         c = c.push(text_input(tr("Texto da marca d'água"), t).on_input(move |v| mudar(Passo::Bloco(Bloco::MarcaDagua(v)))).size(13).padding([5, 8]));
                         c = c.push(text(tr("Cinza, na diagonal, numa camada que o leitor pode esconder. {arquivo} vira o nome do arquivo.")).size(12).color(muted));
@@ -830,7 +839,8 @@ impl Finais {
 /// Roda os passos num PDF: os blocos seguidos vão juntos ao `executar_fluxo`; o OCR desenha
 /// cada página e põe o texto lido como camada invisível. Senha e assinatura ficam para [`Finais`].
 /// `nome` é o do arquivo, para o {arquivo} da marca d'água e do cabeçalho.
-fn processar(mut pdf: DocumentoPdf, passos: &[Passo], nome: &str) -> Result<(Vec<u8>, Vec<String>), String> {
+/// `bates`: o próximo número Bates do lote (`None` no primeiro arquivo: vale o do bloco); sai avançado.
+fn processar(mut pdf: DocumentoPdf, passos: &[Passo], nome: &str, bates: &mut Option<u32>) -> Result<(Vec<u8>, Vec<String>), String> {
     let base = Caminho::new(nome).file_stem().map_or_else(|| nome.to_string(), |s| s.to_string_lossy().into_owned());
     let mut relato = Vec::new();
     let mut blocos = Vec::new();
@@ -839,6 +849,18 @@ fn processar(mut pdf: DocumentoPdf, passos: &[Passo], nome: &str) -> Result<(Vec
             Passo::Bloco(Bloco::MarcaDagua(t)) => blocos.push(Bloco::MarcaDagua(t.replace("{arquivo}", &base))),
             Passo::Bloco(Bloco::Cabecalho { cabecalho, rodape }) =>
                 blocos.push(Bloco::Cabecalho { cabecalho: cabecalho.replace("{arquivo}", &base), rodape: rodape.replace("{arquivo}", &base) }),
+            // Bates direto no documento (com o que veio antes já aplicado), para saber onde o próximo arquivo começa.
+            Passo::Bloco(Bloco::Bates { prefixo, primeiro }) => {
+                if !blocos.is_empty() {
+                    let (bytes, r) = featherpdf_io::executar_fluxo(pdf, &std::mem::take(&mut blocos))?;
+                    pdf = DocumentoPdf::de_bytes(&bytes, None)?;
+                    relato.extend(r);
+                }
+                let de = bates.unwrap_or(primeiro);
+                let proximo = pdf.numerar_bates(&prefixo, de, 6, featherpdf_core::PosicaoNumero::RodapeDireita, 9.0)?;
+                relato.push(format!("Bates {prefixo}{de:06} a {prefixo}{:06}", proximo.saturating_sub(1)));
+                *bates = Some(proximo);
+            }
             Passo::Bloco(b) => blocos.push(b),
             Passo::Senha(_) | Passo::Assinar { .. } => {}
             Passo::Ocr { so_sem_texto } => {
@@ -925,6 +947,7 @@ fn rodar(trabalho: Vec<(String, Fonte)>, passos: &[Passo], modo: Modo, saida: &C
         Fonte::Juntar(v) => v.clone(),
         Fonte::Pdf(pdf) => pdf.origem().map(Caminho::to_path_buf).into_iter().collect(),
     }).filter_map(|p| std::fs::canonicalize(p).ok()).collect();
+    let mut bates = None;
     for (nome, fonte) in trabalho {
         // A saída tem o nome da entrada com a extensão do modo (a foto sai como PDF); Dividir e PNG
         // acrescentam " - página N", que não cai numa entrada.
@@ -938,7 +961,7 @@ fn rodar(trabalho: Vec<(String, Fonte)>, passos: &[Passo], modo: Modo, saida: &C
             Fonte::Pdf(pdf) => Ok(*pdf),
             Fonte::Juntar(v) => crate::juntar::juntar_arquivos(&v),
         };
-        match pdf.and_then(|pdf| processar(pdf, passos, &nome)).and_then(|(bytes, _)| gravar_saida(modo, &nome, bytes, saida, &finais)) {
+        match pdf.and_then(|pdf| processar(pdf, passos, &nome, &mut bates)).and_then(|(bytes, _)| gravar_saida(modo, &nome, bytes, saida, &finais)) {
             Ok(n) => { ok += 1; arquivos += n; }
             Err(e) => falhas.push(format!("{nome}: {e}")),
         }
@@ -950,6 +973,19 @@ fn rodar(trabalho: Vec<(String, Fonte)>, passos: &[Passo], modo: Modo, saida: &C
 
 #[cfg(test)]
 mod testes {
+    #[test]
+    fn bates_continua_de_um_arquivo_ao_outro() {
+        let passos = [Passo::Bloco(Bloco::Bates { prefixo: "DOC".into(), primeiro: 1 })];
+        let dois = || { let mut p = featherpdf_io::criar_a4().unwrap(); p.inserir_em_branco(2).unwrap(); p };
+        let mut bates = None;
+        let (_, r1) = super::processar(dois(), &passos, "a.pdf", &mut bates).unwrap();
+        let (b2, r2) = super::processar(dois(), &passos, "b.pdf", &mut bates).unwrap();
+        assert_eq!((r1.last().unwrap().as_str(), r2.last().unwrap().as_str()), ("Bates DOC000001 a DOC000002", "Bates DOC000003 a DOC000004"));
+        assert_eq!(bates, Some(5));
+        let pdf = DocumentoPdf::de_bytes(&b2, None).unwrap();
+        assert!(pdf.texto_pagina(2).unwrap().contains("DOC000004"));
+    }
+
     use super::*;
 
     #[test]
