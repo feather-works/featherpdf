@@ -81,9 +81,10 @@ pub fn janela(app: &App) -> Element<'_, Msg> {
         let barra = row![
             botao("A−", Msg::ZoomMenos), botao("A+", Msg::ZoomMais),
             botao(tr(if app.modo_escuro { "Página clara" } else { "Página escura" }), Msg::ModoEscuro),
-            botao(tr("Sair da leitura (Esc)"), Msg::Leitura),
         ].spacing(6);
-        let barra = barra.push(botao(tr(if app.leitura_corrida { "Página" } else { "Texto corrido" }), Msg::LeituraCorrida));
+        let barra = barra.push(botao(tr(if app.leitura_corrida { "Página" } else { "Texto corrido" }), Msg::LeituraCorrida))
+            .push(botao(tr(if app.voz.falando() { "Parar a voz" } else { "Ler em voz alta" }), Msg::Voz(!app.voz.falando())))
+            .push(botao(tr("Sair da leitura (Esc)"), Msg::Leitura));
         let fundo: Element<'_, Msg> = if app.leitura_corrida {
             // Reflow: o texto da página em parágrafos, centrado, no tamanho do A−/A+; setas trocam de página.
             let total = app.total_paginas();

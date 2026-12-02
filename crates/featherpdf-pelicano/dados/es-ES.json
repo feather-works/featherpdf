@@ -1207,7 +1207,7 @@
  "Página em branco inserida depois da {depois}.": "Página en blanco insertada después de la {depois}.",
  "Página entre 1 e {total}.": "Página entre 1 y {total}.",
  "Página escura": "Página oscura",
- "Página escura inverte as cores para ler à noite: fotos ficam como são, mas logotipo em fundo branco e página escaneada escurecem junto. Leitura esconde as barras e deixa à mão A−/A+ (zoom), Página escura e Texto corrido (o texto da página em parágrafos, no tamanho do A−/A+, bom para tela pequena). Apresentar (F5) mostra uma página por vez em tela cheia: setas, espaço ou Page Down passam, Esc sai. Rolagem automática (Ctrl+Shift+H) desce o documento sozinha: ↓ acelera, ↑ desacelera, Esc para.": "Página oscura invierte los colores para leer de noche: las fotos quedan como están, pero un logotipo sobre fondo blanco y una página escaneada se oscurecen también. Lectura oculta las barras y deja a mano A−/A+ (zoom), Página oscura y Texto corrido (el texto de la página en párrafos, al tamaño de A−/A+, bueno para pantallas pequeñas). Presentar (F5) muestra una página por vez en pantalla completa: flechas, espacio o Av Pág avanzan, Esc sale. Desplazamiento automático (Ctrl+Shift+H) baja el documento solo: ↓ acelera, ↑ frena, Esc lo detiene.",
+ "Página escura inverte as cores para ler à noite: fotos ficam como são, mas logotipo em fundo branco e página escaneada escurecem junto. Leitura esconde as barras e deixa à mão A−/A+ (zoom), Página escura Texto corrido (o texto da página em parágrafos, no tamanho do A−/A+, bom para tela pequena) e Ler em voz alta (a voz do sistema lê a página; para ao trocar de página). Apresentar (F5) mostra uma página por vez em tela cheia: setas, espaço ou Page Down passam, Esc sai. Rolagem automática (Ctrl+Shift+H) desce o documento sozinha: ↓ acelera, ↑ desacelera, Esc para.": "Página oscura invierte los colores para leer de noche: las fotos quedan como están, pero un logotipo sobre fondo blanco y una página escaneada se oscurecen también. Lectura oculta las barras y deja a mano A−/A+ (zoom), Página oscura Texto corrido (el texto de la página en párrafos, al tamaño de A−/A+, bueno para pantallas pequeñas) y Leer en voz alta (la voz del sistema lee la página; se detiene al cambiar de página). Presentar (F5) muestra una página por vez en pantalla completa: flechas, espacio o Av Pág avanzan, Esc sale. Desplazamiento automático (Ctrl+Shift+H) baja el documento solo: ↓ acelera, ↑ frena, Esc lo detiene.",
  "Página fora do documento.": "Página fuera del documento.",
  "Página ou endereço": "Página o dirección",
  "Página web (.html)": "Página web (.html)",
@@ -2438,5 +2438,11 @@
  "Página {} de {}": "Página {} de {}",
  "{tamanho} · comentário na página {p}": "{tamanho} · comentario en la página {p}",
  "Arquivo para o comentário de clipe": "Archivo para el comentario de clip",
- "Clipe com \"{nome}\" no canto da página {pagina}; o arquivo está no painel Anexos. Ctrl+Z desfaz.": "Clip con \"{nome}\" en la esquina de la página {pagina}; el archivo está en el panel Adjuntos. Ctrl+Z deshace."
+ "Clipe com \"{nome}\" no canto da página {pagina}; o arquivo está no painel Anexos. Ctrl+Z desfaz.": "Clip con \"{nome}\" en la esquina de la página {pagina}; el archivo está en el panel Adjuntos. Ctrl+Z deshace.",
+ "Esta página não tem texto para ler (pode ser imagem: faça o OCR antes).": "Esta página no tiene texto para leer (puede ser imagen: haga el OCR antes).",
+ "Não achei voz no sistema: instale o speech-dispatcher (spd-say) ou o espeak-ng.": "No encontré voz en el sistema: instale speech-dispatcher (spd-say) o espeak-ng.",
+ "Não consegui usar a voz do sistema.": "No pude usar la voz del sistema.",
+ "Lendo a página {} em voz alta.": "Leyendo la página {} en voz alta.",
+ "Parar a voz": "Detener la voz",
+ "Ler em voz alta": "Leer en voz alta"
 }

@@ -6,6 +6,7 @@
 
 #[macro_use]
 mod idioma;
+mod voz;
 mod ajuda_pdf;
 mod recuperacao;
 mod leitor_padrao;
@@ -281,6 +282,8 @@ pub enum Msg {
     /// Modo leitura: só a barra de título e as páginas.
     Leitura,
     LeituraCorrida,
+    /// Lê a página atual em voz alta (`true`) ou cala (`false`).
+    Voz(bool),
     /// Apresentação: tela cheia, uma página por vez em fundo preto (F5; Esc sai).
     Apresentar,
     /// Rolagem automática (Ctrl+Shift+H, como no Acrobat): liga/desliga.
@@ -437,6 +440,8 @@ pub struct App {
     pub leitura: bool,
     /// Na leitura, o texto da página em parágrafos, no tamanho do A−/A+ (reflow), em vez da página.
     pub leitura_corrida: bool,
+    /// Leitura em voz alta da página (voz do sistema).
+    pub voz: voz::Voz,
     /// Rolagem automática ligada: velocidade (px por segundo) e a hora do último quadro.
     rolagem_auto: Option<(f32, Instant)>,
     /// Em apresentação: o zoom e a disposição de antes, para voltar ao sair.
@@ -592,6 +597,7 @@ impl App {
             faixa_aberta: config.faixa,
             leitura: false,
             leitura_corrida: false,
+            voz: voz::Voz::default(),
             apresentacao: None,
             rolagem_auto: None,
             ferramentas_abertas: config.ferramentas,
@@ -1750,6 +1756,8 @@ impl App {
                 return Task::batch([self.pedir_visiveis(), self.pedir_miniaturas()]);
             }
             Msg::IrPagina(p) => if (1..=self.total_paginas()).contains(&p) {
+                // A voz lia a página de antes.
+                if p != self.pagina { self.voz.parar(); }
                 self.pagina = p;
                 self.campo_pagina = None;
                 if self.leitura && self.leitura_corrida { return Task::scroll_to(ID_CORRIDO, Point::new(0.0, 0.0)); }
@@ -1844,8 +1852,18 @@ impl App {
                 return self.rolar_para(self.pagina);
             }
             Msg::AlternarFaixa => { self.faixa_aberta = !self.faixa_aberta; self.config.faixa = self.faixa_aberta; self.config.gravar(); }
+            Msg::Voz(falar) => {
+                if !falar { self.voz.parar(); return Task::none(); }
+                let Some(a) = &self.aberto else { return Task::none() };
+                let texto = a.pdf.texto_pagina(self.pagina).unwrap_or_default();
+                match self.voz.falar(&texto, crate::idioma::atual()) {
+                    Ok(()) => self.status = trf!("Lendo a página {} em voz alta.", self.pagina),
+                    Err(e) => self.status = e,
+                }
+            }
             Msg::Leitura => {
                 self.leitura = !self.leitura;
+                if !self.leitura { self.voz.parar(); }
                 // Saindo do texto corrido: a mesa vai para a página que estava sendo lida.
                 if !self.leitura && self.leitura_corrida { return self.rolar_para(self.pagina); }
             }
