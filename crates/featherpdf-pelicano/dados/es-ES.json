@@ -68,7 +68,6 @@
  "AES-128 (leitores antigos)": "AES-128 (lectores antiguos)",
  "AES-256 (PDF 2.0)": "AES-256 (PDF 2.0)",
  "AES-256. A senha fica só na memória: não é gravada em lugar nenhum. Vai sempre no fim do fluxo.": "AES-256. La contraseña queda solo en memoria: no se guarda en ningún lugar. Siempre va al final del flujo.",
- "Aba Comentar: Destacar, Sublinhar, Riscar, Ondular, Substituir, Nota, Caixa de texto, Desenhar e Carimbo.": "Pestaña Comentar: Resaltar, Subrayar, Tachar, Ondulado, Sustituir, Nota, Cuadro de texto, Dibujar y Sello.",
  "Aba Páginas ou Organizar páginas: miniaturas para arrastar e mudar a ordem; Delete exclui as escolhidas.": "Pestaña Páginas u Organizar páginas: miniaturas para arrastrar y cambiar el orden; Supr elimina las elegidas.",
  "Aba {r}": "Pestaña {r}",
  "Aberto no FeatherSheet.": "Abierto en FeatherSheet.",
@@ -399,7 +398,6 @@
  "Criar": "Crear",
  "Criar campo": "Crear campo",
  "Criar link": "Crear enlace",
- "Crie campos de texto, caixa de marcar, opção, lista, data e assinatura; Detectar campos acha linhas e caixas de um formulário impresso.": "Cree campos de texto, casilla, opción, lista, fecha y firma; Detectar campos encuentra líneas y cuadros de un formulario impreso.",
  "Criptografia": "Cifrado",
  "Ctrl++ e Ctrl+- mudam o zoom; Ctrl+0 volta a 100%. Ctrl+Shift+= e Ctrl+Shift+- (ou o botão de girar no rodapé) giram só a vista, de 90 em 90°, para ler uma planta deitada; o arquivo não muda (para girar de verdade, use Páginas → Girar). Na caixa do zoom dá para digitar o percentual (Enter aplica). Largura, Altura e Inteira ajustam à janela.": "Ctrl++ y Ctrl+- cambian el zoom; Ctrl+0 vuelve al 100%. Ctrl+Shift+= y Ctrl+Shift+- (o el botón de girar del pie) giran solo la vista, de 90 en 90°, para leer un plano apaisado; el archivo no cambia (para girar de verdad, use Páginas → Girar). En el cuadro del zoom se puede escribir el porcentaje (Enter aplica). Ancho, Alto y Entera ajustan a la ventana.",
  "Ctrl+D (ou ☰ Menu ▸ Propriedades do documento): título, autor, assunto e palavras-chave editáveis, e o programa que gerou, datas, versão, páginas e tamanho.": "Ctrl+D (o ☰ Menú ▸ Propiedades del documento): título, autor, asunto y palabras clave editables, y el programa que lo generó, fechas, versión, páginas y tamaño.",
@@ -717,7 +715,6 @@
  "Importar e exportar dados (JSON, XFDF, CSV) e Pasta de fichas para ler vários formulários de uma vez.": "Importar y exportar datos (JSON, XFDF, CSV) y Carpeta de fichas para leer varios formularios a la vez.",
  "Impressora": "Impresora",
  "Imprimir": "Imprimir",
- "Imprimir (Ctrl+P): Papel escolhe A4, Carta, Ofício/Legal, A3 ou A5 (ou deixa o da impressora); Comentários: Imprimir ou Só o documento.": "Imprimir (Ctrl+P): Papel elige A4, Carta, Oficio/Legal, A3 o A5 (o deja el de la impresora); Comentarios: Imprimir o Solo el documento.",
  "Imprimir {} cópias": "Imprimir {} copias",
  "Imprimir…": "Imprimir…",
  "Imã: grudar nos cantos do desenho": "Imán: pegar a las esquinas del dibujo",
@@ -2347,5 +2344,13 @@
  "Forma anotada. Ctrl+Z desfaz.": "Forma añadida. Ctrl+Z deshace.",
  "Arraste para desenhar a forma.": "Arrastre para dibujar la forma.",
  "Polígono: clique nos cantos; clique no primeiro ponto, clique duplo ou Enter fecha e grava o comentário.": "Polígono: haga clic en las esquinas; clic en el primer punto, doble clic o Enter lo cierra y guarda el comentario.",
- "Polilinha: clique nos pontos; clique duplo, Enter ou botão direito termina e grava o comentário.": "Polilínea: haga clic en los puntos; doble clic, Enter o clic derecho termina y guarda el comentario."
+ "Polilinha: clique nos pontos; clique duplo, Enter ou botão direito termina e grava o comentário.": "Polilínea: haga clic en los puntos; doble clic, Enter o clic derecho termina y guarda el comentario.",
+ "Aba Comentar: Destacar, Sublinhar, Riscar, Ondular, Substituir, Inserir (^ com o texto sugerido), Nota, Caixa de texto, Desenhar, Retângulo, Elipse, Linha, Seta, Polígono, Polilinha e Carimbo. Polígono e polilinha: clique ponto a ponto; clique duplo ou Enter termina.": "Pestaña Comentar: Resaltar, Subrayar, Tachar, Ondulado, Reemplazar, Insertar (^ con el texto sugerido), Nota, Cuadro de texto, Dibujar, Rectángulo, Elipse, Línea, Flecha, Polígono, Polilínea y Sello. Polígono y polilínea: haga clic punto a punto; doble clic o Enter termina.",
+ "No painel Comentários, os quadradinhos de cor trocam a cor de um comentário já feito; no desenho, Fino, Médio e Grosso trocam a espessura.": "En el panel Comentarios, los cuadraditos de color cambian el color de un comentario ya hecho; en el dibujo, Fino, Medio y Grueso cambian el grosor.",
+ "Crie campos de texto, caixa de marcar, opção, lista, data, assinatura e botão (Limpar formulário ou Imprimir, que funciona também no Acrobat); Detectar campos acha linhas e caixas de um formulário impresso.": "Cree campos de texto, casillas, opciones, listas, fechas, firmas y botones (Limpiar formulario o Imprimir, que también funcionan en Acrobat); Detectar campos encuentra las líneas y casillas de un formulario impreso.",
+ "Máscara (em Regras e Tab) aceita qualquer formato: 9 é número, A é letra, O é letra ou número, X é qualquer sinal; o resto entra como está (ex.: 999.999.999-99).": "Máscara (en Reglas y Tab) acepta cualquier formato: 9 es número, A es letra, O es letra o número, X es cualquier signo; el resto entra tal cual (ej.: 999.999.999-99).",
+ "Preencher e assinar ▸ Rubricar todas as páginas põe a sua assinatura, pequena, no canto de baixo à direita de cada página.": "Rellenar y firmar ▸ Rubricar todas las páginas pone su firma, pequeña, en la esquina inferior derecha de cada página.",
+ "Cor da tarja: preta, branca ou cinza. Código põe Dado pessoal, Confidencial ou Sigiloso como texto sobre a tarja (o campo continua livre).": "Color de la tacha: negra, blanca o gris. Código pone Dato personal, Confidencial o Reservado como texto sobre la tacha (el campo sigue libre).",
+ "Imprimir (Ctrl+P): Papel escolhe A4, Carta, Ofício/Legal, A3 ou A5 (ou deixa o da impressora); Comentários: Imprimir ou Só o documento; num formulário, Só os campos imprime só os valores preenchidos, para o formulário que já está no papel.": "Imprimir (Ctrl+P): Papel elige A4, Carta, Oficio/Legal, A3 o A5 (o deja el de la impresora); Comentarios: Imprimir o Solo el documento; en un formulario, Solo los campos imprime solo los valores rellenados, para el formulario que ya está en el papel.",
+ "Acessibilidade (aba Converter, ou Leitor de tela no Preflight) lista o que um leitor de tela precisa e o PDF não tem, e corrige ali: Criar tags, idioma, título na janela, descrição de figuras, campos e links, ordem do Tab. Salvar relatório grava a lista em texto.": "Accesibilidad (pestaña Convertir, o Lector de pantalla en Preflight) lista lo que un lector de pantalla necesita y el PDF no tiene, y lo corrige ahí: Crear etiquetas, idioma, título en la ventana, descripción de figuras, campos y enlaces, orden del Tab. Guardar informe graba la lista en texto."
 }

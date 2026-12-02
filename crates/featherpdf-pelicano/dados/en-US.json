@@ -68,7 +68,6 @@
  "AES-128 (leitores antigos)": "AES-128 (older readers)",
  "AES-256 (PDF 2.0)": "AES-256 (PDF 2.0)",
  "AES-256. A senha fica só na memória: não é gravada em lugar nenhum. Vai sempre no fim do fluxo.": "AES-256. The password stays only in memory: it isn't saved anywhere. It always goes at the end of the flow.",
- "Aba Comentar: Destacar, Sublinhar, Riscar, Ondular, Substituir, Nota, Caixa de texto, Desenhar e Carimbo.": "Comment tab: Highlight, Underline, Strikeout, Squiggly, Replace, Note, Text box, Draw and Stamp.",
  "Aba Páginas ou Organizar páginas: miniaturas para arrastar e mudar a ordem; Delete exclui as escolhidas.": "Pages tab or Organize pages: thumbnails to drag and reorder; Delete removes the selected ones.",
  "Aba {r}": "{r} tab",
  "Aberto no FeatherSheet.": "Opened in FeatherSheet.",
@@ -399,7 +398,6 @@
  "Criar": "Create",
  "Criar campo": "Create field",
  "Criar link": "Create link",
- "Crie campos de texto, caixa de marcar, opção, lista, data e assinatura; Detectar campos acha linhas e caixas de um formulário impresso.": "Create text, checkbox, option, list, date and signature fields; Detect fields finds lines and boxes on a printed form.",
  "Criptografia": "Encryption",
  "Ctrl++ e Ctrl+- mudam o zoom; Ctrl+0 volta a 100%. Ctrl+Shift+= e Ctrl+Shift+- (ou o botão de girar no rodapé) giram só a vista, de 90 em 90°, para ler uma planta deitada; o arquivo não muda (para girar de verdade, use Páginas → Girar). Na caixa do zoom dá para digitar o percentual (Enter aplica). Largura, Altura e Inteira ajustam à janela.": "Ctrl++ and Ctrl+- change the zoom; Ctrl+0 goes back to 100%. Ctrl+Shift+= and Ctrl+Shift+- (or the rotate button in the footer) rotate only the view, in 90° steps, to read a landscape plan; the file doesn't change (to really rotate, use Pages → Rotate). You can type the percentage in the zoom box (Enter applies). Width, Height and Fit adjust to the window.",
  "Ctrl+D (ou ☰ Menu ▸ Propriedades do documento): título, autor, assunto e palavras-chave editáveis, e o programa que gerou, datas, versão, páginas e tamanho.": "Ctrl+D (or ☰ Menu ▸ Document properties): editable title, author, subject and keywords, plus the generating program, dates, version, pages and size.",
@@ -717,7 +715,6 @@
  "Importar e exportar dados (JSON, XFDF, CSV) e Pasta de fichas para ler vários formulários de uma vez.": "Import and export data (JSON, XFDF, CSV) and Folder of forms to read many forms at once.",
  "Impressora": "Printer",
  "Imprimir": "Print",
- "Imprimir (Ctrl+P): Papel escolhe A4, Carta, Ofício/Legal, A3 ou A5 (ou deixa o da impressora); Comentários: Imprimir ou Só o documento.": "Print (Ctrl+P): Paper chooses A4, Letter, Legal, A3 or A5 (or keeps the printer's); Comments: Print or Document only.",
  "Imprimir {} cópias": "Print {} copies",
  "Imprimir…": "Print…",
  "Imã: grudar nos cantos do desenho": "Snap: stick to the drawing's corners",
@@ -2347,5 +2344,13 @@
  "Forma anotada. Ctrl+Z desfaz.": "Shape added. Ctrl+Z undoes.",
  "Arraste para desenhar a forma.": "Drag to draw the shape.",
  "Polígono: clique nos cantos; clique no primeiro ponto, clique duplo ou Enter fecha e grava o comentário.": "Polygon: click the corners; click the first point, double-click or Enter closes it and saves the comment.",
- "Polilinha: clique nos pontos; clique duplo, Enter ou botão direito termina e grava o comentário.": "Polyline: click the points; double-click, Enter or right-click finishes and saves the comment."
+ "Polilinha: clique nos pontos; clique duplo, Enter ou botão direito termina e grava o comentário.": "Polyline: click the points; double-click, Enter or right-click finishes and saves the comment.",
+ "Aba Comentar: Destacar, Sublinhar, Riscar, Ondular, Substituir, Inserir (^ com o texto sugerido), Nota, Caixa de texto, Desenhar, Retângulo, Elipse, Linha, Seta, Polígono, Polilinha e Carimbo. Polígono e polilinha: clique ponto a ponto; clique duplo ou Enter termina.": "Comment tab: Highlight, Underline, Strikethrough, Squiggly, Replace, Insert (^ with the suggested text), Note, Text box, Draw, Rectangle, Ellipse, Line, Arrow, Polygon, Polyline and Stamp. Polygon and polyline: click point by point; double-click or Enter finishes.",
+ "No painel Comentários, os quadradinhos de cor trocam a cor de um comentário já feito; no desenho, Fino, Médio e Grosso trocam a espessura.": "In the Comments panel, the color squares change the color of an existing comment; for a drawing, Thin, Medium and Thick change the line width.",
+ "Crie campos de texto, caixa de marcar, opção, lista, data, assinatura e botão (Limpar formulário ou Imprimir, que funciona também no Acrobat); Detectar campos acha linhas e caixas de um formulário impresso.": "Create text fields, check boxes, options, lists, dates, signatures and buttons (Clear form or Print, which also work in Acrobat); Detect fields finds the lines and boxes of a printed form.",
+ "Máscara (em Regras e Tab) aceita qualquer formato: 9 é número, A é letra, O é letra ou número, X é qualquer sinal; o resto entra como está (ex.: 999.999.999-99).": "Mask (in Rules and Tab) takes any format: 9 is a digit, A a letter, O a letter or digit, X any sign; everything else goes in as is (e.g. 999.999.999-99).",
+ "Preencher e assinar ▸ Rubricar todas as páginas põe a sua assinatura, pequena, no canto de baixo à direita de cada página.": "Fill and sign ▸ Initial every page puts your signature, small, in the bottom-right corner of each page.",
+ "Cor da tarja: preta, branca ou cinza. Código põe Dado pessoal, Confidencial ou Sigiloso como texto sobre a tarja (o campo continua livre).": "Redaction color: black, white or gray. Code puts Personal data, Confidential or Classified as the text over the redaction (the field stays free).",
+ "Imprimir (Ctrl+P): Papel escolhe A4, Carta, Ofício/Legal, A3 ou A5 (ou deixa o da impressora); Comentários: Imprimir ou Só o documento; num formulário, Só os campos imprime só os valores preenchidos, para o formulário que já está no papel.": "Print (Ctrl+P): Paper picks A4, Letter, Legal, A3 or A5 (or keeps the printer's); Comments: Print or Document only; on a form, Fields only prints just the filled-in values, for the form that is already on paper.",
+ "Acessibilidade (aba Converter, ou Leitor de tela no Preflight) lista o que um leitor de tela precisa e o PDF não tem, e corrige ali: Criar tags, idioma, título na janela, descrição de figuras, campos e links, ordem do Tab. Salvar relatório grava a lista em texto.": "Accessibility (Convert tab, or Screen reader in Preflight) lists what a screen reader needs and the PDF lacks, and fixes it there: Create tags, language, title in the window, descriptions of figures, fields and links, tab order. Save report writes the list as text."
 }
