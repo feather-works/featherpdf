@@ -35,6 +35,7 @@ pub enum Busca {
     Maiusculas(bool),
     Palavra(bool),
     Acentos(bool),
+    Variacoes(bool),
     /// Pede onde gravar os achados em CSV.
     Exportar,
     /// O CSV pronto e o destino escolhido.
@@ -287,8 +288,11 @@ impl App {
             }
             Busca::Novo(t) => self.busca.novo = t,
             Busca::Refluxo => self.busca.refluxo = !self.busca.refluxo,
-            Busca::Maiusculas(v) | Busca::Palavra(v) | Busca::Acentos(v) => {
-                match msg { Busca::Maiusculas(_) => self.busca.opcoes.maiusculas = v, Busca::Palavra(_) => self.busca.opcoes.palavra = v, _ => self.busca.opcoes.acentos = v }
+            Busca::Maiusculas(v) | Busca::Palavra(v) | Busca::Acentos(v) | Busca::Variacoes(v) => {
+                match msg {
+                    Busca::Maiusculas(_) => self.busca.opcoes.maiusculas = v, Busca::Palavra(_) => self.busca.opcoes.palavra = v,
+                    Busca::Variacoes(_) => self.busca.opcoes.variacoes = v, _ => self.busca.opcoes.acentos = v,
+                }
                 self.refazer_busca();
                 return self.ir_ao_atual();
             }
@@ -389,6 +393,8 @@ impl App {
             checkbox(tr("Maiúsculas/minúsculas"), b.opcoes.maiusculas).on_toggle(|v| Msg::Busca(Busca::Maiusculas(v))).size(14).text_size(12),
             checkbox(tr("Palavra inteira"), b.opcoes.palavra).on_toggle(|v| Msg::Busca(Busca::Palavra(v))).size(14).text_size(12),
             checkbox(tr("Acentos"), b.opcoes.acentos).on_toggle(|v| Msg::Busca(Busca::Acentos(v))).size(14).text_size(12),
+            tooltip(checkbox(tr("Variações"), b.opcoes.variacoes).on_toggle(|v| Msg::Busca(Busca::Variacoes(v))).size(14).text_size(12),
+                tr("Acha a palavra no plural, no feminino e conjugada: contrato, contratos, contratada, contratou."), TooltipPosition::Bottom).style(tema::estilo_dica),
             icone("file-export", tr("Salvar os achados em CSV (página e linha)"), tem.then_some(Msg::Busca(Busca::Exportar))),
         ].spacing(10).align_y(Align::Center));
         if !b.outros.is_empty() {

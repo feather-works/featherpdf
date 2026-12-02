@@ -1170,7 +1170,7 @@
  "Procurando tabelas…": "Buscando tablas…",
  "Procurando…": "Buscando…",
  "Procurar nos marcadores": "Buscar en los marcadores",
- "Procurar nos marcadores filtra a lista pelo título. No Ctrl+F: Maiúsculas/minúsculas, Palavra inteira e salvar os achados em CSV.": "Buscar en los marcadores filtra la lista por título. En Ctrl+F: Mayúsculas/minúsculas, Palabra completa y guardar los resultados en CSV.",
+ "Procurar nos marcadores filtra a lista pelo título. No Ctrl+F: Maiúsculas/minúsculas, Palavra inteira, Acentos (sem ela, \"acao\" acha \"ação\"), Variações (contrato acha contratos, contratada) e salvar os achados em CSV.": "Buscar en los marcadores filtra la lista por el título. En Ctrl+F: Mayúsculas/minúsculas, Palabra completa, Acentos (sin ella, \"accion\" encuentra \"acción\"), Variaciones (contrato encuentra contratos, contratada) y guardar los resultados en CSV.",
  "Produto": "Producto",
  "Pronta": "Lista",
  "Pronto": "Listo",
@@ -2369,5 +2369,7 @@
  "Margens a partir da folha de hoje. Zero em tudo não muda nada.": "Márgenes a partir de la hoja actual. Todo en cero no cambia nada.",
  "{nome} — versão {}": "{nome} — versión {}",
  "Editar o conteúdo": "Editar el contenido",
- "Inserir, girar e excluir páginas": "Insertar, girar y eliminar páginas"
+ "Inserir, girar e excluir páginas": "Insertar, girar y eliminar páginas",
+ "Variações": "Variaciones",
+ "Acha a palavra no plural, no feminino e conjugada: contrato, contratos, contratada, contratou.": "Encuentra la palabra en plural, femenino y conjugada: contrato, contratos, contratada, contrató."
 }

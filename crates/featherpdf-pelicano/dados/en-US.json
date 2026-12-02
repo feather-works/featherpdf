@@ -1170,7 +1170,7 @@
  "Procurando tabelas…": "Looking for tables…",
  "Procurando…": "Searching…",
  "Procurar nos marcadores": "Search bookmarks",
- "Procurar nos marcadores filtra a lista pelo título. No Ctrl+F: Maiúsculas/minúsculas, Palavra inteira e salvar os achados em CSV.": "Search bookmarks filters the list by title. In Ctrl+F: Match case, Whole word and save the results to CSV.",
+ "Procurar nos marcadores filtra a lista pelo título. No Ctrl+F: Maiúsculas/minúsculas, Palavra inteira, Acentos (sem ela, \"acao\" acha \"ação\"), Variações (contrato acha contratos, contratada) e salvar os achados em CSV.": "Searching in bookmarks filters the list by title. In Ctrl+F: Match case, Whole word, Accents (without it, \"acao\" finds \"ação\"), Variations (contract finds contracts, contracted) and saving the results as CSV.",
  "Produto": "Product",
  "Pronta": "Ready",
  "Pronto": "Ready",
@@ -2369,5 +2369,7 @@
  "Margens a partir da folha de hoje. Zero em tudo não muda nada.": "Margins from the current sheet. All zeros changes nothing.",
  "{nome} — versão {}": "{nome} — version {}",
  "Editar o conteúdo": "Edit the content",
- "Inserir, girar e excluir páginas": "Insert, rotate and delete pages"
+ "Inserir, girar e excluir páginas": "Insert, rotate and delete pages",
+ "Variações": "Variations",
+ "Acha a palavra no plural, no feminino e conjugada: contrato, contratos, contratada, contratou.": "Finds the word in plural, feminine and conjugated forms: contract, contracts, contracted."
 }

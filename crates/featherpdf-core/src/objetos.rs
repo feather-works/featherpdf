@@ -419,6 +419,24 @@ pub struct OpcoesBusca {
     pub maiusculas: bool,
     pub palavra: bool,
     pub acentos: bool,
+    /// Termo de uma palavra acha as da mesma raiz ("contrato" acha "contratos", "contratada"; "ação" acha "ações").
+    pub variacoes: bool,
+}
+
+/// Raiz simples para Variações: tira plural, gênero e terminações verbais comuns do português (e "ing",
+/// "ed" do inglês). shortcut: corte de terminações sem dicionário ("fiz" não acha "fazer"); trocar por um
+/// stemmer de verdade (RSLP) se alguém precisar de mais.
+fn raiz(p: &[char]) -> String {
+    let mut s: String = p.iter().map(|&c| sem_acento(c.to_lowercase().next().unwrap_or(c))).collect();
+    let n = |s: &str| s.chars().count();
+    for (de, para) in [("coes", "cao"), ("oes", "ao"), ("aes", "ao"), ("ns", "m")] {
+        if s.ends_with(de) && n(&s) > de.len() { s.truncate(s.len() - de.len()); s.push_str(para); break; }
+    }
+    for f in ["amente", "mente", "ando", "endo", "indo", "aram", "eram", "iram", "avam", "ados", "adas", "idos", "idas",
+        "ado", "ada", "ido", "ida", "ava", "ing", "ar", "er", "ir", "ou", "ed", "es", "as", "os", "a", "e", "o", "s"] {
+        if s.ends_with(f) && n(&s) >= f.len() + 3 { s.truncate(s.len() - f.len()); break; }
+    }
+    s
 }
 
 /// Letra de escrita com acento "de enfeite" (latina, grega, cirílica): só dela o acento sai. Em
@@ -456,8 +474,24 @@ fn preparar(s: &str, op: OpcoesBusca) -> (Vec<char>, Vec<usize>) {
 /// inclui o acento solto que vem colado (trocar "cafe" em "café" decomposto não deixa "bár").
 pub fn achar_faixas(texto: &str, busca: &str, op: OpcoesBusca) -> Vec<(usize, usize)> {
     let ((t, origem), (b, _)) = (preparar(texto, op), preparar(busca, op));
-    if b.is_empty() || b.len() > t.len() { return vec![]; }
+    if b.is_empty() { return vec![]; }
     let total = texto.chars().count();
+    // Variações: cada palavra do texto com a mesma raiz do termo (de uma palavra só) conta, inteira.
+    if op.variacoes && b.iter().all(|c| c.is_alphanumeric()) {
+        let alvo = raiz(&b);
+        let mut achados = Vec::new();
+        let mut i = 0;
+        while i < t.len() {
+            if !t[i].is_alphanumeric() { i += 1; continue; }
+            let fim = (i..t.len()).find(|&j| !t[j].is_alphanumeric()).unwrap_or(t.len());
+            if raiz(&t[i..fim]) == alvo {
+                achados.push((origem[i], origem.get(fim).copied().unwrap_or(total)));
+            }
+            i = fim;
+        }
+        return achados;
+    }
+    if b.len() > t.len() { return vec![]; }
     let colado = |i: usize| t.get(i).is_some_and(|c| c.is_alphanumeric());
     let mut achados = Vec::new();
     let mut i = 0;
@@ -1168,6 +1202,13 @@ pub(crate) mod testes {
         assert_eq!(achar_faixas(nfd, "acao", OpcoesBusca::default()), [(2, 6), (7, 13)]);
         assert_eq!(trocar_com("cafe\u{301} quente", "cafe", "bar", OpcoesBusca::default()).0, "bar quente", "o acento solto sai junto");
         assert!(achar("cafe\u{301}", "cafe", OpcoesBusca { acentos: true, ..Default::default() }).is_empty(), "com acentos, café decomposto não é cafe");
+        let var = OpcoesBusca { variacoes: true, ..Default::default() };
+        let texto = "O contrato, os contratos, a contratada; contratou e contratar. Contraste não.";
+        assert_eq!(achar_faixas(texto, "contrato", var).len(), 5, "mesma raiz, inteira");
+        assert_eq!(achar_faixas(texto, "contrato", var)[1], (15, 24));
+        assert_eq!(achar("Ações e ação; acaso", "ação", var).len(), 2);
+        assert_eq!(achar("mês e meses", "meses", var).len(), 2, "palavra curta não perde letra demais");
+        assert_eq!(achar("dois contratos", "dois contratos", var).len(), 1, "termo com espaço: busca normal");
         assert_eq!(achar("Ação e AÇÃO, ação", "ação", so(true, false)), [13]);
         assert_eq!(achar("casa casamento acasalar, Casa.", "casa", so(false, true)), [0, 25]);
         assert_eq!(achar("casa casamento", "casa", so(true, true)), [0]);
