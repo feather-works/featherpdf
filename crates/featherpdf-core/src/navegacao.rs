@@ -882,10 +882,10 @@ impl DocumentoPdf {
         let nome = nome.trim();
         if nome.is_empty() { return Err("O anexo precisa de um nome.".into()); }
         let id_pg = self.id_pagina(pagina)?;
-        let caixa = self.herdado(id_pg, b"CropBox").or_else(|| self.herdado(id_pg, b"MediaBox"))
-            .and_then(|c| c.as_array().ok()).map(|c| c.iter().filter_map(|v| v.as_float().ok()).collect::<Vec<f32>>())
-            .filter(|c| c.len() == 4).unwrap_or(vec![0.0, 0.0, 595.0, 842.0]);
-        let (x1, y1) = (caixa[0].max(caixa[2]), caixa[1].max(caixa[3]));
+        let (x0, y0, x1, y1) = self.caixa(id_pg);
+        // O canto de cima à direita como a página aparece: com /Rotate ele é outro canto da caixa.
+        let giro = self.herdado(id_pg, b"Rotate").and_then(|r| r.as_i64().ok()).unwrap_or(0).rem_euclid(360);
+        let (ax, ay) = match giro { 90 => (x0 + 16.0, y1 - 36.0), 180 => (x0 + 20.0, y0 + 16.0), 270 => (x1 - 40.0, y0 + 20.0), _ => (x1 - 36.0, y1 - 40.0) };
         let tamanho = bytes.len() as i64;
         let mut fluxo = lopdf::Stream::new(dictionary! { "Type" => "EmbeddedFile", "Params" => dictionary! { "Size" => tamanho } }, bytes);
         let _ = fluxo.compress();
@@ -899,8 +899,9 @@ impl DocumentoPdf {
         let ap = doc.add_object(lopdf::Stream::new(dictionary! { "Type" => "XObject", "Subtype" => "Form",
             "BBox" => vec![0.into(), 0.into(), 16.into(), 24.into()] }, desenho.as_bytes().to_vec()));
         let anotacao = doc.add_object(dictionary! {
-            "Type" => "Annot", "Subtype" => "FileAttachment", "F" => 4, "Name" => "Paperclip",
-            "Rect" => vec![Object::Real(x1 - 36.0), Object::Real(y1 - 40.0), Object::Real(x1 - 20.0), Object::Real(y1 - 16.0)],
+            // F 4|16: imprime e não gira com a página (o clipe fica em pé).
+            "Type" => "Annot", "Subtype" => "FileAttachment", "F" => 20, "Name" => "Paperclip",
+            "Rect" => vec![Object::Real(ax), Object::Real(ay), Object::Real(ax + 16.0), Object::Real(ay + 24.0)],
             "FS" => spec, "Contents" => lopdf::text_string(nome), "AP" => dictionary! { "N" => ap },
         });
         self.por_anotacao(id_pg, anotacao)
@@ -912,15 +913,8 @@ impl DocumentoPdf {
         // Depois dos do documento vêm os dos comentários de clipe: sai o comentário.
         if i >= pares.len() {
             let (pagina, k, _) = *self.anexos_em_comentarios().get(i - pares.len()).ok_or("Anexo inexistente.")?;
-            let id = self.id_pagina(pagina)?;
-            let mut lista = self.lista_anotacoes(id);
-            if k < lista.len() { lista.remove(k); }
-            match self.documento.get_dictionary(id).ok().and_then(|p| p.get(b"Annots").ok()).cloned() {
-                Some(Object::Reference(r)) => { self.documento.objects.insert(r, Object::Array(lista)); }
-                _ => { self.documento.get_dictionary_mut(id).map_err(|e| e.to_string())?.set("Annots", lista); }
-            }
-            self.modificado = true;
-            return Ok(());
+            // Como apagar o comentário: leva junto o balão (Popup) e as respostas.
+            return self.apagar_anotacao(pagina, k);
         }
         let (_, spec) = pares.remove(i);
         // Fatura PDF/A-3: o mesmo anexo pode estar também no /AF do catálogo.
@@ -1047,6 +1041,15 @@ mod testes {
         let pdf = crate::DocumentoPdf::de_bytes(&pdf.serializar().unwrap(), None).unwrap();
         assert_eq!(pdf.anexos().last().map(|a| (a.nome.clone(), a.pagina)), Some(("planilha.csv".into(), Some(1))));
         assert_eq!(pdf.anexo(1).unwrap().1, b"a;b");
+        // Página deitada (/Rotate 90): o clipe vai para o canto que aparece em cima à direita (o de cima à esquerda da caixa).
+        let mut pdf = crate::testes::pdf_teste();
+        let pg = pdf.id_pagina(1).unwrap();
+        pdf.documento.get_dictionary_mut(pg).unwrap().set("Rotate", 90);
+        pdf.anexar_em_comentario(1, "x.txt", b"x".to_vec()).unwrap();
+        let a = pdf.lista_anotacoes(pg)[0].as_reference().unwrap();
+        let r: Vec<f32> = pdf.documento.get_dictionary(a).unwrap().get(b"Rect").unwrap().as_array().unwrap().iter().map(|v| v.as_float().unwrap()).collect();
+        let (x0, _, _, y1) = pdf.caixa(pg);
+        assert!(r[0] - x0 < 40.0 && y1 - r[3] < 40.0, "{r:?}");
     }
 
     #[test]

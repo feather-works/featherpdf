@@ -1327,6 +1327,9 @@ impl App {
         let tamanhos = vis.tamanhos();
         self.status = trf!("{} página(s)", tamanhos.len());
         self.aberto = Some(Aberto { id: novo_id(), pdf, vis, tamanhos, giro_vista });
+        // Outro documento: o texto guardado e a voz eram do anterior.
+        self.texto_da_pagina.0 = 0;
+        self.voz.parar();
         self.monitor.insp.novo_documento();
         self.validacao = None;
         self.assinatura = None;
@@ -1749,7 +1752,9 @@ impl App {
                     return Task::batch([self.update_interno(Msg::AjustarPagina), self.update_interno(Msg::IrPagina(p))]);
                 }
                 self.rolagem_x = vp.offset.x;
+                let antes = self.pagina;
                 self.pagina = self.pagina_no_meio();
+                if self.pagina != antes { self.voz.parar(); }
                 self.soltar_longe();
                 // No meio do zoom, desenho novo chegaria num zoom que já passou e trocaria a imagem esticada.
                 if self.zoom_animado.is_some() || self.zoom_esperando { return Task::none(); }

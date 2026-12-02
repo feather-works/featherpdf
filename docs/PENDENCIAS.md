@@ -75,6 +75,12 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
   plano ao abrir (20 ms aqui, com o cache quente; antes no view da faixa Editar).
 - 02/12: Ler em voz alta usa a voz do sistema (spd-say/espeak-ng, say, System.Speech). Conferir em 11–12/12 no
   Snap: o confinamento pode não deixar chamar o spd-say de fora (a mensagem pede para instalar a voz).
+- Nona revisão (02/12, 681fed9..78f7c10): corrigidos remover anexo de clipe sem levar balão e respostas,
+  texto corrido e voz do documento anterior ao trocar de aba, voz que seguia ao rolar de página, acentos na voz do
+  Windows, clipe fora do canto em página girada ou com CropBox indireto, `spd-say -C` calando o leitor de tela
+  (agora espeak-ng primeiro e o cancelar só quando foi o spd-say), página densa demais para argumento (texto vai
+  pela entrada padrão). Ficam: o botão "Parar a voz" só volta a "Ler" no próximo redesenho; spd-say instalado sem
+  módulo de saída sai na hora sem tentar o espeak-ng; Ctrl+Shift+H no texto corrido rola a vista escondida.
 - Depois da 1.0: subconjunto de fonte no texto novo com letras fora da Helvetica (hoje o programa TrueType vai
   inteiro, centenas de KB por fonte); pede um subsetter (crate nova), não entra perto do congelamento.
 - 02/12, tarde, varredura nos 25 PDFs reais (só ok/erro): marcadores pelos títulos, endireitar, tirar pontinhos,
