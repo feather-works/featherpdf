@@ -999,7 +999,7 @@
  "Número": "Number",
  "Números de página": "Page numbers",
  "Números de página escritos.": "Page numbers written.",
- "Números de página, Numeração Bates, Marca d'água e Cabeçalho e rodapé (o painel abre com o que o PDF já tem; Remover tira).": "Page numbers, Bates numbering, Watermark and Header and footer (the panel opens with what the PDF already has; Remove takes it out).",
+ "Números de página, Numeração Bates, Marca d'água, Cabeçalho e rodapé (o painel abre com o que o PDF já tem; Remover tira) e Fundo (uma cor clara por baixo das páginas escolhidas).": "Page numbers, Bates numbering, Watermark, Header and footer (the panel opens with what the PDF already has; Remove takes it out) and Background (a light colour beneath the chosen pages).",
  "Números de página…": "Page numbers…",
  "O PDF aberto agora.": "The PDF open now.",
  "O PDF já está assinado e tem mudanças: assinar agora quebraria a assinatura anterior. Desfaça as mudanças para acrescentar sua assinatura.": "The PDF is already signed and has changes: signing now would break the previous signature. Undo the changes to add your signature.",
@@ -2445,5 +2445,15 @@
  "Lendo a página {} em voz alta.": "Reading page {} aloud.",
  "Parar a voz": "Stop voice",
  "Ler em voz alta": "Read aloud",
- "A rolagem automática é só na vista de página.": "Auto-scroll works only in the page view."
+ "A rolagem automática é só na vista de página.": "Auto-scroll works only in the page view.",
+ "Creme": "Cream",
+ "Amarelo claro": "Light yellow",
+ "Azul claro": "Light blue",
+ "Verde claro": "Light green",
+ "Cinza claro": "Light gray",
+ "Fundo": "Background",
+ "Nenhum fundo do FeatherPDF nessas páginas.": "No FeatherPDF background on those pages.",
+ "Fundo tirado de {n} página(s). Ctrl+Z desfaz.": "Background removed from {n} page(s). Ctrl+Z undoes.",
+ "Fundo em {n} página(s). Ctrl+Z desfaz.": "Background on {n} page(s). Ctrl+Z undoes.",
+ "Pinta a página por baixo de tudo; uma página escaneada inteira cobre o fundo. Aplicar de novo troca a cor. Ctrl+Z desfaz.": "Paints the page beneath everything; a full-page scan covers the background. Applying again changes the colour. Ctrl+Z undoes."
 }

@@ -481,6 +481,8 @@ fn faixa_paginas(app: &App) -> Vec<Element<'_, Msg>> {
                 app.painel == Some(Painel::Marcas) && app.marcas.modo == crate::marcas::Modo::Marca),
             grande("header-footer", None, "Cabeçalho e rodapé", Some(Msg::Marca(crate::marcas::Mc::Abrir(crate::marcas::Modo::Cabecalho))),
                 app.painel == Some(Painel::Marcas) && app.marcas.modo == crate::marcas::Modo::Cabecalho),
+            grande("bucket", None, "Fundo", Some(Msg::Marca(crate::marcas::Mc::Abrir(crate::marcas::Modo::Fundo))),
+                app.painel == Some(Painel::Marcas) && app.marcas.modo == crate::marcas::Modo::Fundo),
         ].spacing(4), "Marcas"),
     ]
 }

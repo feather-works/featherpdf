@@ -18,11 +18,16 @@ pub const CORES: [(&str, [f32; 3]); 5] = [
     ("Cinza", [0.55, 0.55, 0.55]), ("Vermelho", [0.80, 0.12, 0.12]), ("Azul", [0.12, 0.30, 0.75]),
     ("Verde", [0.13, 0.50, 0.25]), ("Preto", [0.0, 0.0, 0.0]),
 ];
+/// Cores de fundo: claras, para o texto continuar legível.
+const FUNDOS: [(&str, [f32; 3]); 5] = [
+    ("Creme", [1.0, 0.97, 0.88]), ("Amarelo claro", [1.0, 0.98, 0.75]), ("Azul claro", [0.88, 0.94, 1.0]),
+    ("Verde claro", [0.90, 0.97, 0.90]), ("Cinza claro", [0.93, 0.93, 0.93]),
+];
 const CAMPOS: [(&str, &str); 4] = [("Nº da página", "{pagina}"), ("Total", "{total}"), ("Data", "{data}"), ("Nome do arquivo", "{arquivo}")];
 const LUGARES: [&str; 6] = ["Cabeçalho à esquerda", "Cabeçalho ao centro", "Cabeçalho à direita", "Rodapé à esquerda", "Rodapé ao centro", "Rodapé à direita"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Modo { #[default] Marca, Cabecalho }
+pub enum Modo { #[default] Marca, Cabecalho, Fundo }
 
 #[derive(Debug, Clone)]
 pub struct Marcas {
@@ -42,12 +47,13 @@ pub struct Marcas {
     pub paginas: String,
     /// Marca d'água numa camada própria, que dá para esconder.
     pub em_camada: bool,
+    pub cor_fundo: usize,
 }
 
 impl Default for Marcas {
     fn default() -> Self {
         Self { modo: Modo::Marca, texto: "CONFIDENCIAL".into(), tamanho: "72".into(), cor: 1, opacidade: 0.25, angulo: 45.0,
-            lugares: Default::default(), ultimo: 4, tamanho_cr: "9".into(), cor_cr: 4, paginas: String::new(), em_camada: true }
+            lugares: Default::default(), ultimo: 4, tamanho_cr: "9".into(), cor_cr: 4, paginas: String::new(), em_camada: true, cor_fundo: 0 }
     }
 }
 
@@ -66,6 +72,7 @@ pub enum Mc {
     CorCr(usize),
     Paginas(String),
     EmCamada(bool),
+    CorFundo(usize),
     Aplicar,
     /// Tira o cabeçalho e rodapé que o FeatherPDF escreveu nas páginas escolhidas.
     Remover,
@@ -138,11 +145,17 @@ impl App {
             Mc::CorCr(i) => e.cor_cr = i,
             Mc::Paginas(t) => e.paginas = t,
             Mc::EmCamada(v) => e.em_camada = v,
+            Mc::CorFundo(i) => e.cor_fundo = i,
             Mc::Remover => {
                 let paginas = match paginas_do_texto(&e.paginas, total) {
                     Ok(p) => p,
                     Err(erro) => { self.status = erro; return Task::none(); }
                 };
+                if e.modo == Modo::Fundo {
+                    return self.editar(move |pdf| pdf.tirar_fundo(&paginas).and_then(|n| if n == 0 {
+                        Err(tr("Nenhum fundo do FeatherPDF nessas páginas.").into())
+                    } else { Ok(trf!("Fundo tirado de {n} página(s). Ctrl+Z desfaz.")) }));
+                }
                 if e.modo == Modo::Marca {
                     return self.editar(move |pdf| pdf.tirar_marca_dagua(&paginas).and_then(|n| if n == 0 {
                         Err(tr("Nenhuma marca d'água do FeatherPDF nessas páginas.").into())
@@ -159,6 +172,10 @@ impl App {
                 };
                 let e = self.marcas.clone();
                 return match e.modo {
+                    Modo::Fundo => {
+                        let cor = FUNDOS[e.cor_fundo].1;
+                        self.editar(move |pdf| pdf.fundo(cor, &paginas).map(|n| trf!("Fundo em {n} página(s). Ctrl+Z desfaz.")))
+                    }
                     Modo::Marca => {
                         let m = MarcaDagua { texto: e.texto.clone(), tamanho: numero(&e.tamanho).unwrap_or(0.0), cor: CORES[e.cor].1,
                             opacidade: e.opacidade, angulo: e.angulo, paginas, em_camada: e.em_camada };
@@ -198,11 +215,19 @@ impl App {
             escolha(tr("Marca d'água"), e.modo == Modo::Marca, mc(Mc::Modo(Modo::Marca))),
             escolha(tr("Cabeçalho e rodapé"), e.modo == Modo::Cabecalho, mc(Mc::Modo(Modo::Cabecalho))),
         ].spacing(6)].spacing(10);
+        // Os três numa linha não cabem no painel (em espanhol nem dois e meio).
+        corpo = corpo.push(row![escolha(tr("Fundo"), e.modo == Modo::Fundo, mc(Mc::Modo(Modo::Fundo)))].spacing(6));
         let campo_num = |rotulo: &'static str, valor: &str, f: fn(String) -> Mc| -> Element<'_, Msg> {
             row![text(rotulo).size(13).width(Length::FILL), text_input("", valor.to_owned()).on_input(move |t| Msg::Marca(f(t))).width(70).padding([4, 8]).size(13)]
                 .align_y(Align::Center).into()
         };
         let (pronto, previa): (bool, Element<'_, Msg>) = match e.modo {
+            Modo::Fundo => {
+                corpo = corpo.push(dlg::secao(tr("Cor")))
+                    .push(row(FUNDOS.iter().enumerate().map(|(i, (_, c))| amostra(*c, i == e.cor_fundo, mc(Mc::CorFundo(i))))).spacing(8))
+                    .push(text(tr(FUNDOS[e.cor_fundo].0)).size(12).color(muted));
+                (true, Space::with_height(0).into())
+            }
             Modo::Marca => {
                 let tamanho_ok = numero(&e.tamanho).is_some_and(|t| (4.0..=400.0).contains(&t));
                 corpo = corpo.push(dlg::secao(tr("Texto")))
@@ -249,8 +274,11 @@ impl App {
             .push(text_input(trf!("Todas (ou 1-3, 5…  de 1 a {total})"), &e.paginas).on_input(|t| Msg::Marca(Mc::Paginas(t))).padding([5, 8]).size(13));
         if !paginas_ok { corpo = corpo.push(dlg::aviso("alert-triangle", trf!("Use intervalos de 1 a {total}, como 1-3, 5."))); }
         corpo = corpo.push(previa)
-            .push(text(if e.modo == Modo::Cabecalho { tr("Entra como texto da página, em Helvetica, no lugar do cabeçalho e rodapé que o FeatherPDF já tiver posto. Ctrl+Z desfaz.") }
-                else { tr("Entra como texto da página, por cima do conteúdo, em Helvetica. Ctrl+Z desfaz.") }).size(12).color(muted));
+            .push(text(match e.modo {
+                Modo::Cabecalho => tr("Entra como texto da página, em Helvetica, no lugar do cabeçalho e rodapé que o FeatherPDF já tiver posto. Ctrl+Z desfaz."),
+                Modo::Fundo => tr("Pinta a página por baixo de tudo; uma página escaneada inteira cobre o fundo. Aplicar de novo troca a cor. Ctrl+Z desfaz."),
+                Modo::Marca => tr("Entra como texto da página, por cima do conteúdo, em Helvetica. Ctrl+Z desfaz."),
+            }).size(12).color(muted));
         let mut botoes = row![Space::with_width(Length::FILL)].spacing(8);
         botoes = botoes.push(dlg::botao_secundario(tr("Remover"), paginas_ok.then_some(mc(Mc::Remover))));
         corpo = corpo.push(botoes.push(dlg::botao_primario(tr("Aplicar"), (pronto && paginas_ok).then_some(mc(Mc::Aplicar)))));

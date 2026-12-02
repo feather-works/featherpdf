@@ -2994,6 +2994,7 @@ mod testes {
             Ok("tarja") => { let _ = app.update(Msg::AlternarPainel(Painel::Tarja)); }
             Ok("assinar") => { let _ = app.update(Msg::Assin(assinar::As::Abrir)); }
             Ok("marca") => { let _ = app.update(Msg::Marca(marcas::Mc::Abrir(marcas::Modo::Marca))); }
+            Ok("fundo") => { let _ = app.update(Msg::Marca(marcas::Mc::Abrir(marcas::Modo::Fundo))); let _ = app.update(Msg::Marca(marcas::Mc::Aplicar)); }
             Ok("comentarios") => { let _ = app.update(Msg::AlternarPainel(Painel::Comentarios)); }
             Ok("senha") => {
                 let _ = app.update(Msg::Prot(proteger::Pr::AbrirSenha));

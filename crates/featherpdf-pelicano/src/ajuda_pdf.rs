@@ -46,7 +46,7 @@ pub fn modelo() -> &'static Catalogo {
                         m("Aba Páginas ou Organizar páginas: miniaturas para arrastar e mudar a ordem; Delete exclui as escolhidas."),
                         m("Juntar acrescenta outro PDF, com os marcadores, links e campos dele; Extrair e Dividir geram arquivos novos sem mexer no aberto."),
                         m("Copiar, Recortar e Colar páginas: as escolhidas vão para depois da última escolhida, neste ou em outro PDF aberto."),
-                        m("Números de página, Numeração Bates, Marca d'água e Cabeçalho e rodapé (o painel abre com o que o PDF já tem; Remover tira)."),
+                        m("Números de página, Numeração Bates, Marca d'água, Cabeçalho e rodapé (o painel abre com o que o PDF já tem; Remover tira) e Fundo (uma cor clara por baixo das páginas escolhidas)."),
                         m("Numeração lógica: o nome que o leitor mostra para cada página (i, ii… no prefácio, A-1…), sem escrever na folha."),
                         m("Caixas da página, Padronizar tamanho, Frente e verso e Dividir colunas (scan com duas páginas lado a lado)."),
                         t("Sempre fica pelo menos uma página no documento."),

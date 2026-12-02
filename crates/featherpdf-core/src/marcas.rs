@@ -172,7 +172,36 @@ impl DocumentoPdf {
     /// Tira o cabeçalho e rodapé que o FeatherPDF escreveu (o fluxo com /FPcrF e um "q" de
     /// abertura) das páginas pedidas (vazio = todas); devolve quantas tinham.
     pub fn tirar_cabecalho_rodape(&mut self, paginas: &[u32]) -> Result<u32, String> {
-        self.tirar_nossos(paginas, |t| t.starts_with(b"Q\nq BT /FPcrF "))
+        self.tirar_nossos(paginas, true, |t| t.starts_with(b"Q\nq BT /FPcrF "))
+    }
+
+    /// Pinta o fundo das páginas pedidas (vazio = todas) com `cor`, por baixo de todo o conteúdo; aplicar
+    /// de novo troca a cor. Um scan de página inteira cobre o fundo (ele fica atrás). Devolve quantas.
+    pub fn fundo(&mut self, cor: [f32; 3], paginas: &[u32]) -> Result<u32, String> {
+        self.tirar_fundo(paginas)?;
+        let escolhidas = self.escolhidas(paginas)?;
+        for &(_, id) in &escolhidas {
+            let (x0, y0, x1, y1) = self.caixa(id);
+            let f = self.fluxo(format!("%FPfundo\nq {} rg {x0:.2} {y0:.2} {:.2} {:.2} re f Q\n", self::cor(cor), x1 - x0, y1 - y0));
+            let atual = self.documento.get_dictionary(id).map_err(|e| e.to_string())?.get(b"Contents").ok().cloned();
+            let mut partes = vec![Object::Reference(f)];
+            match atual {
+                Some(Object::Array(v)) => partes.extend(v),
+                Some(Object::Reference(r)) => match self.documento.get_object(r) {
+                    Ok(Object::Array(v)) => partes.extend(v.clone()),
+                    _ => partes.push(Object::Reference(r)),
+                },
+                _ => {}
+            }
+            self.documento.get_dictionary_mut(id).map_err(|e| e.to_string())?.set("Contents", partes);
+        }
+        self.modificado = true;
+        Ok(escolhidas.len() as u32)
+    }
+
+    /// Tira o fundo que o FeatherPDF pintou (o fluxo que começa com `%FPfundo`); devolve quantas páginas tinham.
+    pub fn tirar_fundo(&mut self, paginas: &[u32]) -> Result<u32, String> {
+        self.tirar_nossos(paginas, false, |t| t.starts_with(b"%FPfundo\n"))
     }
 
     /// Tira a marca d'água que o FeatherPDF escreveu (o fluxo com /FPmdF e o "q" de abertura) das
@@ -183,7 +212,7 @@ impl DocumentoPdf {
             let props = direto?.get(b"Properties").ok().and_then(|p| self.documento.dereference(p).ok()).and_then(|(_, p)| p.as_dict().ok())?;
             props.get(b"FPmdC").ok()?.as_reference().ok()
         }).collect();
-        let n = self.tirar_nossos(paginas, |t| t.starts_with(b"Q\n") && t.windows(20).any(|w| w == b"/FPmdG gs BT /FPmdF "))?;
+        let n = self.tirar_nossos(paginas, true, |t| t.starts_with(b"Q\n") && t.windows(20).any(|w| w == b"/FPmdG gs BT /FPmdF "))?;
         // A camada sai da lista só quando a marca sai de todas as páginas (senão as outras ainda a usam).
         let soltas: std::collections::HashSet<ObjectId> = camadas.into_iter().collect();
         if n > 0 && paginas.is_empty() && !soltas.is_empty() {
@@ -196,8 +225,8 @@ impl DocumentoPdf {
         Ok(n)
     }
 
-    /// Tira das páginas os fluxos que `nosso` reconhece e, para cada um, um "q\n" de abertura.
-    fn tirar_nossos(&mut self, paginas: &[u32], nosso: impl Fn(&[u8]) -> bool) -> Result<u32, String> {
+    /// Tira das páginas os fluxos que `nosso` reconhece e, com `abertura`, para cada um um "q\n" de abertura.
+    fn tirar_nossos(&mut self, paginas: &[u32], abertura: bool, nosso: impl Fn(&[u8]) -> bool) -> Result<u32, String> {
         let texto = |doc: &lopdf::Document, o: &lopdf::Object| -> Vec<u8> {
             let Ok(r) = o.as_reference() else { return Vec::new() };
             match doc.get_object(r) {
@@ -216,7 +245,7 @@ impl DocumentoPdf {
             let nossos = partes.iter().filter(|o| nosso(&texto(doc, o))).count();
             if nossos == 0 { continue; }
             // Os "q" de abertura são todos iguais: tirar tantos quantos fechos saem mantém o q/Q par.
-            let mut aberturas = nossos;
+            let mut aberturas = if abertura { nossos } else { 0 };
             let novas: Vec<lopdf::Object> = partes.into_iter().filter(|o| {
                 let t = texto(doc, o);
                 if nosso(&t) { return false; }
@@ -248,6 +277,28 @@ mod testes {
         assert_eq!(paginas_do_texto("1-2, 4", 5).unwrap(), [1, 2, 4]);
         assert!(paginas_do_texto("", 5).unwrap().is_empty());
         assert!(paginas_do_texto("7", 5).is_err());
+    }
+
+    #[test]
+    fn fundo_entra_por_baixo_troca_de_cor_e_sai_sem_levar_a_marca() {
+        let mut pdf = pdf_teste();
+        pdf.inserir_em_branco(2).unwrap();
+        let m = MarcaDagua { texto: "COPIA".into(), tamanho: 60.0, cor: [0.5; 3], opacidade: 0.3, angulo: 45.0, paginas: vec![], em_camada: false };
+        pdf.marca_dagua(&m).unwrap();
+        let partes = |pdf: &DocumentoPdf, n: u32| pdf.documento.get_dictionary(pdf.id_pagina(n).unwrap()).unwrap().get(b"Contents").unwrap().as_array().unwrap().clone();
+        let antes = partes(&pdf, 1);
+        assert_eq!(pdf.fundo([1.0, 0.97, 0.88], &[1]).unwrap(), 1);
+        assert_eq!(pdf.fundo([0.9, 0.9, 0.9], &[1]).unwrap(), 1, "aplicar de novo troca a cor");
+        let agora = partes(&pdf, 1);
+        assert_eq!(agora.len(), antes.len() + 1, "um fundo só");
+        let primeiro = pdf.documento.get_object(agora[0].as_reference().unwrap()).unwrap().as_stream().unwrap().content.clone();
+        assert!(primeiro.starts_with(b"%FPfundo\nq 0.9") && primeiro.windows(4).any(|w| w == b"re f"), "{}", String::from_utf8_lossy(&primeiro));
+        assert!(partes(&pdf, 2).len() == antes.len(), "a página 2 não pediu fundo");
+        let pdf2 = DocumentoPdf::de_bytes(&pdf.serializar().unwrap(), None).unwrap();
+        assert!(pdf2.texto_pagina(1).unwrap().contains("COPIA"));
+        assert_eq!(pdf.tirar_fundo(&[]).unwrap(), 1);
+        assert_eq!(partes(&pdf, 1), antes, "a marca d'água e o q de abertura dela ficam");
+        assert_eq!(pdf.tirar_fundo(&[]).unwrap(), 0);
     }
 
     #[test]

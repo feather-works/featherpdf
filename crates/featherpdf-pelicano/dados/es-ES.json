@@ -999,7 +999,7 @@
  "Número": "Número",
  "Números de página": "Números de página",
  "Números de página escritos.": "Números de página escritos.",
- "Números de página, Numeração Bates, Marca d'água e Cabeçalho e rodapé (o painel abre com o que o PDF já tem; Remover tira).": "Números de página, numeración Bates, Marca de agua y Encabezado y pie (el panel se abre con lo que el PDF ya tiene; Quitar lo elimina).",
+ "Números de página, Numeração Bates, Marca d'água, Cabeçalho e rodapé (o painel abre com o que o PDF já tem; Remover tira) e Fundo (uma cor clara por baixo das páginas escolhidas).": "Números de página, numeración Bates, Marca de agua, Encabezado y pie (el panel se abre con lo que el PDF ya tiene; Quitar lo elimina) y Fondo (un color claro por debajo de las páginas elegidas).",
  "Números de página…": "Números de página…",
  "O PDF aberto agora.": "El PDF abierto ahora.",
  "O PDF já está assinado e tem mudanças: assinar agora quebraria a assinatura anterior. Desfaça as mudanças para acrescentar sua assinatura.": "El PDF ya está firmado y tiene cambios: firmar ahora rompería la firma anterior. Deshaga los cambios para añadir su firma.",
@@ -2445,5 +2445,15 @@
  "Lendo a página {} em voz alta.": "Leyendo la página {} en voz alta.",
  "Parar a voz": "Detener la voz",
  "Ler em voz alta": "Leer en voz alta",
- "A rolagem automática é só na vista de página.": "El desplazamiento automático es solo en la vista de página."
+ "A rolagem automática é só na vista de página.": "El desplazamiento automático es solo en la vista de página.",
+ "Creme": "Crema",
+ "Amarelo claro": "Amarillo claro",
+ "Azul claro": "Azul claro",
+ "Verde claro": "Verde claro",
+ "Cinza claro": "Gris claro",
+ "Fundo": "Fondo",
+ "Nenhum fundo do FeatherPDF nessas páginas.": "Ningún fondo de FeatherPDF en esas páginas.",
+ "Fundo tirado de {n} página(s). Ctrl+Z desfaz.": "Fondo quitado de {n} página(s). Ctrl+Z deshace.",
+ "Fundo em {n} página(s). Ctrl+Z desfaz.": "Fondo en {n} página(s). Ctrl+Z deshace.",
+ "Pinta a página por baixo de tudo; uma página escaneada inteira cobre o fundo. Aplicar de novo troca a cor. Ctrl+Z desfaz.": "Pinta la página por debajo de todo; una página escaneada entera cubre el fondo. Aplicar de nuevo cambia el color. Ctrl+Z deshace."
 }
