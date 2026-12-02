@@ -1013,19 +1013,24 @@ pub fn dados_do_computador() -> String {
 }
 
 #[cfg(test)]
-mod testes {
+pub(crate) mod testes {
     use super::*;
 
-    #[test]
-    fn endireitar_scan_torto() {
-        // Página com 12 linhas "de texto" (traços pretos) descendo 2,5° para a direita.
-        let (w, h) = (800u32, 1000u32);
-        let mut img = image::GrayImage::from_pixel(w, h, image::Luma([255]));
-        let t = 2.5f32.to_radians().tan();
+    /// Página com 12 linhas "de texto" (traços pretos) descendo `graus` para a direita, 800 × 1000.
+    pub(crate) fn scan_torto(graus: f32) -> image::GrayImage {
+        let mut img = image::GrayImage::from_pixel(800, 1000, image::Luma([255]));
+        let t = graus.to_radians().tan();
         for linha in 0..12 { for x in 60..740u32 { for g in 0..8 {
             let y = 120.0 + linha as f32 * 60.0 + x as f32 * t + g as f32;
             if (x / 9) % 5 != 4 { img.put_pixel(x, y as u32, image::Luma([0])); }
         } } }
+        img
+    }
+
+    #[test]
+    fn endireitar_scan_torto() {
+        let img = scan_torto(2.5);
+        let (w, h) = img.dimensions();
         let medido = super::inclinacao_cinza(&img).unwrap();
         assert!((medido - 2.5).abs() <= 0.2, "{medido}");
         // Num PDF: o scan ocupa a página; depois de endireitar, a página desenhada mede quase 0.

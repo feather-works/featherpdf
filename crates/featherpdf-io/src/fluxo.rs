@@ -147,6 +147,16 @@ mod testes {
     use super::*;
 
     #[test]
+    fn bloco_endireitar() {
+        let img = crate::testes::scan_torto(3.0);
+        let mut pdf = crate::criar_a4().unwrap();
+        let rgb: Vec<u8> = img.pixels().flat_map(|p| [p.0[0]; 3]).collect();
+        pdf.inserir_imagem(1, [0.0, 0.0, 595.0, 744.0], featherpdf_core::ImagemNova::Pixels { largura: 800, altura: 1000, rgb, alfa: None }).unwrap();
+        let (_, relato) = executar_fluxo(pdf, &[Bloco::Endireitar]).unwrap();
+        assert!(relato.iter().any(|r| r.contains("1 página(s) endireitada(s)")), "{relato:?}");
+    }
+
+    #[test]
     fn brancas_saem_numera_e_comprime() {
         let mut pdf = crate::criar_a4().unwrap();
         pdf.inserir_texto(1, 72.0, 700.0, "Capa", 20.0, false, [0.0; 3]).unwrap();
