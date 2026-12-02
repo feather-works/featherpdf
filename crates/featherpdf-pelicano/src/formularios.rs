@@ -14,15 +14,15 @@ use crate::edicao::na_tela;
 use crate::{App, Ferramenta, Msg};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Novo { Texto, Caixa, Opcao, Lista, Data, Assinatura, Botao }
+pub enum Novo { Texto, Caixa, Opcao, Lista, ListaAberta, Data, Assinatura, Botao }
 
 impl Novo {
     fn nome(self) -> &'static str {
-        match self { Novo::Texto => "Campo de texto", Novo::Caixa => "Caixa de marcar", Novo::Opcao => "Opção", Novo::Lista => "Lista", Novo::Data => "Data", Novo::Assinatura => "Assinatura", Novo::Botao => "Botão" }
+        match self { Novo::Texto => "Campo de texto", Novo::Caixa => "Caixa de marcar", Novo::Opcao => "Opção", Novo::Lista => "Lista", Novo::ListaAberta => "Caixa de lista", Novo::Data => "Data", Novo::Assinatura => "Assinatura", Novo::Botao => "Botão" }
     }
     /// Tamanho (pt) do campo criado com um clique, sem arrastar.
     fn padrao(self) -> (f32, f32) {
-        match self { Novo::Caixa | Novo::Opcao => (12.0, 12.0), Novo::Assinatura => (180.0, 40.0), Novo::Data => (80.0, 18.0), Novo::Botao => (110.0, 22.0), _ => (160.0, 18.0) }
+        match self { Novo::Caixa | Novo::Opcao => (12.0, 12.0), Novo::Assinatura => (180.0, 40.0), Novo::Data => (80.0, 18.0), Novo::ListaAberta => (140.0, 60.0), Novo::Botao => (110.0, 22.0), _ => (160.0, 18.0) }
     }
 }
 
@@ -200,6 +200,7 @@ impl App {
             Novo::Caixa => CampoNovo::Caixa,
             Novo::Opcao => CampoNovo::Opcao,
             Novo::Lista => CampoNovo::Lista(c.opcoes.split(';').map(|o| o.trim().to_string()).filter(|o| !o.is_empty()).collect()),
+            Novo::ListaAberta => CampoNovo::ListaAberta(c.opcoes.split(';').map(|o| o.trim().to_string()).filter(|o| !o.is_empty()).collect()),
             Novo::Data => CampoNovo::Data,
             Novo::Assinatura => CampoNovo::Assinatura,
             Novo::Botao => CampoNovo::Botao(c.acao),
@@ -292,7 +293,7 @@ impl App {
                     .max_by(|x, y| x.0.total_cmp(&y.0)).map(|(_, t)| t.trim().trim_end_matches([':', '_', ' ']).to_string()))
                     .filter(|t| !t.is_empty()).unwrap_or_else(|| tipo.nome().to_string());
                 // Só a lista pergunta algo (as opções); o resto nasce na hora, e o de texto já recebe o cursor.
-                if tipo == Novo::Lista {
+                if matches!(tipo, Novo::Lista | Novo::ListaAberta) {
                     self.form.criando = Some(Criando { pagina, caixa, tipo, nome: rotulo, opcoes: String::new(), acao: AcaoBotao::Limpar });
                     return crate::focar(id_nome());
                 }
@@ -422,7 +423,19 @@ impl App {
                         .style(move |_| Style { background: Some(Background::Color(fundo)), ..Default::default() });
                     caixa.into()
                 }
-                TipoCampo::Lista { opcoes } => suspensa(opcoes.clone(), (!c.valor.is_empty()).then(|| c.valor.clone()),
+                // Caixa de lista: o PDF já desenha as opções; aqui, uma linha clicável sobre cada uma (o mesmo passo da aparência).
+                TipoCampo::Lista { opcoes, aberta: true } => {
+                    let passo = c.tamanho * 1.15 * self.zoom;
+                    container(opcoes.iter().fold(column![Space::with_height(self.zoom)], |col, o| {
+                        let v = o.clone();
+                        col.push(button(Space::new(w, passo)).padding(0).on_press(Msg::Form(Fm::Valor(i, v)))
+                            .style(move |_, status| Style {
+                                background: (status == Status::Hovered).then_some(Background::Color(Color { a: 0.18, ..azul() })),
+                                ..Default::default()
+                            }))
+                    })).width(w).height(h).clip(true).into()
+                }
+                TipoCampo::Lista { opcoes, .. } => suspensa(opcoes.clone(), (!c.valor.is_empty()).then(|| c.valor.clone()),
                     move |v| Msg::Form(Fm::Valor(i, v))).text_size((h * 0.6).clamp(6.0, 14.0)).padding([0, 4]).width(w).into(),
                 TipoCampo::Caixa | TipoCampo::Opcao => button(Space::new(w, h)).padding(0).on_press(Msg::Form(Fm::Alternar(i)))
                     .style(move |_, status| Style {
@@ -515,12 +528,12 @@ impl App {
             text(if c.tipo == Novo::Opcao { tr("Nome do grupo (opções com o mesmo nome se excluem)") } else { tr("Nome do campo (vira a coluna na planilha)") }).size(12),
             text_input(tr("Nome"), &c.nome).id(id_nome()).on_input(|t| Msg::Form(Fm::Nome(t))).on_submit(Msg::Form(Fm::Criar)).padding([6, 8]).size(13),
         ].spacing(8);
-        if c.tipo == Novo::Lista {
+        if matches!(c.tipo, Novo::Lista | Novo::ListaAberta) {
             corpo = corpo.push(text(tr("Opções, separadas por ;")).size(12)).push(
                 text_input(tr("Transformador; Disjuntor; Seccionadora"), &c.opcoes).on_input(|t| Msg::Form(Fm::Opcoes(t)))
                     .on_submit(Msg::Form(Fm::Criar)).padding([6, 8]).size(13));
         }
-        let pronto = !c.nome.trim().is_empty() && (c.tipo != Novo::Lista || c.opcoes.split(';').any(|o| !o.trim().is_empty()));
+        let pronto = !c.nome.trim().is_empty() && (!matches!(c.tipo, Novo::Lista | Novo::ListaAberta) || c.opcoes.split(';').any(|o| !o.trim().is_empty()));
         if c.tipo == Novo::Botao {
             let opcao = |a: AcaoBotao| button(text(tr(nome_da_acao(a))).size(12)).padding([4, 10])
                 .style(feather_ui::tema::estilo_botao_pequeno(c.acao == a)).on_press(Msg::Form(Fm::Acao(a)));
@@ -536,7 +549,7 @@ impl App {
 
     pub fn faixa_campos(&self) -> Vec<(&'static str, &'static str, Novo)> {
         vec![("input", tr("Texto"), Novo::Texto), ("checkbox", tr("Caixa"), Novo::Caixa), ("circle-dot", tr("Opção"), Novo::Opcao),
-             ("list-select", tr("Lista"), Novo::Lista), ("clock", tr("Data"), Novo::Data), ("signature", tr("Assinatura"), Novo::Assinatura),
+             ("list-select", tr("Lista"), Novo::Lista), ("list", tr("Caixa de lista"), Novo::ListaAberta), ("clock", tr("Data"), Novo::Data), ("signature", tr("Assinatura"), Novo::Assinatura),
              ("pointer", tr("Botão"), Novo::Botao)]
     }
 }

@@ -54,6 +54,9 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
   --target x86_64-pc-windows-gnu` do pelicano limpo (o caminho #[cfg(windows)] da impressão com Só os campos).
   O botão de comentário virou "Caixa de texto" (Text box / Cuadro de texto): antes dividia a chave "Caixa" com a
   caixa de marcar dos formulários e saía "Casilla" em espanhol.
+- 02/12: Caixa de lista (campo /Ch sem combo). Antes, preencher uma caixa de lista vinda do Acrobat trocava a
+  aparência por uma linha só com o valor (o sinal de combo nunca era lido); agora desenha todas as opções com a
+  escolhida realçada, e na tela cada opção é uma linha clicável.
 - 02/12, conferência geral: suítes de core (185), io (34), ocr (4) e pelicano (102) verdes; clippy só com
   correctness/suspicious em core, io e pelicano: um aviso, `drop(tiff)` em io/lib.rs, proposital (fecha o
   empréstimo do buffer antes de gravar).

@@ -13,7 +13,8 @@ use crate::DocumentoPdf;
 use feather_draw::{largura_texto, FontePdf};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum TipoCampo { Texto { multilinha: bool }, Caixa, Opcao, Lista { opcoes: Vec<String> }, Assinatura, Botao }
+/// `Lista { aberta }`: caixa de lista, com as opções à vista; sem, a suspensa (combo).
+pub enum TipoCampo { Texto { multilinha: bool }, Caixa, Opcao, Lista { opcoes: Vec<String>, aberta: bool }, Assinatura, Botao }
 
 /// Um widget de campo (o pedaço clicável na página).
 #[derive(Debug, Clone, PartialEq)]
@@ -48,7 +49,7 @@ pub struct Campo {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum CampoNovo { Texto, Multilinha, Caixa, Opcao, Lista(Vec<String>), Data, Assinatura, Botao(AcaoBotao) }
+pub enum CampoNovo { Texto, Multilinha, Caixa, Opcao, Lista(Vec<String>), ListaAberta(Vec<String>), Data, Assinatura, Botao(AcaoBotao) }
 
 /// O que o botão faz ao ser clicado (aqui e no Acrobat).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -193,7 +194,7 @@ impl DocumentoPdf {
             Some(b"Btn") if ff & FF_BOTAO != 0 => TipoCampo::Botao,
             Some(b"Btn") if ff & FF_RADIO != 0 => TipoCampo::Opcao,
             Some(b"Btn") => TipoCampo::Caixa,
-            Some(b"Ch") => TipoCampo::Lista { opcoes },
+            Some(b"Ch") => TipoCampo::Lista { opcoes, aberta: ff & FF_COMBO == 0 },
             Some(b"Sig") => TipoCampo::Assinatura,
             _ => return,
         };
@@ -223,7 +224,8 @@ impl DocumentoPdf {
         // A mesma conta do `aparencia_texto`, para a tela escrever com a letra que vai para a página.
         let tamanho = match tamanho_do_da(&self.da_do_widget(id)) {
             t if t > 0.0 => t,
-            _ if matches!(tipo, TipoCampo::Texto { multilinha: true }) => 10.0,
+            // A caixa de lista desenha com 10 pt (`aparencia_lista`): a tela usa o mesmo passo de linha.
+            _ if matches!(tipo, TipoCampo::Texto { multilinha: true } | TipoCampo::Lista { aberta: true, .. }) => 10.0,
             _ => ((caixa[3] - caixa[1]) * 0.65).clamp(4.0, 12.0),
         };
         let dica = d.get(b"TU").ok().and_then(|t| lopdf::decode_text_string(t).ok()).unwrap_or_default();
@@ -244,6 +246,25 @@ impl DocumentoPdf {
     }
 
     /// Aparência de texto do widget com `valor` (borda fina, Helvetica).
+    /// Caixa de lista: as opções uma por linha, de cima para baixo, com a escolhida realçada.
+    fn aparencia_lista(&mut self, l: f32, a: f32, opcoes: &[String], valor: &str, da: &str) -> ObjectId {
+        let t = match tamanho_do_da(da) { t if t > 0.0 => t, _ => 10.0 };
+        let passo = t * 1.15;
+        let mut conteudo = format!("/Tx BMC q 0.4 0.4 {:.2} {:.2} re W n\n", l - 0.8, a - 0.8);
+        let mut topo = a - 1.0;
+        for o in opcoes {
+            if topo - passo < -passo { break; }
+            if o == valor { conteudo += &format!("0.6 0.75 0.95 rg 1 {:.2} {:.2} {passo:.2} re f\n", topo - passo, l - 2.0); }
+            conteudo += &format!("BT /Helv {t:.2} Tf 0 g 1 0 0 1 3 {:.2} Tm {} Tj ET\n", topo - passo + (passo - t * 0.7) / 2.0, hexa(o));
+            topo -= passo;
+        }
+        conteudo += &format!("Q {} RG 0.8 w 0.4 0.4 {:.2} {:.2} re S EMC", cor(AZUL_CAMPO), l - 0.8, a - 0.8);
+        self.documento.add_object(Stream::new(dictionary! {
+            "Type" => "XObject", "Subtype" => "Form", "BBox" => retangulo([0.0, 0.0, l, a]),
+            "Resources" => dictionary! { "Font" => dictionary! { "Helv" => DocumentoPdf::fonte_helvetica(false) } },
+        }, conteudo.into_bytes()))
+    }
+
     fn aparencia_texto(&mut self, c: &Campo, valor: &str, da: &str) -> ObjectId {
         let (l, a) = (c.caixa[2] - c.caixa[0], c.caixa[3] - c.caixa[1]);
         let multilinha = matches!(c.tipo, TipoCampo::Texto { multilinha: true });
@@ -317,7 +338,13 @@ impl DocumentoPdf {
                 self.documento.get_dictionary_mut(c.campo).map_err(|e| e.to_string())?.set("V", lopdf::text_string(exportado));
                 // Todos os widgets do mesmo campo mostram o mesmo valor.
                 for w in todos.iter().filter(|x| x.campo == c.campo) {
-                    let ap = self.aparencia_texto(w, valor, &da);
+                    let ap = match &c.tipo {
+                        TipoCampo::Lista { opcoes, aberta: true } => {
+                            let (l, a) = (w.caixa[2] - w.caixa[0], w.caixa[3] - w.caixa[1]);
+                            self.aparencia_lista(l, a, opcoes, valor, &da)
+                        }
+                        _ => self.aparencia_texto(w, valor, &da),
+                    };
                     self.documento.get_dictionary_mut(w.widget).map_err(|e| e.to_string())?.set("AP", dictionary! { "N" => Object::Reference(ap) });
                 }
             }
@@ -472,6 +499,15 @@ impl DocumentoPdf {
                 w.set("Opt", opcoes.iter().map(|o| lopdf::text_string(o)).collect::<Vec<Object>>());
                 let seta = format!("0.3 g {:.2} {:.2} m {:.2} {:.2} l {:.2} {:.2} l f", l - 12.0, a / 2.0 + 2.0, l - 4.0, a / 2.0 + 2.0, l - 8.0, a / 2.0 - 3.0);
                 let ap = self.forma(l, a, format!("/Tx BMC {borda} {seta} EMC"), Dictionary::new());
+                w.set("AP", dictionary! { "N" => Object::Reference(ap) });
+                w.set("T", lopdf::text_string(&nome));
+                self.documento.add_object(w)
+            }
+            CampoNovo::ListaAberta(opcoes) => {
+                w.set("FT", "Ch");
+                w.set("DA", Object::string_literal("/Helv 10 Tf 0 g"));
+                w.set("Opt", opcoes.iter().map(|o| lopdf::text_string(o)).collect::<Vec<Object>>());
+                let ap = self.aparencia_lista(l, a, opcoes, "", "/Helv 10 Tf 0 g");
                 w.set("AP", dictionary! { "N" => Object::Reference(ap) });
                 w.set("T", lopdf::text_string(&nome));
                 self.documento.add_object(w)
@@ -807,5 +843,25 @@ mod testes {
         // Na página (o que vai para o papel) só fica o widget do campo preenchido.
         let nome = pdf.campos().into_iter().find(|c| c.nome == "Nome").unwrap().widget;
         assert_eq!(pdf.lista_anotacoes(pdf.id_pagina(1).unwrap()), [Object::Reference(nome)], "só o campo preenchido fica");
+    }
+
+    #[test]
+    fn caixa_de_lista_mostra_todas_as_opcoes() {
+        let mut pdf = crate::testes::pdf_teste();
+        pdf.criar_campo(1, [100.0, 600.0, 250.0, 660.0], &CampoNovo::ListaAberta(vec!["Norte".into(), "Sul".into(), "Leste".into()]), "Regiao").unwrap();
+        pdf.criar_campo(1, [100.0, 500.0, 250.0, 520.0], &CampoNovo::Lista(vec!["A".into(), "B".into()]), "Combo").unwrap();
+        let tipos: Vec<_> = pdf.campos().into_iter().map(|c| c.tipo).collect();
+        assert!(matches!(&tipos[0], TipoCampo::Lista { aberta: true, opcoes } if opcoes.len() == 3));
+        assert!(matches!(&tipos[1], TipoCampo::Lista { aberta: false, .. }));
+        let c = pdf.campos().remove(0);
+        pdf.preencher(&c, "Sul").unwrap();
+        let pdf = DocumentoPdf::de_bytes(&pdf.serializar().unwrap(), None).unwrap();
+        let c = pdf.campos().remove(0);
+        assert_eq!(c.valor, "Sul");
+        // A aparência continua com as três opções (não só o valor) e o realce na escolhida.
+        let ap = pdf.documento.get_dictionary(c.widget).unwrap().get(b"AP").unwrap().as_dict().unwrap().get(b"N").unwrap().as_reference().unwrap();
+        let conteudo = String::from_utf8_lossy(&pdf.documento.get_object(ap).unwrap().as_stream().unwrap().decompressed_content().unwrap_or_else(|_| pdf.documento.get_object(ap).unwrap().as_stream().unwrap().content.clone())).into_owned();
+        assert_eq!(conteudo.matches(" Tj").count(), 3);
+        assert_eq!(conteudo.matches(" re f").count(), 1);
     }
 }

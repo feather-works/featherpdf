@@ -638,7 +638,6 @@ mod testes {
 
     #[test]
     fn poligono_e_polilinha_viram_comentario() {
-        use pelicano::App as _;
         let (mut app, _) = crate::App::novo();
         let _ = app.update(Msg::NovoA4);
         for (f, tipo) in [(Medidor::Poligono, "Polígono"), (Medidor::Polilinha, "Polilinha")] {

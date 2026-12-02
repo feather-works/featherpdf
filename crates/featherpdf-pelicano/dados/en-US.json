@@ -2354,5 +2354,6 @@
  "A troca usa a fonte do arquivo. Se faltar alguma letra nela, a linha passa para a mesma família instalada no computador (embutida); sem nada parecido, vai em Helvetica. A mensagem diz qual entrou.": "The replacement uses the file's font. If it lacks a letter, the line switches to the same family installed on your computer (embedded); with nothing similar, it goes in Helvetica. The message says which one went in.",
  "Texto novo: Negrito, Itálico e Sublinhado. Nas linhas escolhidas, Linhas mais separadas e Linhas mais juntas mudam o espaço entre elas.": "New text: Bold, Italic and Underline. On the chosen lines, Lines further apart and Lines closer together change the space between them.",
  "Ctrl+C com uma imagem escolhida copia os pixels originais dela; com linhas de texto escolhidas, o texto delas. ☰ Menu ▸ Novo da área de transferência faz um PDF com a imagem ou o texto copiado.": "Ctrl+C with a chosen image copies its original pixels; with chosen text lines, their text. ☰ Menu ▸ New from clipboard makes a PDF from the copied image or text.",
- "Copiar texto, linhas ou imagem escolhidas": "Copy selected text, lines or image"
+ "Copiar texto, linhas ou imagem escolhidas": "Copy selected text, lines or image",
+ "Caixa de lista": "List box"
 }

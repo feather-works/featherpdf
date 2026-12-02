@@ -7,7 +7,7 @@
 
 ## Resumo
 
-Total: **649** itens. ✅ feito: **363** · 🟡 parcial: **47** · ❌ falta: **239**.
+Total: **649** itens. ✅ feito: **364** · 🟡 parcial: **46** · ❌ falta: **239**.
 
 Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherPDF não tem nada que dependa de internet ou de IA: saíram da lista os serviços da Adobe (nuvem, compartilhamento, Acrobat Sign remoto, AI Assistant), as seções Compartilhamento e Inteligência artificial e os itens que pedem rede (PDF de página da internet, enviar formulário, procurar atualizações). O OCR local com o modelo latino embutido continua; os modelos baixados de outras línguas saíram. Contagem refeita a partir das linhas de cada seção.
 
@@ -22,7 +22,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 7. Compressão e otimização de PDF | 41 | 23 | 1 | 17 |
 | 8. OCR e digitalização | 22 | 10 | 3 | 9 |
 | 9. Comentários e anotações | 40 | 31 | 1 | 8 |
-| 10. Formulários PDF | 42 | 29 | 2 | 11 |
+| 10. Formulários PDF | 42 | 30 | 1 | 11 |
 | 11. Assinaturas eletrônicas e digitais | 25 | 15 | 4 | 6 |
 | 12. Segurança e proteção de documentos | 33 | 22 | 2 | 9 |
 | 13. Hiperlinks, marcadores e navegação | 21 | 18 | 0 | 3 |
@@ -37,7 +37,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 22. Recursos de engenharia, medições e PDF 3D | 28 | 8 | 1 | 19 |
 | 23. Multimídia e documentos interativos | 18 | 1 | 1 | 16 |
 | 24. Preferências e personalização | 15 | 4 | 2 | 9 |
-| **Total** | **649** | **363** | **47** | **239** |
+| **Total** | **649** | **364** | **46** | **239** |
 
 ## Próximos lotes sugeridos
 
@@ -411,7 +411,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Adicionar caixas de seleção. | ✅ feito | TipoCampo::Caixa |
 | Adicionar botões de opção (radio). | ✅ feito | TipoCampo::Opcao |
 | Adicionar listas suspensas. | ✅ feito | CampoNovo::Lista com FF_COMBO |
-| Adicionar caixas de lista. | 🟡 parcial | TipoCampo::Lista, sem caixa de lista separada |
+| Adicionar caixas de lista. | ✅ feito | Formulários ▸ Caixa de lista: opções à vista, a escolhida realçada; preencher uma do Acrobat mantém as opções (core aparencia_lista) |
 | Adicionar botões de ação. | ✅ feito | Formulários ▸ Botão: Limpar formulário ou Imprimir, também no Acrobat (core CampoNovo::Botao) |
 | Adicionar campos de assinatura. | ✅ feito | Novo::Assinatura (/FT /Sig) |
 | Adicionar campos de código de barras. | ❌ falta | não há no código |
