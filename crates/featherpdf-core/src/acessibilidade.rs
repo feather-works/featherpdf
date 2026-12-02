@@ -281,6 +281,12 @@ impl DocumentoPdf {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TagsCriadas { pub paragrafos: usize, pub titulos: usize, pub figuras: usize, pub campos: usize, pub puladas: Vec<u32> }
 
+/// Bytes de texto que o bloco mostra (≈ letras), para pesar o tamanho do texto comum.
+fn letras_do_bloco(bloco: &[lopdf::content::Operation]) -> usize {
+    fn conta(o: &Object) -> usize { match o { Object::String(s, _) => s.len(), Object::Array(a) => a.iter().map(conta).sum(), _ => 0 } }
+    bloco.iter().filter(|o| matches!(o.operator.as_str(), "Tj" | "TJ" | "'" | "\"")).flat_map(|o| o.operands.iter()).map(conta).sum()
+}
+
 /// Tamanho da letra de um bloco BT…ET (Tf × escala do Tm), seguindo o Tf que vem de antes (`tf`).
 fn tamanho_do_bloco(bloco: &[lopdf::content::Operation], tf: &mut f32) -> Option<f32> {
     let num = |o: &Object| o.as_float().ok().or_else(|| o.as_i64().ok().map(|i| i as f32));
@@ -312,22 +318,28 @@ impl DocumentoPdf {
             return Err("Este PDF já tem tags; criar outras por cima estragaria as que existem.".into());
         }
         // Primeiro passo: o tamanho de cada bloco de texto do documento, para achar o texto comum.
-        let mut tamanhos: Vec<f32> = Vec::new();
+        let mut tamanhos: Vec<(f32, usize)> = Vec::new();
         for id in self.ids_paginas() {
             let Ok(c) = crate::objetos::conteudo_da_pagina(&self.documento, id, crate::TETO_FLUXO) else { continue };
             let (mut tf, mut bloco) = (0.0f32, None::<Vec<Operation>>);
             for op in c.operations {
                 match op.operator.as_str() {
                     "BT" => bloco = Some(vec![]),
-                    "ET" => if let Some(b) = bloco.take() { tamanhos.extend(tamanho_do_bloco(&b, &mut tf)); },
+                    "ET" => if let Some(b) = bloco.take() { tamanhos.extend(tamanho_do_bloco(&b, &mut tf).map(|t| (t, letras_do_bloco(&b)))); },
                     "Tf" if bloco.is_none() => { tamanho_do_bloco(&[op], &mut tf); }
                     _ => if let Some(b) = bloco.as_mut() { b.push(op); },
                 }
             }
         }
-        tamanhos.sort_by(f32::total_cmp);
-        let comum = tamanhos.get(tamanhos.len() / 2).copied().unwrap_or(0.0);
-        let tipo_do_texto = |t: Option<f32>| match t { Some(t) if comum > 0.0 && t >= comum * 1.6 => "H1", Some(t) if comum > 0.0 && t >= comum * 1.25 => "H2", _ => "P" };
+        // Texto comum: a mediana pesada pelas letras (o corpo tem a maioria delas; rótulos e notas, muitos blocos curtos).
+        tamanhos.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let total: usize = tamanhos.iter().map(|t| t.1).sum();
+        let mut soma = 0;
+        let comum = tamanhos.iter().find(|t| { soma += t.1; soma * 2 >= total }).map_or(0.0, |t| t.0);
+        // Título é curto: bloco grande com muitas letras é texto em destaque, não título.
+        let tipo_do_texto = |t: Option<f32>, letras: usize| match t {
+            _ if letras > 200 => "P",
+            Some(t) if comum > 0.0 && t >= comum * 1.6 => "H1", Some(t) if comum > 0.0 && t >= comum * 1.25 => "H2", _ => "P" };
         let raiz = self.documento.new_object_id();
         let doc_elem = self.documento.new_object_id();
         let mut feito = TagsCriadas::default();
@@ -361,7 +373,7 @@ impl DocumentoPdf {
                     while let Some(o) = it.next() { let fim = o.operator == "ET"; bloco.push(o); if fim { break } }
                     let tamanho = tamanho_do_bloco(&bloco, &mut tf);
                     if bloco.iter().any(|o| matches!(o.operator.as_str(), "Tj" | "TJ" | "'" | "\"")) {
-                        let tipo = tipo_do_texto(tamanho);
+                        let tipo = tipo_do_texto(tamanho, letras_do_bloco(&bloco));
                         ops.push(marcar(tipo, elems.len()));
                         elems.push((tipo, elems.len()));
                         ops.extend(bloco);
@@ -485,8 +497,8 @@ mod testes {
         assert_eq!(ops.iter().filter(|o| o.operator == "BDC").count(), ops.iter().filter(|o| o.operator == "EMC").count());
         assert!(ops.iter().any(|o| o.operator == "BDC" && o.operands.first().and_then(|n| n.as_name().ok()) == Some(b"OC")), "a camada fica");
         // Títulos pelo tamanho: 24 pt e 14 pt (este com "1 Tf" + Tm 14) sobre texto de 10 pt.
-        let mut t = crate::objetos::testes::pdf_com("BT /F1 24 Tf 72 750 Td (Relatorio) Tj ET BT /F1 10 Tf 72 700 Td (a) Tj ET \
-            BT /F1 1 Tf 14 0 0 14 72 650 Tm (Resumo) Tj ET BT /F1 10 Tf 72 620 Td (b) Tj ET BT /F1 10 Tf 72 600 Td (c) Tj ET");
+        let mut t = crate::objetos::testes::pdf_com("BT /F1 24 Tf 72 750 Td (Relatorio) Tj ET BT /F1 10 Tf 72 700 Td (O texto comum do corpo vem aqui) Tj ET \
+            BT /F1 1 Tf 14 0 0 14 72 650 Tm (Resumo) Tj ET BT /F1 10 Tf 72 620 Td (Mais uma linha do corpo do texto) Tj ET BT /F1 10 Tf 72 600 Td (E a terceira linha do corpo) Tj ET");
         let feito = t.criar_tags().unwrap();
         assert_eq!((feito.titulos, feito.paragrafos), (2, 3));
         let ops = crate::objetos::conteudo_da_pagina(&t.documento, t.id_pagina(1).unwrap(), 1 << 20).unwrap().operations;
