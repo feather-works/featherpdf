@@ -233,10 +233,24 @@ fn canais_jpeg(jpeg: &[u8]) -> Option<u8> {
 }
 
 pub(crate) fn trocar_por_jpeg(doc: &mut Document, id: ObjectId, jpeg: Vec<u8>, largura: u32, altura: u32) {
+    // Já era de um canal (DeviceGray, CalGray, ICCBased com /N 1): fica como está, com o perfil.
+    let um_canal = doc.get_object(id).and_then(Object::as_stream).ok().and_then(|s| s.dict.get(b"ColorSpace").ok()).is_some_and(|cs| {
+        let cs = doc.dereference(cs).map(|(_, o)| o).unwrap_or(cs);
+        match cs {
+            Object::Name(n) => n == b"DeviceGray" || n == b"CalGray",
+            Object::Array(a) => match a.first().and_then(|n| n.as_name().ok()) {
+                Some(b"CalGray") => true,
+                Some(b"ICCBased") => a.get(1).and_then(|p| doc.dereference(p).ok()).and_then(|(_, p)| p.as_stream().ok())
+                    .and_then(|p| p.dict.get(b"N").and_then(Object::as_i64).ok()) == Some(1),
+                _ => false,
+            },
+            _ => false,
+        }
+    });
     let Ok(s) = doc.get_object_mut(id).and_then(Object::as_stream_mut) else { return };
     // Colorida que veio de volta em cinza (scan sem cor de verdade): o espaço de cor acompanha; um /Decode
     // de três canais fica só com o par do primeiro.
-    if canais_jpeg(&jpeg) == Some(1) && !s.dict.get(b"ColorSpace").and_then(Object::as_name).is_ok_and(|n| n == b"DeviceGray") {
+    if canais_jpeg(&jpeg) == Some(1) && !um_canal {
         s.dict.set("ColorSpace", "DeviceGray");
         if let Ok(d) = s.dict.get(b"Decode").and_then(Object::as_array).map(|a| a.iter().take(2).cloned().collect::<Vec<_>>()) { s.dict.set("Decode", d); }
     }
@@ -696,6 +710,12 @@ mod testes {
         let d = &pdf.documento.get_object(img).unwrap().as_stream().unwrap().dict;
         assert_eq!(d.get(b"ColorSpace").unwrap().as_name().unwrap(), b"DeviceGray");
         assert_eq!(d.get(b"Decode").unwrap().as_array().unwrap().len(), 2);
+        // Cinza com perfil (ICCBased /N 1) fica com o perfil.
+        let perfil = pdf.documento.add_object(lopdf::Stream::new(lopdf::dictionary! { "N" => 1 }, vec![0; 8]));
+        let g = pdf.documento.add_object(lopdf::Stream::new(lopdf::dictionary! { "Type" => "XObject", "Subtype" => "Image", "Width" => 40, "Height" => 40,
+            "BitsPerComponent" => 8, "ColorSpace" => vec![Object::Name(b"ICCBased".to_vec()), Object::Reference(perfil)] }, vec![128; 1600]));
+        trocar_por_jpeg(&mut pdf.documento, g, vec![0xFF, 0xD8, 0xFF, 0xC0, 0x00, 0x0B, 8, 0, 20, 0, 20, 1, 1, 0x11, 0, 0xFF, 0xD9], 20, 20);
+        assert!(pdf.documento.get_object(g).unwrap().as_stream().unwrap().dict.get(b"ColorSpace").unwrap().as_array().is_ok(), "o perfil fica");
         assert_eq!(canais_jpeg(&[0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x04, 0, 0, 0xFF, 0xC2, 0x00, 0x11, 8, 0, 1, 0, 1, 3]), Some(3), "pula o APP0");
     }
 
