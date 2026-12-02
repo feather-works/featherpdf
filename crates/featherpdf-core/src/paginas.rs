@@ -361,7 +361,7 @@ impl DocumentoPdf {
                 FormatoNumero::PaginaDeTotal => format!("Página {n} de {ultimo}"),
             })
         }).collect();
-        self.carimbar(textos, op.posicao, op.tamanho)
+        self.carimbar(textos, op.posicao, op.tamanho, "")
     }
 
     /// Numeração Bates (jurídico): prefixo e número com zeros à esquerda em todas as páginas,
@@ -370,12 +370,19 @@ impl DocumentoPdf {
         let ids = self.achatar()?;
         let fim = primeiro.checked_add(ids.len() as u32).ok_or("Número Bates grande demais.")?;
         let textos = ids.into_iter().zip(primeiro..).map(|(id, n)| (id, format!("{prefixo}{n:0digitos$}"))).collect();
-        self.carimbar(textos, posicao, tamanho)?;
+        // A marca separa o Bates do número de página (o mesmo desenho), para Remover achar só ele.
+        self.carimbar(textos, posicao, tamanho, "%FPbates\n")?;
         Ok(fim)
     }
 
+    /// Tira a numeração Bates que o FeatherPDF escreveu (desde 02/12/2026, com a marca `%FPbates`);
+    /// devolve quantas páginas tinham.
+    pub fn tirar_bates(&mut self) -> Result<u32, String> {
+        self.tirar_nossos(&[], true, |t| t.starts_with(b"Q\n%FPbates\n"))
+    }
+
     /// Escreve cada texto na sua página, em Helvetica, na posição pedida.
-    fn carimbar(&mut self, textos: Vec<(ObjectId, String)>, posicao: PosicaoNumero, tamanho: f32) -> Result<(), String> {
+    fn carimbar(&mut self, textos: Vec<(ObjectId, String)>, posicao: PosicaoNumero, tamanho: f32, marca: &str) -> Result<(), String> {
         let fonte = self.documento.add_object(dictionary! {
             "Type" => "Font", "Subtype" => "Type1",
             "BaseFont" => "Helvetica", "Encoding" => "WinAnsiEncoding",
@@ -392,7 +399,7 @@ impl DocumentoPdf {
             };
             let y = if posicao == PosicaoNumero::TopoDireita { y1 - margem - tamanho } else { y0 + margem };
             let fecha = self.fluxo(format!(
-                "Q\nq BT /{NOME_FONTE} {} Tf 0 g {x:.2} {y:.2} Td ({}) Tj ET Q\n",
+                "Q\n{marca}q BT /{NOME_FONTE} {} Tf 0 g {x:.2} {y:.2} Td ({}) Tj ET Q\n",
                 tamanho, literal_pdf(&texto)));
             self.envolver(id, abre, fecha)?;
             self.por_recurso(id, "Font", NOME_FONTE, fonte)?;
@@ -597,6 +604,14 @@ mod testes {
         let mut pdf = quatro();
         assert_eq!(pdf.numerar_bates("PROC-", 7, 6, PosicaoNumero::RodapeDireita, 9.0).unwrap(), 11);
         assert!(pdf.texto_pagina(4).unwrap().contains("PROC-000010"));
+        // Remover tira só o Bates: o número de página fica.
+        let mut so = quatro();
+        so.numerar(Numeracao { a_partir_de: 1, primeiro: 1, posicao: PosicaoNumero::RodapeCentro, tamanho: 10.0, formato: FormatoNumero::Simples }).unwrap();
+        so.numerar_bates("X-", 1, 4, PosicaoNumero::RodapeDireita, 9.0).unwrap();
+        assert_eq!(so.tirar_bates().unwrap(), 4);
+        assert!(!so.texto_pagina(2).unwrap().contains("X-0002"));
+        assert!(so.texto_pagina(2).unwrap().contains('2'));
+        assert_eq!(so.tirar_bates().unwrap(), 0);
         // Capítulos nas páginas 2 e 3: a 2 ganha uma branca antes; a 3 vira 4 e ganha outra.
         assert_eq!(pdf.capitulos_na_impar(&[2, 3]).unwrap(), 2);
         assert_eq!(pdf.total_paginas(), 6);

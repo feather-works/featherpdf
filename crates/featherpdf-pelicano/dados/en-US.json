@@ -2458,5 +2458,8 @@
  "Entra como texto da página, por baixo do conteúdo, em Helvetica. Ctrl+Z desfaz.": "Goes in as page text, beneath the content, in Helvetica. Ctrl+Z undoes.",
  "Em camada própria": "In its own layer",
  "Atrás do conteúdo": "Behind the content",
- "Camada própria: dá para esconder no painel Camadas. Atrás: o texto fica por cima; num scan de página inteira, a marca some.": "Own layer: it can be hidden in the Layers panel. Behind: the text stays on top; on a full-page scan the mark disappears."
+ "Camada própria: dá para esconder no painel Camadas. Atrás: o texto fica por cima; num scan de página inteira, a marca some.": "Own layer: it can be hidden in the Layers panel. Behind: the text stays on top; on a full-page scan the mark disappears.",
+ "Nenhuma numeração Bates do FeatherPDF neste PDF (as feitas antes de dezembro de 2026 não são reconhecidas).": "No FeatherPDF Bates numbering in this PDF (numbering made before December 2026 is not recognised).",
+ "Numeração Bates tirada de {n} página(s). Ctrl+Z desfaz.": "Bates numbering removed from {n} page(s). Ctrl+Z undoes.",
+ "Remover numeração Bates": "Remove Bates numbering"
 }

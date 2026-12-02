@@ -245,7 +245,7 @@ impl DocumentoPdf {
     }
 
     /// Tira das páginas os fluxos que `nosso` reconhece e, com `abertura`, para cada um um "q\n" de abertura.
-    fn tirar_nossos(&mut self, paginas: &[u32], abertura: bool, nosso: impl Fn(&[u8]) -> bool) -> Result<u32, String> {
+    pub(crate) fn tirar_nossos(&mut self, paginas: &[u32], abertura: bool, nosso: impl Fn(&[u8]) -> bool) -> Result<u32, String> {
         let texto = |doc: &lopdf::Document, o: &lopdf::Object| -> Vec<u8> {
             let Ok(r) = o.as_reference() else { return Vec::new() };
             match doc.get_object(r) {

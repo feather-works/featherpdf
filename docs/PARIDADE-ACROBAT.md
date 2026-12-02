@@ -7,7 +7,7 @@
 
 ## Resumo
 
-Total: **649** itens. ✅ feito: **397** · 🟡 parcial: **35** · ❌ falta: **217**.
+Total: **649** itens. ✅ feito: **398** · 🟡 parcial: **35** · ❌ falta: **216**.
 
 Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherPDF não tem nada que dependa de internet ou de IA: saíram da lista os serviços da Adobe (nuvem, compartilhamento, Acrobat Sign remoto, AI Assistant), as seções Compartilhamento e Inteligência artificial e os itens que pedem rede (PDF de página da internet, enviar formulário, procurar atualizações). O OCR local com o modelo latino embutido continua; os modelos baixados de outras línguas saíram. Contagem refeita a partir das linhas de cada seção.
 
@@ -27,7 +27,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 12. Segurança e proteção de documentos | 33 | 24 | 1 | 8 |
 | 13. Hiperlinks, marcadores e navegação | 21 | 18 | 0 | 3 |
 | 14. Camadas PDF | 18 | 9 | 0 | 9 |
-| 15. Cabeçalhos, rodapés, marcas d'água e numeração | 33 | 26 | 0 | 7 |
+| 15. Cabeçalhos, rodapés, marcas d'água e numeração | 33 | 27 | 0 | 6 |
 | 16. Acessibilidade | 25 | 13 | 3 | 9 |
 | 17. Impressão | 25 | 17 | 1 | 7 |
 | 18. Produção gráfica profissional | 41 | 12 | 3 | 26 |
@@ -37,7 +37,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 22. Recursos de engenharia, medições e PDF 3D | 28 | 8 | 1 | 19 |
 | 23. Multimídia e documentos interativos | 18 | 1 | 1 | 16 |
 | 24. Preferências e personalização | 15 | 5 | 2 | 8 |
-| **Total** | **649** | **397** | **35** | **217** |
+| **Total** | **649** | **398** | **35** | **216** |
 
 ## Próximos lotes sugeridos
 
@@ -597,7 +597,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Configurar prefixos. | ✅ feito | Bates: prefixo (organizar.rs) |
 | Configurar sufixos. | ❌ falta | não há no código |
 | Aplicar numeração a múltiplos documentos. | ✅ feito | Fluxos em lote ▸ Numeração Bates: cada arquivo da pasta continua do número em que o anterior parou |
-| Remover numeração Bates. | ❌ falta | não há no código |
+| Remover numeração Bates. | ✅ feito | Numeração Bates… ▸ Remover numeração Bates: tira só o Bates (marca %FPbates), o número de página fica; Bates de antes de 02/12/2026 não é reconhecido (core tirar_bates) |
 | Pesquisar documentos numerados. | ❌ falta | não há no código |
 | Adicionar fundo colorido. | ✅ feito | Páginas ▸ Fundo: cor clara por baixo do conteúdo (core marcas.rs fundo) (02/12) |
 | Adicionar fundo de imagem. | ❌ falta | não há no código |

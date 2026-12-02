@@ -93,6 +93,8 @@ pub enum Pag {
     AplicarFrenteVerso,
     AplicarMargens,
     AplicarBates,
+    /// Tira a numeração Bates que o FeatherPDF escreveu.
+    TirarBates,
     CapitulosImpar,
     AplicarColunas,
     AplicarRotulos,
@@ -391,6 +393,12 @@ impl App {
                     Ok(trf!("Bates {de} a {ate}. O próximo lote começa em {proximo}."))
                 });
             },
+            Pag::TirarBates => {
+                self.fechar_dialogo();
+                return self.editar(|pdf| pdf.tirar_bates().and_then(|n| if n == 0 {
+                    Err(tr("Nenhuma numeração Bates do FeatherPDF neste PDF (as feitas antes de dezembro de 2026 não são reconhecidas).").into())
+                } else { Ok(trf!("Numeração Bates tirada de {n} página(s). Ctrl+Z desfaz.")) }));
+            }
             Pag::CapitulosImpar => {
                 let inicios: Vec<u32> = self.aberto.as_ref().map(|a| a.pdf.marcadores().into_iter().filter(|m| m.nivel == 1 && m.pagina > 0).map(|m| m.pagina).collect()).unwrap_or_default();
                 self.fechar_dialogo();
@@ -808,6 +816,7 @@ impl App {
                     None => corpo = corpo.push(dlg::aviso("alert-triangle", tr("O primeiro número precisa ser um número inteiro."))),
                 }
                 corpo = corpo.push(text(tr("Para o próximo arquivo do lote, comece no número que aparece no fim. Ctrl+Z desfaz.")).size(12).color(muted))
+                    .push(row![Space::with_width(Length::FILL), dlg::botao_secundario(tr("Remover numeração Bates"), Some(Msg::Pag(Pag::TirarBates)))])
                     .push(botoes(tr("Numerar").into(), n.map(|_| Msg::Pag(Pag::AplicarBates))));
                 (tr("Numeração Bates"), corpo)
             }
