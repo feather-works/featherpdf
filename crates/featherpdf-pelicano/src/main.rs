@@ -533,6 +533,9 @@ fn nome_do(pdf: &DocumentoPdf) -> String {
 
 impl App {
     fn novo() -> (Self, Task<Msg>) {
+        // As fontes do sistema são lidas uma vez (lista de fontes da aba Editar, texto com →/≥…): aqui, fora da
+        // thread da janela, para a primeira abertura da aba não travar.
+        std::thread::spawn(|| { featherpdf_io::familias_do_sistema(); });
         let config = configuracoes::Config::carregar();
         idioma::definir(config.idioma());
         let escuro = config.escuro();
