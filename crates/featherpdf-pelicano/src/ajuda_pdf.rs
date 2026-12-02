@@ -117,7 +117,7 @@ pub fn modelo() -> &'static Catalogo {
                     ]),
                     topico("ocr", "OCR", vec![
                         t("Texto de páginas escaneadas, sem internet."),
-                        m("Converter → OCR abre a janela: escolha as páginas e clique em Reconhecer."),
+                        m("Converter → OCR abre a janela: escolha as páginas e clique em Reconhecer. Antes de aplicar, “Endireitar página torta” gira o scan inclinado (até 6°) e o texto invisível junto."),
                         m("Lê português e as línguas de escrita latina; o modelo vem dentro do app e nada é baixado."),
                         m("O resultado pode ser texto invisível atrás da imagem (busca e cópia passam a funcionar) ou texto editável no lugar da imagem."),
                         m("Corrija palavras clicando nelas; âmbar indica pouca certeza."),

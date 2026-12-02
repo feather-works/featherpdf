@@ -370,7 +370,7 @@
  "Converter e exportar": "Convertir y exportar",
  "Converter para PDF/A": "Convertir a PDF/A",
  "Converter → Fluxos em lote abre a janela de blocos.": "Convertir → Flujos por lotes abre la ventana de bloques.",
- "Converter → OCR abre a janela: escolha as páginas e clique em Reconhecer.": "Convertir → OCR abre la ventana: elija las páginas y haga clic en Reconocer.",
+ "Converter → OCR abre a janela: escolha as páginas e clique em Reconhecer. Antes de aplicar, “Endireitar página torta” gira o scan inclinado (até 6°) e o texto invisível junto.": "Convertir → OCR abre la ventana: elija las páginas y haga clic en Reconocer. Antes de aplicar, “Enderezar página torcida” gira el escaneo inclinado (hasta 6°) junto con el texto invisible.",
  "Converter → Script abre o editor ao lado da página.": "Convertir → Script abre el editor junto a la página.",
  "Converter → Versões lista as atualizações guardadas dentro do arquivo (comum em PDFs assinados); Comparar mostra o que mudou desde aquela versão. Salvar por cima grava o arquivo inteiro e as versões antigas saem dele.": "Convertir → Versiones lista las actualizaciones guardadas dentro del archivo (común en PDF firmados); Comparar muestra lo que cambió desde esa versión. Sobrescribir guarda el archivo entero y las versiones antiguas salen de él.",
  "Copiando a área…": "Copiando el área…",
@@ -2416,5 +2416,7 @@
  "1 mm para cima": "1 mm hacia arriba",
  "1 mm para baixo": "1 mm hacia abajo",
  "1 mm para a direita": "1 mm a la derecha",
- "Este campo tem vários pedaços (grupo de opções, ou o mesmo campo em mais de um lugar): duplique criando outro pela faixa.": "Este campo tiene varias partes (grupo de opciones, o el mismo campo en más de un lugar): duplíquelo creando otro desde la cinta."
+ "Este campo tem vários pedaços (grupo de opções, ou o mesmo campo em mais de um lugar): duplique criando outro pela faixa.": "Este campo tiene varias partes (grupo de opciones, o el mismo campo en más de un lugar): duplíquelo creando otro desde la cinta.",
+ "Endireitar página torta (até 6°)": "Enderezar página torcida (hasta 6°)",
+ " {} página(s) endireitada(s).": " {} página(s) enderezada(s)."
 }

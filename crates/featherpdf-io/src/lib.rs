@@ -190,6 +190,35 @@ pub fn reamostrar_jpeg_cor(img: featherpdf_core::ImagemCrua<'_>, lado: u32, qual
     Some((jpeg, menor.width(), menor.height()))
 }
 
+/// Inclinação das linhas de texto de um scan, em graus (positivo = desce para a direita, y para baixo),
+/// para `DocumentoPdf::endireitar`. `None` sem texto que dê para medir.
+pub fn inclinacao(img: featherpdf_core::ImagemCrua<'_>) -> Option<f32> {
+    inclinacao_cinza(&decodificar(img)?.to_luma8())
+}
+
+/// Perfil de projeção: para cada ângulo de −6° a 6° (passo 0,1°), os pontos escuros caem em faixas
+/// horizontais; com as linhas de texto alinhadas ao ângulo, as faixas alternam cheio e vazio e a soma dos
+/// quadrados das diferenças entre faixas vizinhas é a maior.
+fn inclinacao_cinza(img: &image::GrayImage) -> Option<f32> {
+    let img = if img.width() > 1000 {
+        image::imageops::resize(img, 1000, (img.height() as u64 * 1000 / img.width() as u64).max(1) as u32, image::imageops::FilterType::Triangle)
+    } else { img.clone() };
+    let media = img.pixels().map(|p| p.0[0] as u64).sum::<u64>() / (img.width() as u64 * img.height() as u64).max(1);
+    let limiar = (media as f32 * 0.6) as u8;
+    let escuros: Vec<(f32, f32)> = img.enumerate_pixels().filter(|(_, _, p)| p.0[0] < limiar).map(|(x, y, _)| (x as f32, y as f32)).collect();
+    if escuros.len() < 200 || escuros.len() > (img.width() * img.height()) as usize / 3 { return None; }
+    let h = img.height() as f32 + img.width() as f32 * 0.11;
+    let nota = |graus: f32| {
+        let t = graus.to_radians().tan();
+        let mut faixas = vec![0u32; h as usize * 2 + 2];
+        for &(x, y) in &escuros { let k = (y - x * t + h * 0.5) as isize; if k >= 0 && (k as usize) < faixas.len() { faixas[k as usize] += 1; } }
+        faixas.windows(2).map(|w| { let d = w[0] as f64 - w[1] as f64; d * d }).sum::<f64>()
+    };
+    let (melhor, valor) = (-60..=60).map(|i| i as f32 / 10.0).map(|g| (g, nota(g))).max_by(|a, b| a.1.total_cmp(&b.1))?;
+    // Sem pico claro (foto, página sem linhas): não mexe.
+    Some(if valor > nota(0.0) * 1.15 { melhor } else { 0.0 })
+}
+
 /// Quase nenhum ponto com cor: diferença entre canais acima de 40 em no máximo 1 a cada 10 mil.
 fn quase_cinza(img: &image::RgbImage) -> bool {
     let total = (img.width() as usize * img.height() as usize).max(1);
@@ -986,6 +1015,31 @@ pub fn dados_do_computador() -> String {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn endireitar_scan_torto() {
+        // Página com 12 linhas "de texto" (traços pretos) descendo 2,5° para a direita.
+        let (w, h) = (800u32, 1000u32);
+        let mut img = image::GrayImage::from_pixel(w, h, image::Luma([255]));
+        let t = 2.5f32.to_radians().tan();
+        for linha in 0..12 { for x in 60..740u32 { for g in 0..8 {
+            let y = 120.0 + linha as f32 * 60.0 + x as f32 * t + g as f32;
+            if (x / 9) % 5 != 4 { img.put_pixel(x, y as u32, image::Luma([0])); }
+        } } }
+        let medido = super::inclinacao_cinza(&img).unwrap();
+        assert!((medido - 2.5).abs() <= 0.2, "{medido}");
+        // Num PDF: o scan ocupa a página; depois de endireitar, a página desenhada mede quase 0.
+        let mut pdf = crate::criar_a4().unwrap();
+        let rgb: Vec<u8> = img.pixels().flat_map(|p| [p.0[0]; 3]).collect();
+        pdf.inserir_imagem(1, [0.0, 0.0, 595.0, 744.0], featherpdf_core::ImagemNova::Pixels { largura: w, altura: h, rgb, alfa: None }).unwrap();
+        let feitas = pdf.endireitar(&[1], &super::inclinacao).unwrap();
+        assert_eq!(feitas.len(), 1);
+        let v = crate::Visualizador::novo(pdf.serializar().unwrap()).unwrap();
+        let r = v.desenhar(1, 1.0).unwrap();
+        let cinza = image::GrayImage::from_fn(r.largura, r.altura, |x, y| { let i = ((y * r.largura + x) * 4) as usize; image::Luma([r.rgba[i]]) });
+        let depois = super::inclinacao_cinza(&cinza).unwrap();
+        assert!(depois.abs() <= 0.3, "depois de endireitar: {depois}");
+    }
 
     #[test]
     fn scan_sem_cor_vai_em_cinza_e_caneta_azul_fica() {

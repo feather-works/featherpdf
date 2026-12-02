@@ -370,7 +370,7 @@
  "Converter e exportar": "Convert and export",
  "Converter para PDF/A": "Convert to PDF/A",
  "Converter → Fluxos em lote abre a janela de blocos.": "Convert → Batch workflows opens the blocks window.",
- "Converter → OCR abre a janela: escolha as páginas e clique em Reconhecer.": "Convert → OCR opens the window: choose the pages and click Recognize.",
+ "Converter → OCR abre a janela: escolha as páginas e clique em Reconhecer. Antes de aplicar, “Endireitar página torta” gira o scan inclinado (até 6°) e o texto invisível junto.": "Convert → OCR opens the window: choose the pages and click Recognize. Before applying, “Straighten crooked page” rotates a tilted scan (up to 6°) together with the invisible text.",
  "Converter → Script abre o editor ao lado da página.": "Convert → Script opens the editor next to the page.",
  "Converter → Versões lista as atualizações guardadas dentro do arquivo (comum em PDFs assinados); Comparar mostra o que mudou desde aquela versão. Salvar por cima grava o arquivo inteiro e as versões antigas saem dele.": "Convert → Versions lists the updates stored inside the file (common in signed PDFs); Compare shows what changed since that version. Overwriting saves the whole file and the old versions leave it.",
  "Copiando a área…": "Copying the area…",
@@ -2416,5 +2416,7 @@
  "1 mm para cima": "1 mm up",
  "1 mm para baixo": "1 mm down",
  "1 mm para a direita": "1 mm to the right",
- "Este campo tem vários pedaços (grupo de opções, ou o mesmo campo em mais de um lugar): duplique criando outro pela faixa.": "This field has several pieces (option group, or the same field in more than one place): duplicate it by creating another from the ribbon."
+ "Este campo tem vários pedaços (grupo de opções, ou o mesmo campo em mais de um lugar): duplique criando outro pela faixa.": "This field has several pieces (option group, or the same field in more than one place): duplicate it by creating another from the ribbon.",
+ "Endireitar página torta (até 6°)": "Straighten crooked page (up to 6°)",
+ " {} página(s) endireitada(s).": " {} page(s) straightened."
 }

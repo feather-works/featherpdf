@@ -7,7 +7,7 @@
 
 ## Resumo
 
-Total: **649** itens. ✅ feito: **382** · 🟡 parcial: **32** · ❌ falta: **235**.
+Total: **649** itens. ✅ feito: **383** · 🟡 parcial: **32** · ❌ falta: **234**.
 
 Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherPDF não tem nada que dependa de internet ou de IA: saíram da lista os serviços da Adobe (nuvem, compartilhamento, Acrobat Sign remoto, AI Assistant), as seções Compartilhamento e Inteligência artificial e os itens que pedem rede (PDF de página da internet, enviar formulário, procurar atualizações). O OCR local com o modelo latino embutido continua; os modelos baixados de outras línguas saíram. Contagem refeita a partir das linhas de cada seção.
 
@@ -20,7 +20,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 5. Criação de PDF | 21 | 9 | 3 | 9 |
 | 6. Conversão e exportação | 33 | 19 | 3 | 11 |
 | 7. Compressão e otimização de PDF | 41 | 25 | 0 | 16 |
-| 8. OCR e digitalização | 22 | 11 | 2 | 9 |
+| 8. OCR e digitalização | 22 | 12 | 2 | 8 |
 | 9. Comentários e anotações | 40 | 32 | 0 | 8 |
 | 10. Formulários PDF | 42 | 32 | 1 | 9 |
 | 11. Assinaturas eletrônicas e digitais | 25 | 16 | 3 | 6 |
@@ -37,7 +37,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 22. Recursos de engenharia, medições e PDF 3D | 28 | 8 | 1 | 19 |
 | 23. Multimídia e documentos interativos | 18 | 1 | 1 | 16 |
 | 24. Preferências e personalização | 15 | 4 | 2 | 9 |
-| **Total** | **649** | **382** | **32** | **235** |
+| **Total** | **649** | **383** | **32** | **234** |
 
 ## Próximos lotes sugeridos
 
@@ -341,7 +341,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Corrigir problemas de reconhecimento. | ✅ feito | conferir e corrigir antes de aplicar (ocr.rs) |
 | Melhorar nitidez do texto. | ❌ falta | não há no código |
 | Remover ruídos de digitalização. | ❌ falta | não há no código |
-| Corrigir inclinação das páginas (*deskew*). | ❌ falta | o endireitar pelo modelo baixado saiu com o download dos modelos (10/11) |
+| Corrigir inclinação das páginas (*deskew*). | ✅ feito | OCR ▸ Endireitar página torta: mede o ângulo das linhas no scan (perfil de projeção, ±6°) e gira o conteúdo com a camada de texto (core endireitar, io inclinacao); scan CCITT fica de fora |
 | Remover padrões de retícula (*descreen*). | ❌ falta | não há no código |
 | Remover ou suavizar fundos irregulares. | 🟡 parcial | Limpar o fundo (ocr.rs, core tarja.rs) |
 | Melhorar fotografias de documentos. | ✅ feito | Limpar caderno tira sombra, pauta e quadriculado da foto (core caderno.rs) |

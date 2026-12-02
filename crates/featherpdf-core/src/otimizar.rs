@@ -580,6 +580,41 @@ impl DocumentoPdf {
         n
     }
 
+    /// Endireita página escaneada torta: `medir` dá a inclinação das linhas na imagem (graus; positivo = desce
+    /// para a direita, com y para baixo) e o conteúdo da página gira o contrário em volta do centro. Só a imagem
+    /// que cobre metade da página ou mais, desenhada sem girar; de 0,15° a 6°. A camada de OCR gira junto.
+    /// Devolve as páginas mexidas e o ângulo.
+    // shortcut: scan em CCITT (fax) não é lido por `extrair_foto` e fica como está; ler pelo io se aparecer.
+    pub fn endireitar(&mut self, paginas: &[u32], medir: &dyn Fn(ImagemCrua<'_>) -> Option<f32>) -> Result<Vec<(u32, f32)>, String> {
+        let exibidas = exibicoes(&self.documento);
+        let mut feitas = Vec::new();
+        for &p in paginas {
+            let id_pg = self.id_pagina(p)?;
+            let Some(caixa) = self.herdado(id_pg, b"MediaBox").and_then(matriz_4) else { continue };
+            let (lp, ap) = ((caixa[2] - caixa[0]).abs(), (caixa[3] - caixa[1]).abs());
+            // A maior imagem da página, se cobre metade dela e está em pé (proporção da tela = a dos pixels).
+            let Some((id, (l, a))) = exibidas.iter().filter(|(_, (_, pags))| pags.contains(&p)).map(|(id, (t, _))| (*id, *t))
+                .max_by(|x, y| (x.1 .0 * x.1 .1).total_cmp(&(y.1 .0 * y.1 .1))) else { continue };
+            if l * a < lp * ap * 0.5 { continue; }
+            let Some(img) = self.extrair_foto(p, id) else { continue };
+            let proporcao = (l / a) / (img.largura as f32 / img.altura.max(1) as f32);
+            if !(0.95..=1.05).contains(&proporcao) { continue; }
+            let Some(graus) = medir(ImagemCrua { largura: img.largura, altura: img.altura, componentes: img.componentes, jpeg: img.jpeg, dados: &img.dados }) else { continue };
+            if !(0.15..=6.0).contains(&graus.abs()) { continue; }
+            // Linha que desce para a direita na imagem desce também na página: gira no sentido anti-horário.
+            let r = graus.to_radians();
+            let (cos, sen) = (r.cos(), r.sin());
+            let (cx, cy) = ((caixa[0] + caixa[2]) / 2.0, (caixa[1] + caixa[3]) / 2.0);
+            let (e, f) = (cx - cos * cx + sen * cy, cy - sen * cx - cos * cy);
+            let abre = self.fluxo(format!("q {cos:.6} {sen:.6} {:.6} {cos:.6} {e:.3} {f:.3} cm\n", -sen));
+            let fecha = self.fluxo("\nQ".into());
+            self.envolver(id_pg, abre, fecha)?;
+            feitas.push((p, graus));
+        }
+        if !feitas.is_empty() { self.modificado = true; }
+        Ok(feitas)
+    }
+
     /// Bytes de imagem, de fonte e o resto, dentro de um arquivo de `total` bytes.
     pub fn peso(&self, total: u64) -> Peso {
         let fontes = programas_de_fonte(&self.documento);

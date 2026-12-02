@@ -97,6 +97,8 @@ pub struct EstadoOcr {
     trocar: bool,
     /// Resultado: o papel cinza do escaneado vira branco (só com o texto invisível; trocar já tira a imagem).
     limpar: bool,
+    /// Resultado: página torta gira até as linhas ficarem retas (o texto invisível gira junto).
+    endireitar: bool,
     /// "Rótulo: valor" vira campo de formulário.
     formulario: bool,
     /// Os outros PDFs da pasta do arquivo aberto, e se estão sendo lidos.
@@ -106,7 +108,7 @@ pub struct EstadoOcr {
 
 /// O documento com a camada, quantas páginas ganharam texto, imagens clareadas e campos criados.
 #[derive(Debug, Clone)]
-pub struct Aplicado { pdf: featherpdf_core::DocumentoPdf, n: usize, clareadas: usize, campos: Option<usize> }
+pub struct Aplicado { pdf: featherpdf_core::DocumentoPdf, n: usize, clareadas: usize, endireitadas: usize, campos: Option<usize> }
 
 #[derive(Debug, Clone)]
 pub enum Oc {
@@ -123,6 +125,7 @@ pub enum Oc {
     Caixas(bool),
     Trocar(bool),
     Limpar(bool),
+    Endireitar(bool),
     Formulario(bool),
     LerPasta,
     PastaLida(Result<String, String>),
@@ -321,6 +324,7 @@ impl App {
             Oc::Caixas(v) => self.ocr.caixas = v,
             Oc::Trocar(v) => self.ocr.trocar = v,
             Oc::Limpar(v) => self.ocr.limpar = v,
+            Oc::Endireitar(v) => self.ocr.endireitar = v,
             Oc::Formulario(v) => self.ocr.formulario = v,
             Oc::LerPasta => if !self.ocr.lendo_pasta {
                 let Some(a) = &self.aberto else { return Task::none() };
@@ -343,9 +347,10 @@ impl App {
                 let Some(a) = &self.aberto else { return Task::none() };
                 let (pdf, id, rodada) = (a.pdf.clone(), a.id, (self.ocr.rodada, self.scripts.rodada));
                 let (lidas, trocar, limpar, formulario) = (self.ocr.lidas.clone(), self.ocr.trocar, self.ocr.limpar, self.ocr.formulario);
+                let endireitar = self.ocr.endireitar && !trocar && !formulario;
                 self.status = tr("Gravando o texto reconhecido…").into();
                 return Task::perform(async move {
-                    tokio::task::spawn_blocking(move || aplicar(pdf, &lidas, trocar, limpar, formulario)).await
+                    tokio::task::spawn_blocking(move || aplicar(pdf, &lidas, trocar, limpar, endireitar, formulario)).await
                         .unwrap_or_else(|e| Err(trf!("Falha ao aplicar o OCR: {e}")))
                 }, move |r| Msg::Ocr(Oc::Aplicado(id, rodada, r)));
             }
@@ -367,7 +372,8 @@ impl App {
                 if let Some(o) = origem { a.pdf.gravado_em(o); }
                 self.guardar_desfazer(antes);
                 self.ocr.aplicado = true;
-                let fundo = if feito.clareadas > 0 { trf!(" Fundo limpo em {} imagem(ns).", feito.clareadas) } else { String::new() };
+                let fundo = if feito.clareadas > 0 { trf!(" Fundo limpo em {} imagem(ns).", feito.clareadas) } else { String::new() }
+                    + &if feito.endireitadas > 0 { trf!(" {} página(s) endireitada(s).", feito.endireitadas) } else { String::new() };
                 let campos = feito.campos.map(|c| trf!(" {c} campo(s) de formulário criados.")).unwrap_or_default();
                 let extra = format!("{fundo}{campos}");
                 self.status = trf!("Texto reconhecido em {} página(s) — já dá para selecionar, copiar e buscar (Ctrl+F).{extra} Ctrl+Z desfaz.", feito.n);
@@ -514,6 +520,10 @@ impl App {
         if !o.trocar {
             lateral = lateral.push(checkbox(tr("Limpar o fundo (cinza vira branco)"), o.limpar)
                 .on_toggle(|v| Msg::Ocr(Oc::Limpar(v))).size(15).text_size(12));
+            if !o.formulario {
+                lateral = lateral.push(checkbox(tr("Endireitar página torta (até 6°)"), o.endireitar)
+                    .on_toggle(|v| Msg::Ocr(Oc::Endireitar(v))).size(15).text_size(12));
+            }
         }
         let rotulos: Vec<String> = o.lidas.iter().flat_map(|p| p.linhas.iter().flat_map(campos_da_linha)).map(|c| c.0).take(3).collect();
         if !rotulos.is_empty() {
@@ -682,7 +692,7 @@ fn ler_parando(vis: &Visualizador, pagina: u32, escala: f32, parar: &std::sync::
 
 /// O que o "Aplicar" faz no documento (fora da thread da janela): camada de texto (ou troca pelo
 /// texto), fundo clareado e campos de formulário.
-fn aplicar(mut pdf: featherpdf_core::DocumentoPdf, lidas: &[PaginaLida], trocar: bool, limpar: bool, formulario: bool) -> Result<Aplicado, String> {
+fn aplicar(mut pdf: featherpdf_core::DocumentoPdf, lidas: &[PaginaLida], trocar: bool, limpar: bool, endireitar: bool, formulario: bool) -> Result<Aplicado, String> {
     let mut n = 0;
     for pag in lidas {
         // Página que veio torta: o giro entra antes, e o texto lido já está nessa orientação.
@@ -693,10 +703,15 @@ fn aplicar(mut pdf: featherpdf_core::DocumentoPdf, lidas: &[PaginaLida], trocar:
         let gravado = if trocar { pdf.trocar_por_texto(pag.pagina, &linhas) } else { pdf.trocar_camada_ocr(pag.pagina, &linhas) };
         if gravado.map_err(|e| trf!("Página {}: {e}", pag.pagina))? > 0 { n += 1; }
     }
-    if n == 0 { return Ok(Aplicado { pdf, n, clareadas: 0, campos: None }); }
+    if n == 0 { return Ok(Aplicado { pdf, n, clareadas: 0, endireitadas: 0, campos: None }); }
     let clareadas = if limpar && !trocar {
         let paginas: Vec<u32> = lidas.iter().map(|p| p.pagina).collect();
         pdf.limpar_fundo(&paginas, &featherpdf_io::clarear_fundo_jpeg)
+    } else { 0 };
+    // Depois da camada de texto: ela está no conteúdo da página e gira junto com a imagem.
+    let endireitadas = if endireitar {
+        let paginas: Vec<u32> = lidas.iter().map(|p| p.pagina).collect();
+        pdf.endireitar(&paginas, &featherpdf_io::inclinacao)?.len()
     } else { 0 };
     let mut campos = None;
     if formulario {
@@ -716,7 +731,7 @@ fn aplicar(mut pdf: featherpdf_core::DocumentoPdf, lidas: &[PaginaLida], trocar:
         }
         campos = Some(criados);
     }
-    Ok(Aplicado { pdf, n, clareadas, campos })
+    Ok(Aplicado { pdf, n, clareadas, endireitadas, campos })
 }
 
 /// Caixa em fração da página vista (y para baixo) -> pontos do PDF, desfazendo o /Rotate.
@@ -763,9 +778,9 @@ mod testes {
         use super::{aplicar, LinhaLida, PalavraLida, PaginaLida};
         let palavra = PalavraLida { texto: "Certidão".into(), original: None, caixa: [0.1, 0.1, 0.4, 0.13], confianca: 0.9, revisada: false };
         let lidas = [PaginaLida { pagina: 1, giro: 0, linhas: vec![LinhaLida { caixa: [0.1, 0.1, 0.4, 0.13], palavras: vec![palavra] }] }];
-        let uma = aplicar(featherpdf_io::criar_a4().unwrap(), &lidas, false, false, false).unwrap();
+        let uma = aplicar(featherpdf_io::criar_a4().unwrap(), &lidas, false, false, false, false).unwrap();
         assert_eq!(uma.n, 1);
-        let duas = aplicar(uma.pdf, &lidas, false, false, false).unwrap();
+        let duas = aplicar(uma.pdf, &lidas, false, false, false, false).unwrap();
         assert_eq!(duas.pdf.texto_pagina(1).unwrap().matches("Certid").count(), 1);
     }
 
