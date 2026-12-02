@@ -129,7 +129,7 @@ pub fn modelo() -> &'static Catalogo {
                         m("Entrada: arraste pastas, PDFs ou imagens para a janela, ou use o arquivo aberto. Saída: uma pasta (padrão: “processados” ao lado da entrada)."),
                         m("Modelos prontos montam a sequência de uma vez; o modo diz se sai um arquivo por entrada, tudo junto num PDF, dividido, PNG, Word ou planilha."),
                         m("Juntar imagens: várias fotos viram um PDF com uma imagem por página."),
-                        m("Blocos: girar (todas, pares, ímpares ou escolhidas), numerar, numeração Bates (segue de um arquivo para o outro), marca-d'água, cabeçalho, tirar páginas em branco, OCR, tarjar padrões, clarear fundo, limpar caderno, normalizar tamanho, apagar metadados, embutir fontes, comprimir, PDF/A e linearizar."),
+                        m("Blocos: girar (todas, pares, ímpares ou escolhidas), numerar, numeração Bates (segue de um arquivo para o outro), marca-d'água, cabeçalho, tirar páginas em branco, OCR, tarjar padrões, clarear fundo, limpar caderno, endireitar scan torto, normalizar tamanho, apagar metadados, embutir fontes, comprimir, PDF/A e linearizar."),
                         m("Arraste os blocos para mudar a ordem. Para tirar: ×, Delete ou arraste para fora. Botão direito: subir, descer, duplicar, remover."),
                         m("Testar com 1 roda no primeiro arquivo sem gravar e mostra a prévia. Rodar grava todos; os originais não mudam."),
                     ]),

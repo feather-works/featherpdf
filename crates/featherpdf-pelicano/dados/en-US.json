@@ -220,7 +220,7 @@
  "Bates {de} a {ate}. O próximo lote começa em {proximo}.": "Bates {de} to {ate}. The next batch starts at {proximo}.",
  "Bloco": "Block",
  "Blocos": "Blocks",
- "Blocos: girar (todas, pares, ímpares ou escolhidas), numerar, numeração Bates (segue de um arquivo para o outro), marca-d'água, cabeçalho, tirar páginas em branco, OCR, tarjar padrões, clarear fundo, limpar caderno, normalizar tamanho, apagar metadados, embutir fontes, comprimir, PDF/A e linearizar.": "Blocks: rotate (all, even, odd or chosen), number, Bates numbering (continues from file to file), watermark, header, remove blank pages, OCR, redact patterns, lighten background, clean notebook, normalize size, delete metadata, embed fonts, compress, PDF/A and linearize.",
+ "Blocos: girar (todas, pares, ímpares ou escolhidas), numerar, numeração Bates (segue de um arquivo para o outro), marca-d'água, cabeçalho, tirar páginas em branco, OCR, tarjar padrões, clarear fundo, limpar caderno, endireitar scan torto, normalizar tamanho, apagar metadados, embutir fontes, comprimir, PDF/A e linearizar.": "Blocks: rotate (all, even, odd or chosen), number, Bates numbering (continues from file to file), watermark, header, remove blank pages, OCR, redact patterns, lighten background, clean notebook, straighten crooked scan, normalize size, delete metadata, embed fonts, compress, PDF/A and linearize.",
  "Brilho": "Brightness",
  "Brilho e contraste": "Brightness and contrast",
  "Brilho e contraste ajustados. Ctrl+Z desfaz.": "Brightness and contrast adjusted. Ctrl+Z undoes.",
