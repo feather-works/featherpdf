@@ -606,9 +606,13 @@ impl DocumentoPdf {
             }
             novo.set("AP", ap2);
         }
-        let altura = c.caixa[3] - c.caixa[1];
+        // Logo abaixo; no pé da página (passaria da borda de baixo), logo acima.
+        let passo = c.caixa[3] - c.caixa[1] + 6.0;
+        let fundo = self.documento.get_dictionary(pid).ok().and_then(|d| d.get(b"MediaBox").ok()).and_then(|m| m.as_array().ok())
+            .and_then(|m| m.get(1)).and_then(|y| y.as_float().ok()).unwrap_or(0.0);
+        let dy = if c.caixa[1] - passo >= fundo { -passo } else { passo };
         let [x0, y0, x1, y1] = c.caixa;
-        novo.set("Rect", retangulo([x0, y0 - altura - 6.0, x1, y1 - altura - 6.0]));
+        novo.set("Rect", retangulo([x0, y0 + dy, x1, y1 + dy]));
         novo.set("T", lopdf::text_string(&nome));
         novo.remove(b"StructParent");
         let id = self.documento.add_object(novo);
@@ -811,6 +815,14 @@ mod testes {
         assert!(b.caixa[3] < a.caixa[1], "logo abaixo");
         let ap = |w: ObjectId| pdf.documento.get_dictionary(w).unwrap().get(b"AP").unwrap().as_dict().unwrap().get(b"N").unwrap().as_reference().unwrap();
         assert_ne!(ap(a.widget), ap(b.widget), "aparência própria");
+        // No pé da página a cópia vai para cima.
+        pdf.criar_campo(1, [100.0, 4.0, 250.0, 20.0], &CampoNovo::Texto, "Rodape").unwrap();
+        let r = pdf.campos().into_iter().find(|x| x.nome == "Rodape").unwrap();
+        pdf.duplicar_campo(&r).unwrap();
+        let r2 = pdf.campos().into_iter().find(|x| x.nome == "Rodape 2").unwrap();
+        assert!(r2.caixa[1] > r.caixa[3], "acima, dentro da página");
+        pdf.excluir_campo(&r2).unwrap();
+        pdf.excluir_campo(&r).unwrap();
         pdf.mover_campo(&b, 10.0, -5.0).unwrap();
         let b2 = pdf.campos().into_iter().find(|x| x.nome == "Nome 2").unwrap();
         assert_eq!(b2.caixa[0], b.caixa[0] + 10.0);
