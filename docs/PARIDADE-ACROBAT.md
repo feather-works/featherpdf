@@ -68,7 +68,9 @@ Critério: uso diário de PDF, sem os itens exóticos (3D, geoespacial, PDF/X, P
 **Lote 5: navegação, marcas e acessibilidade**
 13. Criar e editar marcadores (seção 13): ✅ (10/11). Criar (também dentro de outro), renomear, trocar a página, reorganizar e excluir no painel.
 14. Editar e remover cabeçalho e rodapé (seção 15): ✅ (10/11). O painel abre com o texto do arquivo, Aplicar troca o anterior e há o botão Remover.
-15. Verificar acessibilidade (seção 16): ❌. Não há verificação nem tags; o inspetor só lista problemas de estrutura.
+15. Verificar acessibilidade (seção 16): ✅ (01/12). Otimizar ▸ Acessibilidade lista e corrige (tags, idioma, título, descrições, ordem do Tab) e salva o relatório.
+
+Os 15 itens estão feitos (02/12).
 
 Os lotes 1 e 2 são os de maior uso no dia a dia.
 
