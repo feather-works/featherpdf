@@ -41,7 +41,7 @@ impl Leitor<'_> {
         while let Some(&ch) = self.c.peek() {
             match ch {
                 '}' if ate_chave => { self.c.next(); return Ok(v); }
-                '}' => return Err("Chave “}” sem “{” antes.".into()),
+                '}' => return Err("Chave “}” sem a de abrir antes.".into()),
                 '{' => { self.c.next(); v.push(No::Lista(self.lista(true)?)); }
                 '^' | '_' => {
                     self.c.next();

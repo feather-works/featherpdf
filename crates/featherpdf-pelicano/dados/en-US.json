@@ -2395,7 +2395,7 @@
  "/ByteRange não encontrado.": "/ByteRange not found.",
  "/ByteRange malformado.": "Malformed /ByteRange.",
  "Escolha o arquivo.": "Choose the file.",
- "Chave “}” sem “{” antes.": "Brace “}” without “{” before it.",
+ "Chave “}” sem a de abrir antes.": "Brace “}” without an opening one before it.",
  "A linha não diz a fonte (Tf); não dá para mudar o tamanho.": "The line does not state its font (Tf); the size cannot be changed.",
  "Não é texto.": "It is not text.",
  "Linha não encontrada.": "Line not found.",
