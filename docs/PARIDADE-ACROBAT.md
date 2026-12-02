@@ -7,7 +7,7 @@
 
 ## Resumo
 
-Total: **649** itens. ✅ feito: **401** · 🟡 parcial: **37** · ❌ falta: **211**.
+Total: **649** itens. ✅ feito: **402** · 🟡 parcial: **37** · ❌ falta: **210**.
 
 Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherPDF não tem nada que dependa de internet ou de IA: saíram da lista os serviços da Adobe (nuvem, compartilhamento, Acrobat Sign remoto, AI Assistant), as seções Compartilhamento e Inteligência artificial e os itens que pedem rede (PDF de página da internet, enviar formulário, procurar atualizações). O OCR local com o modelo latino embutido continua; os modelos baixados de outras línguas saíram. Contagem refeita a partir das linhas de cada seção.
 
@@ -31,13 +31,13 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 16. Acessibilidade | 25 | 13 | 3 | 9 |
 | 17. Impressão | 25 | 17 | 1 | 7 |
 | 18. Produção gráfica profissional | 41 | 12 | 3 | 26 |
-| 19. Comparação e análise de documentos | 14 | 8 | 2 | 4 |
+| 19. Comparação e análise de documentos | 14 | 9 | 2 | 3 |
 | 20. Automação, processamento em lote e JavaScript | 32 | 10 | 2 | 20 |
 | 21. Pesquisa avançada | 18 | 11 | 1 | 6 |
 | 22. Recursos de engenharia, medições e PDF 3D | 28 | 8 | 1 | 19 |
 | 23. Multimídia e documentos interativos | 18 | 1 | 1 | 16 |
 | 24. Preferências e personalização | 15 | 5 | 2 | 8 |
-| **Total** | **649** | **401** | **37** | **211** |
+| **Total** | **649** | **402** | **37** | **210** |
 
 ## Próximos lotes sugeridos
 
@@ -729,7 +729,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Visualizar documentos lado a lado. | ❌ falta | não há no código |
 | Destacar diferenças. | ✅ feito | Sobrepor em vermelho e azul; lista Saiu/Entrou (comparar.rs) |
 | Navegar entre diferenças. | ✅ feito | clique na página da diferença leva até ela (comparar.rs) |
-| Gerar relatório de comparação. | ❌ falta | não há no código |
+| Gerar relatório de comparação. | ✅ feito | Comparar ▸ Texto ▸ Relatório PDF…: cada mudança (saiu, entrou, trocado com antes e depois) com a página (pelicano comparar.rs relatorio) |
 | Visualizar resumo das alterações. | ✅ feito | Comparar ▸ Texto lista o que saiu e o que entrou, com a página |
 | Comparar documentos grandes. | ❌ falta | não há no código |
 | Analisar alterações em documentos assinados. | ✅ feito | Versões ▸ Comparar mostra o que mudou depois de cada assinatura (texto que saiu e entrou, Sobrepor no desenho) |

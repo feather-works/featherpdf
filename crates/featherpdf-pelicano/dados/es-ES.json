@@ -2467,5 +2467,12 @@
  "A imagem fica no meio de cada página, em pé. Atrás: o texto fica por cima; num scan de página inteira, a marca some.": "La imagen queda en el centro de cada página, derecha. Detrás: el texto queda encima; en un escaneo de página entera, la marca desaparece.",
  "Marca d'água de imagem em {n} página(s). Ctrl+Z desfaz.": "Marca de agua de imagen en {n} página(s). Ctrl+Z deshace.",
  "Entra como imagem da página, translúcida. Ctrl+Z desfaz.": "Entra como imagen de la página, translúcida. Ctrl+Z deshace.",
- "Sufixo": "Sufijo"
+ "Sufixo": "Sufijo",
+ "Comparação: {nova} (nova) contra {antiga} (antiga)": "Comparación: {nova} (nueva) contra {antiga} (antigua)",
+ "antes": "antes",
+ "depois": "después",
+ "Relatório PDF…": "Informe PDF…",
+ "Escolha outro nome: o relatório não pode ficar por cima de um dos documentos comparados.": "Elija otro nombre: el informe no puede quedar encima de uno de los documentos comparados.",
+ "Relatório da comparação salvo em {}": "Informe de la comparación guardado en {}",
+ "Não consegui gravar o relatório: {e}": "No pude guardar el informe: {e}"
 }

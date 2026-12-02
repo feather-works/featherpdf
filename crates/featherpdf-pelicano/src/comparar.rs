@@ -25,6 +25,51 @@ pub enum Cmp {
     Modo(bool),
     Sobrepor,
     Sobreposta(u64, u32, Result<(u32, u32, Vec<u8>, (i32, i32)), String>),
+    /// Pede onde gravar o relatório da comparação em PDF.
+    Relatorio,
+    RelatorioPara(Option<PathBuf>),
+}
+
+/// O relatório da comparação em texto: cada mudança com a página da versão nova; texto trocado (saiu
+/// seguido de entrou) vira um item com o antes e o depois, como no painel.
+pub(crate) fn relatorio(nova: &str, antiga: &str, trechos: &[Trecho]) -> String {
+    let mut s = trf!("Comparação: {nova} (nova) contra {antiga} (antiga)");
+    s.push_str("\n\n");
+    let mut n = 0;
+    let mut i = 0;
+    while i < trechos.len() {
+        let t = &trechos[i];
+        i += 1;
+        if t.mudanca == Mudanca::Igual { continue; }
+        let pagina = |x: &Trecho| x.pagina_nova.or(x.pagina_antiga).map_or(String::new(), |p| format!(" (p. {p})"));
+        n += 1;
+        match trechos.get(i).filter(|x| t.mudanca == Mudanca::Saiu && x.mudanca == Mudanca::Entrou) {
+            Some(novo) => {
+                i += 1;
+                s.push_str(&format!("{n}. {}{}\n   {}: {}\n   {}: {}\n\n", tr("Trocado"), pagina(novo), tr("antes"), t.texto.trim(), tr("depois"), novo.texto.trim()));
+            }
+            None => {
+                let rotulo = if t.mudanca == Mudanca::Saiu { tr("Saiu") } else { tr("Entrou") };
+                s.push_str(&format!("{n}. {rotulo}{}\n   {}\n\n", pagina(t), t.texto.trim()));
+            }
+        }
+    }
+    if n == 0 { s.push_str(tr("O texto é o mesmo nas duas versões.")); s.push('\n'); }
+    s
+}
+
+#[cfg(test)]
+mod testes {
+    use featherpdf_core::{Mudanca, Trecho};
+    #[test]
+    fn relatorio_junta_trocado_e_conta_as_mudancas() {
+        let t = |m, x: &str, p| Trecho { mudanca: m, texto: x.into(), pagina_antiga: Some(p), pagina_nova: Some(p) };
+        let r = super::relatorio("nova.pdf", "velha.pdf", &[t(Mudanca::Igual, "O prazo é de", 1), t(Mudanca::Saiu, "30 dias", 1),
+            t(Mudanca::Entrou, "60 dias", 1), t(Mudanca::Igual, "corridos.", 1), t(Mudanca::Entrou, "Nova cláusula.", 2)]);
+        assert!(r.contains("1. Trocado (p. 1)") && r.contains("antes: 30 dias") && r.contains("depois: 60 dias"), "{r}");
+        assert!(r.contains("2. Entrou (p. 2)") && !r.contains("3."), "{r}");
+        assert!(super::relatorio("a", "b", &[t(Mudanca::Igual, "x", 1)]).contains("mesmo"));
+    }
 }
 
 #[derive(Default)]
@@ -80,6 +125,30 @@ impl App {
                         if self.comparar.sobrepor { return self.update_comparar(Cmp::Sobrepor); }
                     }
                     Err(e) => self.status = e,
+                }
+            }
+            Cmp::Relatorio => {
+                let nome = self.nome_documento().unwrap_or_else(|| "documento.pdf".into());
+                let sugestao = format!("{} - comparação.pdf", nome.strip_suffix(".pdf").unwrap_or(&nome));
+                return Task::perform(async move {
+                    rfd::AsyncFileDialog::new().add_filter("PDF", &["pdf"]).set_file_name(sugestao).save_file().await.map(|h| h.path().to_path_buf())
+                }, |d| Msg::Comparar(Cmp::RelatorioPara(d)));
+            }
+            Cmp::RelatorioPara(None) => {}
+            Cmp::RelatorioPara(Some(destino)) => {
+                let (Some(a), Some((caminho, _))) = (self.aberto.as_ref(), self.comparar.outro.as_ref()) else { return Task::none() };
+                // Destino igual a um dos dois arquivos apagaria o documento: recusa.
+                if a.pdf.origem().is_some_and(|o| o == destino) || *caminho == destino {
+                    self.status = tr("Escolha outro nome: o relatório não pode ficar por cima de um dos documentos comparados.").into();
+                    return Task::none();
+                }
+                let antiga = caminho.file_name().map_or(String::new(), |n| n.to_string_lossy().into_owned());
+                let texto = relatorio(&self.nome_documento().unwrap_or_default(), &antiga, &self.comparar.trechos);
+                let feito = featherpdf_io::criar_a4().and_then(|mut pdf| { pdf.escrever_texto_corrido(&texto)?; pdf.serializar() })
+                    .and_then(|b| featherpdf_io::gravar_atomico(&destino, &b));
+                match feito {
+                    Ok(()) => self.avisar_salvo(trf!("Relatório da comparação salvo em {}", destino.display()), destino),
+                    Err(e) => self.status = trf!("Não consegui gravar o relatório: {e}"),
                 }
             }
             Cmp::Modo(s) => { self.comparar.sobrepor = s; if s { return self.update_comparar(Cmp::Sobrepor); } }
@@ -143,6 +212,10 @@ impl App {
         } else {
             let mudancas: Vec<(usize, &Trecho)> = c.trechos.iter().enumerate().filter(|(_, t)| t.mudanca != Mudanca::Igual).collect();
             if mudancas.is_empty() { corpo = corpo.push(dlg::aviso("circle-check", tr("O texto é o mesmo nas duas versões."))); }
+            else {
+                corpo = corpo.push(row![Space::with_width(Length::FILL), button(text(tr("Relatório PDF…")).size(12)).padding([3, 8])
+                    .style(tema::estilo_botao_pequeno(false)).on_press(Msg::Comparar(Cmp::Relatorio))]);
+            }
             let corte = |t: &str| { let mut s: String = t.chars().take(240).collect(); if t.chars().count() > 240 { s.push('…'); } s };
             let (vermelho, verde) = (crate::inicio::texto_escuro(Color::rgb8(0x8f, 0x22, 0x19)), crate::inicio::texto_escuro(Color::rgb8(0x1e, 0x5c, 0x35)));
             let mut pular = None;
