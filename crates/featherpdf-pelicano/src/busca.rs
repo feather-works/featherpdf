@@ -315,6 +315,8 @@ impl App {
                 self.busca.atual = if matches!(msg, Busca::Proximo) { (self.busca.atual + 1) % n } else { (self.busca.atual + n - 1) % n };
                 return self.ir_ao_atual();
             }
+            // Com Variações, cada forma (contratos, contratada) viraria o mesmo texto novo: troca só a palavra exata.
+            Busca::Trocar | Busca::TrocarTudo if self.busca.opcoes.variacoes => {}
             Busca::Trocar | Busca::TrocarTudo => {
                 let alvos: Vec<(u32, usize)> = if matches!(msg, Busca::Trocar) {
                     self.busca.achados.get(self.busca.atual).map(|a| vec![(a.pagina, a.objeto)]).unwrap_or_default()
@@ -412,6 +414,7 @@ impl App {
         }
         corpo = corpo.push(self.busca_na_pasta());
         if b.trocar {
+            let tem = tem && !b.opcoes.variacoes;
             let botao = |r: &'static str, msg: Option<Msg>| button(text(r).size(12)).padding([5, 10])
                 .style(tema::estilo_botao_pequeno(false)).on_press_maybe(msg);
             corpo = corpo.push(row![
@@ -422,6 +425,9 @@ impl App {
                 botao(tr("Trocar tudo"), tem.then_some(Msg::Busca(Busca::TrocarTudo))),
                 checkbox(tr("Refazer o parágrafo"), b.refluxo).on_toggle(|_| Msg::Busca(Busca::Refluxo)).size(14).text_size(12),
             ].spacing(6).align_y(Align::Center));
+            if b.opcoes.variacoes {
+                corpo = corpo.push(text(tr("Desligue Variações para trocar: cada forma da palavra viraria o mesmo texto.")).size(12).color(tema::COR_TEXTO_MUTED()));
+            }
         }
         container(corpo).padding([8, 10]).style(|_| Style {
             background: Some(Background::Color(tema::COR_PAINEL())),
