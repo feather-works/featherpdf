@@ -52,7 +52,8 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
   contraste no escuro; vem do estilo do feather-ui, ver lá depois da 1.0.
 - 02/12: faixas Editar, Comentar e Formulários em inglês e espanhol: rótulos novos cabem. `cargo check
   --target x86_64-pc-windows-gnu` do pelicano limpo (o caminho #[cfg(windows)] da impressão com Só os campos).
-  Nota: "Caixa" é a mesma chave para a caixa de texto (Comentar) e a de marcar (Formulários): "Box"/"Casilla".
+  O botão de comentário virou "Caixa de texto" (Text box / Cuadro de texto): antes dividia a chave "Caixa" com a
+  caixa de marcar dos formulários e saía "Casilla" em espanhol.
 - 02/12, conferência geral: suítes de core (185), io (34), ocr (4) e pelicano (102) verdes; clippy só com
   correctness/suspicious em core, io e pelicano: um aviso, `drop(tiff)` em io/lib.rs, proposital (fecha o
   empréstimo do buffer antes de gravar).
