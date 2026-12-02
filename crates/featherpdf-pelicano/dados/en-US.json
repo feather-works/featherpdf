@@ -54,7 +54,6 @@
  "A senha sai do arquivo quando você salvar (Ctrl+S).": "The password is removed from the file when you save (Ctrl+S).",
  "A senha é a que você definiu ao emitir ou exportar o certificado (na certificadora, ou ao exportar o .pfx do navegador ou do Windows). Ela não fica guardada no FeatherPDF.": "The password is the one you set when issuing or exporting the certificate (at the certificate authority, or when exporting the .pfx from the browser or Windows). FeatherPDF does not store it.",
  "A tinta é medida na área em cima da linha ou do rótulo; confira na página antes de dar por assinado.": "Ink is measured in the area above the line or label; check the page before treating it as signed.",
- "A troca usa a fonte do arquivo; letra que a fonte não tem é recusada para não estragar o texto.": "The replacement uses the file's font; a letter the font doesn't have is refused so the text isn't broken.",
  "A versão antiga não tem a página {pagina}.": "The old version doesn't have page {pagina}.",
  "A área com o conteúdo que importa (usada ao montar a página em outro documento). Não muda a tela.": "The area with the content that matters (used when placing the page in another document). Doesn't change the screen.",
  "A área de transferência não tem imagem nem texto.": "The clipboard has no image or text.",
@@ -381,7 +380,6 @@
  "Copiar texto": "Copy text",
  "Copiar texto da página {n}": "Copy text of page {n}",
  "Copiar texto e imagens": "Copy text and images",
- "Copiar texto selecionado": "Copy selected text",
  "Copiar tudo": "Copy all",
  "Copiar área": "Copy area",
  "Copiar, Recortar e Colar páginas: as escolhidas vão para depois da última escolhida, neste ou em outro PDF aberto.": "Copy, Cut and Paste pages: the selected ones go after the last selected one, in this or another open PDF.",
@@ -2352,5 +2350,9 @@
  "Preencher e assinar ▸ Rubricar todas as páginas põe a sua assinatura, pequena, no canto de baixo à direita de cada página.": "Fill and sign ▸ Initial every page puts your signature, small, in the bottom-right corner of each page.",
  "Cor da tarja: preta, branca ou cinza. Código põe Dado pessoal, Confidencial ou Sigiloso como texto sobre a tarja (o campo continua livre).": "Redaction color: black, white or gray. Code puts Personal data, Confidential or Classified as the text over the redaction (the field stays free).",
  "Imprimir (Ctrl+P): Papel escolhe A4, Carta, Ofício/Legal, A3 ou A5 (ou deixa o da impressora); Comentários: Imprimir ou Só o documento; num formulário, Só os campos imprime só os valores preenchidos, para o formulário que já está no papel.": "Print (Ctrl+P): Paper picks A4, Letter, Legal, A3 or A5 (or keeps the printer's); Comments: Print or Document only; on a form, Fields only prints just the filled-in values, for the form that is already on paper.",
- "Acessibilidade (aba Converter, ou Leitor de tela no Preflight) lista o que um leitor de tela precisa e o PDF não tem, e corrige ali: Criar tags, idioma, título na janela, descrição de figuras, campos e links, ordem do Tab. Salvar relatório grava a lista em texto.": "Accessibility (Convert tab, or Screen reader in Preflight) lists what a screen reader needs and the PDF lacks, and fixes it there: Create tags, language, title in the window, descriptions of figures, fields and links, tab order. Save report writes the list as text."
+ "Acessibilidade (aba Converter, ou Leitor de tela no Preflight) lista o que um leitor de tela precisa e o PDF não tem, e corrige ali: Criar tags, idioma, título na janela, descrição de figuras, campos e links, ordem do Tab. Salvar relatório grava a lista em texto.": "Accessibility (Convert tab, or Screen reader in Preflight) lists what a screen reader needs and the PDF lacks, and fixes it there: Create tags, language, title in the window, descriptions of figures, fields and links, tab order. Save report writes the list as text.",
+ "A troca usa a fonte do arquivo. Se faltar alguma letra nela, a linha passa para a mesma família instalada no computador (embutida); sem nada parecido, vai em Helvetica. A mensagem diz qual entrou.": "The replacement uses the file's font. If it lacks a letter, the line switches to the same family installed on your computer (embedded); with nothing similar, it goes in Helvetica. The message says which one went in.",
+ "Texto novo: Negrito, Itálico e Sublinhado. Nas linhas escolhidas, Linhas mais separadas e Linhas mais juntas mudam o espaço entre elas.": "New text: Bold, Italic and Underline. On the chosen lines, Lines further apart and Lines closer together change the space between them.",
+ "Ctrl+C com uma imagem escolhida copia os pixels originais dela; com linhas de texto escolhidas, o texto delas. ☰ Menu ▸ Novo da área de transferência faz um PDF com a imagem ou o texto copiado.": "Ctrl+C with a chosen image copies its original pixels; with chosen text lines, their text. ☰ Menu ▸ New from clipboard makes a PDF from the copied image or text.",
+ "Copiar texto, linhas ou imagem escolhidas": "Copy selected text, lines or image"
 }
