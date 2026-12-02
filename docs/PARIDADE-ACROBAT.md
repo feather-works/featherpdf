@@ -7,7 +7,7 @@
 
 ## Resumo
 
-Total: **649** itens. ✅ feito: **368** · 🟡 parcial: **42** · ❌ falta: **239**.
+Total: **649** itens. ✅ feito: **370** · 🟡 parcial: **40** · ❌ falta: **239**.
 
 Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherPDF não tem nada que dependa de internet ou de IA: saíram da lista os serviços da Adobe (nuvem, compartilhamento, Acrobat Sign remoto, AI Assistant), as seções Compartilhamento e Inteligência artificial e os itens que pedem rede (PDF de página da internet, enviar formulário, procurar atualizações). O OCR local com o modelo latino embutido continua; os modelos baixados de outras línguas saíram. Contagem refeita a partir das linhas de cada seção.
 
@@ -23,7 +23,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 8. OCR e digitalização | 22 | 10 | 3 | 9 |
 | 9. Comentários e anotações | 40 | 32 | 0 | 8 |
 | 10. Formulários PDF | 42 | 30 | 1 | 11 |
-| 11. Assinaturas eletrônicas e digitais | 25 | 15 | 4 | 6 |
+| 11. Assinaturas eletrônicas e digitais | 25 | 16 | 3 | 6 |
 | 12. Segurança e proteção de documentos | 33 | 22 | 2 | 9 |
 | 13. Hiperlinks, marcadores e navegação | 21 | 18 | 0 | 3 |
 | 14. Camadas PDF | 18 | 9 | 0 | 9 |
@@ -31,13 +31,13 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 16. Acessibilidade | 25 | 8 | 4 | 13 |
 | 17. Impressão | 25 | 17 | 0 | 8 |
 | 18. Produção gráfica profissional | 41 | 12 | 3 | 26 |
-| 19. Comparação e análise de documentos | 14 | 6 | 4 | 4 |
+| 19. Comparação e análise de documentos | 14 | 7 | 3 | 4 |
 | 20. Automação, processamento em lote e JavaScript | 32 | 10 | 2 | 20 |
 | 21. Pesquisa avançada | 18 | 9 | 1 | 8 |
 | 22. Recursos de engenharia, medições e PDF 3D | 28 | 8 | 1 | 19 |
 | 23. Multimídia e documentos interativos | 18 | 1 | 1 | 16 |
 | 24. Preferências e personalização | 15 | 4 | 2 | 9 |
-| **Total** | **649** | **368** | **42** | **239** |
+| **Total** | **649** | **370** | **40** | **239** |
 
 ## Próximos lotes sugeridos
 
@@ -473,7 +473,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Permitir múltiplas assinaturas digitais. | ✅ feito | teste com duas assinaturas válidas (core assinatura.rs) |
 | Configurar permissões após certificação. | ❌ falta | não há no código |
 | Inspecionar alterações posteriores à assinatura. | ✅ feito | `cobre_tudo` e painel Versões |
-| Comparar versões assinadas. | 🟡 parcial | Versões abre a versão assinada; salvar e usar Comparar, em dois passos |
+| Comparar versões assinadas. | ✅ feito | Versões ▸ Comparar: a versão assinada contra o documento aberto, no painel Comparar (texto e Sobrepor) |
 | Incorporar informações de validação de longo prazo. | ❌ falta | não há no código |
 
 
@@ -732,7 +732,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Gerar relatório de comparação. | ❌ falta | não há no código |
 | Visualizar resumo das alterações. | ✅ feito | Comparar ▸ Texto lista o que saiu e o que entrou, com a página |
 | Comparar documentos grandes. | ❌ falta | não há no código |
-| Analisar alterações em documentos assinados. | 🟡 parcial | Versões abre a versão assinada; Comparar a confronta depois de salva |
+| Analisar alterações em documentos assinados. | ✅ feito | Versões ▸ Comparar mostra o que mudou depois de cada assinatura (texto que saiu e entrou, Sobrepor no desenho) |
 
 
 ## 20. Automação, processamento em lote e JavaScript

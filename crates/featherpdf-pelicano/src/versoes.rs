@@ -17,6 +17,8 @@ pub enum Vs {
     Abrir,
     Lidas(PathBuf, Result<Vec<Versao>, String>),
     AbrirVersao(usize),
+    /// Compara a versão com o documento aberto, no painel Comparar.
+    Comparar(usize),
 }
 
 #[derive(Default)]
@@ -40,6 +42,16 @@ impl App {
                 }, |(c, r)| Msg::Versoes(Vs::Lidas(c, r)));
             }
             Vs::Lidas(c, r) => { self.versoes.arquivo = Some(c); self.versoes.lista = Some(r); }
+            Vs::Comparar(i) => {
+                let (Some(caminho), Some(Ok(lista))) = (self.versoes.arquivo.clone(), &self.versoes.lista) else { return Task::none() };
+                let Some(fim) = lista.get(i).map(|v| v.fim) else { return Task::none() };
+                let nome = caminho.file_name().map_or(String::new(), |n| n.to_string_lossy().into_owned());
+                self.painel = Some(Painel::Comparar);
+                return self.comparar_com(PathBuf::from(trf!("{nome} — versão {}", i + 1)), move || {
+                    let b = std::fs::read(&caminho).map_err(|e| e.to_string())?;
+                    featherpdf_core::DocumentoPdf::de_bytes(&b[..fim.min(b.len())], None)
+                });
+            }
             Vs::AbrirVersao(i) => {
                 let (Some(caminho), Some(Ok(lista))) = (&self.versoes.arquivo, &self.versoes.lista) else { return Task::none() };
                 let Some(fim) = lista.get(i).map(|v| v.fim) else { return Task::none() };
@@ -78,7 +90,10 @@ impl App {
                         text(detalhe).size(11.5).color(muted),
                     ].spacing(1), Space::with_width(Length::FILL)].align_y(Align::Center);
                     if !atual {
-                        linha = linha.push(button(text(tr("Abrir")).size(12)).padding([3, 10]).style(tema::estilo_botao_pequeno(false)).on_press(Msg::Versoes(Vs::AbrirVersao(i))));
+                        linha = linha.push(row![
+                            button(text(tr("Comparar")).size(12)).padding([3, 10]).style(tema::estilo_botao_pequeno(false)).on_press(Msg::Versoes(Vs::Comparar(i))),
+                            button(text(tr("Abrir")).size(12)).padding([3, 10]).style(tema::estilo_botao_pequeno(false)).on_press(Msg::Versoes(Vs::AbrirVersao(i))),
+                        ].spacing(4));
                     }
                     c = c.push(container(linha).padding([8, 10]).width(Length::FILL).style(|_| Style {
                         background: Some(Background::Color(tema::COR_PAINEL())),

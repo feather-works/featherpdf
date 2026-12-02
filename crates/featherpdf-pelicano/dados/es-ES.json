@@ -372,7 +372,7 @@
  "Converter → Fluxos em lote abre a janela de blocos.": "Convertir → Flujos por lotes abre la ventana de bloques.",
  "Converter → OCR abre a janela: escolha as páginas e clique em Reconhecer.": "Convertir → OCR abre la ventana: elija las páginas y haga clic en Reconocer.",
  "Converter → Script abre o editor ao lado da página.": "Convertir → Script abre el editor junto a la página.",
- "Converter → Versões lista as atualizações guardadas dentro do arquivo (comum em PDFs assinados). Salvar por cima grava o arquivo inteiro e as versões antigas saem dele.": "Convertir → Versiones lista las actualizaciones guardadas dentro del archivo (común en PDF firmados). Sobrescribir guarda el archivo entero y las versiones antiguas salen de él.",
+ "Converter → Versões lista as atualizações guardadas dentro do arquivo (comum em PDFs assinados); Comparar mostra o que mudou desde aquela versão. Salvar por cima grava o arquivo inteiro e as versões antigas saem dele.": "Convertir → Versiones lista las actualizaciones guardadas dentro del archivo (común en PDF firmados); Comparar muestra lo que cambió desde esa versión. Sobrescribir guarda el archivo entero y las versiones antiguas salen de él.",
  "Copiando a área…": "Copiando el área…",
  "Copiando páginas…": "Copiando páginas…",
  "Copiar": "Copiar",
@@ -2366,5 +2366,6 @@
  "Folha mudada em {n} página(s).": "Hoja cambiada en {n} página(s).",
  "O papel da página. Positivo corta a folha, negativo acrescenta papel em volta; o conteúdo não se move. Se a página tem corte (CropBox), a tela continua mostrando o corte.": "El papel de la página. Positivo recorta la hoja, negativo añade papel alrededor; el contenido no se mueve. Si la página tiene recorte (CropBox), la pantalla sigue mostrando el recorte.",
  "Use números de -200 a 200 (vírgula ou ponto).": "Use números de -200 a 200 (coma o punto).",
- "Margens a partir da folha de hoje. Zero em tudo não muda nada.": "Márgenes a partir de la hoja actual. Todo en cero no cambia nada."
+ "Margens a partir da folha de hoje. Zero em tudo não muda nada.": "Márgenes a partir de la hoja actual. Todo en cero no cambia nada.",
+ "{nome} — versão {}": "{nome} — versión {}"
 }

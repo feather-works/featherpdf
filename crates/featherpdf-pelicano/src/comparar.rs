@@ -38,6 +38,22 @@ pub struct Comparacao {
 }
 
 impl App {
+    /// Compara o documento aberto com a versão antiga que `abrir` lê (fora da thread da janela); `rotulo`
+    /// é o nome mostrado. Usado pelo Escolher e pelo painel Versões.
+    pub fn comparar_com(&mut self, rotulo: PathBuf, abrir: impl FnOnce() -> Result<featherpdf_core::DocumentoPdf, String> + Send + 'static) -> Task<Msg> {
+        let Some(a) = &self.aberto else { return Task::none() };
+        let (nova, id) = (a.pdf.clone(), a.id);
+        self.comparar.lendo = true;
+        self.status = tr("Comparando…").into();
+        Task::perform(async move {
+            tokio::task::spawn_blocking(move || {
+                let antiga = abrir()?;
+                let trechos = featherpdf_core::comparar_texto(&antiga, &nova);
+                Ok((rotulo, antiga.serializar()?, trechos))
+            }).await.unwrap_or_else(|e| Err(e.to_string()))
+        }, move |r| Msg::Comparar(Cmp::Lido(id, r)))
+    }
+
     pub fn update_comparar(&mut self, m: Cmp) -> Task<Msg> {
         match m {
             Cmp::Abrir => {
@@ -48,18 +64,7 @@ impl App {
                 rfd::AsyncFileDialog::new().set_title(tr("Versão antiga para comparar")).add_filter("PDF", &["pdf", "PDF"]).pick_file().await.map(|h| h.path().to_path_buf())
             }, |p| Msg::Comparar(Cmp::Escolhido(p))),
             Cmp::Escolhido(None) => {}
-            Cmp::Escolhido(Some(p)) => if let Some(a) = &self.aberto {
-                let (nova, id) = (a.pdf.clone(), a.id);
-                self.comparar.lendo = true;
-                self.status = tr("Comparando…").into();
-                return Task::perform(async move {
-                    tokio::task::spawn_blocking(move || {
-                        let antiga = featherpdf_io::abrir(&p)?;
-                        let trechos = featherpdf_core::comparar_texto(&antiga, &nova);
-                        Ok((p, antiga.serializar()?, trechos))
-                    }).await.unwrap_or_else(|e| Err(e.to_string()))
-                }, move |r| Msg::Comparar(Cmp::Lido(id, r)));
-            },
+            Cmp::Escolhido(Some(p)) => return self.comparar_com(p.clone(), move || featherpdf_io::abrir(&p)),
             Cmp::Lido(id, _) if Some(id) != self.id_aberto() => self.comparar.lendo = false,
             Cmp::Sobreposta(id, _, _) if Some(id) != self.id_aberto() => {}
             Cmp::Lido(_, r) => {

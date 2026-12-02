@@ -372,7 +372,7 @@
  "Converter → Fluxos em lote abre a janela de blocos.": "Convert → Batch workflows opens the blocks window.",
  "Converter → OCR abre a janela: escolha as páginas e clique em Reconhecer.": "Convert → OCR opens the window: choose the pages and click Recognize.",
  "Converter → Script abre o editor ao lado da página.": "Convert → Script opens the editor next to the page.",
- "Converter → Versões lista as atualizações guardadas dentro do arquivo (comum em PDFs assinados). Salvar por cima grava o arquivo inteiro e as versões antigas saem dele.": "Convert → Versions lists the updates stored inside the file (common in signed PDFs). Overwriting saves the whole file and the old versions leave it.",
+ "Converter → Versões lista as atualizações guardadas dentro do arquivo (comum em PDFs assinados); Comparar mostra o que mudou desde aquela versão. Salvar por cima grava o arquivo inteiro e as versões antigas saem dele.": "Convert → Versions lists the updates stored inside the file (common in signed PDFs); Compare shows what changed since that version. Overwriting saves the whole file and the old versions leave it.",
  "Copiando a área…": "Copying the area…",
  "Copiando páginas…": "Copying pages…",
  "Copiar": "Copy",
@@ -2366,5 +2366,6 @@
  "Folha mudada em {n} página(s).": "Sheet changed on {n} page(s).",
  "O papel da página. Positivo corta a folha, negativo acrescenta papel em volta; o conteúdo não se move. Se a página tem corte (CropBox), a tela continua mostrando o corte.": "The page's paper. Positive trims the sheet, negative adds paper around it; the content does not move. If the page has a crop (CropBox), the screen keeps showing the crop.",
  "Use números de -200 a 200 (vírgula ou ponto).": "Use numbers from -200 to 200 (comma or point).",
- "Margens a partir da folha de hoje. Zero em tudo não muda nada.": "Margins from the current sheet. All zeros changes nothing."
+ "Margens a partir da folha de hoje. Zero em tudo não muda nada.": "Margins from the current sheet. All zeros changes nothing.",
+ "{nome} — versão {}": "{nome} — version {}"
 }
