@@ -284,6 +284,8 @@ pub enum Msg {
     LeituraCorrida,
     /// Lê a página atual em voz alta (`true`) ou cala (`false`).
     Voz(bool),
+    /// Confere se a fala acabou (só para redesenhar).
+    VozTique,
     /// Apresentação: tela cheia, uma página por vez em fundo preto (F5; Esc sai).
     Apresentar,
     /// Rolagem automática (Ctrl+Shift+H, como no Acrobat): liga/desliga.
@@ -1857,6 +1859,7 @@ impl App {
                 return self.rolar_para(self.pagina);
             }
             Msg::AlternarFaixa => { self.faixa_aberta = !self.faixa_aberta; self.config.faixa = self.faixa_aberta; self.config.gravar(); }
+            Msg::VozTique => {}
             Msg::Voz(falar) => {
                 if !falar { self.voz.parar(); return Task::none(); }
                 let Some(a) = &self.aberto else { return Task::none() };
@@ -1880,6 +1883,8 @@ impl App {
             }
             Msg::RolagemAuto => {
                 if self.rolagem_auto.take().is_some() { self.status = tr("Rolagem automática desligada.").into(); }
+                // shortcut: o texto corrido não acompanha a posição da rolagem; rola na mão (roda, PageDown troca de página).
+                else if self.leitura && self.leitura_corrida { self.status = tr("A rolagem automática é só na vista de página.").into(); }
                 else if self.aberto.is_some() {
                     self.rolagem_auto = Some((ROLAGEM_PADRAO, Instant::now()));
                     self.status = tr("Rolagem automática: ↑ e ↓ mudam a velocidade, Esc para.").into();
@@ -2263,6 +2268,10 @@ impl pelicano::App for App {
         }
         if self.ocr.rodando() {
             subs.push(Subscription::every(Duration::from_secs(1)).map(|_| Msg::Ocr(ocr::Oc::Tique)));
+        }
+        // Quando a fala termina sozinha, o redesenho devolve o botão a "Ler em voz alta".
+        if self.voz.falando() {
+            subs.push(Subscription::every(Duration::from_secs(1)).map(|_| Msg::VozTique));
         }
         if self.zoom_animado.is_some() {
             subs.push(Subscription::every(Duration::from_millis(16)).map(|_| Msg::ZoomQuadro));

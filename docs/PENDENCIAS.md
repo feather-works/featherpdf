@@ -79,8 +79,9 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
   texto corrido e voz do documento anterior ao trocar de aba, voz que seguia ao rolar de página, acentos na voz do
   Windows, clipe fora do canto em página girada ou com CropBox indireto, `spd-say -C` calando o leitor de tela
   (agora espeak-ng primeiro e o cancelar só quando foi o spd-say), página densa demais para argumento (texto vai
-  pela entrada padrão). Ficam: o botão "Parar a voz" só volta a "Ler" no próximo redesenho; spd-say instalado sem
-  módulo de saída sai na hora sem tentar o espeak-ng; Ctrl+Shift+H no texto corrido rola a vista escondida.
+  pela entrada padrão). O botão da voz volta sozinho (conferência a cada
+  segundo enquanto fala) e Ctrl+Shift+H no texto corrido avisa que a rolagem automática é só na vista de página.
+  Fica: spd-say instalado sem módulo de saída sai na hora sem tentar o espeak-ng.
 - Depois da 1.0: subconjunto de fonte no texto novo com letras fora da Helvetica (hoje o programa TrueType vai
   inteiro, centenas de KB por fonte); pede um subsetter (crate nova), não entra perto do congelamento.
 - 02/12, tarde, varredura nos 25 PDFs reais (só ok/erro): marcadores pelos títulos, endireitar, tirar pontinhos,
