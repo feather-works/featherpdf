@@ -31,6 +31,8 @@ pub struct Comprimir {
     nivel: Nivel,
     limpar: bool,
     anexos: bool,
+    /// Scan colorido sem cor de verdade vira cinza.
+    cinza: bool,
     copia: bool,
     total: u64,
     peso: Peso,
@@ -62,7 +64,7 @@ pub enum Janela { Comprimir(Comprimir), Senha(Senha) }
 pub enum Campo { Senha, Repetir, Dono }
 
 #[derive(Debug, Clone, Copy)]
-pub enum Marca { Limpar, Anexos, Copia, VerPeso, Abrir, Limitar, Imprimir, AltaQualidade, Copiar, Preencher, Comentar, Editar, Montar, Leitor, Aes256 }
+pub enum Marca { Limpar, Anexos, Cinza, Copia, VerPeso, Abrir, Limitar, Imprimir, AltaQualidade, Copiar, Preencher, Comentar, Editar, Montar, Leitor, Aes256 }
 
 #[derive(Debug, Clone)]
 pub enum Pr {
@@ -111,9 +113,9 @@ impl Comprimir {
     }
 }
 
-fn comprimir(pdf: DocumentoPdf, opcoes: OpcoesCompressao) -> Task<Result<Vec<u8>, String>> {
+fn comprimir(pdf: DocumentoPdf, opcoes: OpcoesCompressao, cinza: bool) -> Task<Result<Vec<u8>, String>> {
     Task::perform(async move {
-        tokio::task::spawn_blocking(move || pdf.comprimido(opcoes, &featherpdf_io::reamostrar_jpeg))
+        tokio::task::spawn_blocking(move || pdf.comprimido(opcoes, &|img, lado, q| featherpdf_io::reamostrar_jpeg_cor(img, lado, q, cinza)))
             .await.unwrap_or_else(|e| Err(trf!("Falha na compressão: {e}")))
     }, |r| r)
 }
@@ -129,7 +131,7 @@ impl App {
         c.estimativas = [None, None, None];
         let g = c.geracao;
         // A estimativa do Máximo vai sem o zopfli (segundos a mais); o arquivo final sai um pouco menor.
-        Task::batch(Nivel::TODOS.map(|n| comprimir(a.pdf.clone(), OpcoesCompressao { zopfli: false, ..c.opcoes(n) })
+        Task::batch(Nivel::TODOS.map(|n| comprimir(a.pdf.clone(), OpcoesCompressao { zopfli: false, ..c.opcoes(n) }, c.cinza)
             .map(move |r| Msg::Prot(Pr::Estimado(g, n, r.map(|b| b.len() as u64))))))
     }
 
@@ -140,7 +142,7 @@ impl App {
                 let total = a.pdf.origem().and_then(|p| std::fs::metadata(p).ok()).map(|m| m.len())
                     .or_else(|| a.pdf.serializar().ok().map(|b| b.len() as u64)).unwrap_or(0);
                 self.protecao = Some(Janela::Comprimir(Comprimir {
-                    nivel: Nivel::Equilibrado, limpar: true, anexos: false, copia: true, total, peso: a.pdf.peso(total),
+                    nivel: Nivel::Equilibrado, limpar: true, anexos: false, cinza: true, copia: true, total, peso: a.pdf.peso(total),
                     estimativas: [None, None, None], geracao: 0, ver_peso: false, desde: None,
                 }));
                 return self.estimar();
@@ -170,6 +172,7 @@ impl App {
                     Some(Janela::Comprimir(c)) => match marca {
                         Marca::Limpar => { c.limpar = v; reestimar = true }
                         Marca::Anexos => { c.anexos = v; reestimar = true }
+                        Marca::Cinza => { c.cinza = v; reestimar = true }
                         Marca::Copia => c.copia = v,
                         Marca::VerPeso => c.ver_peso = v,
                         _ => {}
@@ -207,7 +210,7 @@ impl App {
                             self.status = trf!("{e} Marque \"Salvar como cópia\".");
                             return Task::none();
                         }
-                        let tarefa = comprimir(a.pdf.clone(), c.opcoes(c.nivel));
+                        let tarefa = comprimir(a.pdf.clone(), c.opcoes(c.nivel), c.cinza);
                         let nome = self.nome_documento();
                         if let Some(Janela::Comprimir(c)) = &mut self.protecao { c.desde = Some(std::time::Instant::now()); }
                         self.status = tr("Comprimindo…").into();
@@ -348,7 +351,9 @@ impl App {
         corpo = corpo
             .push(checkbox(tr("Tirar miniaturas, dados de editor, objetos soltos e links quebrados; juntar imagens repetidas"), c.limpar)
                 .on_toggle(|v| Msg::Prot(Pr::Marcar(Marca::Limpar, v))).size(16).text_size(13))
-            .push(checkbox(tr("Remover anexos"), c.anexos).on_toggle(|v| Msg::Prot(Pr::Marcar(Marca::Anexos, v))).size(16).text_size(13));
+            .push(checkbox(tr("Remover anexos"), c.anexos).on_toggle(|v| Msg::Prot(Pr::Marcar(Marca::Anexos, v))).size(16).text_size(13))
+            .push(checkbox(tr("Páginas escaneadas sem cor (papel e texto) em tons de cinza"), c.cinza)
+                .on_toggle(|v| Msg::Prot(Pr::Marcar(Marca::Cinza, v))).size(16).text_size(13));
         if let Some(desde) = c.desde {
             // Barra que vai e volta: o motor não conta progresso, então mostra que está vivo e há quanto tempo.
             let t = desde.elapsed().as_millis() as u64;

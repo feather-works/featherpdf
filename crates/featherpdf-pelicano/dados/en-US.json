@@ -2400,5 +2400,6 @@
  "Não é texto.": "It is not text.",
  "Linha não encontrada.": "Line not found.",
  "Nenhuma fonte do computador tem todas essas letras.": "No font on this computer has all these letters.",
- "Página clara": "Light page"
+ "Página clara": "Light page",
+ "Páginas escaneadas sem cor (papel e texto) em tons de cinza": "Scanned pages with no colour (paper and text) in grayscale"
 }

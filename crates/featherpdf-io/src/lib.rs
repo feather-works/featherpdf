@@ -157,6 +157,11 @@ pub fn gravar_fotos(pasta: &Path, base: &str, paginas: &[u32],
 /// Reamostrador do Comprimir: a imagem cabe em `lado` px (sem aumentar) e volta como JPEG
 /// na `qualidade`, com o mesmo número de canais do espaço de cor.
 pub fn reamostrar_jpeg(img: featherpdf_core::ImagemCrua<'_>, lado: u32, qualidade: u8) -> Option<(Vec<u8>, u32, u32)> {
+    reamostrar_jpeg_cor(img, lado, qualidade, true)
+}
+
+/// Como [`reamostrar_jpeg`]; com `pode_cinza` falso o scan colorido sem cor de verdade fica colorido.
+pub fn reamostrar_jpeg_cor(img: featherpdf_core::ImagemCrua<'_>, lado: u32, qualidade: u8, pode_cinza: bool) -> Option<(Vec<u8>, u32, u32)> {
     use image::{DynamicImage, GrayImage, RgbImage};
     let original = if img.jpeg {
         image::load_from_memory_with_format(img.dados, image::ImageFormat::Jpeg).ok()?
@@ -173,7 +178,7 @@ pub fn reamostrar_jpeg(img: featherpdf_core::ImagemCrua<'_>, lado: u32, qualidad
     let (cinza, menor) = if img.componentes == 1 { (true, DynamicImage::ImageLuma8(menor.into_luma8())) } else {
         // Uma cópia RGB só: serve para a conferência e para gravar.
         let rgb = menor.into_rgb8();
-        if quase_cinza(&rgb) { (true, DynamicImage::ImageLuma8(DynamicImage::ImageRgb8(rgb).into_luma8())) } else { (false, DynamicImage::ImageRgb8(rgb)) }
+        if pode_cinza && quase_cinza(&rgb) { (true, DynamicImage::ImageLuma8(DynamicImage::ImageRgb8(rgb).into_luma8())) } else { (false, DynamicImage::ImageRgb8(rgb)) }
     };
     // Tabelas de Huffman feitas para a imagem: 5–10% menor que as tabelas padrão, mesma qualidade.
     let mut jpeg = Vec::new();
@@ -993,6 +998,9 @@ mod testes {
         // Papel quase branco com texto preto e um leve tom do scanner (diferença de até 12 entre canais).
         let scan: Vec<u8> = (0..w * h).flat_map(|i| { let v = if i % 7 == 0 { 30 } else { 235 }; [v, v + 6, (v + 12).min(255)] }).collect();
         assert_eq!(canais(scan.clone(), w, h), 1, "scan sem cor de verdade vai em cinza");
+        let img = featherpdf_core::ImagemCrua { largura: w, altura: h, componentes: 3, jpeg: false, dados: &scan };
+        let (jpeg, ..) = super::reamostrar_jpeg_cor(img, w, 85, false).unwrap();
+        assert_eq!(image::load_from_memory(&jpeg).unwrap().color().channel_count(), 3, "com a chave desligada fica colorido");
         // O mesmo com um traço de caneta azul (1% dos pontos): fica colorido.
         let mut caneta = scan;
         for i in 0..(w * h / 100) as usize { let k = (i * 97 % (w * h) as usize) * 3; caneta[k..k + 3].copy_from_slice(&[20, 40, 200]); }

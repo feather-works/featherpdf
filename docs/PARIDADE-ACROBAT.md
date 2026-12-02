@@ -7,7 +7,7 @@
 
 ## Resumo
 
-Total: **649** itens. ✅ feito: **377** · 🟡 parcial: **33** · ❌ falta: **239**.
+Total: **649** itens. ✅ feito: **378** · 🟡 parcial: **32** · ❌ falta: **239**.
 
 Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherPDF não tem nada que dependa de internet ou de IA: saíram da lista os serviços da Adobe (nuvem, compartilhamento, Acrobat Sign remoto, AI Assistant), as seções Compartilhamento e Inteligência artificial e os itens que pedem rede (PDF de página da internet, enviar formulário, procurar atualizações). O OCR local com o modelo latino embutido continua; os modelos baixados de outras línguas saíram. Contagem refeita a partir das linhas de cada seção.
 
@@ -20,7 +20,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 5. Criação de PDF | 21 | 8 | 3 | 10 |
 | 6. Conversão e exportação | 33 | 19 | 3 | 11 |
 | 7. Compressão e otimização de PDF | 41 | 24 | 0 | 17 |
-| 8. OCR e digitalização | 22 | 10 | 3 | 9 |
+| 8. OCR e digitalização | 22 | 11 | 2 | 9 |
 | 9. Comentários e anotações | 40 | 32 | 0 | 8 |
 | 10. Formulários PDF | 42 | 30 | 1 | 11 |
 | 11. Assinaturas eletrônicas e digitais | 25 | 16 | 3 | 6 |
@@ -37,7 +37,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 22. Recursos de engenharia, medições e PDF 3D | 28 | 8 | 1 | 19 |
 | 23. Multimídia e documentos interativos | 18 | 1 | 1 | 16 |
 | 24. Preferências e personalização | 15 | 4 | 2 | 9 |
-| **Total** | **649** | **377** | **33** | **239** |
+| **Total** | **649** | **378** | **32** | **239** |
 
 ## Próximos lotes sugeridos
 
@@ -347,7 +347,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Melhorar fotografias de documentos. | ✅ feito | Limpar caderno tira sombra, pauta e quadriculado da foto (core caderno.rs) |
 | Corrigir perspectiva de imagens capturadas por câmera. | ❌ falta | não há no código |
 | Ajustar qualidade da digitalização. | ❌ falta | não há no código |
-| Configurar compressão de páginas digitalizadas. | 🟡 parcial | bloco Comprimir (Leve, Padrão, Forte) no fluxo, sem opção própria do scan |
+| Configurar compressão de páginas digitalizadas. | ✅ feito | Comprimir: nível (Leve, Equilibrado, Máximo) e chave própria do scan (páginas escaneadas sem cor em tons de cinza); bloco Comprimir no fluxo |
 | Configurar resolução do documento digitalizado. | ❌ falta | não há no código |
 | Criar PDF/A durante o fluxo de digitalização. | ✅ feito | Fluxos em lote: blocos OCR e Converter para PDF/A (modelo “Arquivo de contratos”) |
 
