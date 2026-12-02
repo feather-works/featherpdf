@@ -279,13 +279,14 @@ impl DocumentoPdf {
 
 /// O que `criar_tags` fez: parágrafos e figuras marcados, e páginas que ficaram sem tags.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct TagsCriadas { pub paragrafos: usize, pub figuras: usize, pub puladas: Vec<u32> }
+pub struct TagsCriadas { pub paragrafos: usize, pub figuras: usize, pub campos: usize, pub puladas: Vec<u32> }
 
 impl DocumentoPdf {
     /// Tags automáticas num PDF que não tem nenhuma: cada bloco de texto (BT…ET) vira um /P e cada
     /// imagem desenhada uma /Figure, na ordem do conteúdo (que vira a ordem de leitura). Monta a
     /// árvore (StructTreeRoot ▸ Document), o ParentTree, /StructParents e /Tabs /S nas páginas e
-    /// /MarkInfo no catálogo. Página que não dá para ler fica sem tags (listada em `puladas`).
+    /// /MarkInfo no catálogo. Cada campo de formulário (widget) vira um /Form que aponta para ele (/OBJR),
+    /// depois do conteúdo da página. Página que não dá para ler fica sem tags (listada em `puladas`).
     // shortcut: sem títulos (H1…), listas nem tabelas, e o resto (traços, Form XObject) fica sem
     // marcar nem virar artefato; o verificador do PDF/UA reclama disso. Detectar pelo tamanho da letra se pedirem.
     pub fn criar_tags(&mut self) -> Result<TagsCriadas, String> {
@@ -337,8 +338,11 @@ impl DocumentoPdf {
                     ops.push(Operation::new("EMC", vec![]));
                 } else { ops.push(op); }
             }
-            if elems.is_empty() { continue; }
-            self.gravar_conteudo(pagina, &ops)?;
+            let widgets: Vec<ObjectId> = self.lista_anotacoes(id).iter().filter_map(|a| a.as_reference().ok())
+                .filter(|a| self.documento.get_dictionary(*a).is_ok_and(|d| d.get(b"Subtype").and_then(Object::as_name).ok() == Some(b"Widget")))
+                .collect();
+            if elems.is_empty() && widgets.is_empty() { continue; }
+            if !elems.is_empty() { self.gravar_conteudo(pagina, &ops)?; }
             let mut da_pagina = Vec::with_capacity(elems.len());
             for (tipo, mcid) in elems {
                 let e = self.documento.add_object(dictionary! { "Type" => "StructElem", "S" => tipo, "P" => doc_elem, "Pg" => id, "K" => mcid as i64 });
@@ -346,12 +350,24 @@ impl DocumentoPdf {
                 filhos.push(Object::Reference(e));
                 da_pagina.push(Object::Reference(e));
             }
-            let chave = numeros.len() as i64 / 2;
-            numeros.push(chave.into());
-            numeros.push(Object::Array(da_pagina));
-            let p = self.documento.get_dictionary_mut(id).map_err(|e| e.to_string())?;
-            p.set("StructParents", chave);
-            p.set("Tabs", "S");
+            if !da_pagina.is_empty() {
+                let chave = numeros.len() as i64 / 2;
+                numeros.push(chave.into());
+                numeros.push(Object::Array(da_pagina));
+                self.documento.get_dictionary_mut(id).map_err(|e| e.to_string())?.set("StructParents", chave);
+            }
+            // Campos: o /Form leva o widget (OBJR) e o widget aponta de volta pelo /StructParent.
+            for w in widgets {
+                let chave = numeros.len() as i64 / 2;
+                let e = self.documento.add_object(dictionary! { "Type" => "StructElem", "S" => "Form", "P" => doc_elem, "Pg" => id,
+                    "K" => dictionary! { "Type" => "OBJR", "Obj" => w, "Pg" => id } });
+                if let Ok(d) = self.documento.get_dictionary_mut(w) { d.set("StructParent", chave); }
+                numeros.push(chave.into());
+                numeros.push(Object::Reference(e));
+                filhos.push(Object::Reference(e));
+                feito.campos += 1;
+            }
+            self.documento.get_dictionary_mut(id).map_err(|e| e.to_string())?.set("Tabs", "S");
         }
         if filhos.is_empty() { return Err("Nenhum texto nem imagem para marcar (página escaneada sem OCR?).".into()); }
         let proxima = numeros.len() as i64 / 2;
@@ -429,6 +445,22 @@ mod testes {
         assert_eq!(mcids, vec![0, 1], "sem MCID repetido");
         assert_eq!(ops.iter().filter(|o| o.operator == "BDC").count(), ops.iter().filter(|o| o.operator == "EMC").count());
         assert!(ops.iter().any(|o| o.operator == "BDC" && o.operands.first().and_then(|n| n.as_name().ok()) == Some(b"OC")), "a camada fica");
+        // Campo de formulário: vira /Form com o widget (OBJR), e o widget aponta de volta.
+        let mut ficha = crate::objetos::testes::pdf_com("BT /F1 10 Tf 72 700 Td (Nome:) Tj ET");
+        ficha.criar_campo(1, [120.0, 695.0, 300.0, 712.0], &crate::CampoNovo::Texto, "Nome").unwrap();
+        assert_eq!(ficha.criar_tags().unwrap().campos, 1);
+        let ficha = crate::DocumentoPdf::de_bytes(&ficha.serializar().unwrap(), None).unwrap();
+        let w = ficha.lista_anotacoes(ficha.id_pagina(1).unwrap())[0].as_reference().unwrap();
+        let chave = ficha.documento.get_dictionary(w).unwrap().get(b"StructParent").unwrap().as_i64().unwrap();
+        let raiz = ficha.documento.catalog().unwrap().get(b"StructTreeRoot").unwrap().as_reference().unwrap();
+        let raiz = ficha.documento.get_dictionary(raiz).unwrap();
+        let nums = raiz.get(b"ParentTree").unwrap().as_dict().unwrap().get(b"Nums").unwrap().as_array().unwrap();
+        let i = nums.iter().position(|n| n.as_i64().ok() == Some(chave)).unwrap();
+        let form = ficha.documento.get_dictionary(nums[i + 1].as_reference().unwrap()).unwrap();
+        assert_eq!(form.get(b"S").unwrap().as_name().unwrap(), b"Form");
+        assert_eq!(form.get(b"K").unwrap().as_dict().unwrap().get(b"Obj").unwrap().as_reference().unwrap(), w);
+        assert!(raiz.get(b"ParentTreeNextKey").unwrap().as_i64().unwrap() > chave);
+        assert_eq!(nivel(&ficha, "Marcado com tags"), Some(Ok));
         let mut pdf = pdf;
         assert!(pdf.criar_tags().is_err(), "não cria por cima");
         let figuras = pdf.figuras_sem_descricao();

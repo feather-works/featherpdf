@@ -2383,5 +2383,6 @@
  "Grava o XMP de PDF/A-{parte}b e o ID do arquivo.": "Writes the PDF/A-{parte}b XMP and the file ID.",
  "Trocado": "Changed",
  "antes: {}": "before: {}",
- "depois: {}": "after: {}"
+ "depois: {}": "after: {}",
+ "{} parágrafo(s), {} figura(s) e {} campo(s) marcados na ordem do conteúdo. Ctrl+Z desfaz.": "{} paragraph(s), {} figure(s) and {} field(s) tagged in content order. Ctrl+Z undoes."
 }

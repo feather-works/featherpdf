@@ -7,7 +7,7 @@
 
 ## Resumo
 
-Total: **649** itens. ✅ feito: **374** · 🟡 parcial: **36** · ❌ falta: **239**.
+Total: **649** itens. ✅ feito: **375** · 🟡 parcial: **35** · ❌ falta: **239**.
 
 Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherPDF não tem nada que dependa de internet ou de IA: saíram da lista os serviços da Adobe (nuvem, compartilhamento, Acrobat Sign remoto, AI Assistant), as seções Compartilhamento e Inteligência artificial e os itens que pedem rede (PDF de página da internet, enviar formulário, procurar atualizações). O OCR local com o modelo latino embutido continua; os modelos baixados de outras línguas saíram. Contagem refeita a partir das linhas de cada seção.
 
@@ -28,7 +28,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 13. Hiperlinks, marcadores e navegação | 21 | 18 | 0 | 3 |
 | 14. Camadas PDF | 18 | 9 | 0 | 9 |
 | 15. Cabeçalhos, rodapés, marcas d'água e numeração | 33 | 21 | 0 | 12 |
-| 16. Acessibilidade | 25 | 8 | 4 | 13 |
+| 16. Acessibilidade | 25 | 9 | 3 | 13 |
 | 17. Impressão | 25 | 17 | 0 | 8 |
 | 18. Produção gráfica profissional | 41 | 12 | 3 | 26 |
 | 19. Comparação e análise de documentos | 14 | 8 | 2 | 4 |
@@ -37,7 +37,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 22. Recursos de engenharia, medições e PDF 3D | 28 | 8 | 1 | 19 |
 | 23. Multimídia e documentos interativos | 18 | 1 | 1 | 16 |
 | 24. Preferências e personalização | 15 | 4 | 2 | 9 |
-| **Total** | **649** | **374** | **36** | **239** |
+| **Total** | **649** | **375** | **35** | **239** |
 
 ## Próximos lotes sugeridos
 
@@ -625,7 +625,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Configurar idioma do documento. | ✅ feito | Acessibilidade ▸ Idioma do documento ▸ Definir o idioma (/Lang) |
 | Configurar idioma de trechos específicos. | ❌ falta | não há no código |
 | Criar links acessíveis. | ✅ feito | Acessibilidade ▸ Descrever os links pelo destino (/Contents: "Vai para a página 3", "Abre https://…") |
-| Criar formulários acessíveis. | 🟡 parcial | descrição dos campos e ordem do Tab; os campos não entram nas tags (/Form) |
+| Criar formulários acessíveis. | ✅ feito | descrição dos campos, ordem do Tab e Criar tags põe cada campo como /Form (OBJR + StructParent) na ordem de leitura |
 | Adicionar descrições aos campos. | ✅ feito | Acessibilidade ▸ Descrição dos campos: um por um, com o nome interno e a página (/TU) |
 | Definir ordem de navegação pelo teclado. | ✅ feito | Acessibilidade ▸ Tab pela estrutura (/Tabs /S); ordem dos campos em Regras e Tab |
 | Suportar leitores de tela. | ❌ falta | não há no código |
