@@ -7,7 +7,7 @@
 
 ## Resumo
 
-Total: **649** itens. ✅ feito: **362** · 🟡 parcial: **48** · ❌ falta: **239**.
+Total: **649** itens. ✅ feito: **363** · 🟡 parcial: **47** · ❌ falta: **239**.
 
 Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherPDF não tem nada que dependa de internet ou de IA: saíram da lista os serviços da Adobe (nuvem, compartilhamento, Acrobat Sign remoto, AI Assistant), as seções Compartilhamento e Inteligência artificial e os itens que pedem rede (PDF de página da internet, enviar formulário, procurar atualizações). O OCR local com o modelo latino embutido continua; os modelos baixados de outras línguas saíram. Contagem refeita a partir das linhas de cada seção.
 
@@ -21,7 +21,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 6. Conversão e exportação | 33 | 19 | 3 | 11 |
 | 7. Compressão e otimização de PDF | 41 | 23 | 1 | 17 |
 | 8. OCR e digitalização | 22 | 10 | 3 | 9 |
-| 9. Comentários e anotações | 40 | 30 | 2 | 8 |
+| 9. Comentários e anotações | 40 | 31 | 1 | 8 |
 | 10. Formulários PDF | 42 | 29 | 2 | 11 |
 | 11. Assinaturas eletrônicas e digitais | 25 | 15 | 4 | 6 |
 | 12. Segurança e proteção de documentos | 33 | 22 | 2 | 9 |
@@ -37,7 +37,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 22. Recursos de engenharia, medições e PDF 3D | 28 | 8 | 1 | 19 |
 | 23. Multimídia e documentos interativos | 18 | 1 | 1 | 16 |
 | 24. Preferências e personalização | 15 | 4 | 2 | 9 |
-| **Total** | **649** | **362** | **48** | **239** |
+| **Total** | **649** | **363** | **47** | **239** |
 
 ## Próximos lotes sugeridos
 
@@ -367,7 +367,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Adicionar caixas de texto. | ✅ feito | Caixa de texto (comentar.rs) |
 | Adicionar balões explicativos. | ❌ falta | não há no código |
 | Desenhar livremente. | ✅ feito | desenho à mão (comentar.rs, anotacoes.rs) |
-| Utilizar lápis. | 🟡 parcial | desenho à mão com espessura, sem lápis separado |
+| Utilizar lápis. | ✅ feito | Comentar ▸ Desenhar é o lápis do Acrobat (/Ink à mão livre), com cor e espessura (Fino/Médio/Grosso) |
 | Utilizar borracha nas marcações. | ❌ falta | não há no código |
 | Desenhar linhas. | ✅ feito | Comentar ▸ Linha: comentário /Line (core AnotacaoNova::Forma) |
 | Desenhar setas. | ✅ feito | Comentar ▸ Seta: /Line com ponta /OpenArrow |
