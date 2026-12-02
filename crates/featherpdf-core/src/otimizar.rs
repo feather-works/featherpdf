@@ -615,6 +615,28 @@ impl DocumentoPdf {
         Ok(feitas)
     }
 
+    /// Como [`Self::limpar_fundo`], mas só na imagem que cobre metade da página ou mais (o scan): figura menor
+    /// (gráfico, logotipo) fica como está, mesmo com cara de papel.
+    pub fn limpar_scans(&mut self, paginas: &[u32], f: &dyn Fn(ImagemCrua<'_>) -> Option<(Vec<u8>, u32, u32)>) -> usize {
+        let exibidas = exibicoes(&self.documento);
+        let mut ids = BTreeSet::new();
+        for &p in paginas {
+            let Ok(id_pg) = self.id_pagina(p) else { continue };
+            let Some(c) = self.herdado(id_pg, b"MediaBox").and_then(matriz_4) else { continue };
+            let area = ((c[2] - c[0]) * (c[3] - c[1])).abs();
+            ids.extend(exibidas.iter().filter(|(_, ((l, a), pags))| pags.contains(&p) && l * a >= area * 0.5).map(|(id, _)| *id));
+        }
+        let mut n = 0;
+        for id in ids {
+            let Some((w, h, componentes, jpeg, dados)) = ler_imagem(&self.documento, id) else { continue };
+            let Some((novo, nw, nh)) = f(ImagemCrua { largura: w, altura: h, componentes, jpeg, dados: &dados }) else { continue };
+            trocar_por_jpeg(&mut self.documento, id, novo, nw, nh);
+            n += 1;
+        }
+        if n > 0 { self.modificado = true; }
+        n
+    }
+
     /// Bytes de imagem, de fonte e o resto, dentro de um arquivo de `total` bytes.
     pub fn peso(&self, total: u64) -> Peso {
         let fontes = programas_de_fonte(&self.documento);
@@ -792,6 +814,17 @@ mod testes {
         }
         assert!(pdf.seguranca().is_none());
         assert!(pdf.protegido(&Protecao { senha_abrir: String::new(), limitar: None, aes256: true }).is_err());
+    }
+
+    #[test]
+    fn limpar_scans_so_mexe_na_imagem_da_pagina_inteira() {
+        let mut pdf = crate::testes::pdf_teste();
+        let px = |n: u32| crate::ImagemNova::Pixels { largura: n, altura: n, rgb: vec![200; (n * n * 3) as usize], alfa: None };
+        pdf.inserir_imagem(1, [0.0, 0.0, 595.0, 842.0], px(40)).unwrap();
+        pdf.inserir_imagem(1, [50.0, 50.0, 150.0, 150.0], px(30)).unwrap();
+        let vistas = std::cell::RefCell::new(Vec::new());
+        pdf.limpar_scans(&[1], &|img| { vistas.borrow_mut().push(img.largura); None });
+        assert_eq!(*vistas.borrow(), vec![40], "só o scan, não a figura pequena");
     }
 
     #[test]
