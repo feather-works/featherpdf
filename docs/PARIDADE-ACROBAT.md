@@ -7,7 +7,7 @@
 
 ## Resumo
 
-Total: **649** itens. ✅ feito: **386** · 🟡 parcial: **32** · ❌ falta: **231**.
+Total: **649** itens. ✅ feito: **386** · 🟡 parcial: **34** · ❌ falta: **229**.
 
 Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherPDF não tem nada que dependa de internet ou de IA: saíram da lista os serviços da Adobe (nuvem, compartilhamento, Acrobat Sign remoto, AI Assistant), as seções Compartilhamento e Inteligência artificial e os itens que pedem rede (PDF de página da internet, enviar formulário, procurar atualizações). O OCR local com o modelo latino embutido continua; os modelos baixados de outras línguas saíram. Contagem refeita a partir das linhas de cada seção.
 
@@ -18,13 +18,13 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 3. Edição de imagens | 18 | 13 | 1 | 4 |
 | 4. Organização de páginas | 27 | 25 | 1 | 1 |
 | 5. Criação de PDF | 21 | 9 | 3 | 9 |
-| 6. Conversão e exportação | 33 | 19 | 3 | 11 |
+| 6. Conversão e exportação | 33 | 19 | 4 | 10 |
 | 7. Compressão e otimização de PDF | 41 | 25 | 0 | 16 |
 | 8. OCR e digitalização | 22 | 13 | 2 | 7 |
 | 9. Comentários e anotações | 40 | 33 | 0 | 7 |
 | 10. Formulários PDF | 42 | 32 | 1 | 9 |
 | 11. Assinaturas eletrônicas e digitais | 25 | 16 | 3 | 6 |
-| 12. Segurança e proteção de documentos | 33 | 24 | 0 | 9 |
+| 12. Segurança e proteção de documentos | 33 | 24 | 1 | 8 |
 | 13. Hiperlinks, marcadores e navegação | 21 | 18 | 0 | 3 |
 | 14. Camadas PDF | 18 | 9 | 0 | 9 |
 | 15. Cabeçalhos, rodapés, marcas d'água e numeração | 33 | 21 | 0 | 12 |
@@ -37,7 +37,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 22. Recursos de engenharia, medições e PDF 3D | 28 | 8 | 1 | 19 |
 | 23. Multimídia e documentos interativos | 18 | 1 | 1 | 16 |
 | 24. Preferências e personalização | 15 | 4 | 2 | 9 |
-| **Total** | **649** | **386** | **32** | **231** |
+| **Total** | **649** | **386** | **34** | **229** |
 
 ## Próximos lotes sugeridos
 
@@ -273,7 +273,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Preservar hiperlinks. | ❌ falta | não há no código |
 | Configurar resolução das imagens exportadas. | ✅ feito | resolução (Dpi em exportar.rs) |
 | Selecionar páginas para exportação. | ✅ feito | Todas, Só a atual ou Escolher (1-3, 5) |
-| Exportar apenas determinadas imagens. | ❌ falta | não há no código |
+| Exportar apenas determinadas imagens. | 🟡 parcial | Exportar ▸ Fotos do PDF com intervalo de páginas, ou uma só com Ctrl+C na imagem escolhida (pixels originais); sem escolher numa lista |
 | Converter imagens digitalizadas em documentos editáveis. | ✅ feito | OCR troca a imagem por texto; tabelas por OCR |
 
 
@@ -511,7 +511,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Isolar documentos não confiáveis. | ❌ falta | não há no código |
 | Controlar execução de JavaScript. | ❌ falta | não há no código |
 | Controlar abertura de links externos. | ✅ feito | Configurações ▸ Documentos ▸ Links de sites: desligado, o clique só mostra o endereço (10/11) |
-| Controlar abertura de anexos. | ❌ falta | não há no código |
+| Controlar abertura de anexos. | 🟡 parcial | regra fixa: anexo PDF abre numa aba nova, outros tipos só Salvar… (podem ser programas); sem lista de tipos permitidos (pelicano navegar.rs) |
 | Configurar locais confiáveis. | ❌ falta | não há no código |
 | Gerenciar certificados confiáveis. | ❌ falta | não há no código |
 
