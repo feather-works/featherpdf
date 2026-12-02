@@ -274,6 +274,55 @@ pub fn limpar_caderno_jpeg(img: featherpdf_core::ImagemCrua<'_>) -> Option<(Vec<
     em_jpeg(image::DynamicImage::ImageRgb8(rgb))
 }
 
+/// Tira o ruído do scan: mancha escura pequena (até ~0,3 mm de lado) e isolada (nada escuro a ~0,8 mm em volta)
+/// vira papel. Ponto final e pingo do "i" ficam: estão colados a uma letra. `None` se não é foto de papel ou se
+/// não havia nada a tirar.
+pub fn tirar_pontinhos_jpeg(img: featherpdf_core::ImagemCrua<'_>) -> Option<(Vec<u8>, u32, u32)> {
+    let mut rgb = decodificar(img)?.to_rgb8();
+    let (l, h) = rgb.dimensions();
+    let brilho = image::DynamicImage::ImageRgb8(rgb.clone()).to_luma8();
+    if !parece_papel(brilho.as_raw(), l, h) { return None; }
+    let (preto, branco) = niveis_do_papel(brilho.as_raw())?;
+    let n = tirar_pontinhos(brilho.as_raw(), l, h, (preto + branco) / 2.0, |x, y| rgb.put_pixel(x, y, image::Rgb([branco as u8; 3])));
+    if n == 0 { return None; }
+    em_jpeg(image::DynamicImage::ImageRgb8(rgb))
+}
+
+/// As manchas apagáveis de `brilho` (escuro = abaixo de `limiar`), passadas ponto a ponto para `apagar`.
+/// A escala vem do lado menor da imagem (A4 a 300 dpi ≈ 2480 px ⇒ 2,5). Devolve quantas manchas.
+fn tirar_pontinhos(brilho: &[u8], l: u32, h: u32, limiar: f32, mut apagar: impl FnMut(u32, u32)) -> usize {
+    let escala = (l.min(h) as f32 / 1000.0).max(1.0);
+    let (area_max, raio) = ((escala * escala * 2.0).ceil() as usize, (escala * 4.0).ceil() as i64);
+    let escuro = |x: i64, y: i64| x >= 0 && y >= 0 && x < l as i64 && y < h as i64 && (brilho[(y * l as i64 + x) as usize] as f32) < limiar;
+    let mut visto = vec![false; (l * h) as usize];
+    let mut n = 0;
+    for y0 in 0..h as i64 {
+        for x0 in 0..l as i64 {
+            let i = (y0 * l as i64 + x0) as usize;
+            if visto[i] || !escuro(x0, y0) { continue; }
+            // A mancha toda (vizinhança de 8), parando de juntar depois do tamanho máximo.
+            let (mut pilha, mut mancha) = (vec![(x0, y0)], Vec::new());
+            visto[i] = true;
+            while let Some((x, y)) = pilha.pop() {
+                mancha.push((x, y));
+                for (dx, dy) in [(-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1)] {
+                    let (nx, ny) = (x + dx, y + dy);
+                    if escuro(nx, ny) { let k = (ny * l as i64 + nx) as usize; if !visto[k] { visto[k] = true; pilha.push((nx, ny)); } }
+                }
+            }
+            if mancha.len() > area_max { continue; }
+            let (mx0, my0) = mancha.iter().fold((i64::MAX, i64::MAX), |a, p| (a.0.min(p.0), a.1.min(p.1)));
+            let (mx1, my1) = mancha.iter().fold((i64::MIN, i64::MIN), |a, p| (a.0.max(p.0), a.1.max(p.1)));
+            let isolada = (my0 - raio..=my1 + raio).all(|y| (mx0 - raio..=mx1 + raio).all(|x| !escuro(x, y) || mancha.contains(&(x, y))));
+            if isolada {
+                for &(x, y) in &mancha { apagar(x as u32, y as u32); }
+                n += 1;
+            }
+        }
+    }
+    n
+}
+
 /// Foto de folha, não foto comum nem logotipo: grande, com contraste e com a maior parte
 /// dos pixels perto do branco do papel.
 fn parece_papel(brilho: &[u8], largura: u32, altura: u32) -> bool {
@@ -1025,6 +1074,22 @@ pub(crate) mod testes {
             if (x / 9) % 5 != 4 { img.put_pixel(x, y as u32, image::Luma([0])); }
         } } }
         img
+    }
+
+    #[test]
+    fn pontinhos_saem_e_ponto_final_fica() {
+        let (l, h) = (1000u32, 1000u32);
+        let mut b = vec![255u8; (l * h) as usize];
+        let mut pinta = |x: u32, y: u32| b[(y * l + x) as usize] = 0;
+        // Uma "letra" (bloco 6×10) com ponto final (1×1) colado; um pontinho solto longe de tudo; uma mancha grande solta.
+        for y in 100..110 { for x in 100..106 { pinta(x, y); } }
+        pinta(108, 109);
+        pinta(500, 500);
+        for y in 700..710 { for x in 700..710 { pinta(x, y); } }
+        let mut apagados = Vec::new();
+        let n = super::tirar_pontinhos(&b, l, h, 128.0, |x, y| apagados.push((x, y)));
+        assert_eq!(n, 1, "só o pontinho solto");
+        assert_eq!(apagados, vec![(500, 500)]);
     }
 
     #[test]

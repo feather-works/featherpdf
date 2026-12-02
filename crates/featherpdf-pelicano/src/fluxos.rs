@@ -175,7 +175,7 @@ fn paleta() -> [(&'static str, Vec<Passo>); 3] {
             Passo::Bloco(Cabecalho { cabecalho: "{arquivo}".into(), rodape: "Página {pagina} de {total}".into() }),
             Passo::Bloco(Bates { prefixo: "DOC".into(), primeiro: 1 })]),
         ("Conteúdo", vec![Passo::Ocr { so_sem_texto: true }, Passo::Bloco(TarjarPadroes([true; 6])),
-            Passo::Bloco(MarcaDagua("CONFIDENCIAL".into())), Passo::Bloco(ClarearFundo), Passo::Bloco(LimparCaderno), Passo::Bloco(Endireitar),
+            Passo::Bloco(MarcaDagua("CONFIDENCIAL".into())), Passo::Bloco(ClarearFundo), Passo::Bloco(LimparCaderno), Passo::Bloco(Endireitar), Passo::Bloco(TirarPontinhos),
             Passo::Bloco(LimparMetadados), Passo::Bloco(EmbutirFontes), Passo::Bloco(Comprimir(1)), Passo::Bloco(PdfA), Passo::Bloco(Linearizar)]),
         ("Proteger", vec![Passo::Senha(String::new()), Passo::Assinar { certificado: None, senha: String::new() }]),
     ]
@@ -203,6 +203,7 @@ impl Passo {
             Passo::Bloco(Bloco::Numerar) => tr("“Página N de T”\nrodapé, centro").into(),
             Passo::Bloco(Bloco::Bates { prefixo, primeiro }) => trf!("{prefixo}{primeiro:06} em diante\nsegue de um arquivo ao outro"),
             Passo::Bloco(Bloco::TirarBrancas) => tr("páginas sem nada\nsaem do arquivo").into(),
+            Passo::Bloco(Bloco::TirarPontinhos) => tr("pontinhos soltos do scanner\nviram papel").into(),
             Passo::Bloco(Bloco::Endireitar) => tr("scan inclinado até 6°\ngira até as linhas ficarem retas").into(),
             Passo::Bloco(Bloco::TarjarPadroes(q)) => {
                 let n: Vec<&str> = Padrao::TODOS.iter().zip(q).filter(|(_, q)| *q).map(|(p, _)| tr(p.nome())).collect();

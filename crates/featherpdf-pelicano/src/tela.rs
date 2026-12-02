@@ -671,6 +671,10 @@ fn faixa_converter(app: &App) -> Vec<Element<'_, Msg>> {
                 pequeno("user", None, "Acessibilidade", Some(Msg::Preflight(crate::preflight::Pf::Acessibilidade)),
                     app.painel == Some(Painel::Preflight) && app.preflight.destino == featherpdf_core::DestinoPreflight::LeitorDeTela),
             ],
+            column![
+                pequeno("photo-scan", None, "Tirar pontinhos", Some(Msg::TirarPontinhos), false),
+                pequeno("rotate-clockwise", None, "Endireitar", Some(Msg::EndireitarScan), false),
+            ],
         ].spacing(4), "Otimizar"),
         grupo(row![
             grande("device-floppy", None, "Salvar como", Some(Msg::SalvarComo), false),

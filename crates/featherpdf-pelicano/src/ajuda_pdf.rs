@@ -113,7 +113,7 @@ pub fn modelo() -> &'static Catalogo {
                         m("Fotos do PDF: tira as fotos de dentro do arquivo como estão (JPEG original ou WebP sem perda), sem desenhar a página."),
                         m("FeatherDocs e FeatherSheet abrem o resultado direto no app da suíte."),
                         m("Tabela do scan e Gráfico para dados: arraste em volta e os números vão para planilha."),
-                        m("PDF/A para arquivamento (2b, ou 3b que guarda os anexos), Comprimir (fotos a menos dpi; scans sem cor em tons de cinza, com chave para desligar; a limpeza tira também links e marcadores que levam a página que não existe), Embutir fontes e Para a web (linearizar)."),
+                        m("PDF/A para arquivamento (2b, ou 3b que guarda os anexos), Comprimir (fotos a menos dpi; scans sem cor em tons de cinza, com chave para desligar; a limpeza tira também links e marcadores que levam a página que não existe), Embutir fontes e Para a web (linearizar). Tirar pontinhos apaga o ruído solto do scan (ponto final e pingo do i ficam); Endireitar deixa reta a página escaneada torta (até 6°)."),
                     ]),
                     topico("ocr", "OCR", vec![
                         t("Texto de páginas escaneadas, sem internet."),
@@ -129,7 +129,7 @@ pub fn modelo() -> &'static Catalogo {
                         m("Entrada: arraste pastas, PDFs ou imagens para a janela, ou use o arquivo aberto. Saída: uma pasta (padrão: “processados” ao lado da entrada)."),
                         m("Modelos prontos montam a sequência de uma vez; o modo diz se sai um arquivo por entrada, tudo junto num PDF, dividido, PNG, Word ou planilha."),
                         m("Juntar imagens: várias fotos viram um PDF com uma imagem por página."),
-                        m("Blocos: girar (todas, pares, ímpares ou escolhidas), numerar, numeração Bates (segue de um arquivo para o outro), marca-d'água, cabeçalho, tirar páginas em branco, OCR, tarjar padrões, clarear fundo, limpar caderno, endireitar scan torto, normalizar tamanho, apagar metadados, embutir fontes, comprimir, PDF/A e linearizar."),
+                        m("Blocos: girar (todas, pares, ímpares ou escolhidas), numerar, numeração Bates (segue de um arquivo para o outro), marca-d'água, cabeçalho, tirar páginas em branco, OCR, tarjar padrões, clarear fundo, limpar caderno, endireitar scan torto, tirar pontinhos, normalizar tamanho, apagar metadados, embutir fontes, comprimir, PDF/A e linearizar."),
                         m("Arraste os blocos para mudar a ordem. Para tirar: ×, Delete ou arraste para fora. Botão direito: subir, descer, duplicar, remover."),
                         m("Testar com 1 roda no primeiro arquivo sem gravar e mostra a prévia. Rodar grava todos; os originais não mudam."),
                     ]),
