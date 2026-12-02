@@ -91,6 +91,8 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
 - 02/12: /Resources escrito direto num /Pages (sem referência) não era achado pelo lopdf: a edição de objetos
   ficava sem fontes e imagens e a tarja não trocava a imagem sob a caixa (2 dos 25 PDFs reais). Agora
   `recursos_da_pagina` cobre esse caso em todo o núcleo e a tarja achata as páginas antes.
+  Também a extração de texto (lopdf) dava zero letras nesses arquivos (busca, copiar, exportar): ao abrir, o
+  /Resources escrito no /Pages vira objeto com referência (mesmo desenho, conferido pixel a pixel nos 25).
 - Depois da 1.0: subconjunto de fonte no texto novo com letras fora da Helvetica (hoje o programa TrueType vai
   inteiro, centenas de KB por fonte); pede um subsetter (crate nova), não entra perto do congelamento.
 - 02/12, tarde, varredura nos 25 PDFs reais (só ok/erro): marcadores pelos títulos, endireitar, tirar pontinhos,

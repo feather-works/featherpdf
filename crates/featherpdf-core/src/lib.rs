@@ -185,6 +185,7 @@ impl DocumentoPdf {
         let modificado = origem.is_none();
         let mut documento = documento;
         normalizar_cmaps(&mut documento);
+        recursos_por_referencia(&mut documento);
         Ok(Self { documento, origem, modificado, nome_sugerido: None, senha: SenhaGuardada(senha.map(str::to_string)) })
     }
 
@@ -332,6 +333,21 @@ pub(crate) fn espacar_cmap(c: &[u8]) -> Vec<u8> {
 }
 
 /// Aplica [`espacar_cmap`] aos /ToUnicode das fontes (só quando muda algo).
+/// /Resources escrito direto num nó /Pages vira um objeto com referência (o mesmo conteúdo): o lopdf só
+/// herda recursos por referência e, sem isto, as páginas ficavam sem fontes (texto vazio na busca, ao
+/// copiar e exportar) e sem imagens. Não muda o desenho nem marca o arquivo como alterado.
+fn recursos_por_referencia(doc: &mut Document) {
+    let nos: Vec<ObjectId> = doc.objects.iter().filter_map(|(id, o)| {
+        let d = o.as_dict().ok()?;
+        (d.get(b"Type").and_then(Object::as_name).ok() == Some(b"Pages") && matches!(d.get(b"Resources"), Ok(Object::Dictionary(_)))).then_some(*id)
+    }).collect();
+    for id in nos {
+        let Some(Object::Dictionary(r)) = doc.get_dictionary(id).ok().and_then(|d| d.get(b"Resources").ok()).cloned() else { continue };
+        let novo = doc.add_object(r);
+        if let Ok(d) = doc.get_dictionary_mut(id) { d.set("Resources", Object::Reference(novo)); }
+    }
+}
+
 fn normalizar_cmaps(doc: &mut Document) {
     let ids: Vec<ObjectId> = doc.objects.values().filter_map(|o| o.as_dict().ok())
         .filter_map(|d| d.get(b"ToUnicode").and_then(Object::as_reference).ok()).collect();

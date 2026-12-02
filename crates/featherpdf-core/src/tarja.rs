@@ -658,6 +658,10 @@ mod testes {
         pdf.documento.get_dictionary_mut(raiz).unwrap().set("Resources", recursos);
         let objetos = pdf.objetos(1).unwrap();
         assert!(objetos.iter().any(|o| matches!(o.tipo, crate::TipoObjeto::Imagem { .. })), "{objetos:?}");
+        // Gravado e aberto de novo: a abertura põe os recursos do /Pages por referência e o texto aparece.
+        let aberto = DocumentoPdf::de_bytes(&pdf.serializar().unwrap(), Some("x.pdf".into())).unwrap();
+        assert!(aberto.texto_pagina(1).unwrap().contains("Segredo"));
+        assert!(!aberto.modificado, "abrir não deixa o arquivo como alterado");
         // A tarja na página inteira: a imagem não pode continuar desenhada.
         pdf.tarjar(&[(1, [0.0, 0.0, 2000.0, 2000.0])], "", &|_, _| None).unwrap();
         let relido = DocumentoPdf::de_bytes(&pdf.serializar().unwrap(), None).unwrap();
