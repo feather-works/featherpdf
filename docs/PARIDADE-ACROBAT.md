@@ -7,7 +7,7 @@
 
 ## Resumo
 
-Total: **649** itens. ✅ feito: **373** · 🟡 parcial: **37** · ❌ falta: **239**.
+Total: **649** itens. ✅ feito: **374** · 🟡 parcial: **36** · ❌ falta: **239**.
 
 Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherPDF não tem nada que dependa de internet ou de IA: saíram da lista os serviços da Adobe (nuvem, compartilhamento, Acrobat Sign remoto, AI Assistant), as seções Compartilhamento e Inteligência artificial e os itens que pedem rede (PDF de página da internet, enviar formulário, procurar atualizações). O OCR local com o modelo latino embutido continua; os modelos baixados de outras línguas saíram. Contagem refeita a partir das linhas de cada seção.
 
@@ -31,13 +31,13 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 16. Acessibilidade | 25 | 8 | 4 | 13 |
 | 17. Impressão | 25 | 17 | 0 | 8 |
 | 18. Produção gráfica profissional | 41 | 12 | 3 | 26 |
-| 19. Comparação e análise de documentos | 14 | 7 | 3 | 4 |
+| 19. Comparação e análise de documentos | 14 | 8 | 2 | 4 |
 | 20. Automação, processamento em lote e JavaScript | 32 | 10 | 2 | 20 |
 | 21. Pesquisa avançada | 18 | 10 | 0 | 8 |
 | 22. Recursos de engenharia, medições e PDF 3D | 28 | 8 | 1 | 19 |
 | 23. Multimídia e documentos interativos | 18 | 1 | 1 | 16 |
 | 24. Preferências e personalização | 15 | 4 | 2 | 9 |
-| **Total** | **649** | **373** | **37** | **239** |
+| **Total** | **649** | **374** | **36** | **239** |
 
 ## Próximos lotes sugeridos
 
@@ -722,7 +722,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Comparar duas versões de um PDF. | ✅ feito | Comentar ▸ Comparar (comparar.rs, core comparar.rs) |
 | Identificar textos adicionados. | ✅ feito | Comparar ▸ Texto: “Entrou” (core comparar.rs) |
 | Identificar textos removidos. | ✅ feito | Comparar ▸ Texto: “Saiu” (core comparar.rs) |
-| Identificar textos modificados. | 🟡 parcial | texto trocado aparece como saiu + entrou |
+| Identificar textos modificados. | ✅ feito | Comparar ▸ Texto: trecho trocado vira um cartão “Trocado” com o antes e o depois; o resto, Saiu ou Entrou |
 | Identificar alterações de formatação. | ❌ falta | não há no código |
 | Identificar alterações em imagens. | 🟡 parcial | Sobrepor mostra em cor o que mudou no desenho da página |
 | Identificar diferenças no layout. | 🟡 parcial | Sobrepor: vermelho só na antiga, azul só na nova |

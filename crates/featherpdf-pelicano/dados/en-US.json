@@ -2380,5 +2380,8 @@
  "Anexos descritos": "Attachments described",
  "Os anexos ficam, com tipo e relação (PDF/A-3).": "Attachments stay, with type and relationship (PDF/A-3).",
  "Os anexos saem (o PDF/A-3b os guarda).": "Attachments are removed (PDF/A-3b keeps them).",
- "Grava o XMP de PDF/A-{parte}b e o ID do arquivo.": "Writes the PDF/A-{parte}b XMP and the file ID."
+ "Grava o XMP de PDF/A-{parte}b e o ID do arquivo.": "Writes the PDF/A-{parte}b XMP and the file ID.",
+ "Trocado": "Changed",
+ "antes: {}": "before: {}",
+ "depois: {}": "after: {}"
 }

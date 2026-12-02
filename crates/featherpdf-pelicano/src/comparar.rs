@@ -143,22 +143,35 @@ impl App {
         } else {
             let mudancas: Vec<(usize, &Trecho)> = c.trechos.iter().enumerate().filter(|(_, t)| t.mudanca != Mudanca::Igual).collect();
             if mudancas.is_empty() { corpo = corpo.push(dlg::aviso("circle-check", tr("O texto é o mesmo nas duas versões."))); }
+            let corte = |t: &str| { let mut s: String = t.chars().take(240).collect(); if t.chars().count() > 240 { s.push('…'); } s };
+            let (vermelho, verde) = (crate::inicio::texto_escuro(Color::rgb8(0x8f, 0x22, 0x19)), crate::inicio::texto_escuro(Color::rgb8(0x1e, 0x5c, 0x35)));
+            let mut pular = None;
             for (i, t) in mudancas.into_iter().take(300) {
-                let (cor, fundo, rotulo) = match t.mudanca {
-                    Mudanca::Saiu => (Color::rgb8(0x8f, 0x22, 0x19), Color::rgb8(0xfd, 0xec, 0xeb), tr("Saiu")),
+                if pular == Some(i) { continue; }
+                // Saiu logo seguido de Entrou no mesmo lugar: é texto trocado, um cartão com o antes e o depois.
+                let trocado = (t.mudanca == Mudanca::Saiu).then(|| c.trechos.get(i + 1)).flatten().filter(|n| n.mudanca == Mudanca::Entrou);
+                let (cor, fundo, rotulo) = match (t.mudanca, trocado.is_some()) {
+                    (_, true) => (Color::rgb8(0x8a, 0x5a, 0x00), Color::rgb8(0xfb, 0xf3, 0xdc), tr("Trocado")),
+                    (Mudanca::Saiu, _) => (Color::rgb8(0x8f, 0x22, 0x19), Color::rgb8(0xfd, 0xec, 0xeb), tr("Saiu")),
                     _ => (Color::rgb8(0x1e, 0x5c, 0x35), Color::rgb8(0xe6, 0xf1, 0xea), tr("Entrou")),
                 };
                 let (cor, fundo) = (crate::inicio::texto_escuro(cor), crate::inicio::fundo_claro(fundo));
                 // Um pouco do texto igual em volta, para achar o lugar.
                 let antes = c.trechos[..i].iter().rev().find(|x| x.mudanca == Mudanca::Igual).map(|x| x.texto.split(' ').rev().take(4).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join(" ")).unwrap_or_default();
-                let pagina = t.pagina_nova.or_else(|| c.trechos[..i].iter().rev().find_map(|x| x.pagina_nova)).unwrap_or(1);
-                let mut texto: String = t.texto.chars().take(240).collect();
-                if t.texto.chars().count() > 240 { texto.push('…'); }
-                corpo = corpo.push(button(column![
+                let pagina = trocado.and_then(|n| n.pagina_nova).or(t.pagina_nova).or_else(|| c.trechos[..i].iter().rev().find_map(|x| x.pagina_nova)).unwrap_or(1);
+                let mut cartao = column![
                     row![text(rotulo).size(11).color(cor), Space::with_width(Length::FILL), text(trf!("p. {pagina}")).size(11).color(muted)],
                     text(format!("…{antes}")).size(11.5).color(muted),
-                    text(texto).size(12.5).color(cor),
-                ].spacing(2)).width(Length::FILL).padding([6, 8]).style(move |_, _| Style {
+                ].spacing(2);
+                cartao = match trocado {
+                    Some(n) => {
+                        pular = Some(i + 1);
+                        cartao.push(text(trf!("antes: {}", corte(&t.texto))).size(12.5).color(vermelho))
+                            .push(text(trf!("depois: {}", corte(&n.texto))).size(12.5).color(verde))
+                    }
+                    None => cartao.push(text(corte(&t.texto)).size(12.5).color(cor)),
+                };
+                corpo = corpo.push(button(cartao).width(Length::FILL).padding([6, 8]).style(move |_, _| Style {
                     background: Some(Background::Color(fundo)), border: Border { radius: [6.0; 4], ..Border::default() }, ..Default::default()
                 }).on_press(Msg::IrPagina(pagina)));
             }

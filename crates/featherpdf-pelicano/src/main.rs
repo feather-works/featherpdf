@@ -2920,7 +2920,7 @@ mod testes {
             let geracao = app.geracao;
             let _ = app.update(Msg::Desenhada { geracao, pagina, escala: 1.0, trecho: None, resultado });
         }
-        // `FEATHERPDF_CAPTURA_PAINEL=acessibilidade|tarja|assinar|marca|comentarios|folha|senha`: com esse painel (ou diálogo) aberto.
+        // `FEATHERPDF_CAPTURA_PAINEL=acessibilidade|tarja|assinar|marca|comentarios|folha|senha|comparar`: com esse painel (ou diálogo) aberto.
         match std::env::var("FEATHERPDF_CAPTURA_PAINEL").as_deref() {
             Ok("acessibilidade") => { let _ = app.update(Msg::Preflight(preflight::Pf::Acessibilidade)); }
             Ok("tarja") => { let _ = app.update(Msg::AlternarPainel(Painel::Tarja)); }
@@ -2930,6 +2930,15 @@ mod testes {
             Ok("senha") => {
                 let _ = app.update(Msg::Prot(proteger::Pr::AbrirSenha));
                 let _ = app.update(Msg::Prot(proteger::Pr::Marcar(proteger::Marca::Limitar, true)));
+            }
+            Ok("comparar") => {
+                use featherpdf_core::{Mudanca, Trecho};
+                let t = |m, x: &str| Trecho { mudanca: m, texto: x.into(), pagina_antiga: Some(1), pagina_nova: Some(1) };
+                let bytes = app.aberto.as_ref().unwrap().pdf.serializar().unwrap();
+                app.comparar.outro = Some((PathBuf::from("contrato antigo.pdf"), Visualizador::novo(bytes).unwrap()));
+                app.comparar.trechos = vec![t(Mudanca::Igual, "O prazo de entrega é de"), t(Mudanca::Saiu, "30 dias"), t(Mudanca::Entrou, "45 dias úteis"),
+                    t(Mudanca::Igual, "a contar da assinatura."), t(Mudanca::Saiu, "Multa de 2%."), t(Mudanca::Igual, "Foro de Curitiba."), t(Mudanca::Entrou, "Anexo I: tabela de preços.")];
+                app.painel = Some(Painel::Comparar);
             }
             Ok("folha") => { let _ = app.update(Msg::Pag(organizar::Pag::Abrir(organizar::Dialogos::Margens {
                 mm: ["-10".into(), String::new(), String::new(), String::new()], todas: true, caixa: featherpdf_core::CaixaPagina::Midia }))); }

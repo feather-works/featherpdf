@@ -2380,5 +2380,8 @@
  "Anexos descritos": "Adjuntos descritos",
  "Os anexos ficam, com tipo e relação (PDF/A-3).": "Los adjuntos se quedan, con tipo y relación (PDF/A-3).",
  "Os anexos saem (o PDF/A-3b os guarda).": "Los adjuntos salen (PDF/A-3b los conserva).",
- "Grava o XMP de PDF/A-{parte}b e o ID do arquivo.": "Graba el XMP de PDF/A-{parte}b y el ID del archivo."
+ "Grava o XMP de PDF/A-{parte}b e o ID do arquivo.": "Graba el XMP de PDF/A-{parte}b y el ID del archivo.",
+ "Trocado": "Cambiado",
+ "antes: {}": "antes: {}",
+ "depois: {}": "después: {}"
 }
