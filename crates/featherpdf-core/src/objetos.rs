@@ -69,8 +69,51 @@ fn sem_enchimento(bytes: &[u8]) -> &[u8] {
 /// O conteúdo da página (todos os fluxos de /Contents), cada fluxo sem o enchimento do fim antes de
 /// juntar: o NUL do fim do primeiro ficaria no meio e recusaria a página. Até `teto` bytes no total.
 pub(crate) fn conteudo_da_pagina(doc: &Document, id: ObjectId, teto: usize) -> Result<Content<Vec<Operation>>, String> {
+    conteudo_dos_fluxos(doc, &doc.get_page_contents(id), teto)
+}
+
+/// Os trechos que o FeatherPDF pôs na página (fundo, marcas, cabeçalho, números, Bates), fora da
+/// edição de objetos: antes (fundo, marca atrás e os "q" de abertura das de cima) e depois (as de cima).
+pub(crate) type Fora = (Vec<Object>, Vec<Object>);
+
+/// Bytes do fluxo (descomprimido quando dá).
+pub(crate) fn texto_do_fluxo(doc: &Document, o: &Object) -> Vec<u8> {
+    let Ok(r) = o.as_reference() else { return Vec::new() };
+    match doc.get_object(r) {
+        Ok(Object::Stream(s)) => s.decompressed_content_with_limit(crate::TETO_FLUXO).unwrap_or_else(|_| s.content.clone()),
+        _ => Vec::new(),
+    }
+}
+
+/// Separa os nossos trechos do resto do /Contents; `None` quando não há nenhum (ou eles não estão
+/// nas pontas como o FeatherPDF os põe), e aí a página inteira é editada como antes.
+pub(crate) fn separar_nossos(doc: &Document, id: ObjectId) -> Option<(Fora, Vec<ObjectId>)> {
+    let partes = match doc.get_dictionary(id).ok()?.get(b"Contents").ok()? {
+        Object::Array(v) => v.clone(),
+        Object::Reference(r) => match doc.get_object(*r).ok()? { Object::Array(v) => v.clone(), _ => return None },
+        _ => return None,
+    };
+    if partes.iter().any(|o| o.as_reference().is_err()) { return None; }
+    let textos: Vec<Vec<u8>> = partes.iter().map(|o| texto_do_fluxo(doc, o)).collect();
+    let atras = |t: &[u8]| t.starts_with(b"%FPfundo\n") || t.starts_with(b"%FPmdAtras\n") || t.starts_with(b"%FPmdImg\n");
+    let abre = |t: &[u8]| t == b"q\n";
+    let topo = |t: &[u8]| t.starts_with(b"Q\n") && (t.starts_with(b"Q\n%FPmdImg\n") || t.starts_with(b"Q\n%FPmdTxt\n") || t.starts_with(b"Q\n%FPbates\n")
+        || t.starts_with(b"Q\nq BT /FPcrF ") || t.starts_with(b"Q\nq BT /FPnum ") || t.windows(20).any(|w| w == b"/FPmdG gs BT /FPmdF "));
+    let p = textos.iter().take_while(|t| atras(t) || abre(t)).count();
+    let k = textos[p..].iter().rev().take_while(|t| topo(t)).count();
+    let aberturas = textos[..p].iter().filter(|t| abre(t)).count();
+    if (k == 0 && !textos[..p].iter().any(|t| atras(t))) || aberturas < k || p + k == partes.len() { return None; }
+    let (mut antes, mut meio, mut usadas) = (Vec::new(), Vec::new(), 0);
+    for (o, t) in partes[..p].iter().zip(&textos[..p]) {
+        if atras(t) || (abre(t) && { usadas += 1; usadas <= k }) { antes.push(o.clone()); } else { meio.push(o.as_reference().ok()?); }
+    }
+    meio.extend(partes[p..partes.len() - k].iter().filter_map(|o| o.as_reference().ok()));
+    Some(((antes, partes[partes.len() - k..].to_vec()), meio))
+}
+
+fn conteudo_dos_fluxos(doc: &Document, fluxos: &[ObjectId], teto: usize) -> Result<Content<Vec<Operation>>, String> {
     let mut v = Vec::new();
-    for s in doc.get_page_contents(id) {
+    for &s in fluxos {
         let Ok(fluxo) = doc.get_object(s).and_then(Object::as_stream) else { continue };
         let parte = fluxo.decompressed_content_with_limit(teto.saturating_sub(v.len()))
             .or_else(|_| if fluxo.content.len() <= teto.saturating_sub(v.len()) { Ok(fluxo.content.clone()) } else { Err("conteúdo grande demais") })
@@ -259,6 +302,8 @@ pub(crate) struct Analise {
     pub(crate) letras: HashMap<usize, Vec<ItemTj>>,
     /// Traços retos (horizontais e verticais) pintados na página: bordas de tabela.
     pub(crate) segmentos: Vec<[f32; 4]>,
+    /// Os nossos trechos deixados de fora (`gravar_conteudo` os põe de volta em volta).
+    pub(crate) fora: Option<Fora>,
 }
 
 /// `'` e `"` viram `T*` + `Tj` (e `Tw`/`Tc`): assim posicionar e escrever ficam separados.
@@ -597,9 +642,21 @@ impl DocumentoPdf {
 
     pub(crate) fn analisar(&self, pagina: u32) -> Result<Analise, String> { self.analisar_com(pagina, false) }
 
-    pub(crate) fn analisar_com(&self, pagina: u32, com_letras: bool) -> Result<Analise, String> {
+    /// Os objetos da página para editar: sem os trechos que o FeatherPDF pôs (fundo, marcas, cabeçalho…),
+    /// que ficam como estão ao gravar (senão viravam parte fixa da página e o Remover não os achava).
+    pub(crate) fn analisar_com(&self, pagina: u32, com_letras: bool) -> Result<Analise, String> { self.analisar_de(pagina, com_letras, true) }
+
+    /// A página inteira, nossos trechos incluídos (a tarja precisa tirar o texto deles também).
+    pub(crate) fn analisar_inteira(&self, pagina: u32, com_letras: bool) -> Result<Analise, String> { self.analisar_de(pagina, com_letras, false) }
+
+    fn analisar_de(&self, pagina: u32, com_letras: bool, separar: bool) -> Result<Analise, String> {
         let id = self.id_pagina(pagina)?;
-        let ops = normalizar(conteudo_da_pagina(&self.documento, id, MAX_CONTEUDO)?.operations);
+        let separado = if separar { separar_nossos(&self.documento, id) } else { None };
+        let (fora, conteudo) = match separado {
+            Some((fora, meio)) => (Some(fora), conteudo_dos_fluxos(&self.documento, &meio, MAX_CONTEUDO)?),
+            None => (None, conteudo_da_pagina(&self.documento, id, MAX_CONTEUDO)?),
+        };
+        let ops = normalizar(conteudo.operations);
         let (mut dicts_fontes, xobjetos) = self.recursos(id);
         let fontes_gs = self.fontes_de_gs(id);
         let copias: HashMap<Vec<u8>, Dictionary> = dicts_fontes.iter()
@@ -816,7 +873,7 @@ impl DocumentoPdf {
         }
         fechar(&mut linha, &mut objetos, &mut lugares, &fontes);
         let (objetos, lugares) = juntar_pedacos(&ops, objetos, lugares);
-        Ok(Analise { ops, objetos, lugares, letras, segmentos })
+        Ok(Analise { ops, objetos, lugares, letras, segmentos, fora })
     }
 
     /// A página não desenha nada nem tem anotação ou campo (degradê, carimbo e formulário contam).
@@ -845,13 +902,17 @@ impl DocumentoPdf {
         Ok(([x0, y0, x1, y1], giro.rem_euclid(360)))
     }
 
-    pub(crate) fn gravar_conteudo(&mut self, pagina: u32, ops: &[Operation]) -> Result<(), String> {
+    pub(crate) fn gravar_conteudo(&mut self, pagina: u32, ops: &[Operation], fora: Option<&Fora>) -> Result<(), String> {
         let id = self.id_pagina(pagina)?;
         let mut fluxo = Stream::new(Dictionary::new(), codificar(ops)?);
         let _ = fluxo.compress();
         // Fluxo novo, nunca o antigo reescrito: páginas duplicadas dividem o conteúdo.
         let novo = self.documento.add_object(fluxo);
-        self.documento.get_dictionary_mut(id).map_err(|e| e.to_string())?.set("Contents", Object::Reference(novo));
+        let conteudo = match fora {
+            Some((antes, depois)) => Object::Array(antes.iter().cloned().chain([Object::Reference(novo)]).chain(depois.iter().cloned()).collect()),
+            None => Object::Reference(novo),
+        };
+        self.documento.get_dictionary_mut(id).map_err(|e| e.to_string())?.set("Contents", conteudo);
         self.modificado = true;
         Ok(())
     }
@@ -897,7 +958,7 @@ impl DocumentoPdf {
         }
         insercoes.sort_by_key(|(i, _)| std::cmp::Reverse(*i));
         for (i, novas) in insercoes { analise.ops.splice(i..i, novas); }
-        self.gravar_conteudo(pagina, &analise.ops)
+        self.gravar_conteudo(pagina, &analise.ops, analise.fora.as_ref())
     }
 
     /// Troca cor e espessura dos desenhos (bordas, linhas, formas) escolhidos;
@@ -936,7 +997,7 @@ impl DocumentoPdf {
             analise.ops.insert(lugar.fim, Operation::new("Q", vec![]));
             analise.ops.splice(lugar.insercao..lugar.insercao, antes);
         }
-        self.gravar_conteudo(pagina, &analise.ops)?;
+        self.gravar_conteudo(pagina, &analise.ops, analise.fora.as_ref())?;
         Ok(alvos.len())
     }
 
@@ -952,7 +1013,7 @@ impl DocumentoPdf {
         remover.sort_unstable_by(|a, b| b.cmp(a));
         remover.dedup();
         for i in remover { analise.ops.remove(i); }
-        self.gravar_conteudo(pagina, &analise.ops)
+        self.gravar_conteudo(pagina, &analise.ops, analise.fora.as_ref())
     }
 
     /// Largura de cada texto na fonte da linha `objeto`, em milésimos do em (sem Tc/Tw):
@@ -1011,7 +1072,7 @@ impl DocumentoPdf {
                 analise.ops.insert(primeira + 2, Operation::new("Tf", vec![Object::Name(lugar.fonte.clone()), tamanho.into()]));
             }
         }
-        self.gravar_conteudo(pagina, &analise.ops)?;
+        self.gravar_conteudo(pagina, &analise.ops, analise.fora.as_ref())?;
         Ok(caiu)
     }
 }

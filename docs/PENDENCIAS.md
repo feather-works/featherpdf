@@ -82,6 +82,12 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
   pela entrada padrão). O botão da voz volta sozinho (conferência a cada
   segundo enquanto fala) e Ctrl+Shift+H no texto corrido avisa que a rolagem automática é só na vista de página.
   spd-say sem módulo de saída sai na hora e a barra diz "Lendo…": só acontece sem espeak-ng (tentado antes).
+- Décima revisão (02/12, 426dfb1..7eeaced, fundo/marcas/Bates): corrigidos marca atrás escondida sob o fundo
+  quando algo entrou entre os dois, duas marcas na página trocando de imagem/opacidade (nomes únicos), fundo
+  comprimido não reconhecido, contagem dobrada no Remover, e editar um objeto da página fundindo fundo, marcas,
+  cabeçalho, números e Bates no conteúdo (agora a edição de objetos não os vê e os devolve no lugar; a tarja
+  continua vendo a página inteira). Ficam: a imagem da marca continua no arquivo depois de Remover (como as
+  fontes); uma página com um fluxo "q" solto do próprio PDF pode perder esse "q" no Remover (a conta q/Q fica par).
 - Depois da 1.0: subconjunto de fonte no texto novo com letras fora da Helvetica (hoje o programa TrueType vai
   inteiro, centenas de KB por fonte); pede um subsetter (crate nova), não entra perto do congelamento.
 - 02/12, tarde, varredura nos 25 PDFs reais (só ok/erro): marcadores pelos títulos, endireitar, tirar pontinhos,

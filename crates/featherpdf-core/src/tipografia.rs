@@ -65,7 +65,7 @@ impl DocumentoPdf {
             analise.ops.splice(fim..fim, volta);
             analise.ops.splice(inicio..inicio, novo);
         }
-        self.gravar_conteudo(pagina, &analise.ops)?;
+        self.gravar_conteudo(pagina, &analise.ops, analise.fora.as_ref())?;
         Ok(alvos.len())
     }
 }

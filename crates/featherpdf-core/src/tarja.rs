@@ -171,7 +171,7 @@ impl DocumentoPdf {
     pub fn achar_para_tarja(&self, busca: &str, padroes: &[Padrao]) -> (Vec<Achado>, Vec<u32>) {
         let (mut achados, mut ilegiveis) = (Vec::new(), Vec::new());
         for pagina in 1..=self.total_paginas() {
-            let Ok(a) = self.analisar_com(pagina, true) else { ilegiveis.push(pagina); continue };
+            let Ok(a) = self.analisar_inteira(pagina, true) else { ilegiveis.push(pagina); continue };
             for lugar in a.lugares.iter().filter(|l| !l.escritas.is_empty()) {
                 // A linha letra a letra, com a caixa de cada uma (o espaço do recuo não tem caixa).
                 let (mut t, mut caixas): (Vec<char>, Vec<Option<[f32; 4]>>) = (Vec::new(), Vec::new());
@@ -234,7 +234,7 @@ impl DocumentoPdf {
         }
         for (&pagina, caixas) in &por_pagina {
             let id = self.id_pagina(pagina)?;
-            let mut a = self.analisar_com(pagina, true)?;
+            let mut a = self.analisar_inteira(pagina, true)?;
             for (&i, itens) in &a.letras {
                 // Letra meio coberta também sai: escondida no preto, continuaria copiável. Uma lasca
                 // (menos de 10%) é a caixa da letra vizinha encostando, que fica à vista.
@@ -347,7 +347,7 @@ impl DocumentoPdf {
             }
             a.ops.push(Operation::new("f", vec![]));
             a.ops.push(Operation::new("Q", vec![]));
-            self.gravar_conteudo(pagina, &a.ops)?;
+            self.gravar_conteudo(pagina, &a.ops, None)?;
             self.tirar_anotacoes(id, caixas);
         }
         if !rotulo.trim().is_empty() {

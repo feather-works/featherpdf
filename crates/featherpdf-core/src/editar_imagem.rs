@@ -59,7 +59,7 @@ impl DocumentoPdf {
         let m = mult(mult(ctm, afim), inversa(ctm).ok_or("A imagem tem tamanho zero.")?);
         analise.ops.insert(fim, Operation::new("Q", vec![]));
         analise.ops.splice(inicio..inicio, [Operation::new("q", vec![]), Operation::new("cm", m.iter().map(|&v| Object::Real(v)).collect())]);
-        self.gravar_conteudo(pagina, &analise.ops)
+        self.gravar_conteudo(pagina, &analise.ops, analise.fora.as_ref())
     }
 
     /// Corta a imagem: `corte` = quanto sai de cada lado (esquerda, direita, topo, base),
@@ -78,7 +78,7 @@ impl DocumentoPdf {
             Operation::new("re", vec![r(e), r(b), r(1.0 - e - d), r(1.0 - t - b)]),
             Operation::new("W", vec![]), Operation::new("n", vec![]),
         ]);
-        self.gravar_conteudo(pagina, &analise.ops)
+        self.gravar_conteudo(pagina, &analise.ops, analise.fora.as_ref())
     }
 
     fn id_da_imagem(&self, pagina: u32, analise: &Analise, objeto: usize) -> Result<lopdf::ObjectId, String> {

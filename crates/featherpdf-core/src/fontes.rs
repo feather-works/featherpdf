@@ -149,7 +149,7 @@ impl DocumentoPdf {
         ops[primeira] = lopdf::content::Operation::new("Tf", vec![Object::Name(nome.into_bytes()), tamanho.into()]);
         ops.insert(primeira + 1, lopdf::content::Operation::new("Tj", vec![Object::String(bytes, lopdf::StringFormat::Literal)]));
         ops.insert(primeira + 2, lopdf::content::Operation::new("Tf", vec![Object::Name(antiga), tamanho.into()]));
-        self.gravar_conteudo(pagina, &ops)
+        self.gravar_conteudo(pagina, &ops, analise.fora.as_ref())
     }
 }
 

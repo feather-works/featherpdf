@@ -378,7 +378,7 @@ impl DocumentoPdf {
     /// Tira a numeração Bates que o FeatherPDF escreveu (desde 02/12/2026, com a marca `%FPbates`);
     /// devolve quantas páginas tinham.
     pub fn tirar_bates(&mut self) -> Result<u32, String> {
-        self.tirar_nossos(&[], true, |t| t.starts_with(b"Q\n%FPbates\n"))
+        self.tirar_nossos(&[], |t| t.starts_with(b"Q\n%FPbates\n").then_some(true))
     }
 
     /// Escreve cada texto na sua página, em Helvetica, na posição pedida.

@@ -70,6 +70,8 @@ impl DocumentoPdf {
         let estado = self.documento.add_object(dictionary! {
             "Type" => "ExtGState", "ca" => m.opacidade.clamp(0.0, 1.0), "CA" => m.opacidade.clamp(0.0, 1.0),
         });
+        // Nome único por aplicação: duas marcas na mesma página não ficam com a mesma opacidade.
+        let ng = format!("FPmdG{}", estado.0);
         let largura = largura_texto(texto, FontePdf::Negrito, m.tamanho);
         let (s, c) = m.angulo.to_radians().sin_cos();
         // Aplicar de novo usa a mesma camada: uma segunda ficaria órfã na lista quando a marca saísse.
@@ -81,17 +83,18 @@ impl DocumentoPdf {
             let (x0, y0, x1, y1) = self.caixa(id);
             let (cx, cy) = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
             let desenho = format!(
-                "{bdc}q /FPmdG gs BT /FPmdF {t} Tf {} rg {c:.4} {s:.4} {:.4} {c:.4} {cx:.2} {cy:.2} Tm {:.2} {:.2} Td {} Tj ET Q{emc}\n",
+                "{bdc}q /{ng} gs BT /FPmdF {t} Tf {} rg {c:.4} {s:.4} {:.4} {c:.4} {cx:.2} {cy:.2} Tm {:.2} {:.2} Td {} Tj ET Q{emc}\n",
                 cor(m.cor), -s, -largura / 2.0, -m.tamanho * 0.35, hexa(texto), t = m.tamanho);
             if m.atras {
                 let f = self.fluxo(format!("%FPmdAtras\n{desenho}"));
+                self.por_recurso(id, "ExtGState", &ng, estado)?;
                 self.antepor(id, f)?;
             } else {
-                let fecha = self.fluxo(format!("Q\n{desenho}"));
+                let fecha = self.fluxo(format!("Q\n%FPmdTxt\n{desenho}"));
                 self.envolver(id, abre, fecha)?;
+                self.por_recurso(id, "ExtGState", &ng, estado)?;
             }
             self.por_recurso(id, "Font", "FPmdF", fonte)?;
-            self.por_recurso(id, "ExtGState", "FPmdG", estado)?;
             if let Some(c) = camada { self.por_recurso(id, "Properties", "FPmdC", c)?; }
         }
         self.modificado = true;
@@ -118,7 +121,9 @@ impl DocumentoPdf {
             let ponto = |u: f32, v: f32| (m[0] * u + m[2] * v + m[4], m[1] * u + m[3] * v + m[5]);
             let ((ax, ay), (bx, by)) = (ponto(u0, v0), ponto(u0 + w, v0 + h));
             let (mi, li, ai) = crate::inserir::em_pe([ax.min(bx), ay.min(by), ax.max(bx), ay.max(by)], giro);
-            let desenho = format!("q /FPmiG gs {} {li:.3} 0 0 {ai:.3} 0 0 cm /FPmiI Do Q\n", crate::inserir::cm(mi));
+            // Nomes únicos por aplicação: duas marcas de imagem na página não trocam de imagem nem de opacidade.
+            let (ni, ng) = (format!("FPmiI{}", img.0), format!("FPmiG{}", estado.0));
+            let desenho = format!("q /{ng} gs {} {li:.3} 0 0 {ai:.3} 0 0 cm /{ni} Do Q\n", crate::inserir::cm(mi));
             if atras {
                 let f = self.fluxo(format!("%FPmdImg\n{desenho}"));
                 self.antepor(id, f)?;
@@ -126,8 +131,8 @@ impl DocumentoPdf {
                 let fecha = self.fluxo(format!("Q\n%FPmdImg\n{desenho}"));
                 self.envolver(id, abre, fecha)?;
             }
-            self.por_recurso(id, "XObject", "FPmiI", img)?;
-            self.por_recurso(id, "ExtGState", "FPmiG", estado)?;
+            self.por_recurso(id, "XObject", &ni, img)?;
+            self.por_recurso(id, "ExtGState", &ng, estado)?;
         }
         self.modificado = true;
         Ok(escolhidas.len() as u32)
@@ -215,7 +220,7 @@ impl DocumentoPdf {
     /// Tira o cabeçalho e rodapé que o FeatherPDF escreveu (o fluxo com /FPcrF e um "q" de
     /// abertura) das páginas pedidas (vazio = todas); devolve quantas tinham.
     pub fn tirar_cabecalho_rodape(&mut self, paginas: &[u32]) -> Result<u32, String> {
-        self.tirar_nossos(paginas, true, |t| t.starts_with(b"Q\nq BT /FPcrF "))
+        self.tirar_nossos(paginas, |t| t.starts_with(b"Q\nq BT /FPcrF ").then_some(true))
     }
 
     /// Pinta o fundo das páginas pedidas (vazio = todas) com `cor`, por baixo de todo o conteúdo; aplicar
@@ -244,9 +249,8 @@ impl DocumentoPdf {
             _ => Vec::new(),
         };
         let doc = &self.documento;
-        let e_fundo = |o: &Object| o.as_reference().ok().and_then(|r| doc.get_object(r).ok()).and_then(|o| o.as_stream().ok())
-            .is_some_and(|s| s.content.starts_with(b"%FPfundo\n"));
-        let lugar = if partes.first().is_some_and(e_fundo) { 1 } else { 0 };
+        // Depois do último fundo, esteja onde estiver (um "q" de abertura de outra marca pode vir antes).
+        let lugar = partes.iter().rposition(|o| crate::objetos::texto_do_fluxo(doc, o).starts_with(b"%FPfundo\n")).map_or(0, |i| i + 1);
         partes.insert(lugar, Object::Reference(f));
         self.documento.get_dictionary_mut(id).map_err(|e| e.to_string())?.set("Contents", partes);
         Ok(())
@@ -254,7 +258,7 @@ impl DocumentoPdf {
 
     /// Tira o fundo que o FeatherPDF pintou (o fluxo que começa com `%FPfundo`); devolve quantas páginas tinham.
     pub fn tirar_fundo(&mut self, paginas: &[u32]) -> Result<u32, String> {
-        self.tirar_nossos(paginas, false, |t| t.starts_with(b"%FPfundo\n"))
+        self.tirar_nossos(paginas, |t| t.starts_with(b"%FPfundo\n").then_some(false))
     }
 
     /// Tira a marca d'água que o FeatherPDF escreveu (o fluxo com /FPmdF e o "q" de abertura) das
@@ -265,10 +269,11 @@ impl DocumentoPdf {
             let props = direto?.get(b"Properties").ok().and_then(|p| self.documento.dereference(p).ok()).and_then(|(_, p)| p.as_dict().ok())?;
             props.get(b"FPmdC").ok()?.as_reference().ok()
         }).collect();
-        let n = self.tirar_nossos(paginas, true, |t| t.starts_with(b"Q\n") && t.windows(20).any(|w| w == b"/FPmdG gs BT /FPmdF "))?
-            + self.tirar_nossos(paginas, false, |t| t.starts_with(b"%FPmdAtras\n"))?
-            + self.tirar_nossos(paginas, true, |t| t.starts_with(b"Q\n%FPmdImg\n"))?
-            + self.tirar_nossos(paginas, false, |t| t.starts_with(b"%FPmdImg\n"))?;
+        // Uma passada só: a página com marca de texto e de imagem conta uma vez.
+        let n = self.tirar_nossos(paginas, |t| {
+            if t.starts_with(b"%FPmdAtras\n") || t.starts_with(b"%FPmdImg\n") { Some(false) }
+            else { (t.starts_with(b"Q\n%FPmdImg\n") || t.starts_with(b"Q\n%FPmdTxt\n") || (t.starts_with(b"Q\n") && t.windows(20).any(|w| w == b"/FPmdG gs BT /FPmdF "))).then_some(true) }
+        })?;
         // A camada sai da lista só quando a marca sai de todas as páginas (senão as outras ainda a usam).
         let soltas: std::collections::HashSet<ObjectId> = camadas.into_iter().collect();
         if n > 0 && paginas.is_empty() && !soltas.is_empty() {
@@ -281,15 +286,10 @@ impl DocumentoPdf {
         Ok(n)
     }
 
-    /// Tira das páginas os fluxos que `nosso` reconhece e, com `abertura`, para cada um um "q\n" de abertura.
-    pub(crate) fn tirar_nossos(&mut self, paginas: &[u32], abertura: bool, nosso: impl Fn(&[u8]) -> bool) -> Result<u32, String> {
-        let texto = |doc: &lopdf::Document, o: &lopdf::Object| -> Vec<u8> {
-            let Ok(r) = o.as_reference() else { return Vec::new() };
-            match doc.get_object(r) {
-                Ok(lopdf::Object::Stream(s)) => s.decompressed_content_with_limit(crate::TETO_FLUXO).unwrap_or_else(|_| s.content.clone()),
-                _ => Vec::new(),
-            }
-        };
+    /// Tira das páginas os fluxos que `nosso` reconhece (`Some(true)`: com um "q\n" de abertura a tirar
+    /// junto; `Some(false)`: sem); devolve quantas páginas tinham algum.
+    pub(crate) fn tirar_nossos(&mut self, paginas: &[u32], nosso: impl Fn(&[u8]) -> Option<bool>) -> Result<u32, String> {
+        let texto = crate::objetos::texto_do_fluxo;
         let mut n = 0;
         for (_, id) in self.escolhidas(paginas)? {
             let doc = &self.documento;
@@ -298,13 +298,13 @@ impl DocumentoPdf {
                 Some(lopdf::Object::Reference(r)) => match doc.get_object(*r) { Ok(lopdf::Object::Array(v)) => v.clone(), _ => continue },
                 _ => continue,
             };
-            let nossos = partes.iter().filter(|o| nosso(&texto(doc, o))).count();
-            if nossos == 0 { continue; }
+            let achados: Vec<Option<bool>> = partes.iter().map(|o| nosso(&texto(doc, o))).collect();
+            if achados.iter().all(Option::is_none) { continue; }
             // Os "q" de abertura são todos iguais: tirar tantos quantos fechos saem mantém o q/Q par.
-            let mut aberturas = if abertura { nossos } else { 0 };
+            let mut aberturas = achados.iter().filter(|a| **a == Some(true)).count();
             let novas: Vec<lopdf::Object> = partes.into_iter().filter(|o| {
                 let t = texto(doc, o);
-                if nosso(&t) { return false; }
+                if nosso(&t).is_some() { return false; }
                 if aberturas > 0 && t == b"q\n" { aberturas -= 1; return false; }
                 true
             }).collect();
@@ -374,6 +374,54 @@ mod testes {
         assert_eq!(relido.total_paginas(), 2);
         assert_eq!(pdf.tirar_marca_dagua(&[]).unwrap(), 2);
         assert_eq!(partes(&pdf, 1).len(), 2);
+    }
+
+    #[test]
+    fn nossos_trechos_sobrevivem_a_editar_objetos_e_a_tarja_os_alcanca() {
+        use crate::{Numeracao, PosicaoNumero, FormatoNumero};
+        let partes = |pdf: &DocumentoPdf| pdf.documento.get_dictionary(pdf.id_pagina(1).unwrap()).unwrap().get(b"Contents").unwrap().as_array().unwrap().clone();
+        let texto = |pdf: &DocumentoPdf, o: &Object| crate::objetos::texto_do_fluxo(&pdf.documento, o);
+        // Fundo, depois número de página (abre um "q" na frente), depois marca atrás: a marca fica por cima do fundo.
+        let mut pdf = crate::objetos::testes::pdf_com("BT /F1 12 Tf 72 700 Td (Texto do autor) Tj ET");
+        pdf.fundo([0.9; 3], &[]).unwrap();
+        pdf.numerar(Numeracao { a_partir_de: 1, primeiro: 1, posicao: PosicaoNumero::RodapeCentro, tamanho: 10.0, formato: FormatoNumero::Simples }).unwrap();
+        let m = MarcaDagua { texto: "SEGREDO".into(), tamanho: 40.0, cor: [0.5; 3], opacidade: 0.3, angulo: 0.0, paginas: vec![], em_camada: false, atras: true };
+        pdf.marca_dagua(&m).unwrap();
+        let p = partes(&pdf);
+        let fundo = p.iter().position(|o| texto(&pdf, o).starts_with(b"%FPfundo")).unwrap();
+        let marca = p.iter().position(|o| texto(&pdf, o).starts_with(b"%FPmdAtras")).unwrap();
+        assert!(marca > fundo, "a marca atrás vai depois do fundo");
+        pdf.marca_dagua(&MarcaDagua { texto: "TOPO".into(), atras: false, ..m.clone() }).unwrap();
+        pdf.numerar_bates("B-", 1, 4, PosicaoNumero::RodapeDireita, 9.0).unwrap();
+        // Editar um objeto da página: os nossos não aparecem como objetos e continuam separados.
+        let objetos = pdf.objetos(1).unwrap();
+        assert!(objetos.iter().all(|o| !matches!(&o.tipo, crate::TipoObjeto::Texto { texto, .. } if texto.contains("SEGREDO") || texto.contains("TOPO") || texto.contains("B-0001"))));
+        assert!(!objetos.iter().any(|o| matches!(o.tipo, crate::TipoObjeto::Desenho)), "o retângulo do fundo não é objeto");
+        let antes = objetos.len();
+        pdf.mover_objetos(1, &[0], 5.0, 5.0).unwrap();
+        assert_eq!(pdf.objetos(1).unwrap().len(), antes);
+        let relido = DocumentoPdf::de_bytes(&pdf.serializar().unwrap(), None).unwrap();
+        let t = relido.texto_pagina(1).unwrap();
+        assert!(t.contains("SEGREDO") && t.contains("TOPO") && t.contains("B-0001"), "{t}");
+        let mut tarjado = pdf.clone();
+        assert_eq!(pdf.tirar_bates().unwrap(), 1);
+        assert_eq!(pdf.tirar_marca_dagua(&[]).unwrap(), 1, "uma página, mesmo com duas marcas");
+        assert_eq!(pdf.tirar_fundo(&[]).unwrap(), 1);
+        let ops = crate::objetos::conteudo_da_pagina(&pdf.documento, pdf.id_pagina(1).unwrap(), 1 << 20).unwrap().operations;
+        assert_eq!(ops.iter().filter(|o| o.operator == "q").count(), ops.iter().filter(|o| o.operator == "Q").count());
+        // A tarja vê a página inteira: o texto da marca sob a caixa sai.
+        tarjado.tarjar(&[(1, [0.0, 0.0, 2000.0, 2000.0])], "", &|_, _| None).unwrap();
+        let t = DocumentoPdf::de_bytes(&tarjado.serializar().unwrap(), None).unwrap().texto_pagina(1).unwrap();
+        assert!(!t.contains("SEGREDO") && !t.contains("TOPO"), "{t}");
+        // Duas marcas de imagem: cada uma com o seu nome de recurso.
+        let mut pdf = pdf_teste();
+        let a = crate::ImagemNova::Pixels { largura: 1, altura: 1, rgb: vec![255, 0, 0], alfa: None };
+        let b = crate::ImagemNova::Pixels { largura: 2, altura: 1, rgb: vec![0, 0, 255, 0, 0, 255], alfa: None };
+        pdf.marca_imagem(&a, 1, 1, 0.3, 0.5, true, &[]).unwrap();
+        pdf.marca_imagem(&b, 2, 1, 0.3, 0.9, false, &[]).unwrap();
+        let nomes: Vec<Vec<u8>> = partes(&pdf).iter().map(|o| texto(&pdf, o)).filter(|t| t.windows(5).any(|w| w == b"FPmiI")).collect();
+        assert_eq!(nomes.len(), 2);
+        assert_ne!(nomes[0][nomes[0].len() - 20..], nomes[1][nomes[1].len() - 20..]);
     }
 
     #[test]

@@ -482,7 +482,7 @@ impl DocumentoPdf {
                 .filter(|a| self.documento.get_dictionary(*a).is_ok_and(|d| d.get(b"Subtype").and_then(Object::as_name).ok() == Some(b"Widget")))
                 .collect();
             if elems.is_empty() && widgets.is_empty() { continue; }
-            if !elems.is_empty() { self.gravar_conteudo(pagina, &ops)?; }
+            if !elems.is_empty() { self.gravar_conteudo(pagina, &ops, None)?; }
             // O /ParentTree da página vai na ordem dos MCID, que é a ordem de `elems`.
             let mut da_pagina = Vec::with_capacity(elems.len());
             let mut i = 0;

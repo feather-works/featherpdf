@@ -98,7 +98,7 @@ impl DocumentoPdf {
         } else {
             analise.ops.splice(0..0, novos);
         }
-        self.gravar_conteudo(pagina, &analise.ops)
+        self.gravar_conteudo(pagina, &analise.ops, analise.fora.as_ref())
     }
 }
 
