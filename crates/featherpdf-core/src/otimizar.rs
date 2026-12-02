@@ -250,9 +250,11 @@ pub(crate) fn trocar_por_jpeg(doc: &mut Document, id: ObjectId, jpeg: Vec<u8>, l
     let Ok(s) = doc.get_object_mut(id).and_then(Object::as_stream_mut) else { return };
     // Colorida que veio de volta em cinza (scan sem cor de verdade): o espaço de cor acompanha; um /Decode
     // de três canais fica só com o par do primeiro.
+    let mut mascara = None;
     if canais_jpeg(&jpeg) == Some(1) && !um_canal {
         s.dict.set("ColorSpace", "DeviceGray");
         if let Ok(d) = s.dict.get(b"Decode").and_then(Object::as_array).map(|a| a.iter().take(2).cloned().collect::<Vec<_>>()) { s.dict.set("Decode", d); }
+        mascara = s.dict.get(b"SMask").and_then(Object::as_reference).ok();
     }
     s.dict.remove(b"DecodeParms");
     s.dict.set("Filter", Object::Name(b"DCTDecode".to_vec()));
@@ -260,6 +262,11 @@ pub(crate) fn trocar_por_jpeg(doc: &mut Document, id: ObjectId, jpeg: Vec<u8>, l
     s.dict.set("Height", altura as i64);
     s.allows_compression = false;
     s.set_content(jpeg);
+    // O /Matte da máscara tem um valor por canal do pai: de RGB para cinza vira a luminância.
+    if let Some(Ok(m)) = mascara.map(|m| doc.get_object_mut(m).and_then(Object::as_stream_mut)) {
+        let v: Vec<f32> = m.dict.get(b"Matte").and_then(Object::as_array).map(|a| a.iter().filter_map(|x| x.as_float().ok()).collect()).unwrap_or_default();
+        if let [r, g, b] = v[..] { m.dict.set("Matte", vec![Object::Real(0.299 * r + 0.587 * g + 0.114 * b)]); }
+    }
 }
 
 fn matriz_4(o: &Object) -> Option<[f32; 4]> {

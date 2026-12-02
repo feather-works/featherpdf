@@ -242,10 +242,17 @@ fn preparar_anexos_pdfa3(doc: &mut Document, agora_pdf: &str) {
         if !d.has(b"AFRelationship") { d.set("AFRelationship", "Unspecified"); }
         if !d.has(b"UF") { if let Ok(f) = d.get(b"F").cloned() { d.set("UF", f); } }
         let fluxo = d.get(b"EF").ok().and_then(|ef| ef.as_dict().ok()).and_then(|ef| ef.get(b"F").ok()).and_then(|f| f.as_reference().ok());
+        // /Params por referência: completa o objeto dele (tamanho e checksum ficam).
+        let params_ref = fluxo.and_then(|f| doc.get_object(f).ok()).and_then(|o| o.as_stream().ok())
+            .and_then(|s| s.dict.get(b"Params").ok()).and_then(|p| p.as_reference().ok());
+        if let Some(Ok(p)) = params_ref.map(|r| doc.get_dictionary_mut(r)) {
+            if !p.has(b"ModDate") { p.set("ModDate", Object::string_literal(agora_pdf)); }
+        }
         if let Some(Ok(s)) = fluxo.map(|f| doc.get_object_mut(f).and_then(Object::as_stream_mut)) {
             if !s.dict.has(b"Subtype") { s.dict.set("Subtype", Object::Name(b"application/octet-stream".to_vec())); }
             match s.dict.get_mut(b"Params") {
                 Ok(Object::Dictionary(p)) => if !p.has(b"ModDate") { p.set("ModDate", Object::string_literal(agora_pdf)); },
+                Ok(Object::Reference(_)) => {}
                 _ => s.dict.set("Params", dictionary! { "ModDate" => Object::string_literal(agora_pdf) }),
             }
         }

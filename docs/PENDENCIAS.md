@@ -73,6 +73,10 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
 - 02/12: a Nuvem de revisão virou comentário (/Polygon com /BE /S /C, como no Acrobat): entra na lista, troca
   de cor e sai; antes era desenho fixo na página. Também na aba Comentar. Fontes do sistema carregam em segundo
   plano ao abrir (20 ms aqui, com o cache quente; antes no view da faixa Editar).
+- Sexta revisão (02/12): corrigidos validade traduzida (datas separadas), /Params por referência no PDF/A-3,
+  /Matte da máscara ao virar cinza e mensagem do /ByteRange (malformado × regravado/download cortado). Anotados:
+  pico de memória do `quase_cinza` em imagem enorme (uma cópia RGB a mais) e PDF/A de terceiros sem OutputIntent
+  que ganha DeviceGray no Comprimir.
 - 02/12, varreduras nos 25 PDFs reais (só ok/erro): texto, busca com Variações, Comprimir, metadados, Achatar,
   Criar tags, PDF/A-3b, assinaturas e todos os blocos dos Fluxos (tirar brancas, numerar, Bates, marca-d'água,
   cabeçalho, girar, normalizar, tarjar padrões, PDF/A) — sem erro nem travamento. Faixas em espanhol conferidas.

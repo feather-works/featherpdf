@@ -295,7 +295,7 @@ fn cartao(a: &AssinaturaLida) -> Element<'_, Msg> {
     };
     let mut detalhes = vec![];
     if !a.emissor.is_empty() { detalhes.push(trf!("emitido por {}", a.emissor)); }
-    if !a.validade.is_empty() { detalhes.push(trf!("certificado válido de {}", a.validade)); }
+    if let Some((de, ate)) = &a.validade { detalhes.push(trf!("certificado válido de {de} a {ate}")); }
     if let Some(d) = &a.data { detalhes.push(d.clone()); }
     if let Some(m) = &a.motivo { detalhes.push(m.clone()); }
     if let Some(d) = &a.dispositivo { detalhes.push(d.clone()); }
