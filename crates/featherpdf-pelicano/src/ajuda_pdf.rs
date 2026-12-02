@@ -167,7 +167,7 @@ pub fn modelo() -> &'static Catalogo {
                         m("Desempenho mostra memória, CPU e o tempo de desenho de cada página."),
                         m("Console guarda o que o app fez nesta sessão, útil para relatar um erro."),
                         m("Preflight (Converter) aponta o que impede imprimir ou arquivar."),
-                        m("Acessibilidade (aba Converter, ou Leitor de tela no Preflight) lista o que um leitor de tela precisa e o PDF não tem, e corrige ali: Criar tags (parágrafos, títulos pelo tamanho da letra, figuras e campos), idioma, título na janela, descrição de figuras, campos e links, ordem do Tab. Salvar relatório grava a lista em texto."),
+                        m("Acessibilidade (aba Converter, ou Leitor de tela no Preflight) lista o que um leitor de tela precisa e o PDF não tem, e corrige ali: Criar tags (parágrafos, títulos pelo tamanho da letra, listas, figuras e campos), idioma, título na janela, descrição de figuras, campos e links, ordem do Tab. Salvar relatório grava a lista em texto."),
                     ]),
                     topico("configuracoes", "Configurações", vec![
                         t("A engrenagem no alto abre as Configurações."),

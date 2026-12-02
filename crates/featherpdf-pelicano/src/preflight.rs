@@ -98,7 +98,7 @@ impl App {
                     }))),
                     Correcao::Tags => pdf.criar_tags().map(|t| {
                         let pulos = if t.puladas.is_empty() { String::new() } else { trf!(" Ficaram sem tags as páginas que não li: {}.", t.puladas.iter().map(u32::to_string).collect::<Vec<_>>().join(", ")) };
-                        trf!("{} título(s), {} parágrafo(s), {} figura(s) e {} campo(s) marcados na ordem do conteúdo. Ctrl+Z desfaz.", t.titulos, t.paragrafos, t.figuras, t.campos) + &pulos
+                        trf!("{} título(s), {} parágrafo(s), {} item(ns) de lista, {} figura(s) e {} campo(s) marcados na ordem do conteúdo. Ctrl+Z desfaz.", t.titulos, t.paragrafos, t.itens, t.figuras, t.campos) + &pulos
                     }),
                 });
             }

@@ -279,12 +279,38 @@ impl DocumentoPdf {
 
 /// O que `criar_tags` fez: parágrafos e figuras marcados, e páginas que ficaram sem tags.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct TagsCriadas { pub paragrafos: usize, pub titulos: usize, pub figuras: usize, pub campos: usize, pub puladas: Vec<u32> }
+pub struct TagsCriadas { pub paragrafos: usize, pub titulos: usize, pub itens: usize, pub figuras: usize, pub campos: usize, pub puladas: Vec<u32> }
 
 /// Bytes de texto que o bloco mostra (≈ letras), para pesar o tamanho do texto comum.
 fn letras_do_bloco(bloco: &[lopdf::content::Operation]) -> usize {
     fn conta(o: &Object) -> usize { match o { Object::String(s, _) => s.len(), Object::Array(a) => a.iter().map(conta).sum(), _ => 0 } }
     bloco.iter().filter(|o| matches!(o.operator.as_str(), "Tj" | "TJ" | "'" | "\"")).flat_map(|o| o.operands.iter()).map(conta).sum()
+}
+
+/// Item de lista pelo começo do texto do bloco: `Some(true)` se o bloco é só o marcador ("•" sozinho,
+/// como o Word grava), `Some(false)` se o marcador vem junto do texto, `None` se não é item.
+// shortcut: lê os bytes da primeira string, então só pega fonte simples (WinAnsi/Symbol); fonte de dois bytes
+// (Type0) fica como parágrafo. Decodificar pelo /ToUnicode se aparecer lista de Type0 sem tag.
+fn item_de_lista(bloco: &[lopdf::content::Operation]) -> Option<bool> {
+    fn bytes(o: &Object, saida: &mut Vec<u8>) {
+        match o { Object::String(s, _) => saida.extend_from_slice(s), Object::Array(a) => a.iter().for_each(|x| bytes(x, saida)), _ => {} }
+    }
+    let mut t = Vec::new();
+    for o in bloco.iter().filter(|o| matches!(o.operator.as_str(), "Tj" | "TJ" | "'" | "\"")) { o.operands.iter().for_each(|x| bytes(x, &mut t)); }
+    let t: Vec<u8> = t.into_iter().skip_while(|c| *c == b' ').collect();
+    let vazio = |r: &[u8]| r.iter().all(|c| *c == b' ');
+    // • (WinAnsi 0x95, Symbol 0xB7), – (0x96): marcador com ou sem texto depois.
+    if let Some((&c, resto)) = t.split_first() {
+        if matches!(c, 0x95 | 0xB7 | 0x96) && (resto.is_empty() || resto[0] == b' ') { return Some(vazio(resto)); }
+        if c == b'-' && resto.first() == Some(&b' ') && !vazio(resto) { return Some(false); }
+    }
+    // 1. 2) 10.
+    let digitos = t.iter().take_while(|c| c.is_ascii_digit()).count();
+    if (1..=2).contains(&digitos) && matches!(t.get(digitos), Some(b'.' | b')')) {
+        let resto = &t[digitos + 1..];
+        if resto.is_empty() || resto[0] == b' ' { return Some(vazio(resto)); }
+    }
+    None
 }
 
 /// Tamanho da letra de um bloco BT…ET (Tf × escala do Tm), seguindo o Tf que vem de antes (`tf`).
@@ -309,7 +335,8 @@ impl DocumentoPdf {
     /// /MarkInfo no catálogo. Cada campo de formulário (widget) vira um /Form que aponta para ele (/OBJR),
     /// depois do conteúdo da página. Página que não dá para ler fica sem tags (listada em `puladas`).
     // Títulos pelo tamanho da letra: 1,6× o texto comum (a mediana) vira H1; 1,25×, H2.
-    // shortcut: sem listas nem tabelas, e o resto (traços, Form XObject) fica sem
+    // Listas: bloco que começa com marcador (•, –, "- ", "1.") vira /LI; seguidos, num /L.
+    // shortcut: sem tabelas, e o resto (traços, Form XObject) fica sem
     // marcar nem virar artefato; o verificador do PDF/UA reclama disso. Detectar pelo tamanho da letra se pedirem.
     pub fn criar_tags(&mut self) -> Result<TagsCriadas, String> {
         use lopdf::content::Operation;
@@ -367,6 +394,8 @@ impl DocumentoPdf {
             }).collect();
             let mut it = limpas.into_iter().peekable();
             let mut tf = 0.0f32;
+            // O bloco depois de um marcador sozinho é o corpo do item.
+            let mut depois_do_marcador = false;
             let marcar = |tipo: &str, mcid: usize| Operation::new("BDC", vec![Object::Name(tipo.into()), Object::Dictionary(dictionary! { "MCID" => mcid as i64 })]);
             while let Some(op) = it.next() {
                 if op.operator == "BT" {
@@ -374,7 +403,13 @@ impl DocumentoPdf {
                     while let Some(o) = it.next() { let fim = o.operator == "ET"; bloco.push(o); if fim { break } }
                     let tamanho = tamanho_do_bloco(&bloco, &mut tf);
                     if bloco.iter().any(|o| matches!(o.operator.as_str(), "Tj" | "TJ" | "'" | "\"")) {
-                        let tipo = tipo_do_texto(tamanho, letras_do_bloco(&bloco));
+                        let tipo = match (tipo_do_texto(tamanho, letras_do_bloco(&bloco)), item_de_lista(&bloco)) {
+                            ("P", Some(true)) => "Lbl",
+                            ("P", Some(false)) => "LBody",
+                            ("P", None) if depois_do_marcador => "LBody",
+                            (t, _) => t,
+                        };
+                        depois_do_marcador = tipo == "Lbl";
                         ops.push(marcar(tipo, elems.len()));
                         elems.push((tipo, elems.len()));
                         ops.extend(bloco);
@@ -384,6 +419,7 @@ impl DocumentoPdf {
                     tamanho_do_bloco(std::slice::from_ref(&op), &mut tf);
                     ops.push(op);
                 } else if op.operator == "Do" && op.operands.first().and_then(|o| o.as_name().ok()).is_some_and(imagem) {
+                    depois_do_marcador = false;
                     ops.push(marcar("Figure", elems.len()));
                     elems.push(("Figure", elems.len()));
                     ops.push(op);
@@ -395,12 +431,39 @@ impl DocumentoPdf {
                 .collect();
             if elems.is_empty() && widgets.is_empty() { continue; }
             if !elems.is_empty() { self.gravar_conteudo(pagina, &ops)?; }
+            // O /ParentTree da página vai na ordem dos MCID, que é a ordem de `elems`.
             let mut da_pagina = Vec::with_capacity(elems.len());
-            for (tipo, mcid) in elems {
-                let e = self.documento.add_object(dictionary! { "Type" => "StructElem", "S" => tipo, "P" => doc_elem, "Pg" => id, "K" => mcid as i64 });
-                match tipo { "P" => feito.paragrafos += 1, "Figure" => feito.figuras += 1, _ => feito.titulos += 1 }
-                filhos.push(Object::Reference(e));
-                da_pagina.push(Object::Reference(e));
+            let mut i = 0;
+            while i < elems.len() {
+                let (tipo, mcid) = elems[i];
+                if !matches!(tipo, "Lbl" | "LBody") {
+                    let e = self.documento.add_object(dictionary! { "Type" => "StructElem", "S" => tipo, "P" => doc_elem, "Pg" => id, "K" => mcid as i64 });
+                    match tipo { "P" => feito.paragrafos += 1, "Figure" => feito.figuras += 1, _ => feito.titulos += 1 }
+                    filhos.push(Object::Reference(e));
+                    da_pagina.push(Object::Reference(e));
+                    i += 1;
+                    continue;
+                }
+                // Itens seguidos: L ▸ LI ▸ (Lbl, LBody).
+                let l = self.documento.new_object_id();
+                let mut itens = Vec::new();
+                while i < elems.len() && matches!(elems[i].0, "Lbl" | "LBody") {
+                    let li = self.documento.new_object_id();
+                    let mut partes = Vec::new();
+                    for parte in ["Lbl", "LBody"] {
+                        if i < elems.len() && elems[i].0 == parte {
+                            let e = self.documento.add_object(dictionary! { "Type" => "StructElem", "S" => parte, "P" => li, "Pg" => id, "K" => elems[i].1 as i64 });
+                            partes.push(Object::Reference(e));
+                            da_pagina.push(Object::Reference(e));
+                            i += 1;
+                        }
+                    }
+                    self.documento.objects.insert(li, Object::Dictionary(dictionary! { "Type" => "StructElem", "S" => "LI", "P" => l, "K" => partes }));
+                    itens.push(Object::Reference(li));
+                    feito.itens += 1;
+                }
+                self.documento.objects.insert(l, Object::Dictionary(dictionary! { "Type" => "StructElem", "S" => "L", "P" => doc_elem, "K" => itens }));
+                filhos.push(Object::Reference(l));
             }
             if !da_pagina.is_empty() {
                 let chave = numeros.len() as i64 / 2;
@@ -507,6 +570,26 @@ mod testes {
         let ops = crate::objetos::conteudo_da_pagina(&t.documento, t.id_pagina(1).unwrap(), 1 << 20).unwrap().operations;
         let tipos: Vec<&[u8]> = ops.iter().filter(|o| o.operator == "BDC").filter_map(|o| o.operands.first()?.as_name().ok()).collect();
         assert_eq!(tipos, [&b"H1"[..], b"P", b"H2", b"P", b"P"]);
+        // Listas: marcador sozinho (Lbl + o bloco seguinte como LBody), "1." e "- " junto do texto; "-5" não é item.
+        let mut l = crate::objetos::testes::pdf_com("BT /F1 10 Tf 72 700 Td (Antes da lista do texto) Tj ET BT /F1 10 Tf 72 680 Td <95> Tj ET \
+            BT /F1 10 Tf 82 680 Td (primeiro item) Tj ET BT /F1 10 Tf 72 660 Td (1. segundo item) Tj ET BT /F1 10 Tf 72 640 Td (- terceiro) Tj ET \
+            BT /F1 10 Tf 72 620 Td (Depois da lista) Tj ET BT /F1 10 Tf 72 600 Td (-5 graus nao e item) Tj ET");
+        let feito = l.criar_tags().unwrap();
+        assert_eq!((feito.itens, feito.paragrafos), (3, 3));
+        let ops = crate::objetos::conteudo_da_pagina(&l.documento, l.id_pagina(1).unwrap(), 1 << 20).unwrap().operations;
+        let tipos: Vec<&[u8]> = ops.iter().filter(|o| o.operator == "BDC").filter_map(|o| o.operands.first()?.as_name().ok()).collect();
+        assert_eq!(tipos, [&b"P"[..], b"Lbl", b"LBody", b"LBody", b"LBody", b"P", b"P"]);
+        let doc = &l.documento;
+        let sub = |id: lopdf::ObjectId| doc.get_dictionary(id).unwrap();
+        let raiz = doc.catalog().unwrap().get(b"StructTreeRoot").unwrap().as_reference().unwrap();
+        let d = sub(sub(raiz).get(b"K").unwrap().as_reference().unwrap());
+        let filhos: Vec<Vec<u8>> = d.get(b"K").unwrap().as_array().unwrap().iter().map(|k| sub(k.as_reference().unwrap()).get(b"S").unwrap().as_name().unwrap().to_vec()).collect();
+        assert_eq!(filhos, [b"P".to_vec(), b"L".to_vec(), b"P".to_vec(), b"P".to_vec()]);
+        // O /ParentTree da página: cada MCID aponta para o elemento que o tem no /K.
+        let nums = sub(raiz).get(b"ParentTree").unwrap().as_dict().unwrap().get(b"Nums").unwrap().as_array().unwrap().clone();
+        for (mcid, e) in nums[1].as_array().unwrap().iter().enumerate() {
+            assert_eq!(sub(e.as_reference().unwrap()).get(b"K").unwrap().as_i64().unwrap(), mcid as i64);
+        }
         // Campo de formulário: vira /Form com o widget (OBJR), e o widget aponta de volta.
         let mut ficha = crate::objetos::testes::pdf_com("BT /F1 10 Tf 72 700 Td (Nome:) Tj ET");
         ficha.criar_campo(1, [120.0, 695.0, 300.0, 712.0], &crate::CampoNovo::Texto, "Nome").unwrap();
