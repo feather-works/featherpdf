@@ -91,7 +91,7 @@ pub fn modelo() -> &'static Catalogo {
                     topico("proteger", "Proteger e assinar", vec![
                         t("Senha, assinatura digital e limpeza."),
                         m("Senha: senha para abrir (AES-256) e permissões de imprimir, copiar e editar. A senha de dono precisa ser diferente da de abrir. Num PDF que já tem senha, a janela mostra a cifra e o que ele não deixa fazer."),
-                        m("Assinar: certificado A1 (.pfx/.p12), visível ou não. Validar confere se o arquivo mudou depois de assinado."),
+                        m("Assinar: certificado A1 (.pfx/.p12), visível ou não. Validar confere se o arquivo mudou depois de assinado e mostra a validade do certificado (avisa se já venceu)."),
                         m("O verificador não consulta a cadeia ICP-Brasil: identidade não verificada aparece em âmbar. Para valor jurídico, confira em validar.iti.gov.br."),
                         m("Limpar e sanitizar tira JavaScript, links externos, anexos (inclusive vídeo, som e 3D), metadados (inclusive EXIF de fotos), camadas ocultas e, se marcado, os comentários."),
                         m("Achatar transforma campos e comentários em desenho fixo."),
@@ -143,7 +143,7 @@ pub fn modelo() -> &'static Catalogo {
                     topico("versoes", "Versões e comparar", vec![
                         t("Versões guardadas no arquivo e diferenças."),
                         m("Converter → Versões lista as atualizações guardadas dentro do arquivo (comum em PDFs assinados); Comparar mostra o que mudou desde aquela versão. Salvar por cima grava o arquivo inteiro e as versões antigas saem dele."),
-                        m("Comentar → Comparar mostra o que mudou entre o aberto e outro PDF."),
+                        m("Comentar → Comparar mostra o que mudou entre o aberto e outro PDF: o que saiu, o que entrou e, junto, o que foi trocado (antes e depois)."),
                     ]),
                     topico("exibir", "Exibir e navegar", vec![
                         t("Zoom, leitura, apresentação e tela cheia."),
@@ -167,7 +167,7 @@ pub fn modelo() -> &'static Catalogo {
                         m("Desempenho mostra memória, CPU e o tempo de desenho de cada página."),
                         m("Console guarda o que o app fez nesta sessão, útil para relatar um erro."),
                         m("Preflight (Converter) aponta o que impede imprimir ou arquivar."),
-                        m("Acessibilidade (aba Converter, ou Leitor de tela no Preflight) lista o que um leitor de tela precisa e o PDF não tem, e corrige ali: Criar tags, idioma, título na janela, descrição de figuras, campos e links, ordem do Tab. Salvar relatório grava a lista em texto."),
+                        m("Acessibilidade (aba Converter, ou Leitor de tela no Preflight) lista o que um leitor de tela precisa e o PDF não tem, e corrige ali: Criar tags (parágrafos, títulos pelo tamanho da letra, figuras e campos), idioma, título na janela, descrição de figuras, campos e links, ordem do Tab. Salvar relatório grava a lista em texto."),
                     ]),
                     topico("configuracoes", "Configurações", vec![
                         t("A engrenagem no alto abre as Configurações."),
