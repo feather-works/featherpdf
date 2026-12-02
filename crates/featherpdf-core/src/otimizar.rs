@@ -395,8 +395,13 @@ impl DocumentoPdf {
         // JPEG sai como está, em qualquer espaço de cor: é o arquivo original da foto.
         // Com /Decode o PDF inverte as cores por fora do JPEG; só o JPEG com a marca Adobe (que os
         // leitores de JPEG já desinvertem) sai certo assim. Os outros caem no ler_imagem, que recusa.
-        let adobe = || s.content[..s.content.len().min(1 << 16)].windows(5).any(|w| w == b"Adobe");
-        if s.filters().unwrap_or_default() == [&b"DCTDecode"[..]] && (!s.dict.has(b"Decode") || adobe()) {
+        // Marcador APP14 (FF EE, tamanho, "Adobe"), não a palavra solta (o XMP também a tem); e só em CMYK,
+        // onde a inversão Adobe existe: um JPEG RGB com /Decode invertido é um negativo de propósito.
+        let adobe_cmyk = || s.dict.get(b"ColorSpace").and_then(Object::as_name).ok() == Some(b"DeviceCMYK")
+            && s.content[..s.content.len().min(1 << 16)].windows(9).any(|w| w[..2] == [0xFF, 0xEE] && &w[4..] == b"Adobe");
+        let inverte = s.dict.get(b"Decode").and_then(Object::as_array).is_ok_and(|d| d.iter().enumerate()
+            .any(|(i, v)| v.as_float().map_or(true, |v| v != (i % 2) as f32)));
+        if s.filters().unwrap_or_default() == [&b"DCTDecode"[..]] && (!inverte || adobe_cmyk()) {
             if let (Some(l), Some(a)) = (num(b"Width"), num(b"Height")) {
                 return Some(ImagemExtraida { pagina, largura: l, altura: a, componentes: 3, jpeg: true, dados: s.content.clone() });
             }
@@ -536,10 +541,17 @@ mod testes {
         // /Decode invertido: só o JPEG com a marca Adobe sai; o outro sairia com as cores trocadas.
         let (_, id) = pdf.fotos_para_extrair(&[2])[0];
         let s = pdf.documento.get_object_mut(id).unwrap().as_stream_mut().unwrap();
+        s.dict.set("Decode", vec![0.into(), 1.into(), 0.into(), 1.into(), 0.into(), 1.into()]);
+        assert!(pdf.extrair_foto(2, id).is_some(), "/Decode neutro é como não ter");
+        let s = pdf.documento.get_object_mut(id).unwrap().as_stream_mut().unwrap();
         s.dict.set("Decode", vec![1.into(), 0.into(), 1.into(), 0.into(), 1.into(), 0.into(), 1.into(), 0.into()]);
-        assert!(pdf.extrair_foto(2, id).is_none());
+        s.dict.set("ColorSpace", "DeviceCMYK");
+        s.set_content(b"\xFF\xD8<x:xmpmeta Adobe XMP Core>".to_vec());
+        assert!(pdf.extrair_foto(2, id).is_none(), "a palavra no XMP não é o marcador");
         pdf.documento.get_object_mut(id).unwrap().as_stream_mut().unwrap().set_content(b"\xFF\xD8\xFF\xEE\x00\x0EAdobe".to_vec());
         assert!(pdf.extrair_foto(2, id).is_some_and(|f| f.jpeg));
+        pdf.documento.get_object_mut(id).unwrap().as_stream_mut().unwrap().dict.set("ColorSpace", "DeviceRGB");
+        assert!(pdf.extrair_foto(2, id).is_none(), "RGB com /Decode invertido: negativo de propósito");
     }
 
     #[test]

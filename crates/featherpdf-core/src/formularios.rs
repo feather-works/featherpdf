@@ -529,15 +529,20 @@ impl DocumentoPdf {
         Ok(nome)
     }
 
-    /// Para imprimir sobre o formulário já impresso: cada página fica só com os campos
-    /// (o conteúdo e os comentários saem). Usar numa cópia. Devolve quantas páginas mudaram.
+    /// Para imprimir sobre o formulário já impresso: cada página fica só com os campos que têm
+    /// valor (o conteúdo, os comentários, os botões e as molduras vazias saem). Usar numa cópia.
+    /// Devolve quantas páginas mudaram.
     pub fn so_os_campos(&mut self) -> Result<u32, String> {
+        let com_valor: HashSet<ObjectId> = self.campos().into_iter().filter(|c| match c.tipo {
+            TipoCampo::Texto { .. } | TipoCampo::Lista { .. } => !c.valor.is_empty(),
+            TipoCampo::Caixa | TipoCampo::Opcao => c.marcada,
+            TipoCampo::Assinatura | TipoCampo::Botao => false,
+        }).map(|c| c.widget).collect();
         let paginas: Vec<ObjectId> = self.documento.get_pages().into_values().collect();
         let vazio = self.documento.add_object(Stream::new(Dictionary::new(), Vec::new()));
         for &pid in &paginas {
-            let campos: Vec<Object> = self.lista_anotacoes(pid).into_iter().filter(|o| o.as_reference().ok()
-                .and_then(|r| self.documento.get_dictionary(r).ok())
-                .is_some_and(|d| d.get(b"Subtype").and_then(Object::as_name).ok() == Some(b"Widget"))).collect();
+            let campos: Vec<Object> = self.lista_anotacoes(pid).into_iter()
+                .filter(|o| o.as_reference().is_ok_and(|r| com_valor.contains(&r))).collect();
             let d = self.documento.get_dictionary_mut(pid).map_err(|e| e.to_string())?;
             d.set("Contents", Object::Reference(vazio));
             d.set("Annots", campos);
@@ -550,7 +555,8 @@ impl DocumentoPdf {
     pub fn acao_do_botao(&self, c: &Campo) -> Option<AcaoBotao> {
         let a = self.documento.get_dictionary(c.widget).ok()?.get(b"A").ok().and_then(|o| self.dict(o))?;
         match a.get(b"S").and_then(Object::as_name).ok()? {
-            b"ResetForm" => Some(AcaoBotao::Limpar),
+            // Com /Fields limpa só parte do formulário: isso o FeatherPDF não faz.
+            b"ResetForm" if !a.has(b"Fields") => Some(AcaoBotao::Limpar),
             b"Named" if a.get(b"N").and_then(Object::as_name).ok() == Some(b"Print") => Some(AcaoBotao::Imprimir),
             _ => None,
         }
@@ -778,17 +784,28 @@ mod testes {
             [("Limpar formulário", Some(AcaoBotao::Limpar)), ("Imprimir", Some(AcaoBotao::Imprimir))]);
         let texto = pdf.campos().into_iter().find(|c| c.nome == "Nome").unwrap();
         assert_eq!(pdf.acao_do_botao(&texto), None);
+        // ResetForm de só alguns campos: não é o Limpar de tudo.
+        let mut pdf = pdf;
+        let b = botoes[0].widget;
+        pdf.documento.get_dictionary_mut(b).unwrap().set("A", lopdf::dictionary! { "S" => "ResetForm", "Fields" => vec![Object::string_literal("Nome")] });
+        assert_eq!(pdf.acao_do_botao(&botoes[0]), None);
     }
 
     #[test]
     fn so_os_campos_tira_o_conteudo_e_os_comentarios() {
         let mut pdf = pdf_com("BT /F1 12 Tf 72 700 Td (Nome:) Tj ET");
         pdf.criar_campo(1, [120.0, 695.0, 300.0, 715.0], &CampoNovo::Texto, "Nome").unwrap();
+        pdf.criar_campo(1, [120.0, 600.0, 300.0, 620.0], &CampoNovo::Texto, "Vazio").unwrap();
+        pdf.criar_campo(1, [120.0, 500.0, 200.0, 520.0], &CampoNovo::Botao(AcaoBotao::Imprimir), "Imprimir").unwrap();
+        let nome = pdf.campos().into_iter().find(|c| c.nome == "Nome").unwrap();
+        pdf.preencher(&nome, "Ana").unwrap();
         pdf.anotar(1, &crate::AnotacaoNova::Nota { ponto: (300.0, 300.0), texto: "comentário".into() }, "").unwrap();
         assert_eq!(pdf.so_os_campos().unwrap(), 1);
         let pdf = DocumentoPdf::de_bytes(&pdf.serializar().unwrap(), None).unwrap();
         assert!(pdf.objetos(1).unwrap().is_empty(), "sem o texto da página");
         assert!(pdf.anotacoes().is_empty(), "sem o comentário");
-        assert_eq!(pdf.campos().len(), 1, "o campo fica");
+        // Na página (o que vai para o papel) só fica o widget do campo preenchido.
+        let nome = pdf.campos().into_iter().find(|c| c.nome == "Nome").unwrap().widget;
+        assert_eq!(pdf.lista_anotacoes(pdf.id_pagina(1).unwrap()), [Object::Reference(nome)], "só o campo preenchido fica");
     }
 }

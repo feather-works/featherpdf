@@ -33,6 +33,11 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
   (o `click` não existe no catálogo e passaria despercebido). Limite: o rótulo do botão é o nome do campo.
 - 02/12: Tarja ▸ Código (Dado pessoal, Confidencial, Sigiloso); Imprimir ▸ Formulário ▸ Só os campos (a prévia
   sai de uma cópia sem o conteúdo). A janela de impressão é auxiliar e a captura não a mostra: conferir no app.
+- Revisão independente de 02/12 (6 achados, todos corrigidos com teste): "Só os campos" valia escondido em
+  documento sem campos; prévia aceitava desenho atrasado do outro modo; ResetForm com /Fields limpava tudo;
+  rótulo do botão novo sem tradução; marca Adobe procurada como palavra solta (e sem exigir CMYK; /Decode
+  neutro recusado); molduras vazias e botões iam para o papel em "Só os campos" (agora só campos com valor).
+  Limite: a prévia em "Só os campos" clona e reabre o PDF a cada página (lento em PDF grande).
 - Captura sem janela (01/12, `FEATHERPDF_CAPTURA_ABAS`): botões novos de Editar e Comentar e o atalho da tela inicial
   aparecem certos (a moldura de tecla vazia do atalho novo foi tirada). A faixa Editar passa de 1672 px: a coluna
   "Linhas mais separadas/juntas" empurrou Fonte para a borda (a faixa rola na horizontal, nada some).

@@ -68,7 +68,8 @@ pub enum Im {
     PorFolha(u32),
     Inversa(bool),
     Previa(i32),
-    PreviaPronta(u32, bool, Option<Quadro>),
+    /// Página, modo (cinza, só os campos) e o desenho.
+    PreviaPronta(u32, (bool, bool), Option<Quadro>),
     Imprimir,
     Pronto(Result<String, String>),
 }
@@ -93,8 +94,8 @@ pub struct Impressao {
     inversa: bool,
     /// Posição, entre as páginas escolhidas, da que aparece na prévia.
     previa: usize,
-    /// Página desenhada para a prévia (e se saiu em cinza).
-    imagem: Option<(u32, bool, Image)>,
+    /// Página desenhada para a prévia e o modo dela (cinza, só os campos).
+    imagem: Option<(u32, (bool, bool), Image)>,
     enviando: bool,
     resultado: Option<Result<String, String>>,
 }
@@ -174,14 +175,19 @@ impl Impressao {
 
 impl App {
     /// Desenha, fora da tela, a página que a prévia mostra.
+    /// "Só os campos" vale só se o documento da frente tem campos (a escolha fica de um documento para outro).
+    fn so_campos(&self) -> bool { self.impressao.so_campos && self.form.campos.as_ref().is_some_and(|c| !c.is_empty()) }
+
     fn pedir_previa(&mut self) -> Task<Msg> {
+        let so_campos = self.so_campos();
         let p = &self.impressao;
         let Some(n) = p.escolhidas(self.total_paginas(), self.pagina).and_then(|v| v.get(p.previa).copied()) else { return Task::none() };
+        let modo = (p.cinza, so_campos);
         let cinza = p.cinza;
-        if p.imagem.as_ref().is_some_and(|i| i.0 == n && i.1 == cinza) { return Task::none(); }
+        if p.imagem.as_ref().is_some_and(|i| i.0 == n && i.1 == modo) { return Task::none(); }
         let Some(a) = &self.aberto else { return Task::none() };
         // Só os campos: a prévia sai de uma cópia sem o conteúdo das páginas.
-        let (vis, copia) = (a.vis.clone(), p.so_campos.then(|| a.pdf.clone()));
+        let (vis, copia) = (a.vis.clone(), so_campos.then(|| a.pdf.clone()));
         Task::perform(async move {
             tokio::task::spawn_blocking(move || {
                 let vis = match copia {
@@ -197,11 +203,11 @@ impl App {
                 }
                 imagem_rgba(r.largura, r.altura, r.rgba)
             })}).await.ok().flatten()
-        }, move |h| Msg::Imp(Im::PreviaPronta(n, cinza, h.map(Quadro))))
+        }, move |h| Msg::Imp(Im::PreviaPronta(n, modo, h.map(Quadro))))
     }
 
     pub fn update_imprimir(&mut self, m: Im) -> Task<Msg> {
-        let (total, atual) = (self.total_paginas(), self.pagina);
+        let (total, atual, so_campos) = (self.total_paginas(), self.pagina, self.so_campos());
         let p = &mut self.impressao;
         match m {
             Im::Abrir => {
@@ -226,7 +232,7 @@ impl App {
             Im::Orientacao(v) => p.orientacao = v,
             Im::Papel(v) => p.papel = v,
             Im::Comentarios(v) => p.comentarios = v,
-            Im::SoCampos(v) => { p.so_campos = v; p.imagem = None; return self.pedir_previa(); }
+            Im::SoCampos(v) => { p.so_campos = v; return self.pedir_previa(); }
             Im::Cinza(v) => { p.cinza = v; return self.pedir_previa(); }
             Im::Agrupar(v) => p.agrupar = v,
             Im::Ajustar(v) => p.ajustar = v,
@@ -237,7 +243,7 @@ impl App {
                 p.previa = (p.previa as i32 + d).clamp(0, n as i32 - 1) as usize;
                 return self.pedir_previa();
             }
-            Im::PreviaPronta(n, cinza, h) => p.imagem = h.map(|h| (n, cinza, h.0)),
+            Im::PreviaPronta(n, modo, h) => p.imagem = h.map(|h| (n, modo, h.0)),
             Im::Imprimir => {
                 let (Some(a), Some(impressora)) = (&self.aberto, p.impressora.clone()) else { return Task::none() };
                 if p.escolhidas(total, atual).is_none() { return Task::none(); }
@@ -247,7 +253,7 @@ impl App {
                 {
                     let pedido = crate::imprimir_windows::Pedido { impressora, paginas: p.escolhidas(total, atual).unwrap_or_default(), copias: p.copias,
                         agrupar: p.agrupar, lados: p.lados, orientacao: p.orientacao, papel: p.papel, cinza: p.cinza, ajustar: p.ajustar, por_folha: p.por_folha, inversa: p.inversa };
-                    let (pdf, tamanhos, comentarios, so_campos) = (a.pdf.clone(), a.tamanhos.clone(), p.comentarios, p.so_campos);
+                    let (pdf, tamanhos, comentarios, so_campos) = (a.pdf.clone(), a.tamanhos.clone(), p.comentarios, so_campos);
                     return Task::perform(async move {
                         tokio::task::spawn_blocking(move || -> Result<String, String> {
                             // A impressão sai de uma cópia com (ou sem) os comentários, desenhada de novo.
@@ -262,7 +268,7 @@ impl App {
                 #[cfg(not(windows))]
                 let args = p.argumentos(&impressora, atual);
                 #[cfg(not(windows))]
-                let (pdf, comentarios, so_campos) = (a.pdf.clone(), p.comentarios, p.so_campos);
+                let (pdf, comentarios, so_campos) = (a.pdf.clone(), p.comentarios, so_campos);
                 #[cfg(not(windows))]
                 return Task::perform(async move {
                     tokio::task::spawn_blocking(move || -> Result<String, String> {
@@ -386,7 +392,7 @@ impl App {
             Orientacao::Retrato => false,
             Orientacao::Automatica => pagina.and_then(|n| self.aberto.as_ref()?.tamanhos.get(n as usize - 1).copied()).is_some_and(|(l, a)| l > a),
         };
-        let papel: Element<'_, Msg> = match p.imagem.as_ref().filter(|i| Some(i.0) == pagina && i.1 == p.cinza) {
+        let papel: Element<'_, Msg> = match p.imagem.as_ref().filter(|i| Some(i.0) == pagina && i.1 == (p.cinza, self.so_campos())) {
             Some((_, _, h)) => image(h.clone()).content_fit(ContentFit::Contain).into(),
             None => container(text(pagina.map_or(tr("Nenhuma página").into(), |n| trf!("Página {n}"))).size(13).color(muted)).width(Length::FILL).height(Length::FILL).center().into(),
         };

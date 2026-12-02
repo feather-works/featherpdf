@@ -298,7 +298,7 @@ impl App {
                 }
                 // O botão pergunta a ação; o rótulo começa com o nome dela.
                 if tipo == Novo::Botao {
-                    self.form.criando = Some(Criando { pagina, caixa, tipo, nome: nome_da_acao(AcaoBotao::Limpar).into(), opcoes: String::new(), acao: AcaoBotao::Limpar });
+                    self.form.criando = Some(Criando { pagina, caixa, tipo, nome: tr(nome_da_acao(AcaoBotao::Limpar)).into(), opcoes: String::new(), acao: AcaoBotao::Limpar });
                     return crate::focar(id_nome());
                 }
                 let novo = self.criar_agora(Criando { pagina, caixa, tipo, nome: rotulo, opcoes: String::new(), acao: AcaoBotao::Limpar });
@@ -310,7 +310,7 @@ impl App {
             }
             Fm::Nome(t) => if let Some(c) = &mut self.form.criando { c.nome = t },
             Fm::Opcoes(t) => if let Some(c) = &mut self.form.criando { c.opcoes = t },
-            Fm::Acao(acao) => if let Some(c) = &mut self.form.criando { c.acao = acao; c.nome = nome_da_acao(acao).into() },
+            Fm::Acao(acao) => if let Some(c) = &mut self.form.criando { c.acao = acao; c.nome = tr(nome_da_acao(acao)).into() },
             Fm::Botao(i) => {
                 let Some(c) = self.campo(i) else { return Task::none() };
                 return match self.aberto.as_ref().and_then(|a| a.pdf.acao_do_botao(&c)) {
