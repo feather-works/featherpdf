@@ -81,7 +81,7 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
   (agora espeak-ng primeiro e o cancelar só quando foi o spd-say), página densa demais para argumento (texto vai
   pela entrada padrão). O botão da voz volta sozinho (conferência a cada
   segundo enquanto fala) e Ctrl+Shift+H no texto corrido avisa que a rolagem automática é só na vista de página.
-  Fica: spd-say instalado sem módulo de saída sai na hora sem tentar o espeak-ng.
+  spd-say sem módulo de saída sai na hora e a barra diz "Lendo…": só acontece sem espeak-ng (tentado antes).
 - Depois da 1.0: subconjunto de fonte no texto novo com letras fora da Helvetica (hoje o programa TrueType vai
   inteiro, centenas de KB por fonte); pede um subsetter (crate nova), não entra perto do congelamento.
 - 02/12, tarde, varredura nos 25 PDFs reais (só ok/erro): marcadores pelos títulos, endireitar, tirar pontinhos,
