@@ -53,7 +53,7 @@ pub fn modelo() -> &'static Catalogo {
                     ]),
                     topico("texto", "Editar texto e objetos", vec![
                         t("Troque palavras e mova objetos no próprio PDF."),
-                        m("A troca usa a fonte do arquivo. Se faltar alguma letra nela, a linha passa para a mesma família instalada no computador (embutida); sem nada parecido, vai em Helvetica. A mensagem diz qual entrou."),
+                        m("A troca usa a fonte do arquivo. Se faltar alguma letra nela, a linha passa para a mesma família instalada no computador (embutida); sem nada parecido, vai em Helvetica. Letras que nem a Helvetica tem (→, ≥, ✓, outras escritas) saem com uma fonte do computador que as tenha, no mesmo lugar, tamanho e cor; vale também para texto novo. A mensagem diz qual entrou."),
                         m("Texto novo: Negrito, Itálico e Sublinhado. Nas linhas escolhidas, Linhas mais separadas e Linhas mais juntas mudam o espaço entre elas."),
                         m("Ctrl+C com uma imagem escolhida copia os pixels originais dela; com linhas de texto escolhidas, o texto delas. ☰ Menu ▸ Novo da área de transferência faz um PDF com a imagem ou o texto copiado."),
                         m("Ctrl+H localiza e substitui em todas as páginas."),
@@ -64,7 +64,7 @@ pub fn modelo() -> &'static Catalogo {
                     ]),
                     topico("preencher", "Comentar e anotar", vec![
                         t("Destaque, risque, escreva notas e desenhe."),
-                        m("Aba Comentar: Destacar, Sublinhar, Riscar, Ondular, Substituir, Inserir (^ com o texto sugerido), Nota, Caixa de texto, Desenhar, Retângulo, Elipse, Linha, Seta, Polígono, Polilinha e Carimbo. Polígono e polilinha: clique ponto a ponto; clique duplo ou Enter termina."),
+                        m("Aba Comentar: Destacar, Sublinhar, Riscar, Ondular, Substituir, Inserir (^ com o texto sugerido), Nota, Caixa de texto, Desenhar, Retângulo, Elipse, Linha, Seta, Polígono, Polilinha, Nuvem e Carimbo. Polígono, polilinha e nuvem: clique ponto a ponto; clique duplo ou Enter termina."),
                         m("Carimbos prontos: Aprovado, Revisado, Recebido, Pago, Conferido, Rascunho, Confidencial e Reprovado."),
                         m("No painel Comentários, os quadradinhos de cor trocam a cor de um comentário já feito; no desenho, Fino, Médio e Grosso trocam a espessura."),
                         m("O painel Comentários lista tudo: Responder, Editar (troca o texto de uma nota ou caixa de texto já criada) e a lixeira; a lista pode ir para CSV, para o FeatherSheet ou virar um PDF de resumo (Resumo PDF…: cada comentário com página, autor, data, estado e respostas, pronto para imprimir)."),
@@ -129,7 +129,7 @@ pub fn modelo() -> &'static Catalogo {
                         m("Entrada: arraste pastas, PDFs ou imagens para a janela, ou use o arquivo aberto. Saída: uma pasta (padrão: “processados” ao lado da entrada)."),
                         m("Modelos prontos montam a sequência de uma vez; o modo diz se sai um arquivo por entrada, tudo junto num PDF, dividido, PNG, Word ou planilha."),
                         m("Juntar imagens: várias fotos viram um PDF com uma imagem por página."),
-                        m("Blocos: girar (todas, pares, ímpares ou escolhidas), numerar, marca-d'água, cabeçalho, tirar páginas em branco, OCR, tarjar padrões, clarear fundo, limpar caderno, normalizar tamanho, apagar metadados, embutir fontes, comprimir, PDF/A e linearizar."),
+                        m("Blocos: girar (todas, pares, ímpares ou escolhidas), numerar, numeração Bates (segue de um arquivo para o outro), marca-d'água, cabeçalho, tirar páginas em branco, OCR, tarjar padrões, clarear fundo, limpar caderno, normalizar tamanho, apagar metadados, embutir fontes, comprimir, PDF/A e linearizar."),
                         m("Arraste os blocos para mudar a ordem. Para tirar: ×, Delete ou arraste para fora. Botão direito: subir, descer, duplicar, remover."),
                         m("Testar com 1 roda no primeiro arquivo sem gravar e mostra a prévia. Rodar grava todos; os originais não mudam."),
                     ]),
