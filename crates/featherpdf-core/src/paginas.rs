@@ -366,10 +366,10 @@ impl DocumentoPdf {
 
     /// Numeração Bates (jurídico): prefixo e número com zeros à esquerda em todas as páginas,
     /// seguindo de um lote para o outro pelo `primeiro`. Devolve o próximo número livre.
-    pub fn numerar_bates(&mut self, prefixo: &str, primeiro: u32, digitos: usize, posicao: PosicaoNumero, tamanho: f32) -> Result<u32, String> {
+    pub fn numerar_bates(&mut self, prefixo: &str, sufixo: &str, primeiro: u32, digitos: usize, posicao: PosicaoNumero, tamanho: f32) -> Result<u32, String> {
         let ids = self.achatar()?;
         let fim = primeiro.checked_add(ids.len() as u32).ok_or("Número Bates grande demais.")?;
-        let textos = ids.into_iter().zip(primeiro..).map(|(id, n)| (id, format!("{prefixo}{n:0digitos$}"))).collect();
+        let textos = ids.into_iter().zip(primeiro..).map(|(id, n)| (id, format!("{prefixo}{n:0digitos$}{sufixo}"))).collect();
         // A marca separa o Bates do número de página (o mesmo desenho), para Remover achar só ele.
         self.carimbar(textos, posicao, tamanho, "%FPbates\n")?;
         Ok(fim)
@@ -602,14 +602,15 @@ mod testes {
     #[test]
     fn bates_capitulos_e_colunas() {
         let mut pdf = quatro();
-        assert_eq!(pdf.numerar_bates("PROC-", 7, 6, PosicaoNumero::RodapeDireita, 9.0).unwrap(), 11);
+        assert_eq!(pdf.numerar_bates("PROC-", "", 7, 6, PosicaoNumero::RodapeDireita, 9.0).unwrap(), 11);
         assert!(pdf.texto_pagina(4).unwrap().contains("PROC-000010"));
         // Remover tira só o Bates: o número de página fica.
         let mut so = quatro();
         so.numerar(Numeracao { a_partir_de: 1, primeiro: 1, posicao: PosicaoNumero::RodapeCentro, tamanho: 10.0, formato: FormatoNumero::Simples }).unwrap();
-        so.numerar_bates("X-", 1, 4, PosicaoNumero::RodapeDireita, 9.0).unwrap();
+        so.numerar_bates("X-", "-A", 1, 4, PosicaoNumero::RodapeDireita, 9.0).unwrap();
         assert_eq!(so.tirar_bates().unwrap(), 4);
         assert!(!so.texto_pagina(2).unwrap().contains("X-0002"));
+        assert!(!so.texto_pagina(2).unwrap().contains("-A"));
         assert!(so.texto_pagina(2).unwrap().contains('2'));
         assert_eq!(so.tirar_bates().unwrap(), 0);
         // Capítulos nas páginas 2 e 3: a 2 ganha uma branca antes; a 3 vira 4 e ganha outra.

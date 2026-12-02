@@ -2466,5 +2466,6 @@
  "Nenhuma imagem escolhida": "No image chosen",
  "A imagem fica no meio de cada página, em pé. Atrás: o texto fica por cima; num scan de página inteira, a marca some.": "The image sits in the middle of each page, upright. Behind: the text stays on top; on a full-page scan the mark disappears.",
  "Marca d'água de imagem em {n} página(s). Ctrl+Z desfaz.": "Image watermark on {n} page(s). Ctrl+Z undoes.",
- "Entra como imagem da página, translúcida. Ctrl+Z desfaz.": "Goes in as a translucent page image. Ctrl+Z undoes."
+ "Entra como imagem da página, translúcida. Ctrl+Z desfaz.": "Goes in as a translucent page image. Ctrl+Z undoes.",
+ "Sufixo": "Suffix"
 }

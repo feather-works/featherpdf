@@ -80,7 +80,7 @@ pub fn executar_fluxo(mut pdf: DocumentoPdf, blocos: &[Bloco]) -> Result<(Vec<u8
             }
             Bloco::LimparMetadados => { pdf.limpar_metadados(); "metadados apagados".into() }
             Bloco::Bates { prefixo, primeiro } => {
-                let proximo = pdf.numerar_bates(prefixo, *primeiro, 6, PosicaoNumero::RodapeDireita, 9.0)?;
+                let proximo = pdf.numerar_bates(prefixo, "", *primeiro, 6, PosicaoNumero::RodapeDireita, 9.0)?;
                 format!("Bates {prefixo}{primeiro:06} a {prefixo}{:06}", proximo.saturating_sub(1))
             }
             Bloco::EmbutirFontes => format!("{} fonte(s) embutidas", crate::embutir_fontes_do_sistema(&mut pdf)?.0.len()),

@@ -57,7 +57,7 @@ pub enum Dialogos {
     /// Esquerda, direita, topo e base em mm; `todas` ou só as páginas escolhidas.
     Margens { mm: [String; 4], todas: bool, caixa: featherpdf_core::CaixaPagina },
     /// Numeração Bates: prefixo, primeiro número, algarismos e posição.
-    Bates { prefixo: String, primeiro: String, digitos: usize, posicao: PosicaoNumero },
+    Bates { prefixo: String, sufixo: String, primeiro: String, digitos: usize, posicao: PosicaoNumero },
     /// Artigo em colunas vira páginas seguidas; `todas` ou só as escolhidas.
     Colunas { colunas: u32, todas: bool },
     /// Numeração lógica (/PageLabels): páginas de/até, estilo, prefixo e primeiro número.
@@ -384,12 +384,12 @@ impl App {
                     })
                 });
             },
-            Pag::AplicarBates => if let Some(Dialogos::Bates { prefixo, primeiro, digitos, posicao }) = self.org.dialogo.clone() {
+            Pag::AplicarBates => if let Some(Dialogos::Bates { prefixo, sufixo, primeiro, digitos, posicao }) = self.org.dialogo.clone() {
                 let Ok(n) = primeiro.trim().parse::<u32>() else { return Task::none() };
                 self.fechar_dialogo();
                 return self.editar(move |pdf| {
-                    let proximo = pdf.numerar_bates(&prefixo, n, digitos, posicao, 9.0)?;
-                    let (de, ate) = (format!("{prefixo}{n:0digitos$}"), format!("{prefixo}{:0digitos$}", proximo - 1));
+                    let proximo = pdf.numerar_bates(&prefixo, &sufixo, n, digitos, posicao, 9.0)?;
+                    let (de, ate) = (format!("{prefixo}{n:0digitos$}{sufixo}"), format!("{prefixo}{:0digitos$}{sufixo}", proximo - 1));
                     Ok(trf!("Bates {de} a {ate}. O próximo lote começa em {proximo}."))
                 });
             },
@@ -790,8 +790,10 @@ impl App {
                     .push(botoes(if caixa == CaixaPagina::Corte { tr("Cortar").into() } else { tr("Definir").into() }, valido.then_some(Msg::Pag(Pag::AplicarMargens))));
                 (tr("Caixas da página"), corpo)
             }
-            Dialogos::Bates { prefixo, primeiro, digitos, posicao } => {
-                let com = |prefixo: String, primeiro: String, digitos, posicao| Msg::Pag(Pag::Mudar(Dialogos::Bates { prefixo, primeiro, digitos, posicao }));
+            Dialogos::Bates { prefixo, sufixo, primeiro, digitos, posicao } => {
+                let s0 = sufixo.clone();
+                let com = move |prefixo: String, primeiro: String, digitos, posicao| Msg::Pag(Pag::Mudar(Dialogos::Bates { prefixo, sufixo: s0.clone(), primeiro, digitos, posicao }));
+                let (p2, n2, s2) = (prefixo.clone(), primeiro.clone(), sufixo.clone());
                 let (p1, n1) = (prefixo.clone(), primeiro.clone());
                 let n = primeiro.trim().parse::<u32>().ok();
                 let mut algarismos = row![].spacing(4);
@@ -806,13 +808,14 @@ impl App {
                 }
                 let mut corpo = column![
                     text(tr("Um número único em todas as páginas, para citar cada folha num processo ou num lote de documentos.")).size(12.5),
-                    row![text(tr("Prefixo")).size(13).width(Length::FILL), text_input("PROC-", prefixo.clone()).on_input(move |t| com(t, n1.clone(), digitos, posicao)).width(120).padding([4, 8]).size(13)].align_y(Align::Center),
+                    row![text(tr("Prefixo")).size(13).width(Length::FILL), text_input("PROC-", prefixo.clone()).on_input({ let com = com.clone(); move |t| com(t, n1.clone(), digitos, posicao) }).width(120).padding([4, 8]).size(13)].align_y(Align::Center),
+                    row![text(tr("Sufixo")).size(13).width(Length::FILL), text_input("-A", s2.clone()).on_input(move |t| Msg::Pag(Pag::Mudar(Dialogos::Bates { prefixo: p2.clone(), sufixo: t, primeiro: n2.clone(), digitos, posicao }))).width(120).padding([4, 8]).size(13)].align_y(Align::Center),
                     row![text(tr("Primeiro número")).size(13).width(Length::FILL), text_input("1", primeiro.clone()).on_input(move |t| com(p1.clone(), t, digitos, posicao)).width(120).padding([4, 8]).size(13)].align_y(Align::Center),
                     dlg::secao(tr("Algarismos")), algarismos,
                     dlg::secao(tr("Posição")), posicoes,
                 ].spacing(10);
                 match n {
-                    Some(n) => corpo = corpo.push(container(text(format!("{prefixo}{n:0digitos$} … {prefixo}{:0digitos$}", n + total - 1)).size(13)).padding([8, 12]).style(dlg::estilo_bloco)),
+                    Some(n) => corpo = corpo.push(container(text(format!("{prefixo}{n:0digitos$}{sufixo} … {prefixo}{:0digitos$}{sufixo}", n + total - 1)).size(13)).padding([8, 12]).style(dlg::estilo_bloco)),
                     None => corpo = corpo.push(dlg::aviso("alert-triangle", tr("O primeiro número precisa ser um número inteiro."))),
                 }
                 corpo = corpo.push(text(tr("Para o próximo arquivo do lote, comece no número que aparece no fim. Ctrl+Z desfaz.")).size(12).color(muted))

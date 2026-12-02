@@ -472,7 +472,7 @@ fn faixa_paginas(app: &App) -> Vec<Element<'_, Msg>> {
             ],
         ].spacing(4), "Formato"),
         grupo(column![
-            pequeno("list-numbers", None, "Numeração Bates…", p(Dialogos::Bates { prefixo: String::new(), primeiro: "1".into(), digitos: 6, posicao: PosicaoNumero::RodapeDireita }),
+            pequeno("list-numbers", None, "Numeração Bates…", p(Dialogos::Bates { prefixo: String::new(), sufixo: String::new(), primeiro: "1".into(), digitos: 6, posicao: PosicaoNumero::RodapeDireita }),
                 dialogo(|d| matches!(d, Dialogos::Bates { .. }))),
             pequeno("columns", None, "Dividir colunas…", p(Dialogos::Colunas { colunas: 2, todas: true }), dialogo(|d| matches!(d, Dialogos::Colunas { .. }))),
         ], "Lote e leitura"),

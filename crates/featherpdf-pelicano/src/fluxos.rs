@@ -859,7 +859,7 @@ fn processar(mut pdf: DocumentoPdf, passos: &[Passo], nome: &str, bates: &mut Op
                     relato.extend(r);
                 }
                 let de = bates.unwrap_or(primeiro);
-                let proximo = pdf.numerar_bates(&prefixo, de, 6, featherpdf_core::PosicaoNumero::RodapeDireita, 9.0)?;
+                let proximo = pdf.numerar_bates(&prefixo, "", de, 6, featherpdf_core::PosicaoNumero::RodapeDireita, 9.0)?;
                 relato.push(format!("Bates {prefixo}{de:06} a {prefixo}{:06}", proximo.saturating_sub(1)));
                 *bates = Some(proximo);
             }

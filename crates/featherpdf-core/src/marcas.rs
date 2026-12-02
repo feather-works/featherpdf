@@ -392,7 +392,7 @@ mod testes {
         let marca = p.iter().position(|o| texto(&pdf, o).starts_with(b"%FPmdAtras")).unwrap();
         assert!(marca > fundo, "a marca atrás vai depois do fundo");
         pdf.marca_dagua(&MarcaDagua { texto: "TOPO".into(), atras: false, ..m.clone() }).unwrap();
-        pdf.numerar_bates("B-", 1, 4, PosicaoNumero::RodapeDireita, 9.0).unwrap();
+        pdf.numerar_bates("B-", "", 1, 4, PosicaoNumero::RodapeDireita, 9.0).unwrap();
         // Editar um objeto da página: os nossos não aparecem como objetos e continuam separados.
         let objetos = pdf.objetos(1).unwrap();
         assert!(objetos.iter().all(|o| !matches!(&o.tipo, crate::TipoObjeto::Texto { texto, .. } if texto.contains("SEGREDO") || texto.contains("TOPO") || texto.contains("B-0001"))));
