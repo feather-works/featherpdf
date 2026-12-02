@@ -2345,5 +2345,7 @@
  "Só os campos": "Solo los campos",
  "Seta": "Flecha",
  "Forma anotada. Ctrl+Z desfaz.": "Forma añadida. Ctrl+Z deshace.",
- "Arraste para desenhar a forma.": "Arrastre para dibujar la forma."
+ "Arraste para desenhar a forma.": "Arrastre para dibujar la forma.",
+ "Polígono: clique nos cantos; clique no primeiro ponto, clique duplo ou Enter fecha e grava o comentário.": "Polígono: haga clic en las esquinas; clic en el primer punto, doble clic o Enter lo cierra y guarda el comentario.",
+ "Polilinha: clique nos pontos; clique duplo, Enter ou botão direito termina e grava o comentário.": "Polilínea: haga clic en los puntos; doble clic, Enter o clic derecho termina y guarda el comentario."
 }

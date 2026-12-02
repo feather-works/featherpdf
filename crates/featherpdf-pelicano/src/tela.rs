@@ -529,6 +529,8 @@ fn faixa_editar(app: &App) -> Vec<Element<'_, Msg>> {
 fn faixa_comentar(app: &App) -> Vec<Element<'_, Msg>> {
     let botao = |nome, cor, rotulo, a: A| { let (m, at) = alternar(app, Ferramenta::Comentar(a)); grande(nome, cor, rotulo, m, at) };
     let fino = |nome, rotulo, a: A| { let (m, at) = alternar(app, Ferramenta::Comentar(a)); pequeno(nome, None, rotulo, m, at) };
+    // Polígono e polilinha clicam ponto a ponto, com a mesma captura da aba Medir.
+    let poli = |nome, rotulo, f| pequeno(nome, None, rotulo, Some(Msg::Medir(crate::medir::Med::Ferramenta(f))), app.medidor() == Some(f));
     vec![
         grupo(row![
             botao("highlight", None, "Destacar", A::Destacar),
@@ -539,6 +541,7 @@ fn faixa_comentar(app: &App) -> Vec<Element<'_, Msg>> {
             botao("pencil", None, "Desenhar", A::Desenhar),
             column![fino("square", "Retângulo", A::Forma(featherpdf_core::FormaComentario::Retangulo)), fino("circle", "Elipse", A::Forma(featherpdf_core::FormaComentario::Elipse))],
             column![fino("minus", "Linha", A::Forma(featherpdf_core::FormaComentario::Linha)), fino("arrow-up-right", "Seta", A::Forma(featherpdf_core::FormaComentario::Seta))],
+            column![poli("shapes", "Polígono", crate::medir::Medidor::Poligono), poli("arrow-step", "Polilinha", crate::medir::Medidor::Polilinha)],
             botao("tag", Some(ROXO), "Carimbo", A::Carimbo),
         ].spacing(4), "Anotar"),
         grupo(row![

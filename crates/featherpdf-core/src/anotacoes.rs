@@ -25,6 +25,8 @@ pub enum AnotacaoNova {
     Carimbo { caixa: [f32; 4], titulo: String, detalhe: String },
     /// Forma de revisão (retângulo, elipse, linha, seta) de `de` até `ate`, no espaço da página.
     Forma { tipo: FormaComentario, de: (f32, f32), ate: (f32, f32) },
+    /// Polígono (`fechado`) ou polilinha de revisão pelos vértices, no espaço da página.
+    Poligono { pontos: Vec<(f32, f32)>, fechado: bool },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -300,6 +302,23 @@ impl DocumentoPdf {
                 }
                 (c, self.aparencia(c, conteudo, Dictionary::new()))
             }
+            AnotacaoNova::Poligono { pontos, fechado } => {
+                // O ponto de fechar (igual ao primeiro) sai: /Polygon já se fecha sozinho.
+                let mut pontos = pontos.clone();
+                if *fechado && pontos.len() > 1 && pontos.first() == pontos.last() { pontos.pop(); }
+                if pontos.len() < if *fechado { 3 } else { 2 } { return Err("Pontos de menos para a forma.".into()); }
+                let w = 2.0;
+                let c = pontos.iter().fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |k, p| [k[0].min(p.0), k[1].min(p.1), k[2].max(p.0), k[3].max(p.1)]);
+                let c = [c[0] - w, c[1] - w, c[2] + w, c[3] + w];
+                d.set("Subtype", if *fechado { "Polygon" } else { "PolyLine" });
+                d.set("C", VERMELHO.iter().map(|&v| v.into()).collect::<Vec<Object>>());
+                d.set("BS", dictionary! { "W" => w });
+                d.set("Vertices", pontos.iter().flat_map(|p| [p.0.into(), p.1.into()]).collect::<Vec<Object>>());
+                let mut conteudo = format!("{} RG {w} w 1 J 1 j\n{:.2} {:.2} m", cor(VERMELHO), pontos[0].0, pontos[0].1);
+                for p in &pontos[1..] { conteudo += &format!(" {:.2} {:.2} l", p.0, p.1); }
+                conteudo += if *fechado { " s" } else { " S" };
+                (c, self.aparencia(c, conteudo, Dictionary::new()))
+            }
             AnotacaoNova::Carimbo { caixa: c, titulo, detalhe } => {
                 let tinta = cor_do_carimbo(titulo);
                 d.set("Subtype", "Stamp");
@@ -491,6 +510,14 @@ mod testes {
         assert_eq!(a.iter().map(|a| a.tipo).collect::<Vec<_>>(), ["Retângulo", "Elipse", "Linha", "Linha"]);
         assert_eq!(a[1].caixa, [98.0, 248.0, 202.0, 302.0], "caixa em ordem mesmo arrastando para trás, com a folga do traço");
         assert!(a[3].caixa[3] >= 400.0 + 10.0, "a seta tem folga para a ponta");
+        pdf.anotar(1, &AnotacaoNova::Poligono { pontos: vec![(10.0, 10.0), (60.0, 10.0), (35.0, 50.0), (10.0, 10.0)], fechado: true }, "").unwrap();
+        pdf.anotar(1, &AnotacaoNova::Poligono { pontos: vec![(10.0, 100.0), (60.0, 120.0), (90.0, 100.0)], fechado: false }, "").unwrap();
+        assert!(pdf.anotar(1, &AnotacaoNova::Poligono { pontos: vec![(1.0, 1.0), (5.0, 5.0), (1.0, 1.0)], fechado: true }, "").is_err(), "dois pontos não fecham");
+        let tipos: Vec<_> = pdf.anotacoes().iter().map(|a| a.tipo).collect();
+        assert_eq!(&tipos[4..], ["Polígono", "Polilinha"]);
+        let id = pdf.id_pagina(1).unwrap();
+        let ultimo = pdf.lista_anotacoes(id)[4].as_reference().unwrap();
+        assert_eq!(pdf.documento.get_dictionary(ultimo).unwrap().get(b"Vertices").unwrap().as_array().unwrap().len(), 6, "o ponto de fechar repetido sai");
         // A cor troca depois, como nas outras formas.
         pdf.definir_cor(1, a[0].indice, [0.1, 0.35, 0.85], None).unwrap();
         assert_eq!(pdf.anotacoes()[0].cor, [0.1, 0.35, 0.85]);

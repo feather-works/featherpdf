@@ -19,11 +19,12 @@ use crate::{App, Ferramenta, Msg, Painel};
 
 /// Ferramenta da aba Medir.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Medidor { Medir(TipoMedida), Calibrar, Nuvem }
+/// `Poligono` e `Polilinha` são comentários de revisão (aba Comentar) com a captura de cliques daqui.
+pub enum Medidor { Medir(TipoMedida), Calibrar, Nuvem, Poligono, Polilinha }
 
 impl Medidor {
     fn tipo(self) -> TipoMedida {
-        match self { Medidor::Medir(t) => t, Medidor::Calibrar => TipoMedida::Distancia, Medidor::Nuvem => TipoMedida::Area }
+        match self { Medidor::Medir(t) => t, Medidor::Calibrar => TipoMedida::Distancia, Medidor::Nuvem | Medidor::Poligono => TipoMedida::Area, Medidor::Polilinha => TipoMedida::Perimetro }
     }
 }
 
@@ -336,8 +337,10 @@ impl App {
                 self.ferramenta = Ferramenta::Medir(f);
                 self.escolhidos = None;
                 self.edicao = None;
-                self.painel = Some(Painel::Medidas);
+                if !matches!(f, Medidor::Poligono | Medidor::Polilinha) { self.painel = Some(Painel::Medidas); }
                 self.status = match f {
+                    Medidor::Poligono => tr("Polígono: clique nos cantos; clique no primeiro ponto, clique duplo ou Enter fecha e grava o comentário.").into(),
+                    Medidor::Polilinha => tr("Polilinha: clique nos pontos; clique duplo, Enter ou botão direito termina e grava o comentário.").into(),
                     Medidor::Calibrar => tr("Calibrar: clique nas duas pontas de uma medida conhecida (uma cota da planta, por exemplo).").into(),
                     Medidor::Nuvem => tr("Nuvem: clique em volta do trecho; clique duplo, Enter ou botão direito fecha e grava na página.").into(),
                     Medidor::Medir(TipoMedida::Contagem) => tr("Contar: clique em cada item; Enter ou clique duplo termina a contagem.").into(),
@@ -375,6 +378,10 @@ impl App {
                 let tipo = medidor.tipo();
                 if pontos.len() < tipo.minimo() { self.status = trf!("{} precisa de {} pontos.", tr(tipo.nome()), tipo.minimo()); return Task::none(); }
                 if medidor == Medidor::Nuvem { return self.gravar_nuvem(pagina, &pontos); }
+                if matches!(medidor, Medidor::Poligono | Medidor::Polilinha) {
+                    let nova = featherpdf_core::AnotacaoNova::Poligono { pontos, fechado: medidor == Medidor::Poligono };
+                    return self.anotar(pagina, nova, tr("Forma anotada. Ctrl+Z desfaz."));
+                }
                 if medidor == Medidor::Calibrar {
                     m.dialogo = Some(DialogoEscala { unidade: m.escala.unidade, texto: String::new(), calibrar: Some(comprimento(&pontos) as f32) });
                     return crate::focar(id_escala());
@@ -628,6 +635,24 @@ impl App {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn poligono_e_polilinha_viram_comentario() {
+        use pelicano::App as _;
+        let (mut app, _) = crate::App::novo();
+        let _ = app.update(Msg::NovoA4);
+        for (f, tipo) in [(Medidor::Poligono, "Polígono"), (Medidor::Polilinha, "Polilinha")] {
+            let _ = app.update(Msg::Medir(Med::Ferramenta(f)));
+            for p in [Point::new(100.0, 100.0), Point::new(200.0, 120.0), Point::new(150.0, 220.0)] {
+                let _ = app.update(Msg::Medir(Med::Ponto { pagina: 1, p }));
+            }
+            let _ = app.update(Msg::Medir(Med::Terminar));
+            let a = app.aberto.as_ref().unwrap().pdf.anotacoes();
+            assert_eq!(a.last().map(|a| a.tipo), Some(tipo));
+            assert!(app.medidas.feitas.is_empty(), "não vira medida");
+        }
+        assert_ne!(app.painel, Some(Painel::Medidas), "comentário não abre o painel de medidas");
+    }
 
     fn regua(atual: Vec<Point>, ima: Vec<Point>, travar: bool, tipo: TipoMedida) -> Regua {
         let pag = [0.0, 0.0, 1000.0, 1000.0];

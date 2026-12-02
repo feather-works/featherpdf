@@ -2345,5 +2345,7 @@
  "Só os campos": "Fields only",
  "Seta": "Arrow",
  "Forma anotada. Ctrl+Z desfaz.": "Shape added. Ctrl+Z undoes.",
- "Arraste para desenhar a forma.": "Drag to draw the shape."
+ "Arraste para desenhar a forma.": "Drag to draw the shape.",
+ "Polígono: clique nos cantos; clique no primeiro ponto, clique duplo ou Enter fecha e grava o comentário.": "Polygon: click the corners; click the first point, double-click or Enter closes it and saves the comment.",
+ "Polilinha: clique nos pontos; clique duplo, Enter ou botão direito termina e grava o comentário.": "Polyline: click the points; double-click, Enter or right-click finishes and saves the comment."
 }
