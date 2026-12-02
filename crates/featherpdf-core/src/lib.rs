@@ -142,6 +142,14 @@ pub(crate) fn sem_entidades(x: &str) -> String {
     saida
 }
 
+/// Senha de abrir digitada nesta sessão: só na memória (para abrir as versões antigas do mesmo arquivo);
+/// não vai para log nem para o disco.
+#[derive(Clone, Default)]
+struct SenhaGuardada(Option<String>);
+impl std::fmt::Debug for SenhaGuardada {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str(if self.0.is_some() { "(senha)" } else { "-" }) }
+}
+
 #[derive(Debug, Clone)]
 pub struct DocumentoPdf {
     documento: Document,
@@ -149,6 +157,7 @@ pub struct DocumentoPdf {
     modificado: bool,
     /// Nome para o documento ainda sem arquivo (o `.txt` ou a imagem de onde veio): aba e "Salvar como".
     nome_sugerido: Option<String>,
+    senha: SenhaGuardada,
 }
 
 impl DocumentoPdf {
@@ -176,10 +185,13 @@ impl DocumentoPdf {
         let modificado = origem.is_none();
         let mut documento = documento;
         normalizar_cmaps(&mut documento);
-        Ok(Self { documento, origem, modificado, nome_sugerido: None })
+        Ok(Self { documento, origem, modificado, nome_sugerido: None, senha: SenhaGuardada(senha.map(str::to_string)) })
     }
 
     pub fn origem(&self) -> Option<&Path> { self.origem.as_deref() }
+
+    /// A senha com que o arquivo foi aberto (nesta sessão), para abrir uma versão antiga dele.
+    pub fn senha_de_abrir(&self) -> Option<&str> { self.senha.0.as_deref() }
 
     /// Nome do documento sem arquivo (vale até ele ser salvo; com arquivo, manda o do arquivo).
     pub fn nome_sugerido(&self) -> Option<&str> { self.nome_sugerido.as_deref() }

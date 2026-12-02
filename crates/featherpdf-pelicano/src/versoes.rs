@@ -55,17 +55,21 @@ impl App {
                 let Some(fim) = lista.get(i).map(|v| v.fim) else { return Task::none() };
                 let nome = caminho.file_name().map_or(String::new(), |n| n.to_string_lossy().into_owned());
                 self.painel = Some(Painel::Comparar);
+                let senha = self.aberto.as_ref().and_then(|a| a.pdf.senha_de_abrir()).map(str::to_string);
                 return self.comparar_com(PathBuf::from(trf!("{nome} — versão {}", i + 1)), move || {
                     let b = std::fs::read(&caminho).map_err(|e| e.to_string())?;
-                    featherpdf_core::DocumentoPdf::de_bytes(&b[..fim.min(b.len())], None)
+                    featherpdf_core::DocumentoPdf::de_bytes_com_senha(&b[..fim.min(b.len())], None, senha.as_deref())
                 });
             }
             Vs::AbrirVersao(i) => {
                 let (Some(caminho), Some(Ok(lista))) = (&self.versoes.arquivo, &self.versoes.lista) else { return Task::none() };
                 let Some(fim) = lista.get(i).map(|v| v.fim) else { return Task::none() };
+                let senha = self.aberto.as_ref().and_then(|a| a.pdf.senha_de_abrir()).map(str::to_string);
                 let aberto = std::fs::read(caminho).map_err(|e| e.to_string()).and_then(|b| {
-                    let bytes = b[..fim.min(b.len())].to_vec();
-                    Ok((featherpdf_core::DocumentoPdf::de_bytes(&bytes, None)?, featherpdf_io::Visualizador::novo(bytes)?))
+                    let pdf = featherpdf_core::DocumentoPdf::de_bytes_com_senha(&b[..fim.min(b.len())], None, senha.as_deref())?;
+                    // O desenho sai do documento já decifrado (arquivo com senha de abrir).
+                    let vis = featherpdf_io::Visualizador::novo(pdf.serializar()?)?;
+                    Ok((pdf, vis))
                 });
                 match aberto {
                     Ok((pdf, vis)) => {

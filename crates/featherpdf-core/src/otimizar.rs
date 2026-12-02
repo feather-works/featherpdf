@@ -644,6 +644,8 @@ mod testes {
             assert!(abrir("errada").is_err());
             assert!(!abrir("abre").unwrap().get_pages().is_empty());
             let aberto = DocumentoPdf::de_bytes_com_senha(&bytes, None, Some("abre")).unwrap();
+            assert_eq!(aberto.senha_de_abrir(), Some("abre"), "para abrir versões antigas do mesmo arquivo");
+            assert!(!format!("{aberto:?}").contains("\"abre\""), "a senha não vai para o Debug");
             let s = aberto.seguranca().unwrap();
             assert!(s.contains(if aes256 { "AES-256" } else { "128 bits" }) && s.contains("copiar") && !s.contains("imprimir") && s.contains("alterar") && !s.contains("mexer nas páginas") && s.contains("leitor de tela") != aes256, "{s}");
             // Trocar a senha de quem já tem: a nova abre, a antiga não.
