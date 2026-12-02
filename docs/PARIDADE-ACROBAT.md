@@ -7,7 +7,7 @@
 
 ## Resumo
 
-Total: **649** itens. ✅ feito: **370** · 🟡 parcial: **40** · ❌ falta: **239**.
+Total: **649** itens. ✅ feito: **371** · 🟡 parcial: **39** · ❌ falta: **239**.
 
 Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherPDF não tem nada que dependa de internet ou de IA: saíram da lista os serviços da Adobe (nuvem, compartilhamento, Acrobat Sign remoto, AI Assistant), as seções Compartilhamento e Inteligência artificial e os itens que pedem rede (PDF de página da internet, enviar formulário, procurar atualizações). O OCR local com o modelo latino embutido continua; os modelos baixados de outras línguas saíram. Contagem refeita a partir das linhas de cada seção.
 
@@ -24,7 +24,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 9. Comentários e anotações | 40 | 32 | 0 | 8 |
 | 10. Formulários PDF | 42 | 30 | 1 | 11 |
 | 11. Assinaturas eletrônicas e digitais | 25 | 16 | 3 | 6 |
-| 12. Segurança e proteção de documentos | 33 | 22 | 2 | 9 |
+| 12. Segurança e proteção de documentos | 33 | 23 | 1 | 9 |
 | 13. Hiperlinks, marcadores e navegação | 21 | 18 | 0 | 3 |
 | 14. Camadas PDF | 18 | 9 | 0 | 9 |
 | 15. Cabeçalhos, rodapés, marcas d'água e numeração | 33 | 21 | 0 | 12 |
@@ -37,7 +37,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 22. Recursos de engenharia, medições e PDF 3D | 28 | 8 | 1 | 19 |
 | 23. Multimídia e documentos interativos | 18 | 1 | 1 | 16 |
 | 24. Preferências e personalização | 15 | 4 | 2 | 9 |
-| **Total** | **649** | **370** | **40** | **239** |
+| **Total** | **649** | **371** | **39** | **239** |
 
 ## Próximos lotes sugeridos
 
@@ -491,7 +491,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Restringir modificações. | ✅ feito | Permissoes::editar |
 | Restringir cópia de conteúdo. | ✅ feito | Permissoes::copiar |
 | Restringir extração. | 🟡 parcial | extração cai na permissão de cópia de acessibilidade |
-| Gerenciar permissões de acesso. | 🟡 parcial | cinco permissões em uma tela |
+| Gerenciar permissões de acesso. | ✅ feito | Proteger ▸ Senha: imprimir (e em alta qualidade), copiar, preencher, comentar, editar o conteúdo e montar páginas, cada uma à parte; leitor de tela sempre liberado |
 | Criar políticas de segurança. | ❌ falta | não há no código |
 | Aplicar políticas de segurança existentes. | ❌ falta | não há no código |
 | Ocultar informações para posterior remoção definitiva (*redaction*). | ✅ feito | Marcar área e Buscar e tarjar (tarja.rs) |

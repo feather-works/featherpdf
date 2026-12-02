@@ -2367,5 +2367,7 @@
  "O papel da página. Positivo corta a folha, negativo acrescenta papel em volta; o conteúdo não se move. Se a página tem corte (CropBox), a tela continua mostrando o corte.": "El papel de la página. Positivo recorta la hoja, negativo añade papel alrededor; el contenido no se mueve. Si la página tiene recorte (CropBox), la pantalla sigue mostrando el recorte.",
  "Use números de -200 a 200 (vírgula ou ponto).": "Use números de -200 a 200 (coma o punto).",
  "Margens a partir da folha de hoje. Zero em tudo não muda nada.": "Márgenes a partir de la hoja actual. Todo en cero no cambia nada.",
- "{nome} — versão {}": "{nome} — versión {}"
+ "{nome} — versão {}": "{nome} — versión {}",
+ "Editar o conteúdo": "Editar el contenido",
+ "Inserir, girar e excluir páginas": "Insertar, girar y eliminar páginas"
 }

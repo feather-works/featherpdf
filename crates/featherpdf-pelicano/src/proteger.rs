@@ -62,7 +62,7 @@ pub enum Janela { Comprimir(Comprimir), Senha(Senha) }
 pub enum Campo { Senha, Repetir, Dono }
 
 #[derive(Debug, Clone, Copy)]
-pub enum Marca { Limpar, Anexos, Copia, VerPeso, Abrir, Limitar, Imprimir, AltaQualidade, Copiar, Preencher, Comentar, Editar, Aes256 }
+pub enum Marca { Limpar, Anexos, Copia, VerPeso, Abrir, Limitar, Imprimir, AltaQualidade, Copiar, Preencher, Comentar, Editar, Montar, Aes256 }
 
 #[derive(Debug, Clone)]
 pub enum Pr {
@@ -148,7 +148,7 @@ impl App {
             Pr::AbrirSenha => if self.aberto.is_some() {
                 self.protecao = Some(Janela::Senha(Senha {
                     abrir: true, senha: String::new(), repetir: String::new(), limitar: false,
-                    perm: Permissoes { imprimir: true, alta_qualidade: true, copiar: false, preencher: true, comentar: false, editar: false },
+                    perm: Permissoes { imprimir: true, alta_qualidade: true, copiar: false, preencher: true, comentar: false, editar: false, montar: false },
                     dono: String::new(), aes256: true, cifrando: false,
                 }));
                 return crate::focar(id_senha());
@@ -183,6 +183,7 @@ impl App {
                         Marca::Preencher => s.perm.preencher = v,
                         Marca::Comentar => s.perm.comentar = v,
                         Marca::Editar => s.perm.editar = v,
+                        Marca::Montar => s.perm.montar = v,
                         Marca::Aes256 => s.aes256 = v,
                         _ => {}
                     },
@@ -432,7 +433,8 @@ fn dialogo_senha(s: &Senha, seguranca: Option<String>) -> Dialogo<'_, Msg> {
             marca(tr("Copiar texto e imagens"), p.copiar, Marca::Copiar),
             marca(tr("Preencher formulários e assinar"), p.preencher, Marca::Preencher),
             marca(tr("Comentar"), p.comentar, Marca::Comentar),
-            marca(tr("Editar páginas"), p.editar, Marca::Editar),
+            marca(tr("Editar o conteúdo"), p.editar, Marca::Editar),
+            marca(tr("Inserir, girar e excluir páginas"), p.montar, Marca::Montar),
             text(tr("Senha de quem pode mudar isso")).size(13),
             campo(tr("Senha do dono"), &s.dono, Campo::Dono),
             text(if s.abrir && !s.dono.is_empty() && s.dono == s.senha { tr("Use uma senha diferente da de abrir: com a mesma, quem abre também tira as restrições.") } else { "" })
