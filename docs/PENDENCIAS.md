@@ -73,6 +73,9 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
 - 02/12: a Nuvem de revisão virou comentário (/Polygon com /BE /S /C, como no Acrobat): entra na lista, troca
   de cor e sai; antes era desenho fixo na página. Também na aba Comentar. Fontes do sistema carregam em segundo
   plano ao abrir (20 ms aqui, com o cache quente; antes no view da faixa Editar).
+- 02/12: Marcadores ▸ varinha cria o sumário pelos títulos, com /XYZ no topo do título. No próprio FeatherPDF o clique
+  no marcador (e em qualquer destino) vai para a página, não para o ponto: rolar até o /XYZ fica para depois da 1.0.
+  Em 1 dos 25 PDFs reais o Criar tags acha títulos e a varinha não (régua de tamanho diferente: Tf×Tm × altura da caixa).
 - Sexta revisão (02/12): corrigidos validade traduzida (datas separadas), /Params por referência no PDF/A-3,
   /Matte da máscara ao virar cinza e mensagem do /ByteRange (malformado × regravado/download cortado). O pico de memória do
   `quase_cinza` também (uma cópia RGB só). Anotado: PDF/A de terceiros sem OutputIntent ganha DeviceGray no Comprimir.
