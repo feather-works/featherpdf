@@ -26,8 +26,8 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
   lugar errado em página girada). Descrever campo/figura confere o tipo do objeto (id velho depois do Ctrl+Z).
   Corrigidos depois: as listas do painel se releem na edição, no Ctrl+Z e na troca de aba; marca d'água aplicada
   de novo reusa a camada; criar_tags tira as marcas /MCID antigas antes de marcar; definir_cor troca sc/scn.
-  Fica para a auditoria:
-  Ctrl+C de JPEG CMYK pode sair com cores invertidas (conferir com um arquivo real).
+  JPEG CMYK (02/12): o crate image desinverte o JPEG com marca Adobe (vermelho testado sai vermelho); JPEG com
+  /Decode e sem a marca Adobe agora é recusado (Copiar área) em vez de sair com as cores trocadas.
 - Captura sem janela (01/12, `FEATHERPDF_CAPTURA_ABAS`): botões novos de Editar e Comentar e o atalho da tela inicial
   aparecem certos (a moldura de tecla vazia do atalho novo foi tirada). A faixa Editar passa de 1672 px: a coluna
   "Linhas mais separadas/juntas" empurrou Fonte para a borda (a faixa rola na horizontal, nada some).

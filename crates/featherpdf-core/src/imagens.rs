@@ -45,8 +45,6 @@ impl DocumentoPdf {
         self.inserir_imagem(posicao, caixa, imagem)
     }
 
-    /// Carimbo (anotação /Stamp) com a imagem, centrada na caixa sem distorcer.
-    /// `nome` vai no texto do comentário (o painel mostra) e `autor` no /T.
     /// Rubrica (imagem `l`×`a` px) no canto de baixo à direita de cada página, `largura` pt de
     /// largura e a 1 cm das bordas da área visível. Devolve quantas páginas receberam.
     // O canto é o de baixo à direita como a página aparece (com /Rotate); a imagem é gravada uma vez só.
@@ -70,6 +68,8 @@ impl DocumentoPdf {
         Ok(total)
     }
 
+    /// Carimbo (anotação /Stamp) com a imagem, centrada na caixa sem distorcer.
+    /// `nome` vai no texto do comentário (o painel mostra) e `autor` no /T.
     pub fn carimbo_imagem(&mut self, pagina: u32, caixa: [f32; 4], imagem: ImagemNova, l: u32, a: u32, nome: &str, autor: &str) -> Result<(), String> {
         let id = self.id_pagina(pagina)?;
         let (cl, ca) = (caixa[2] - caixa[0], caixa[3] - caixa[1]);

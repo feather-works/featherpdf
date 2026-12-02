@@ -393,7 +393,10 @@ impl DocumentoPdf {
         let s = doc.get_object(id).and_then(Object::as_stream).ok()?;
         let num = |k: &[u8]| s.dict.get(k).and_then(Object::as_i64).ok().and_then(|n| u32::try_from(n).ok());
         // JPEG sai como está, em qualquer espaço de cor: é o arquivo original da foto.
-        if s.filters().unwrap_or_default() == [&b"DCTDecode"[..]] {
+        // Com /Decode o PDF inverte as cores por fora do JPEG; só o JPEG com a marca Adobe (que os
+        // leitores de JPEG já desinvertem) sai certo assim. Os outros caem no ler_imagem, que recusa.
+        let adobe = || s.content[..s.content.len().min(1 << 16)].windows(5).any(|w| w == b"Adobe");
+        if s.filters().unwrap_or_default() == [&b"DCTDecode"[..]] && (!s.dict.has(b"Decode") || adobe()) {
             if let (Some(l), Some(a)) = (num(b"Width"), num(b"Height")) {
                 return Some(ImagemExtraida { pagina, largura: l, altura: a, componentes: 3, jpeg: true, dados: s.content.clone() });
             }
@@ -530,6 +533,13 @@ mod testes {
         assert_eq!((todas[0].pagina, todas[0].jpeg, todas[0].componentes, &todas[0].dados), (1, false, 3, &rgb));
         assert_eq!((todas[1].pagina, todas[1].jpeg, &todas[1].dados), (2, true, &jpeg));
         assert_eq!(pdf.fotos_para_extrair(&[2]).len(), 1);
+        // /Decode invertido: só o JPEG com a marca Adobe sai; o outro sairia com as cores trocadas.
+        let (_, id) = pdf.fotos_para_extrair(&[2])[0];
+        let s = pdf.documento.get_object_mut(id).unwrap().as_stream_mut().unwrap();
+        s.dict.set("Decode", vec![1.into(), 0.into(), 1.into(), 0.into(), 1.into(), 0.into(), 1.into(), 0.into()]);
+        assert!(pdf.extrair_foto(2, id).is_none());
+        pdf.documento.get_object_mut(id).unwrap().as_stream_mut().unwrap().set_content(b"\xFF\xD8\xFF\xEE\x00\x0EAdobe".to_vec());
+        assert!(pdf.extrair_foto(2, id).is_some_and(|f| f.jpeg));
     }
 
     #[test]
