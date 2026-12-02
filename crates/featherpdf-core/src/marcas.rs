@@ -22,6 +22,8 @@ pub struct MarcaDagua {
     pub paginas: Vec<u32>,
     /// Numa camada própria ("Marca d'água"), que o leitor pode esconder.
     pub em_camada: bool,
+    /// Por baixo do conteúdo (o texto fica por cima); numa página escaneada inteira o scan a cobre.
+    pub atras: bool,
 }
 
 /// Cabeçalho e rodapé: esquerda, centro e direita de cada um. Os campos são
@@ -78,10 +80,16 @@ impl DocumentoPdf {
         for &(_, id) in &paginas {
             let (x0, y0, x1, y1) = self.caixa(id);
             let (cx, cy) = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
-            let fecha = self.fluxo(format!(
-                "Q\n{bdc}q /FPmdG gs BT /FPmdF {t} Tf {} rg {c:.4} {s:.4} {:.4} {c:.4} {cx:.2} {cy:.2} Tm {:.2} {:.2} Td {} Tj ET Q{emc}\n",
-                cor(m.cor), -s, -largura / 2.0, -m.tamanho * 0.35, hexa(texto), t = m.tamanho));
-            self.envolver(id, abre, fecha)?;
+            let desenho = format!(
+                "{bdc}q /FPmdG gs BT /FPmdF {t} Tf {} rg {c:.4} {s:.4} {:.4} {c:.4} {cx:.2} {cy:.2} Tm {:.2} {:.2} Td {} Tj ET Q{emc}\n",
+                cor(m.cor), -s, -largura / 2.0, -m.tamanho * 0.35, hexa(texto), t = m.tamanho);
+            if m.atras {
+                let f = self.fluxo(format!("%FPmdAtras\n{desenho}"));
+                self.antepor(id, f)?;
+            } else {
+                let fecha = self.fluxo(format!("Q\n{desenho}"));
+                self.envolver(id, abre, fecha)?;
+            }
             self.por_recurso(id, "Font", "FPmdF", fonte)?;
             self.por_recurso(id, "ExtGState", "FPmdG", estado)?;
             if let Some(c) = camada { self.por_recurso(id, "Properties", "FPmdC", c)?; }
@@ -183,20 +191,30 @@ impl DocumentoPdf {
         for &(_, id) in &escolhidas {
             let (x0, y0, x1, y1) = self.caixa(id);
             let f = self.fluxo(format!("%FPfundo\nq {} rg {x0:.2} {y0:.2} {:.2} {:.2} re f Q\n", self::cor(cor), x1 - x0, y1 - y0));
-            let atual = self.documento.get_dictionary(id).map_err(|e| e.to_string())?.get(b"Contents").ok().cloned();
-            let mut partes = vec![Object::Reference(f)];
-            match atual {
-                Some(Object::Array(v)) => partes.extend(v),
-                Some(Object::Reference(r)) => match self.documento.get_object(r) {
-                    Ok(Object::Array(v)) => partes.extend(v.clone()),
-                    _ => partes.push(Object::Reference(r)),
-                },
-                _ => {}
-            }
-            self.documento.get_dictionary_mut(id).map_err(|e| e.to_string())?.set("Contents", partes);
+            self.antepor(id, f)?;
         }
         self.modificado = true;
         Ok(escolhidas.len() as u32)
+    }
+
+    /// Põe o fluxo `f` antes do conteúdo da página, mas depois do fundo do FeatherPDF (senão o fundo o cobria).
+    fn antepor(&mut self, id: ObjectId, f: ObjectId) -> Result<(), String> {
+        let atual = self.documento.get_dictionary(id).map_err(|e| e.to_string())?.get(b"Contents").ok().cloned();
+        let mut partes = match atual {
+            Some(Object::Array(v)) => v,
+            Some(Object::Reference(r)) => match self.documento.get_object(r) {
+                Ok(Object::Array(v)) => v.clone(),
+                _ => vec![Object::Reference(r)],
+            },
+            _ => Vec::new(),
+        };
+        let doc = &self.documento;
+        let e_fundo = |o: &Object| o.as_reference().ok().and_then(|r| doc.get_object(r).ok()).and_then(|o| o.as_stream().ok())
+            .is_some_and(|s| s.content.starts_with(b"%FPfundo\n"));
+        let lugar = if partes.first().is_some_and(e_fundo) { 1 } else { 0 };
+        partes.insert(lugar, Object::Reference(f));
+        self.documento.get_dictionary_mut(id).map_err(|e| e.to_string())?.set("Contents", partes);
+        Ok(())
     }
 
     /// Tira o fundo que o FeatherPDF pintou (o fluxo que começa com `%FPfundo`); devolve quantas páginas tinham.
@@ -212,7 +230,8 @@ impl DocumentoPdf {
             let props = direto?.get(b"Properties").ok().and_then(|p| self.documento.dereference(p).ok()).and_then(|(_, p)| p.as_dict().ok())?;
             props.get(b"FPmdC").ok()?.as_reference().ok()
         }).collect();
-        let n = self.tirar_nossos(paginas, true, |t| t.starts_with(b"Q\n") && t.windows(20).any(|w| w == b"/FPmdG gs BT /FPmdF "))?;
+        let n = self.tirar_nossos(paginas, true, |t| t.starts_with(b"Q\n") && t.windows(20).any(|w| w == b"/FPmdG gs BT /FPmdF "))?
+            + self.tirar_nossos(paginas, false, |t| t.starts_with(b"%FPmdAtras\n"))?;
         // A camada sai da lista só quando a marca sai de todas as páginas (senão as outras ainda a usam).
         let soltas: std::collections::HashSet<ObjectId> = camadas.into_iter().collect();
         if n > 0 && paginas.is_empty() && !soltas.is_empty() {
@@ -283,7 +302,7 @@ mod testes {
     fn fundo_entra_por_baixo_troca_de_cor_e_sai_sem_levar_a_marca() {
         let mut pdf = pdf_teste();
         pdf.inserir_em_branco(2).unwrap();
-        let m = MarcaDagua { texto: "COPIA".into(), tamanho: 60.0, cor: [0.5; 3], opacidade: 0.3, angulo: 45.0, paginas: vec![], em_camada: false };
+        let m = MarcaDagua { texto: "COPIA".into(), tamanho: 60.0, cor: [0.5; 3], opacidade: 0.3, angulo: 45.0, paginas: vec![], em_camada: false, atras: false };
         pdf.marca_dagua(&m).unwrap();
         let partes = |pdf: &DocumentoPdf, n: u32| pdf.documento.get_dictionary(pdf.id_pagina(n).unwrap()).unwrap().get(b"Contents").unwrap().as_array().unwrap().clone();
         let antes = partes(&pdf, 1);
@@ -299,13 +318,23 @@ mod testes {
         assert_eq!(pdf.tirar_fundo(&[]).unwrap(), 1);
         assert_eq!(partes(&pdf, 1), antes, "a marca d'água e o q de abertura dela ficam");
         assert_eq!(pdf.tirar_fundo(&[]).unwrap(), 0);
+        // Marca atrás: vai depois do fundo (por cima dele) e antes do conteúdo; Remover tira as duas formas.
+        pdf.fundo([0.9; 3], &[1]).unwrap();
+        pdf.marca_dagua(&MarcaDagua { texto: "ATRAS".into(), atras: true, paginas: vec![1], ..m.clone() }).unwrap();
+        let p = partes(&pdf, 1);
+        let conteudo = |o: &Object| pdf.documento.get_object(o.as_reference().unwrap()).unwrap().as_stream().unwrap().content.clone();
+        assert!(conteudo(&p[0]).starts_with(b"%FPfundo") && conteudo(&p[1]).starts_with(b"%FPmdAtras"));
+        let relido = DocumentoPdf::de_bytes(&pdf.serializar().unwrap(), None).unwrap();
+        assert!(relido.texto_pagina(1).unwrap().contains("ATRAS"));
+        assert!(pdf.tirar_marca_dagua(&[]).unwrap() >= 1);
+        assert_eq!(partes(&pdf, 1).len(), 2, "só ficam o fundo e o conteúdo original");
     }
 
     #[test]
     fn marca_e_cabecalho_viram_texto_da_pagina() {
         let mut pdf = pdf_teste();
         pdf.inserir_em_branco(2).unwrap();
-        let m = MarcaDagua { texto: "CONFIDENCIAL".into(), tamanho: 60.0, cor: [0.8, 0.1, 0.1], opacidade: 0.3, angulo: 45.0, paginas: vec![2], em_camada: true };
+        let m = MarcaDagua { texto: "CONFIDENCIAL".into(), tamanho: 60.0, cor: [0.8, 0.1, 0.1], opacidade: 0.3, angulo: 45.0, paginas: vec![2], em_camada: true, atras: false };
         assert_eq!(pdf.marca_dagua(&m).unwrap(), 1);
         let op = CabecalhoRodape { cabecalho: ["{arquivo}".into(), String::new(), String::new()],
             rodape: [String::new(), "Página {pagina} de {total}".into(), String::new()],

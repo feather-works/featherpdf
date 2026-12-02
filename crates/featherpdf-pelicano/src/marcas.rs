@@ -47,13 +47,15 @@ pub struct Marcas {
     pub paginas: String,
     /// Marca d'água numa camada própria, que dá para esconder.
     pub em_camada: bool,
+    /// Marca d'água por baixo do conteúdo.
+    pub atras: bool,
     pub cor_fundo: usize,
 }
 
 impl Default for Marcas {
     fn default() -> Self {
         Self { modo: Modo::Marca, texto: "CONFIDENCIAL".into(), tamanho: "72".into(), cor: 1, opacidade: 0.25, angulo: 45.0,
-            lugares: Default::default(), ultimo: 4, tamanho_cr: "9".into(), cor_cr: 4, paginas: String::new(), em_camada: true, cor_fundo: 0 }
+            lugares: Default::default(), ultimo: 4, tamanho_cr: "9".into(), cor_cr: 4, paginas: String::new(), em_camada: true, atras: false, cor_fundo: 0 }
     }
 }
 
@@ -73,6 +75,7 @@ pub enum Mc {
     Paginas(String),
     EmCamada(bool),
     CorFundo(usize),
+    Atras(bool),
     Aplicar,
     /// Tira o cabeçalho e rodapé que o FeatherPDF escreveu nas páginas escolhidas.
     Remover,
@@ -146,6 +149,7 @@ impl App {
             Mc::Paginas(t) => e.paginas = t,
             Mc::EmCamada(v) => e.em_camada = v,
             Mc::CorFundo(i) => e.cor_fundo = i,
+            Mc::Atras(v) => e.atras = v,
             Mc::Remover => {
                 let paginas = match paginas_do_texto(&e.paginas, total) {
                     Ok(p) => p,
@@ -178,7 +182,7 @@ impl App {
                     }
                     Modo::Marca => {
                         let m = MarcaDagua { texto: e.texto.clone(), tamanho: numero(&e.tamanho).unwrap_or(0.0), cor: CORES[e.cor].1,
-                            opacidade: e.opacidade, angulo: e.angulo, paginas, em_camada: e.em_camada };
+                            opacidade: e.opacidade, angulo: e.angulo, paginas, em_camada: e.em_camada, atras: e.atras };
                         self.editar(move |pdf| pdf.marca_dagua(&m).map(|n| trf!("Marca d'água em {n} página(s). Ctrl+Z desfaz.")))
                     }
                     Modo::Cabecalho => {
@@ -241,8 +245,12 @@ impl App {
                     .push(slider(-90.0..=90.0, e.angulo, |v| Msg::Marca(Mc::Angulo(v))).step(5.0f32))
                     .push([0.0f32, 45.0, 90.0].into_iter().map(|a| escolha(format!("{a:.0}°"), e.angulo == a, mc(Mc::Angulo(a))))
                         .fold(row![].spacing(6), |r, b| r.push(b)))
-                    .push(checkbox(tr("Em camada própria (dá para esconder no painel Camadas)"), e.em_camada)
-                        .on_toggle(|v| Msg::Marca(Mc::EmCamada(v))).size(15).text_size(12.5));
+                    // O texto da caixa de marcar não quebra linha: rótulo curto e a explicação embaixo.
+                    .push(checkbox(tr("Em camada própria"), e.em_camada)
+                        .on_toggle(|v| Msg::Marca(Mc::EmCamada(v))).size(15).text_size(12.5))
+                    .push(checkbox(tr("Atrás do conteúdo"), e.atras)
+                        .on_toggle(|v| Msg::Marca(Mc::Atras(v))).size(15).text_size(12.5))
+                    .push(text(tr("Camada própria: dá para esconder no painel Camadas. Atrás: o texto fica por cima; num scan de página inteira, a marca some.")).size(11.5).color(muted));
                 let [r, g, b] = CORES[e.cor].1;
                 let amostra_txt = text(e.texto.clone()).size(20).font(NEGRITO).color(Color::rgba(r, g, b, e.opacidade.max(0.15)));
                 (tamanho_ok && !e.texto.trim().is_empty(),
@@ -277,6 +285,7 @@ impl App {
             .push(text(match e.modo {
                 Modo::Cabecalho => tr("Entra como texto da página, em Helvetica, no lugar do cabeçalho e rodapé que o FeatherPDF já tiver posto. Ctrl+Z desfaz."),
                 Modo::Fundo => tr("Pinta a página por baixo de tudo; uma página escaneada inteira cobre o fundo. Aplicar de novo troca a cor. Ctrl+Z desfaz."),
+                Modo::Marca if e.atras => tr("Entra como texto da página, por baixo do conteúdo, em Helvetica. Ctrl+Z desfaz."),
                 Modo::Marca => tr("Entra como texto da página, por cima do conteúdo, em Helvetica. Ctrl+Z desfaz."),
             }).size(12).color(muted));
         let mut botoes = row![Space::with_width(Length::FILL)].spacing(8);

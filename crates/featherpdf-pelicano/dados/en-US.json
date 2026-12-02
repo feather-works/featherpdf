@@ -490,7 +490,6 @@
  "Elipse": "Ellipse",
  "Em branco": "Blank",
  "Em cache": "Cached",
- "Em camada própria (dá para esconder no painel Camadas)": "On its own layer (can be hidden in the Layers panel)",
  "Em pé e deitada: como a página aparece na tela.": "Portrait and landscape: how the page appears on screen.",
  "Em quais páginas": "On which pages",
  "Embutida": "Embedded",
@@ -999,7 +998,7 @@
  "Número": "Number",
  "Números de página": "Page numbers",
  "Números de página escritos.": "Page numbers written.",
- "Números de página, Numeração Bates, Marca d'água, Cabeçalho e rodapé (o painel abre com o que o PDF já tem; Remover tira) e Fundo (uma cor clara por baixo das páginas escolhidas).": "Page numbers, Bates numbering, Watermark, Header and footer (the panel opens with what the PDF already has; Remove takes it out) and Background (a light colour beneath the chosen pages).",
+ "Números de página, Numeração Bates, Marca d'água (por cima ou atrás do conteúdo), Cabeçalho e rodapé (o painel abre com o que o PDF já tem; Remover tira) e Fundo (uma cor clara por baixo das páginas escolhidas).": "Page numbers, Bates numbering, Watermark (on top of or behind the content), Header and footer (the panel opens with what the PDF already has; Remove takes it out) and Background (a light colour beneath the chosen pages).",
  "Números de página…": "Page numbers…",
  "O PDF aberto agora.": "The PDF open now.",
  "O PDF já está assinado e tem mudanças: assinar agora quebraria a assinatura anterior. Desfaça as mudanças para acrescentar sua assinatura.": "The PDF is already signed and has changes: signing now would break the previous signature. Undo the changes to add your signature.",
@@ -2455,5 +2454,9 @@
  "Nenhum fundo do FeatherPDF nessas páginas.": "No FeatherPDF background on those pages.",
  "Fundo tirado de {n} página(s). Ctrl+Z desfaz.": "Background removed from {n} page(s). Ctrl+Z undoes.",
  "Fundo em {n} página(s). Ctrl+Z desfaz.": "Background on {n} page(s). Ctrl+Z undoes.",
- "Pinta a página por baixo de tudo; uma página escaneada inteira cobre o fundo. Aplicar de novo troca a cor. Ctrl+Z desfaz.": "Paints the page beneath everything; a full-page scan covers the background. Applying again changes the colour. Ctrl+Z undoes."
+ "Pinta a página por baixo de tudo; uma página escaneada inteira cobre o fundo. Aplicar de novo troca a cor. Ctrl+Z desfaz.": "Paints the page beneath everything; a full-page scan covers the background. Applying again changes the colour. Ctrl+Z undoes.",
+ "Entra como texto da página, por baixo do conteúdo, em Helvetica. Ctrl+Z desfaz.": "Goes in as page text, beneath the content, in Helvetica. Ctrl+Z undoes.",
+ "Em camada própria": "In its own layer",
+ "Atrás do conteúdo": "Behind the content",
+ "Camada própria: dá para esconder no painel Camadas. Atrás: o texto fica por cima; num scan de página inteira, a marca some.": "Own layer: it can be hidden in the Layers panel. Behind: the text stays on top; on a full-page scan the mark disappears."
 }

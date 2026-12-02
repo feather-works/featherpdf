@@ -116,7 +116,7 @@ pub fn executar_fluxo(mut pdf: DocumentoPdf, blocos: &[Bloco]) -> Result<(Vec<u8
                 "convertido para PDF/A-2b".into()
             }
             Bloco::MarcaDagua(texto) => {
-                let n = pdf.marca_dagua(&MarcaDagua { texto: texto.clone(), tamanho: 60.0, cor: [0.5; 3], opacidade: 0.25, angulo: 45.0, paginas: vec![], em_camada: true })?;
+                let n = pdf.marca_dagua(&MarcaDagua { texto: texto.clone(), tamanho: 60.0, cor: [0.5; 3], opacidade: 0.25, angulo: 45.0, paginas: vec![], em_camada: true, atras: false })?;
                 format!("marca d'água em {n} página(s)")
             }
             Bloco::Cabecalho { cabecalho, rodape } => {

@@ -490,7 +490,6 @@
  "Elipse": "Elipse",
  "Em branco": "En blanco",
  "Em cache": "En caché",
- "Em camada própria (dá para esconder no painel Camadas)": "En una capa propia (se puede ocultar en el panel Capas)",
  "Em pé e deitada: como a página aparece na tela.": "Vertical y horizontal: como aparece la página en la pantalla.",
  "Em quais páginas": "En qué páginas",
  "Embutida": "Incrustada",
@@ -999,7 +998,7 @@
  "Número": "Número",
  "Números de página": "Números de página",
  "Números de página escritos.": "Números de página escritos.",
- "Números de página, Numeração Bates, Marca d'água, Cabeçalho e rodapé (o painel abre com o que o PDF já tem; Remover tira) e Fundo (uma cor clara por baixo das páginas escolhidas).": "Números de página, numeración Bates, Marca de agua, Encabezado y pie (el panel se abre con lo que el PDF ya tiene; Quitar lo elimina) y Fondo (un color claro por debajo de las páginas elegidas).",
+ "Números de página, Numeração Bates, Marca d'água (por cima ou atrás do conteúdo), Cabeçalho e rodapé (o painel abre com o que o PDF já tem; Remover tira) e Fundo (uma cor clara por baixo das páginas escolhidas).": "Números de página, numeración Bates, Marca de agua (encima o detrás del contenido), Encabezado y pie (el panel se abre con lo que el PDF ya tiene; Quitar lo elimina) y Fondo (un color claro por debajo de las páginas elegidas).",
  "Números de página…": "Números de página…",
  "O PDF aberto agora.": "El PDF abierto ahora.",
  "O PDF já está assinado e tem mudanças: assinar agora quebraria a assinatura anterior. Desfaça as mudanças para acrescentar sua assinatura.": "El PDF ya está firmado y tiene cambios: firmar ahora rompería la firma anterior. Deshaga los cambios para añadir su firma.",
@@ -2455,5 +2454,9 @@
  "Nenhum fundo do FeatherPDF nessas páginas.": "Ningún fondo de FeatherPDF en esas páginas.",
  "Fundo tirado de {n} página(s). Ctrl+Z desfaz.": "Fondo quitado de {n} página(s). Ctrl+Z deshace.",
  "Fundo em {n} página(s). Ctrl+Z desfaz.": "Fondo en {n} página(s). Ctrl+Z deshace.",
- "Pinta a página por baixo de tudo; uma página escaneada inteira cobre o fundo. Aplicar de novo troca a cor. Ctrl+Z desfaz.": "Pinta la página por debajo de todo; una página escaneada entera cubre el fondo. Aplicar de nuevo cambia el color. Ctrl+Z deshace."
+ "Pinta a página por baixo de tudo; uma página escaneada inteira cobre o fundo. Aplicar de novo troca a cor. Ctrl+Z desfaz.": "Pinta la página por debajo de todo; una página escaneada entera cubre el fondo. Aplicar de nuevo cambia el color. Ctrl+Z deshace.",
+ "Entra como texto da página, por baixo do conteúdo, em Helvetica. Ctrl+Z desfaz.": "Entra como texto de la página, por debajo del contenido, en Helvetica. Ctrl+Z deshace.",
+ "Em camada própria": "En una capa propia",
+ "Atrás do conteúdo": "Detrás del contenido",
+ "Camada própria: dá para esconder no painel Camadas. Atrás: o texto fica por cima; num scan de página inteira, a marca some.": "Capa propia: se puede ocultar en el panel Capas. Detrás: el texto queda encima; en un escaneo de página entera, la marca desaparece."
 }
