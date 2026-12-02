@@ -774,8 +774,10 @@ impl App {
                     .push(opcao(trf!("Todas ({total})"), todas, com(mm.clone(), true)))
                     .push(opcao(trf!("Escolhidas ({escolhidas})"), !todas, com(mm.clone(), false)));
                 let folha = caixa == CaixaPagina::Midia;
-                let valido = margens_pt(&mm, folha).is_some();
-                if !valido { corpo = corpo.push(dlg::aviso("alert-triangle", tr(if folha { "Use números de -200 a 200 (vírgula ou ponto)." } else { "Use números de 0 a 200 (vírgula ou ponto)." }))); }
+                // Na folha, zero em tudo não muda nada: sem botão (nem passo vazio no Ctrl+Z).
+                let numeros = margens_pt(&mm, folha);
+                let valido = numeros.is_some_and(|v| !folha || v.iter().any(|x| *x != 0.0));
+                if numeros.is_none() { corpo = corpo.push(dlg::aviso("alert-triangle", tr(if folha { "Use números de -200 a 200 (vírgula ou ponto)." } else { "Use números de 0 a 200 (vírgula ou ponto)." }))); }
                 corpo = corpo.push(text(tr(if folha { "Margens a partir da folha de hoje. Zero em tudo não muda nada." } else { "✓ = a página já tem essa caixa; escolher mostra as margens dela. Zero em tudo tira a caixa." })).size(12).color(muted))
                     .push(botoes(if caixa == CaixaPagina::Corte { tr("Cortar").into() } else { tr("Definir").into() }, valido.then_some(Msg::Pag(Pag::AplicarMargens))));
                 (tr("Caixas da página"), corpo)

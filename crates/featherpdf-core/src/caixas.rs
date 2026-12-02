@@ -63,10 +63,20 @@ impl DocumentoPdf {
                 let (nx0, ny0, nx1, ny1) = (x0 + esq, y0 + base, x1 - dir, y1 - topo);
                 if nx1 - nx0 < 36.0 || ny1 - ny0 < 36.0 { return Err("Margens grandes demais: sobraria menos de 1,3 cm.".into()); }
                 d.set(caixa.chave(), vec![nx0.into(), ny0.into(), nx1.into(), ny1.into()]);
+                // Folha cortada: as outras caixas não passam dela (senão o painel mostra margem negativa).
+                if caixa == CaixaPagina::Midia {
+                    for c in CaixaPagina::TODAS.into_iter().filter(|c| *c != CaixaPagina::Midia) {
+                        let Some([a, b, c2, e]) = self.retangulo(id, c.chave().as_bytes()) else { continue };
+                        let r = [a.max(nx0), b.max(ny0), c2.min(nx1), e.min(ny1)];
+                        let d = self.documento.get_dictionary_mut(id).map_err(|e| e.to_string())?;
+                        if r[2] - r[0] < 1.0 || r[3] - r[1] < 1.0 { d.remove(c.chave().as_bytes()); }
+                        else { d.set(c.chave(), r.iter().map(|&v| v.into()).collect::<Vec<Object>>()); }
+                    }
+                }
             }
             mudou += 1;
         }
-        self.modificado = true;
+        if mudou > 0 { self.modificado = true; }
         Ok(mudou)
     }
 }
@@ -90,8 +100,11 @@ mod testes {
         pdf2.definir_caixa(&[1], CaixaPagina::Midia, [-10.0, 0.0, 0.0, 20.0]).unwrap();
         let depois = pdf2.geometria(1).unwrap().0;
         assert_eq!([depois[0], depois[1], depois[2], depois[3]], [antes[0] - 10.0, antes[1] + 20.0, antes[2], antes[3]]);
-        assert_eq!(pdf2.caixas_da_pagina(1).unwrap(), [(CaixaPagina::Sangria, [15.0, 5.0, 5.0, -15.0])]);
+        assert_eq!(pdf2.caixas_da_pagina(1).unwrap(), [(CaixaPagina::Sangria, [15.0, 5.0, 5.0, 0.0])], "a sangria não passa da folha cortada");
         assert_eq!(pdf2.definir_caixa(&[1], CaixaPagina::Midia, [0.0; 4]).unwrap(), 0, "zero não mexe na folha");
+        // Folha cortada além da sangria: a sangria encolhe junto e fica sem margem negativa.
+        pdf2.definir_caixa(&[1], CaixaPagina::Midia, [20.0, 0.0, 0.0, 0.0]).unwrap();
+        assert_eq!(pdf2.caixas_da_pagina(1).unwrap(), [(CaixaPagina::Sangria, [0.0, 5.0, 5.0, 0.0])]);
         assert_eq!(pdf2.caixas_da_pagina(1).unwrap().len(), 1);
         assert!(pdf2.definir_caixa(&[1], CaixaPagina::Arte, [300.0, 300.0, 0.0, 0.0]).is_err());
         assert!(pdf2.definir_caixa(&[2], CaixaPagina::Arte, [1.0; 4]).is_err());

@@ -428,7 +428,7 @@ fn dialogo_senha(s: &Senha, seguranca: Option<String>) -> Dialogo<'_, Msg> {
     if s.limitar {
         let p = s.perm;
         // Quem pode copiar já pode ler em voz alta: a caixa só aparece com a cópia bloqueada.
-        let leitor = (!p.copiar).then(|| marca(tr("Leitor de tela pode ler o texto"), p.leitor_de_tela, Marca::Leitor).into());
+        let leitor = (!p.copiar && !s.aes256).then(|| marca(tr("Leitor de tela pode ler o texto"), p.leitor_de_tela, Marca::Leitor).into());
         let mut imprimir = row![marca(tr("Imprimir"), p.imprimir, Marca::Imprimir)].spacing(12);
         if p.imprimir { imprimir = imprimir.push(marca(tr("em alta qualidade"), p.alta_qualidade, Marca::AltaQualidade)); }
         corpo = corpo.push(column![

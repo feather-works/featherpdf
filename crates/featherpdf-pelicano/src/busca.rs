@@ -396,7 +396,7 @@ impl App {
             checkbox(tr("Palavra inteira"), b.opcoes.palavra).on_toggle(|v| Msg::Busca(Busca::Palavra(v))).size(14).text_size(12),
             checkbox(tr("Acentos"), b.opcoes.acentos).on_toggle(|v| Msg::Busca(Busca::Acentos(v))).size(14).text_size(12),
             tooltip(checkbox(tr("Variações"), b.opcoes.variacoes).on_toggle(|v| Msg::Busca(Busca::Variacoes(v))).size(14).text_size(12),
-                tr("Acha a palavra no plural, no feminino e conjugada: contrato, contratos, contratada, contratou."), TooltipPosition::Bottom).style(tema::estilo_dica),
+                tr("Acha a palavra no plural, no feminino e conjugada: contrato, contratos, contratada, contratou. Ignora maiúsculas e acentos."), TooltipPosition::Bottom).style(tema::estilo_dica),
             icone("file-export", tr("Salvar os achados em CSV (página e linha)"), tem.then_some(Msg::Busca(Busca::Exportar))),
         ].spacing(10).align_y(Align::Center));
         if !b.outros.is_empty() {

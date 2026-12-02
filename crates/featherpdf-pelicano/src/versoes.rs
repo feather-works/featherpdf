@@ -15,33 +15,41 @@ use crate::{App, Msg, Painel};
 #[derive(Debug, Clone)]
 pub enum Vs {
     Abrir,
-    Lidas(PathBuf, Result<Vec<Versao>, String>),
+    /// Documento (id da aba), arquivo e versões.
+    Lidas(Option<u64>, PathBuf, Result<Vec<Versao>, String>),
     AbrirVersao(usize),
     /// Compara a versão com o documento aberto, no painel Comparar.
     Comparar(usize),
 }
 
 #[derive(Default)]
-pub struct Versoes { pub arquivo: Option<PathBuf>, pub lista: Option<Result<Vec<Versao>, String>> }
+pub struct Versoes { pub doc: Option<u64>, pub arquivo: Option<PathBuf>, pub lista: Option<Result<Vec<Versao>, String>> }
 
 impl App {
     pub fn update_versoes(&mut self, m: Vs) -> Task<Msg> {
         match m {
             Vs::Abrir => {
                 self.painel = if self.painel == Some(Painel::Versoes) { None } else { Some(Painel::Versoes) };
+                self.versoes.doc = self.id_aberto();
                 let Some(caminho) = self.aberto.as_ref().and_then(|a| a.pdf.origem()).map(|p| p.to_path_buf()) else {
                     self.versoes.lista = Some(Err(tr("O documento ainda não foi salvo: as versões ficam no arquivo.").into()));
                     return Task::none();
                 };
                 self.versoes.lista = None;
+                let doc = self.versoes.doc;
                 return Task::perform(async move {
                     let c = caminho.clone();
                     let r = tokio::task::spawn_blocking(move || std::fs::read(&c).map_err(|e| e.to_string()).map(|b| featherpdf_core::versoes(&b)))
                         .await.unwrap_or_else(|e| Err(e.to_string()));
                     (caminho, r)
-                }, |(c, r)| Msg::Versoes(Vs::Lidas(c, r)));
+                }, move |(c, r)| Msg::Versoes(Vs::Lidas(doc, c, r)));
             }
-            Vs::Lidas(c, r) => { self.versoes.arquivo = Some(c); self.versoes.lista = Some(r); }
+            Vs::Lidas(doc, c, r) => { self.versoes.doc = doc; self.versoes.arquivo = Some(c); self.versoes.lista = Some(r); }
+            // A lista é de outro documento (trocou de aba com o painel aberto): lê de novo em vez de usar a velha.
+            Vs::Comparar(_) | Vs::AbrirVersao(_) if self.versoes.doc != self.id_aberto() => {
+                self.painel = None;
+                return self.update_versoes(Vs::Abrir);
+            }
             Vs::Comparar(i) => {
                 let (Some(caminho), Some(Ok(lista))) = (self.versoes.arquivo.clone(), &self.versoes.lista) else { return Task::none() };
                 let Some(fim) = lista.get(i).map(|v| v.fim) else { return Task::none() };
@@ -74,7 +82,8 @@ impl App {
 
     pub fn painel_versoes(&self) -> Element<'_, Msg> {
         let muted = tema::COR_TEXTO_MUTED();
-        let corpo = match &self.versoes.lista {
+        let lista = self.versoes.lista.as_ref().filter(|_| self.versoes.doc == self.id_aberto());
+        let corpo = match lista {
             None => column![text(tr("Lendo o arquivo…")).size(13).color(muted)],
             Some(Err(e)) => column![text(crate::idioma::tr_erro(e)).size(13).color(muted)],
             Some(Ok(v)) if v.len() <= 1 => column![text(tr("Este arquivo tem uma versão só: ninguém o assinou nem salvou por cima com atualização incremental.")).size(13).color(muted)],
@@ -106,5 +115,23 @@ impl App {
             }
         };
         scrollable(corpo.spacing(8).padding([0, 4])).height(Length::FILL).into()
+    }
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn lista_de_outro_documento_nao_compara() {
+        let (mut app, _) = App::novo();
+        let _ = app.update(Msg::NovoA4);
+        let antigo = app.id_aberto();
+        app.versoes = Versoes { doc: antigo, arquivo: Some(PathBuf::from("/nao/existe.pdf")), lista: Some(Ok(vec![Versao::default(), Versao::default()])) };
+        let _ = app.update(Msg::NovoA4);
+        assert_ne!(app.id_aberto(), antigo, "outra aba");
+        let _ = app.update(Msg::Versoes(Vs::Comparar(0)));
+        assert!(!app.comparar.lendo, "não compara a versão de outro arquivo");
+        assert_eq!(app.versoes.doc, app.id_aberto(), "o painel volta a ler o documento da frente");
     }
 }

@@ -549,7 +549,8 @@ impl DocumentoPdf {
         // Sem limite, a senha do dono é sorteada: ninguém a sabe e tudo fica liberado.
         let sorteada = aleatorio::<16>()?.iter().map(|b| format!("{b:02x}")).collect::<String>();
         let (permissoes, dono) = match &p.limitar {
-            Some((perm, dono)) if !dono.is_empty() => (perm.bits(), dono.as_str()),
+            // No AES-256 (PDF 2.0) o bit do leitor de tela fica sempre ligado: a norma manda e os leitores ignoram.
+            Some((perm, dono)) if !dono.is_empty() => (perm.bits() | if p.aes256 { Permissions::COPYABLE_FOR_ACCESSIBILITY } else { Permissions::empty() }, dono.as_str()),
             Some(_) => return Err("Falta a senha de quem pode mudar as permissões.".into()),
             None => (Permissions::all(), sorteada.as_str()),
         };
@@ -644,7 +645,7 @@ mod testes {
             assert!(!abrir("abre").unwrap().get_pages().is_empty());
             let aberto = DocumentoPdf::de_bytes_com_senha(&bytes, None, Some("abre")).unwrap();
             let s = aberto.seguranca().unwrap();
-            assert!(s.contains(if aes256 { "AES-256" } else { "128 bits" }) && s.contains("copiar") && !s.contains("imprimir") && s.contains("alterar") && !s.contains("mexer nas páginas") && s.contains("leitor de tela"), "{s}");
+            assert!(s.contains(if aes256 { "AES-256" } else { "128 bits" }) && s.contains("copiar") && !s.contains("imprimir") && s.contains("alterar") && !s.contains("mexer nas páginas") && s.contains("leitor de tela") != aes256, "{s}");
             // Trocar a senha de quem já tem: a nova abre, a antiga não.
             let nova = aberto.protegido(&Protecao { senha_abrir: "nova".into(), limitar: None, aes256 }).unwrap();
             assert!(DocumentoPdf::de_bytes_com_senha(&nova, None, Some("nova")).is_ok_and(|d| d.total_paginas() == 1));

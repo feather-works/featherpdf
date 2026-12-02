@@ -2371,7 +2371,7 @@
  "Editar o conteúdo": "Edit the content",
  "Inserir, girar e excluir páginas": "Insert, rotate and delete pages",
  "Variações": "Variations",
- "Acha a palavra no plural, no feminino e conjugada: contrato, contratos, contratada, contratou.": "Finds the word in plural, feminine and conjugated forms: contract, contracts, contracted.",
+ "Acha a palavra no plural, no feminino e conjugada: contrato, contratos, contratada, contratou. Ignora maiúsculas e acentos.": "Finds the word in plural, feminine and conjugated forms: contract, contracts, contracted. Ignores case and accents.",
  "Desligue Variações para trocar: cada forma da palavra viraria o mesmo texto.": "Turn off Variations to replace: every form of the word would become the same text.",
  "Leitor de tela pode ler o texto": "Screen readers can read the text",
  "leitor de tela ler o texto": "screen readers read the text"

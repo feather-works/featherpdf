@@ -6,7 +6,7 @@ use lopdf::Object;
 
 use super::DocumentoPdf;
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Versao {
     /// Bytes do arquivo até o fim desta versão (`&bytes[..fim]` abre como era).
     pub fim: usize,
