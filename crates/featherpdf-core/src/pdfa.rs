@@ -64,9 +64,23 @@ fn fontes_visiveis(doc: &Document) -> (HashSet<ObjectId>, HashSet<ObjectId>) {
 }
 
 /// Fontes citadas por algum dicionário /Font de recursos (as soltas, que a gravação descarta, não contam).
-fn fontes_citadas(doc: &Document) -> HashSet<ObjectId> {
+fn fontes_citadas(doc: &Document) -> HashSet<ObjectId> { citadas_exceto(doc, &HashSet::new()) }
+
+/// Páginas, nós de páginas e os dicionários de recursos delas: o conteúdo que [`fontes_visiveis`] lê.
+fn das_paginas(doc: &Document) -> HashSet<ObjectId> {
     let mut saida = HashSet::new();
-    for o in doc.objects.values() {
+    for pagina in doc.get_pages().into_values() {
+        saida.insert(pagina);
+        if let Ok((_, ids)) = doc.get_page_resources(pagina) { saida.extend(ids); }
+    }
+    saida.extend(doc.objects.iter().filter(|(_, o)| o.as_dict().is_ok_and(|d| nome(d, b"Type") == Some(b"Pages"))).map(|(id, _)| *id));
+    saida
+}
+
+fn citadas_exceto(doc: &Document, fora: &HashSet<ObjectId>) -> HashSet<ObjectId> {
+    let mut saida = HashSet::new();
+    for (id, o) in &doc.objects {
+        if fora.contains(id) { continue; }
         let d = match o { Object::Stream(s) => &s.dict, Object::Dictionary(d) => d, _ => continue };
         // O /Font vem no próprio dicionário de recursos ou no /Resources direto da página/forma.
         let recursos = d.get(b"Resources").ok().and_then(|r| r.as_dict().ok());
@@ -200,11 +214,14 @@ impl DocumentoPdf {
 
         let (visiveis, vistas) = fontes_visiveis(doc);
         let citadas = fontes_citadas(doc);
+        let citadas_fora = citadas_exceto(doc, &das_paginas(doc));
         let mut faltam: Vec<String> = doc.objects.iter()
             .filter(|(id, _)| citadas.contains(id))
             .filter_map(|(id, o)| Some((id, o.as_dict().ok()?)))
             .filter(|(_, d)| nome(d, b"Type") == Some(b"Font") && nome(d, b"Subtype") != Some(b"CIDFontType0") && nome(d, b"Subtype") != Some(b"CIDFontType2"))
-            .filter(|(id, d)| !embutida(doc, d) && (visiveis.contains(id) || !vistas.contains(id)))
+            // Não vista: conta se citada fora das páginas (forma, aparência, campos: conteúdo que não é lido aqui);
+            // citada só pelas páginas e nunca usada é sobra (o PDF em branco do FeatherIO lista as 14 padrão).
+            .filter(|(id, d)| !embutida(doc, d) && (visiveis.contains(id) || !vistas.contains(id) && citadas_fora.contains(id)))
             .map(|(_, d)| d.get(b"BaseFont").and_then(Object::as_name).map_or("sem nome".into(), |n| String::from_utf8_lossy(n).into_owned()))
             .collect();
         faltam.sort();
@@ -414,6 +431,22 @@ mod testes {
         assert!(texto.contains("<pdfaid:part>2</pdfaid:part>") && texto.contains("GTS_PDFA1"));
         let lido = DocumentoPdf::de_bytes(&bytes, None).unwrap();
         assert!(lido.documento.trailer.has(b"ID") && lido.documento.version.as_str() <= "1.7");
+    }
+
+    #[test]
+    fn fonte_sem_uso_so_na_pagina_nao_impede() {
+        // Como o PDF em branco do FeatherIO: Helvetica nos recursos da página, nenhum texto.
+        let mut pdf = crate::testes::pdf_teste();
+        let doc = &mut pdf.documento;
+        let fonte = doc.add_object(dictionary! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica" });
+        let pagina = doc.get_pages()[&1];
+        doc.get_dictionary_mut(pagina).unwrap().set("Resources", dictionary! { "Font" => dictionary! { "F1" => fonte } });
+        let impede = |p: &DocumentoPdf| p.verificar_pdfa().iter().any(|i| i.regra == "Todas as fontes embutidas" && i.situacao == Situacao::Impede);
+        assert!(!impede(&pdf), "sobra nos recursos da página não impede");
+        // A mesma fonte numa forma (conteúdo que a verificação não segue) continua contando.
+        pdf.documento.add_object(lopdf::Stream::new(dictionary! { "Type" => "XObject", "Subtype" => "Form",
+            "Resources" => dictionary! { "Font" => dictionary! { "F1" => fonte } } }, b"BT /F1 9 Tf (x) Tj ET".to_vec()));
+        assert!(impede(&pdf));
     }
 
     #[test]

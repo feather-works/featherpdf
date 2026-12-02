@@ -2950,6 +2950,14 @@ mod testes {
         // `FEATHERPDF_CAPTURA_PROPRIEDADES=1`: com a janela Propriedades do documento aberta.
         if std::env::var_os("FEATHERPDF_CAPTURA_PROPRIEDADES").is_some() { let _ = app.update(Msg::Prop(propriedades::Pp::Abrir)); }
         let foto = |app: &App| capture(&app.view(), Size::new(1672.0, 941.0), 1.0, &app.theme(), &mut Renderer::new(), None);
+        // `FEATHERPDF_CAPTURA_PDFA=2|3`: só a janela Converter, na tela do PDF/A (parte 2b ou 3b).
+        if let Ok(parte) = std::env::var("FEATHERPDF_CAPTURA_PDFA") {
+            let _ = app.update(Msg::Exp(exportar::Ex::Formato(exportar::Formato::PdfA)));
+            let _ = app.update(Msg::Exp(exportar::Ex::Pdfa3(parte == "3")));
+            let png = capture(&app.view_exportar(WindowId::MAIN), Size::new(820.0, 520.0), 1.0, &app.theme(), &mut Renderer::new(), None);
+            std::fs::write(&destino, png).unwrap();
+            return;
+        }
         std::fs::write(&destino, foto(&app)).unwrap();
         if std::env::var_os("FEATHERPDF_CAPTURA_ABAS").is_some() {
             for (i, aba) in [Aba::Paginas, Aba::Editar, Aba::Comentar, Aba::Formularios, Aba::Medir, Aba::Proteger, Aba::Converter, Aba::Exibir].into_iter().enumerate() {

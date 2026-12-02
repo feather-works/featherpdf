@@ -73,6 +73,10 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
 - 02/12: a Nuvem de revisão virou comentário (/Polygon com /BE /S /C, como no Acrobat): entra na lista, troca
   de cor e sai; antes era desenho fixo na página. Também na aba Comentar. Fontes do sistema carregam em segundo
   plano ao abrir (20 ms aqui, com o cache quente; antes no view da faixa Editar).
+- 02/12: PDF/A-3b (guarda anexos, com /AFRelationship e /AF). A verificação de PDF/A não impede mais por fonte
+  sem uso citada só nos recursos das páginas (o PDF em branco do FeatherIO lista as 14 padrão e não virava PDF/A);
+  fonte citada em forma, aparência ou campos continua contando. Os itens da verificação agora saem traduzidos.
+  Captura da janela: FEATHERPDF_CAPTURA_PDFA=2|3.
 - 02/12: versões de arquivo com senha de abrir abrem e comparam (a senha digitada fica só na memória do
   documento aberto, fora do Debug e do disco).
 - Quarta revisão independente de 02/12 (folha, Versões ▸ Comparar, permissões, Variações), corrigida: o painel
