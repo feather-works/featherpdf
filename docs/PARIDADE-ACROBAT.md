@@ -7,7 +7,7 @@
 
 ## Resumo
 
-Total: **649** itens. ✅ feito: **351** · 🟡 parcial: **59** · ❌ falta: **239**.
+Total: **649** itens. ✅ feito: **353** · 🟡 parcial: **57** · ❌ falta: **239**.
 
 Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherPDF não tem nada que dependa de internet ou de IA: saíram da lista os serviços da Adobe (nuvem, compartilhamento, Acrobat Sign remoto, AI Assistant), as seções Compartilhamento e Inteligência artificial e os itens que pedem rede (PDF de página da internet, enviar formulário, procurar atualizações). O OCR local com o modelo latino embutido continua; os modelos baixados de outras línguas saíram. Contagem refeita a partir das linhas de cada seção.
 
@@ -22,13 +22,13 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 7. Compressão e otimização de PDF | 41 | 23 | 1 | 17 |
 | 8. OCR e digitalização | 22 | 10 | 3 | 9 |
 | 9. Comentários e anotações | 40 | 24 | 8 | 8 |
-| 10. Formulários PDF | 42 | 27 | 4 | 11 |
+| 10. Formulários PDF | 42 | 28 | 3 | 11 |
 | 11. Assinaturas eletrônicas e digitais | 25 | 15 | 4 | 6 |
 | 12. Segurança e proteção de documentos | 33 | 20 | 4 | 9 |
 | 13. Hiperlinks, marcadores e navegação | 21 | 18 | 0 | 3 |
 | 14. Camadas PDF | 18 | 9 | 0 | 9 |
 | 15. Cabeçalhos, rodapés, marcas d'água e numeração | 33 | 20 | 1 | 12 |
-| 16. Acessibilidade | 25 | 7 | 5 | 13 |
+| 16. Acessibilidade | 25 | 8 | 4 | 13 |
 | 17. Impressão | 25 | 17 | 0 | 8 |
 | 18. Produção gráfica profissional | 41 | 11 | 4 | 26 |
 | 19. Comparação e análise de documentos | 14 | 6 | 4 | 4 |
@@ -37,7 +37,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 22. Recursos de engenharia, medições e PDF 3D | 28 | 8 | 1 | 19 |
 | 23. Multimídia e documentos interativos | 18 | 1 | 1 | 16 |
 | 24. Preferências e personalização | 15 | 4 | 2 | 9 |
-| **Total** | **649** | **351** | **59** | **239** |
+| **Total** | **649** | **353** | **57** | **239** |
 
 ## Próximos lotes sugeridos
 
@@ -410,7 +410,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Adicionar botões de opção (radio). | ✅ feito | TipoCampo::Opcao |
 | Adicionar listas suspensas. | ✅ feito | CampoNovo::Lista com FF_COMBO |
 | Adicionar caixas de lista. | 🟡 parcial | TipoCampo::Lista, sem caixa de lista separada |
-| Adicionar botões de ação. | 🟡 parcial | TipoCampo::Botao existe, sem ação |
+| Adicionar botões de ação. | ✅ feito | Formulários ▸ Botão: Limpar formulário ou Imprimir, também no Acrobat (core CampoNovo::Botao) |
 | Adicionar campos de assinatura. | ✅ feito | Novo::Assinatura (/FT /Sig) |
 | Adicionar campos de código de barras. | ❌ falta | não há no código |
 | Copiar campos. | ❌ falta | não há no código |
@@ -610,7 +610,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 |---|---|---|
 | Verificar acessibilidade. | ✅ feito | Otimizar ▸ Acessibilidade (preflight "Leitor de tela"): tags, idioma, título, texto de verdade, texto alternativo das figuras, descrição de campos e links, ordem de tabulação, marcadores (core acessibilidade.rs) (30/11) |
 | Gerar relatório de acessibilidade. | ✅ feito | painel com as páginas de cada problema e Salvar relatório (.txt, no idioma da interface) |
-| Identificar problemas estruturais. | 🟡 parcial | inspetor lista problemas (core inspecao.rs Problema), sem relatório de acessibilidade |
+| Identificar problemas estruturais. | ✅ feito | Acessibilidade lista os problemas com as páginas; Salvar relatório grava em texto (preflight.rs) |
 | Criar tags automaticamente. | 🟡 parcial | Acessibilidade ▸ Criar tags: texto vira /P e imagem /Figure na ordem do conteúdo (core criar_tags); sem títulos, listas nem tabelas |
 | Editar tags. | ❌ falta | não há no código |
 | Definir ordem de leitura. | 🟡 parcial | Criar tags usa a ordem do conteúdo; não dá para reordenar à mão |
@@ -685,7 +685,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Utilizar perfis de verificação. | ✅ feito | Preflight por destino: gráfica, escritório ou tela (core preflight.rs Destino) |
 | Criar perfis personalizados. | ❌ falta | não há no código |
 | Identificar erros de impressão. | ✅ feito | Preflight aponta o que impede imprimir (core preflight.rs) |
-| Corrigir problemas detectados. | 🟡 parcial | Preflight só lê; a correção fica em PDF/A, Comprimir e Achatar |
+| Corrigir problemas detectados. | 🟡 parcial | Preflight ▸ Leitor de tela corrige no painel (tags, idioma, título, descrições); os de gráfica ficam em PDF/A, Comprimir e Achatar |
 | Verificar fontes incorporadas. | ✅ feito | core preflight.rs |
 | Verificar resolução de imagens. | ✅ feito | core preflight.rs |
 | Verificar espaços de cor. | ✅ feito | core preflight.rs |

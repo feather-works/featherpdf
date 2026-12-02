@@ -2332,5 +2332,9 @@
  "Lugar inválido.": "Lugar no válido.",
  "Texto trocado. A fonte do PDF não tinha todas as letras: a linha usa {nome} do computador (embutida).": "Texto cambiado. La fuente del PDF no tenía todas las letras: la línea usa {nome} del equipo (incrustada).",
  "Texto trocado em Helvetica: a fonte do PDF não tinha todas as letras.": "Texto cambiado en Helvetica: la fuente del PDF no tenía todas las letras.",
- "Máscara com 9 (número), A (letra), O (letra ou número) ou X (qualquer), até 40 sinais, sem acento nem aspas.": "Máscara con 9 (número), A (letra), O (letra o número) o X (cualquiera), hasta 40 signos, sin acentos ni comillas."
+ "Máscara com 9 (número), A (letra), O (letra ou número) ou X (qualquer), até 40 sinais, sem acento nem aspas.": "Máscara con 9 (número), A (letra), O (letra o número) o X (cualquiera), hasta 40 signos, sin acentos ni comillas.",
+ "Botão": "Botón",
+ "Limpar formulário": "Limpiar formulario",
+ "Ao clicar": "Al hacer clic",
+ "Este botão faz algo que o FeatherPDF não roda (script ou envio).": "Este botón hace algo que FeatherPDF no ejecuta (script o envío)."
 }

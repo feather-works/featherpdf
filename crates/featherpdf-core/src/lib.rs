@@ -67,7 +67,7 @@ pub use comparar::{comparar_texto, sobrepor, Mudanca, Trecho};
 pub use modo_escuro::escurecer;
 pub use navegacao::{Anexo, BordaLink, DestinoNomeado, EstiloBorda, LinkPdf, Marcador, MoverMarcador};
 pub use anotacoes::{cor_do_carimbo, data_civil, hoje, Anotacao, AnotacaoNova, Camada, Marcacao};
-pub use formularios::{obrigatorios_vazios_de, Campo, CampoNovo, TipoCampo};
+pub use formularios::{obrigatorios_vazios_de, AcaoBotao, Campo, CampoNovo, TipoCampo};
 pub use fluxo::{BlocoFluxo, CelulaFluxo, PaginaFluxo};
 pub use inserir::{de_win_ansi, DesenhoNovo, Destino, ImagemNova};
 pub use inspecao::{tamanho, Cor, DetalheObjeto, FonteInfo, Gravidade, ImagemInfo, Inspecao, LinhaArvore, NoEstrutura, Pedaco, Problema, Resumo};

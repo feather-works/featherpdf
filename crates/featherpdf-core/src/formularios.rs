@@ -48,7 +48,11 @@ pub struct Campo {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum CampoNovo { Texto, Multilinha, Caixa, Opcao, Lista(Vec<String>), Data, Assinatura }
+pub enum CampoNovo { Texto, Multilinha, Caixa, Opcao, Lista(Vec<String>), Data, Assinatura, Botao(AcaoBotao) }
+
+/// O que o botão faz ao ser clicado (aqui e no Acrobat).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AcaoBotao { Limpar, Imprimir }
 
 const FF_SO_LEITURA: i64 = 1;
 const FF_OBRIGATORIO: i64 = 1 << 1;
@@ -495,6 +499,23 @@ impl DocumentoPdf {
                 self.por_campo(af, pai)?;
                 return Ok(nome);
             }
+            CampoNovo::Botao(acao) => {
+                // O nome é também o rótulo do botão, centrado.
+                let t = (a * 0.55).clamp(4.0, 12.0);
+                let x = ((l - largura_texto(&nome, FontePdf::Helvetica, t)) / 2.0).max(2.0);
+                let ap = self.forma(l, a, format!("0.9 g 0 0 {l:.2} {a:.2} re f {borda} BT /Helv {t:.2} Tf 0 g {x:.2} {:.2} Td {} Tj ET", (a - t * 0.7) / 2.0, hexa(&nome)),
+                    dictionary! { "Font" => dictionary! { "Helv" => DocumentoPdf::fonte_helvetica(false) } });
+                w.set("FT", "Btn");
+                w.set("Ff", FF_BOTAO);
+                w.set("AP", dictionary! { "N" => Object::Reference(ap) });
+                w.set("MK", dictionary! { "BC" => AZUL_CAMPO.iter().map(|&v| v.into()).collect::<Vec<Object>>(), "BG" => vec![Object::Real(0.9)], "CA" => lopdf::text_string(&nome) });
+                w.set("A", match acao {
+                    AcaoBotao::Limpar => dictionary! { "S" => "ResetForm" },
+                    AcaoBotao::Imprimir => dictionary! { "S" => "Named", "N" => "Print" },
+                });
+                w.set("T", lopdf::text_string(&nome));
+                self.documento.add_object(w)
+            }
             CampoNovo::Assinatura => {
                 w.set("FT", "Sig");
                 let ap = self.forma(l, a, format!("{} RG 0.8 w [3 2] 0 d 0.4 0.4 {:.2} {:.2} re S", cor(AZUL_CAMPO), l - 0.8, a - 0.8), Dictionary::new());
@@ -506,6 +527,16 @@ impl DocumentoPdf {
         self.por_anotacao(pid, raiz)?;
         self.por_campo(af, raiz)?;
         Ok(nome)
+    }
+
+    /// A ação de um botão que o FeatherPDF sabe fazer (limpar o formulário ou imprimir).
+    pub fn acao_do_botao(&self, c: &Campo) -> Option<AcaoBotao> {
+        let a = self.documento.get_dictionary(c.widget).ok()?.get(b"A").ok().and_then(|o| self.dict(o))?;
+        match a.get(b"S").and_then(Object::as_name).ok()? {
+            b"ResetForm" => Some(AcaoBotao::Limpar),
+            b"Named" if a.get(b"N").and_then(Object::as_name).ok() == Some(b"Print") => Some(AcaoBotao::Imprimir),
+            _ => None,
+        }
     }
 
     pub(crate) fn por_campo(&mut self, af: ObjectId, campo: ObjectId) -> Result<(), String> {
@@ -716,5 +747,19 @@ mod testes {
         pdf.limpar_campos().unwrap();
         assert_eq!(turnos(&pdf).iter().map(|c| c.marcada).collect::<Vec<_>>(), [false, true], "volta ao segundo");
         assert_eq!(pdf.campos().into_iter().find(|c| c.nome == "Cidade").unwrap().valor, "", "padrão sem fonte: vazio");
+    }
+
+    #[test]
+    fn botao_de_acao_limpa_ou_imprime() {
+        let mut pdf = crate::testes::pdf_teste();
+        pdf.criar_campo(1, [100.0, 700.0, 250.0, 720.0], &CampoNovo::Texto, "Nome").unwrap();
+        pdf.criar_campo(1, [100.0, 600.0, 200.0, 620.0], &CampoNovo::Botao(AcaoBotao::Limpar), "Limpar formulário").unwrap();
+        pdf.criar_campo(1, [100.0, 500.0, 200.0, 520.0], &CampoNovo::Botao(AcaoBotao::Imprimir), "Imprimir").unwrap();
+        let pdf = DocumentoPdf::de_bytes(&pdf.serializar().unwrap(), None).unwrap();
+        let botoes: Vec<_> = pdf.campos().into_iter().filter(|c| c.tipo == TipoCampo::Botao).collect();
+        assert_eq!(botoes.iter().map(|c| (c.nome.as_str(), pdf.acao_do_botao(c))).collect::<Vec<_>>(),
+            [("Limpar formulário", Some(AcaoBotao::Limpar)), ("Imprimir", Some(AcaoBotao::Imprimir))]);
+        let texto = pdf.campos().into_iter().find(|c| c.nome == "Nome").unwrap();
+        assert_eq!(pdf.acao_do_botao(&texto), None);
     }
 }

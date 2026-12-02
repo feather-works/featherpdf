@@ -1097,6 +1097,8 @@ mod testes {
                 }
             }
         }
+        // Os ícones dos campos vêm numa lista de tuplas, fora das chamadas acima.
+        faltam.extend(App::novo().0.faixa_campos().into_iter().map(|(icone, _, _)| icone).filter(|i| !feather_ui::icones::existe(i)));
         assert!(faltam.is_empty(), "ícones que não existem: {faltam:?}");
     }
 

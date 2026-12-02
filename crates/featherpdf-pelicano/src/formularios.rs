@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use feather_ui::dialogo::{self as dlg, Dialogo};
-use featherpdf_core::{Campo, CampoNovo, DocumentoPdf, TipoCampo};
+use featherpdf_core::{AcaoBotao, Campo, CampoNovo, DocumentoPdf, TipoCampo};
 
 use pelicano::*;
 use pelicano::column;
@@ -14,15 +14,15 @@ use crate::edicao::na_tela;
 use crate::{App, Ferramenta, Msg};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Novo { Texto, Caixa, Opcao, Lista, Data, Assinatura }
+pub enum Novo { Texto, Caixa, Opcao, Lista, Data, Assinatura, Botao }
 
 impl Novo {
     fn nome(self) -> &'static str {
-        match self { Novo::Texto => "Campo de texto", Novo::Caixa => "Caixa de marcar", Novo::Opcao => "Opção", Novo::Lista => "Lista", Novo::Data => "Data", Novo::Assinatura => "Assinatura" }
+        match self { Novo::Texto => "Campo de texto", Novo::Caixa => "Caixa de marcar", Novo::Opcao => "Opção", Novo::Lista => "Lista", Novo::Data => "Data", Novo::Assinatura => "Assinatura", Novo::Botao => "Botão" }
     }
     /// Tamanho (pt) do campo criado com um clique, sem arrastar.
     fn padrao(self) -> (f32, f32) {
-        match self { Novo::Caixa | Novo::Opcao => (12.0, 12.0), Novo::Assinatura => (180.0, 40.0), Novo::Data => (80.0, 18.0), _ => (160.0, 18.0) }
+        match self { Novo::Caixa | Novo::Opcao => (12.0, 12.0), Novo::Assinatura => (180.0, 40.0), Novo::Data => (80.0, 18.0), Novo::Botao => (110.0, 22.0), _ => (160.0, 18.0) }
     }
 }
 
@@ -40,7 +40,7 @@ mod testes {
 }
 
 #[derive(Debug, Clone)]
-pub struct Criando { pagina: u32, caixa: [f32; 4], tipo: Novo, nome: String, opcoes: String }
+pub struct Criando { pagina: u32, caixa: [f32; 4], tipo: Novo, nome: String, opcoes: String, acao: AcaoBotao }
 
 #[derive(Debug, Clone, Default)]
 pub struct Formulario {
@@ -68,6 +68,10 @@ pub enum Fm {
     Caixa { pagina: u32, a: Point, b: Point },
     Nome(String),
     Opcoes(String),
+    /// Ação do botão novo (o nome vira o dela).
+    Acao(AcaoBotao),
+    /// Clique num botão do PDF.
+    Botao(usize),
     Criar,
     Fechar,
     Detectar,
@@ -81,6 +85,10 @@ pub enum Fm {
 fn id_campo(c: &Campo) -> String { format!("campo-{}-{}", c.widget.0, c.widget.1) }
 
 pub fn id_nome() -> &'static str { "campo-nome" }
+
+fn nome_da_acao(a: AcaoBotao) -> &'static str {
+    match a { AcaoBotao::Limpar => "Limpar formulário", AcaoBotao::Imprimir => "Imprimir" }
+}
 
 /// Dias desde 1/1/1970 (algoritmo de Howard Hinnant), e a volta.
 fn dias_de(ano: i32, mes: u32, dia: u32) -> i64 {
@@ -194,6 +202,7 @@ impl App {
             Novo::Lista => CampoNovo::Lista(c.opcoes.split(';').map(|o| o.trim().to_string()).filter(|o| !o.is_empty()).collect()),
             Novo::Data => CampoNovo::Data,
             Novo::Assinatura => CampoNovo::Assinatura,
+            Novo::Botao => CampoNovo::Botao(c.acao),
         };
         self.editar(move |pdf| pdf.criar_campo(c.pagina, c.caixa, &tipo, &c.nome).map(|n| trf!("Campo “{n}” criado. Ctrl+Z desfaz.")))
     }
@@ -284,10 +293,15 @@ impl App {
                     .filter(|t| !t.is_empty()).unwrap_or_else(|| tipo.nome().to_string());
                 // Só a lista pergunta algo (as opções); o resto nasce na hora, e o de texto já recebe o cursor.
                 if tipo == Novo::Lista {
-                    self.form.criando = Some(Criando { pagina, caixa, tipo, nome: rotulo, opcoes: String::new() });
+                    self.form.criando = Some(Criando { pagina, caixa, tipo, nome: rotulo, opcoes: String::new(), acao: AcaoBotao::Limpar });
                     return crate::focar(id_nome());
                 }
-                let novo = self.criar_agora(Criando { pagina, caixa, tipo, nome: rotulo, opcoes: String::new() });
+                // O botão pergunta a ação; o rótulo começa com o nome dela.
+                if tipo == Novo::Botao {
+                    self.form.criando = Some(Criando { pagina, caixa, tipo, nome: nome_da_acao(AcaoBotao::Limpar).into(), opcoes: String::new(), acao: AcaoBotao::Limpar });
+                    return crate::focar(id_nome());
+                }
+                let novo = self.criar_agora(Criando { pagina, caixa, tipo, nome: rotulo, opcoes: String::new(), acao: AcaoBotao::Limpar });
                 if !matches!(tipo, Novo::Texto | Novo::Data) || !self.ultima_edicao_ok { return novo; }
                 self.ferramenta = Ferramenta::Selecionar;
                 self.reler_campos();
@@ -296,6 +310,15 @@ impl App {
             }
             Fm::Nome(t) => if let Some(c) = &mut self.form.criando { c.nome = t },
             Fm::Opcoes(t) => if let Some(c) = &mut self.form.criando { c.opcoes = t },
+            Fm::Acao(acao) => if let Some(c) = &mut self.form.criando { c.acao = acao; c.nome = nome_da_acao(acao).into() },
+            Fm::Botao(i) => {
+                let Some(c) = self.campo(i) else { return Task::none() };
+                return match self.aberto.as_ref().and_then(|a| a.pdf.acao_do_botao(&c)) {
+                    Some(AcaoBotao::Limpar) => Task::done(Msg::Form(Fm::Limpar)),
+                    Some(AcaoBotao::Imprimir) => Task::done(Msg::Imp(crate::imprimir::Im::Abrir)),
+                    None => { self.status = tr("Este botão faz algo que o FeatherPDF não roda (script ou envio).").into(); Task::none() }
+                };
+            }
             Fm::Fechar => self.form.criando = None,
             Fm::Criar => {
                 let Some(c) = self.form.criando.take() else { return Task::none() };
@@ -365,10 +388,6 @@ impl App {
         for (i, c) in campos.iter().enumerate().filter(|(_, c)| c.pagina == n && !(c.tipo == TipoCampo::Assinatura && !c.valor.is_empty())) {
             let r = na_tela(c.caixa, pag, giro, self.zoom);
             let (w, h) = (r.width.max(8.0), r.height.max(8.0));
-            let fundo = move |destaque: bool| move |_: &Theme| Style {
-                background: Some(Background::Color(Color { a: if destaque { 0.25 } else { 0.12 }, ..azul() })),
-                border: Border { color: azul(), width: 1.0, radius: [2.0; 4] }, ..Default::default()
-            };
             let widget: Element<'_, Msg> = match &c.tipo {
                 TipoCampo::Texto { multilinha } => {
                     // O fundo e a borda ficam na caixa inteira do campo; o texto entra sem moldura própria.
@@ -419,7 +438,11 @@ impl App {
                         background: Some(Background::Color(Color { a: if status == Status::Hovered { 0.25 } else { 0.12 }, ..azul() })),
                         border: Border { color: azul(), width: 1.0, radius: [2.0; 4] }, ..Default::default()
                     }).into(),
-                TipoCampo::Botao => container(Space::new(w, h)).style(fundo(false)).into(),
+                TipoCampo::Botao => button(Space::new(w, h)).padding(0).on_press(Msg::Form(Fm::Botao(i)))
+                    .style(move |_, status| Style {
+                        background: (status == Status::Hovered).then_some(Background::Color(Color { a: 0.18, ..azul() })),
+                        ..Default::default()
+                    }).into(),
             };
             pilha = pilha.push(column![Space::with_height(r.y), row![Space::with_width(r.x), container(widget).width(w).height(h)]]);
         }
@@ -498,6 +521,11 @@ impl App {
                     .on_submit(Msg::Form(Fm::Criar)).padding([6, 8]).size(13));
         }
         let pronto = !c.nome.trim().is_empty() && (c.tipo != Novo::Lista || c.opcoes.split(';').any(|o| !o.trim().is_empty()));
+        if c.tipo == Novo::Botao {
+            let opcao = |a: AcaoBotao| button(text(tr(nome_da_acao(a))).size(12)).padding([4, 10])
+                .style(feather_ui::tema::estilo_botao_pequeno(c.acao == a)).on_press(Msg::Form(Fm::Acao(a)));
+            corpo = corpo.push(text(tr("Ao clicar")).size(12)).push(row![opcao(AcaoBotao::Limpar), opcao(AcaoBotao::Imprimir)].spacing(6));
+        }
         if c.tipo == Novo::Assinatura {
             corpo = corpo.push(dlg::aviso("info-circle", tr("Campo vazio onde alguém vai assinar depois (Proteger › Assinar).")));
         }
@@ -508,6 +536,7 @@ impl App {
 
     pub fn faixa_campos(&self) -> Vec<(&'static str, &'static str, Novo)> {
         vec![("input", tr("Texto"), Novo::Texto), ("checkbox", tr("Caixa"), Novo::Caixa), ("circle-dot", tr("Opção"), Novo::Opcao),
-             ("list-select", tr("Lista"), Novo::Lista), ("clock", tr("Data"), Novo::Data), ("signature", tr("Assinatura"), Novo::Assinatura)]
+             ("list-select", tr("Lista"), Novo::Lista), ("clock", tr("Data"), Novo::Data), ("signature", tr("Assinatura"), Novo::Assinatura),
+             ("pointer", tr("Botão"), Novo::Botao)]
     }
 }
