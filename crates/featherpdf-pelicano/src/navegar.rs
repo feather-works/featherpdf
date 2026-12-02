@@ -549,6 +549,7 @@ impl App {
             // `usize::MAX`: sem /Size e grande demais para medir (não é descomprimido só para isso).
             let tamanho = if a.tamanho == usize::MAX { tr("tamanho não informado").to_string() } else if a.tamanho >= 1024 * 1024 { format!("{} MB", numero(a.tamanho as f64 / 1048576.0, 1)) }
                 else { format!("{} KB", numero((a.tamanho as f64 / 1024.0).ceil(), 0)) };
+            let tamanho = match a.pagina { Some(p) => trf!("{tamanho} · comentário na página {p}"), None => tamanho };
             lista = lista.push(row![
                 icones::icone("file-export", 16.),
                 column![text(a.nome.clone()).size(13), text(tamanho).size(11.5).color(muted)].spacing(2).width(Length::FILL),

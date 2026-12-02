@@ -2435,5 +2435,6 @@
  "{} imagem(ns) escaneada(s) sem pontinhos soltos": "{} scanned image(s) without loose specks",
  "Texto corrido": "Flowing text",
  "Página": "Page",
- "Página {} de {}": "Page {} of {}"
+ "Página {} de {}": "Page {} of {}",
+ "{tamanho} · comentário na página {p}": "{tamanho} · comment on page {p}"
 }

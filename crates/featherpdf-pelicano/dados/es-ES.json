@@ -2435,5 +2435,6 @@
  "{} imagem(ns) escaneada(s) sem pontinhos soltos": "{} imagen(es) escaneada(s) sin puntitos sueltos",
  "Texto corrido": "Texto corrido",
  "Página": "Página",
- "Página {} de {}": "Página {} de {}"
+ "Página {} de {}": "Página {} de {}",
+ "{tamanho} · comentário na página {p}": "{tamanho} · comentario en la página {p}"
 }

@@ -104,7 +104,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Navegação por número de página. | ✅ feito | campo de página (Msg::CampoPagina) |
 | Navegação por miniaturas. | ✅ feito | painel Miniaturas (documento.rs) |
 | Navegação por marcadores. | ✅ feito | painel Marcadores, clique leva à página (navegar.rs) |
-| Painel de anexos. | ✅ feito | painel Anexos, salvar anexo (navegar.rs) |
+| Painel de anexos. | ✅ feito | painel Anexos, salvar anexo (navegar.rs); lista também os arquivos de comentários de clipe, com a página (02/12) |
 | Painel de camadas. | ✅ feito | painel Camadas (comentar.rs) |
 | Painel de comentários. | ✅ feito | painel Comentários (comentar.rs) |
 | Rotacionar temporariamente a visualização. | ✅ feito | Ctrl+Shift+= / Ctrl+Shift+-, botão no rodapé, desde a v0.1.9 |

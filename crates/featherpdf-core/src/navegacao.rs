@@ -60,6 +60,8 @@ pub enum MoverMarcador {
 pub struct Anexo {
     pub nome: String,
     pub tamanho: usize,
+    /// Página do comentário de clipe (/FileAttachment) que traz o arquivo; `None`: anexo do documento.
+    pub pagina: Option<u32>,
 }
 
 fn resolver<'a>(doc: &'a lopdf::Document, o: &'a Object) -> Option<&'a Object> {
@@ -815,17 +817,39 @@ impl DocumentoPdf {
         saida
     }
 
-    /// Especificações de arquivo da árvore EmbeddedFiles, na ordem dos nomes.
-    fn especificacoes(&self) -> Vec<(String, &Dictionary)> {
+    /// Especificações de arquivo da árvore EmbeddedFiles, na ordem dos nomes, e depois as dos comentários de
+    /// clipe (/FileAttachment), página a página, com a página.
+    fn especificacoes(&self) -> Vec<(String, &Dictionary, Option<u32>)> {
         let doc = &self.documento;
-        self.pares_anexos().into_iter().filter_map(|(nome, spec)| {
+        let nome_de = |spec: &Dictionary, outro: Option<&Object>| spec.get(b"UF").or_else(|_| spec.get(b"F")).ok()
+            .and_then(|n| lopdf::decode_text_string(n).ok())
+            .or_else(|| outro.and_then(|o| lopdf::decode_text_string(o).ok()))
+            .unwrap_or_else(|| "anexo".into());
+        let mut v: Vec<(String, &Dictionary, Option<u32>)> = self.pares_anexos().into_iter().filter_map(|(nome, spec)| {
             let spec = resolver(doc, spec)?.as_dict().ok()?;
-            let nome = spec.get(b"UF").or_else(|_| spec.get(b"F")).ok()
-                .and_then(|n| lopdf::decode_text_string(n).ok())
-                .or_else(|| lopdf::decode_text_string(nome).ok())
-                .unwrap_or_else(|| "anexo".into());
-            Some((nome, spec))
-        }).collect()
+            Some((nome_de(spec, Some(nome)), spec, None))
+        }).collect();
+        v.extend(self.anexos_em_comentarios().into_iter().map(|(p, _, spec)| (nome_de(spec, None), spec, Some(p))));
+        v
+    }
+
+    /// Comentários de clipe com arquivo dentro: página, posição no /Annots e a especificação.
+    fn anexos_em_comentarios(&self) -> Vec<(u32, usize, &Dictionary)> {
+        let doc = &self.documento;
+        let mut v = Vec::new();
+        for (i, id) in self.ids_paginas().into_iter().enumerate() {
+            let anots = match doc.get_dictionary(id).ok().and_then(|p| p.get(b"Annots").ok()).and_then(|a| resolver(doc, a)) {
+                Some(Object::Array(a)) => a,
+                _ => continue,
+            };
+            for (k, a) in anots.iter().enumerate() {
+                let Some(d) = resolver(doc, a).and_then(|o| o.as_dict().ok()) else { continue };
+                if d.get(b"Subtype").and_then(Object::as_name).ok() != Some(b"FileAttachment") { continue; }
+                let Some(spec) = d.get(b"FS").ok().and_then(|f| resolver(doc, f)).and_then(|f| f.as_dict().ok()) else { continue };
+                if spec.has(b"EF") { v.push((i as u32 + 1, k, spec)); }
+            }
+        }
+        v
     }
 
     /// Anexa o arquivo `nome` ao PDF (painel Anexos). Nome repetido ganha " (2)", " (3)"…
@@ -833,7 +857,7 @@ impl DocumentoPdf {
     pub fn anexar(&mut self, nome: &str, bytes: Vec<u8>) -> Result<String, String> {
         let nome = nome.trim();
         if nome.is_empty() { return Err("O anexo precisa de um nome.".into()); }
-        let usados: std::collections::HashSet<String> = self.especificacoes().into_iter().map(|(n, _)| n).collect();
+        let usados: std::collections::HashSet<String> = self.especificacoes().into_iter().map(|(n, ..)| n).collect();
         let (base, ext) = match nome.rfind('.') { Some(i) if i > 0 => (&nome[..i], &nome[i..]), _ => (nome, "") };
         let unico = (1..).map(|k| if k == 1 { nome.to_string() } else { format!("{base} ({k}){ext}") })
             .find(|n| !usados.contains(n)).unwrap_or_default();
@@ -855,7 +879,19 @@ impl DocumentoPdf {
     /// Tira o anexo `i` (na ordem de `anexos`) da lista do PDF.
     pub fn remover_anexo(&mut self, i: usize) -> Result<(), String> {
         let mut pares: Vec<(Object, Object)> = self.pares_anexos().into_iter().map(|(a, b)| (a.clone(), b.clone())).collect();
-        if i >= pares.len() { return Err("Anexo inexistente.".into()); }
+        // Depois dos do documento vêm os dos comentários de clipe: sai o comentário.
+        if i >= pares.len() {
+            let (pagina, k, _) = *self.anexos_em_comentarios().get(i - pares.len()).ok_or("Anexo inexistente.")?;
+            let id = self.id_pagina(pagina)?;
+            let mut lista = self.lista_anotacoes(id);
+            if k < lista.len() { lista.remove(k); }
+            match self.documento.get_dictionary(id).ok().and_then(|p| p.get(b"Annots").ok()).cloned() {
+                Some(Object::Reference(r)) => { self.documento.objects.insert(r, Object::Array(lista)); }
+                _ => { self.documento.get_dictionary_mut(id).map_err(|e| e.to_string())?.set("Annots", lista); }
+            }
+            self.modificado = true;
+            return Ok(());
+        }
         let (_, spec) = pares.remove(i);
         // Fatura PDF/A-3: o mesmo anexo pode estar também no /AF do catálogo.
         if let Ok(r) = spec.as_reference() {
@@ -921,7 +957,7 @@ impl DocumentoPdf {
     /// Nome e bytes do anexo `i`, só se couber em `teto` (a busca lê assim, sem descomprimir
     /// anexo gigante na thread da tela).
     pub fn anexo_ate(&self, i: usize, teto: u64) -> Option<(String, Vec<u8>)> {
-        let (nome, spec) = self.especificacoes().into_iter().nth(i)?;
+        let (nome, spec, _) = self.especificacoes().into_iter().nth(i)?;
         let bytes = self.conteudo_anexo_ate(spec, teto)?;
         Some((nome, bytes))
     }
@@ -936,7 +972,7 @@ impl DocumentoPdf {
         // descomprimido, com 64 MB para todos juntos (mil anexos apontando para uma bomba
         // descomprimiam cada um). Sem como medir: usize::MAX.
         let mut orcamento: u64 = 64 << 20;
-        self.especificacoes().into_iter().map(|(nome, spec)| {
+        self.especificacoes().into_iter().map(|(nome, spec, pagina)| {
             let declarado = self.fluxo_anexo(spec).and_then(|s| s.dict.get(b"Params").ok())
                 .and_then(|p| match p { Object::Reference(r) => self.documento.get_dictionary(*r).ok(), o => o.as_dict().ok() })
                 .and_then(|p| p.get(b"Size").and_then(Object::as_i64).ok()).and_then(|n| usize::try_from(n).ok());
@@ -944,13 +980,13 @@ impl DocumentoPdf {
                 Some(b) => { orcamento -= b.len() as u64; b.len() }
                 None => { orcamento = 0; usize::MAX }
             });
-            Anexo { nome, tamanho }
+            Anexo { nome, tamanho, pagina }
         }).collect()
     }
 
     /// Nome e bytes do anexo `i` (na ordem de `anexos`).
     pub fn anexo(&self, i: usize) -> Result<(String, Vec<u8>), String> {
-        let (nome, spec) = self.especificacoes().into_iter().nth(i).ok_or("Anexo inexistente.")?;
+        let (nome, spec, _) = self.especificacoes().into_iter().nth(i).ok_or("Anexo inexistente.")?;
         let bytes = self.conteudo_anexo(spec).ok_or_else(|| format!("Não consegui ler o anexo {nome}."))?;
         Ok((nome, bytes))
     }
@@ -958,6 +994,26 @@ impl DocumentoPdf {
 
 #[cfg(test)]
 mod testes {
+    #[test]
+    fn anexo_em_comentario_de_clipe_entra_na_lista() {
+        use lopdf::{dictionary, Object, Stream};
+        let mut pdf = crate::testes::pdf_teste();
+        pdf.anexar("doc.txt", b"do documento".to_vec()).unwrap();
+        let doc = &mut pdf.documento;
+        let arquivo = doc.add_object(Stream::new(dictionary! { "Type" => "EmbeddedFile" }, b"do comentario".to_vec()));
+        let spec = doc.add_object(dictionary! { "Type" => "Filespec", "F" => Object::string_literal("nota.txt"), "EF" => dictionary! { "F" => arquivo } });
+        let clipe = doc.add_object(dictionary! { "Type" => "Annot", "Subtype" => "FileAttachment", "FS" => spec,
+            "Rect" => vec![10.into(), 10.into(), 30.into(), 30.into()] });
+        let pg = pdf.id_pagina(1).unwrap();
+        pdf.documento.get_dictionary_mut(pg).unwrap().set("Annots", vec![Object::Reference(clipe)]);
+        let lista = pdf.anexos();
+        assert_eq!(lista.iter().map(|a| (a.nome.as_str(), a.pagina)).collect::<Vec<_>>(), [("doc.txt", None), ("nota.txt", Some(1))]);
+        assert_eq!(pdf.anexo(1).unwrap().1, b"do comentario");
+        pdf.remover_anexo(1).unwrap();
+        assert!(pdf.lista_anotacoes(pg).is_empty(), "o comentário saiu");
+        assert_eq!(pdf.anexos().len(), 1);
+    }
+
     #[test]
     fn marcadores_pelos_titulos() {
         let mut pdf = crate::objetos::testes::pdf_com("BT /F1 24 Tf 72 750 Td (Capitulo Um) Tj ET \
@@ -1006,7 +1062,7 @@ mod testes {
         let c = doc.catalog_mut().unwrap();
         c.set("Names", dictionary! { "EmbeddedFiles" => dictionary! { "Names" => vec![Object::string_literal("dados.csv"), spec.into()] } });
         c.set("Outlines", raiz);
-        assert_eq!(pdf.anexos(), [crate::Anexo { nome: "dados.csv".into(), tamanho: 7 }]);
+        assert_eq!(pdf.anexos(), [crate::Anexo { nome: "dados.csv".into(), tamanho: 7, pagina: None }]);
         assert_eq!(pdf.anexo(0).unwrap().1, b"a;b\n1;2");
         assert_eq!(pdf.marcadores(), [crate::Marcador { nivel: 1, titulo: "POLÍCIA".into(), pagina: 1 }]);
     }
