@@ -105,7 +105,7 @@ impl DocumentoPdf {
         let mut sem_texto = Vec::new();
         for (&id, &n) in &numeros {
             let conteudo = doc.get_page_content_with_limit(id, crate::TETO_FLUXO).unwrap_or_default();
-            let recursos = doc.get_page_resources(id).ok().and_then(|(r, ids)| r.cloned().or_else(|| ids.first().and_then(|i| doc.get_dictionary(*i).ok().cloned())));
+            let recursos = crate::objetos::recursos_da_pagina(doc, id).ok().and_then(|(r, ids)| r.cloned().or_else(|| ids.first().and_then(|i| doc.get_dictionary(*i).ok().cloned())));
             if !tem_texto(doc, &conteudo, recursos.as_ref(), 0, &mut HashSet::new()) { sem_texto.push(n); }
         }
         sem_texto.sort_unstable();

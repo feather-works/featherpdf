@@ -415,7 +415,7 @@ impl Escritor<'_> {
 fn usos_das_fontes(doc: &Document) -> HashMap<ObjectId, (String, BTreeSet<u32>)> {
     let mut usos: HashMap<ObjectId, (String, BTreeSet<u32>)> = HashMap::new();
     for (n, pid) in crate::paginas_numeradas(doc) {
-        let (recursos, herdados) = doc.get_page_resources(pid).unwrap_or((None, vec![]));
+        let (recursos, herdados) = crate::objetos::recursos_da_pagina(doc, pid).unwrap_or((None, vec![]));
         let dicts = recursos.into_iter().chain(herdados.iter().filter_map(|h| doc.get_dictionary(*h).ok()));
         for r in dicts {
             let Some(fontes) = r.get(b"Font").ok().and_then(|f| dicionario(doc, f)) else { continue };

@@ -218,6 +218,9 @@ impl DocumentoPdf {
     pub fn tarjar_com_cor(&mut self, marcas: &[(u32, [f32; 4])], rotulo: &str, cor: [f32; 3], apagar: ApagarPixels<'_>) -> Result<usize, String> {
         let mut por_pagina: BTreeMap<u32, Vec<[f32; 4]>> = BTreeMap::new();
         for &(p, c) in marcas { por_pagina.entry(p).or_default().push(c); }
+        // Cada página com os seus recursos (herdados do /Pages viram cópia dela): o que a tarja troca ou
+        // tira (imagem, propriedades) fica só na página tarjada e não escapa por um dicionário do pai.
+        if !por_pagina.is_empty() { self.achatar()?; }
         let mut letras = 0;
         // PieceInfo: o original editável do Illustrator e de outros editores, com o texto tarjado; fica também
         // em formas e imagens, não só na página. Nada o desenha: sai de todo o arquivo.
@@ -390,7 +393,7 @@ impl DocumentoPdf {
     /// podem ser herdados ou divididos com outras páginas: a página ganha cópia própria.
     fn trocar_xobjeto(&mut self, pagina: ObjectId, nome: &[u8], novo: Option<ObjectId>) {
         let doc = &self.documento;
-        let Ok((direto, herdados)) = doc.get_page_resources(pagina) else { return };
+        let Ok((direto, herdados)) = crate::objetos::recursos_da_pagina(doc, pagina) else { return };
         let dicts: Vec<&Dictionary> = direto.into_iter().chain(herdados.iter().filter_map(|r| doc.get_dictionary(*r).ok())).collect();
         let xobj = |d: &Dictionary| match d.get(b"XObject") {
             Ok(Object::Reference(r)) => doc.get_dictionary(*r).ok().cloned(),
@@ -414,7 +417,7 @@ impl DocumentoPdf {
         fn em(rec: &mut Dictionary, nomes: &[Vec<u8>], refs: &mut Vec<ObjectId>, props: &mut Vec<ObjectId>) {
             match rec.get_mut(b"Properties") { Ok(Object::Dictionary(p)) => limpar(p, nomes, refs), Ok(Object::Reference(r)) => props.push(*r), _ => {} }
         }
-        let Ok((direto, herdados)) = self.documento.get_page_resources(pagina) else { return };
+        let Ok((direto, herdados)) = crate::objetos::recursos_da_pagina(&self.documento, pagina) else { return };
         let direto = direto.is_some();
         let (mut refs, mut props) = (Vec::new(), Vec::new());
         if direto {
@@ -576,7 +579,7 @@ mod testes {
         c.set("Elem", elem);
         pdf.tarjar(&[(1, PAGINA)], "", &|_, _| Some((b"\xff\xd8JPEGPRETO".to_vec(), 9, 1))).unwrap();
         assert_eq!(pdf.documento.get_object(x).unwrap().as_stream().unwrap().content, b"abcdefghi");
-        let rec = pdf.documento.get_page_resources(id).unwrap().0.unwrap().clone();
+        let rec = crate::objetos::recursos_da_pagina(&pdf.documento, id).unwrap().0.unwrap().clone();
         let agora = rec.get(b"XObject").unwrap().as_dict().unwrap().get(b"Im2").unwrap().as_reference().unwrap();
         assert_ne!(agora, x, "a página tarjada aponta para a cópia");
         let im3 = rec.get(b"XObject").unwrap().as_dict().unwrap().get(b"Im3").unwrap().as_reference().unwrap();
@@ -636,6 +639,35 @@ mod testes {
             Object::Stream(st) => achar(&st.decompressed_content_with_limit(crate::TETO_FLUXO).unwrap_or_else(|_| st.content.clone())) || st.dict.iter().any(|(_, v)| tem(v)),
             _ => false,
         }
+    }
+
+    #[test]
+    fn recursos_herdados_escritos_no_pai_valem_para_objetos_e_tarja() {
+        use lopdf::{dictionary, Stream};
+        // Recursos direto no /Pages (sem referência), nada na página: o lopdf não os acha sozinho.
+        let mut pdf = crate::objetos::testes::pdf_com("q 200 0 0 100 50 50 cm /Im1 Do Q BT /F1 12 Tf 72 700 Td (Segredo) Tj ET");
+        let id = pdf.id_pagina(1).unwrap();
+        let raiz = pdf.documento.get_dictionary(id).unwrap().get(b"Parent").unwrap().as_reference().unwrap();
+        let recursos = pdf.documento.get_dictionary(id).unwrap().get(b"Resources").ok().and_then(|r| match r {
+            Object::Reference(r) => pdf.documento.get_dictionary(*r).ok().cloned(), Object::Dictionary(d) => Some(d.clone()), _ => None }).unwrap();
+        let img = pdf.documento.add_object(Stream::new(dictionary! { "Type" => "XObject", "Subtype" => "Image", "Width" => 2, "Height" => 1,
+            "ColorSpace" => "DeviceGray", "BitsPerComponent" => 8 }, vec![0, 255]));
+        let mut recursos = recursos;
+        recursos.set("XObject", dictionary! { "Im1" => img });
+        pdf.documento.get_dictionary_mut(id).unwrap().remove(b"Resources");
+        pdf.documento.get_dictionary_mut(raiz).unwrap().set("Resources", recursos);
+        let objetos = pdf.objetos(1).unwrap();
+        assert!(objetos.iter().any(|o| matches!(o.tipo, crate::TipoObjeto::Imagem { .. })), "{objetos:?}");
+        // A tarja na página inteira: a imagem não pode continuar desenhada.
+        pdf.tarjar(&[(1, [0.0, 0.0, 2000.0, 2000.0])], "", &|_, _| None).unwrap();
+        let relido = DocumentoPdf::de_bytes(&pdf.serializar().unwrap(), None).unwrap();
+        assert!(!relido.texto_pagina(1).unwrap().contains("Segredo"));
+        // Sem conseguir apagar os pixels, a imagem inteira vira um pixel preto: /Im1 da página não é mais a original.
+        let (direto, ids) = crate::objetos::recursos_da_pagina(&pdf.documento, id).unwrap();
+        let im1 = direto.into_iter().chain(ids.iter().filter_map(|i| pdf.documento.get_dictionary(*i).ok()))
+            .find_map(|r| r.get(b"XObject").ok().and_then(|x| match x { Object::Reference(i) => pdf.documento.get_dictionary(*i).ok(), Object::Dictionary(d) => Some(d), _ => None }))
+            .and_then(|x| x.get(b"Im1").ok()).and_then(|o| o.as_reference().ok());
+        assert!(im1.is_some() && im1 != Some(img), "a imagem sob a tarja ficou desenhada: {im1:?}");
     }
 
     #[test]

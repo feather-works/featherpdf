@@ -76,6 +76,38 @@ pub(crate) fn conteudo_da_pagina(doc: &Document, id: ObjectId, teto: usize) -> R
 /// edição de objetos: antes (fundo, marca atrás e os "q" de abertura das de cima) e depois (as de cima).
 pub(crate) type Fora = (Vec<Object>, Vec<Object>);
 
+/// Como `get_page_resources` do lopdf, mas também com o /Resources escrito direto (sem referência) num
+/// /Pages acima da página: o lopdf só segue os por referência, e aí a página ficava sem fontes nem imagens.
+pub(crate) fn recursos_da_pagina(doc: &Document, id: ObjectId) -> lopdf::Result<(Option<&Dictionary>, Vec<ObjectId>)> {
+    let (direto, ids) = doc.get_page_resources(id)?;
+    if direto.is_some() || !ids.is_empty() { return Ok((direto, ids)); }
+    let mut no = doc.get_dictionary(id).ok().and_then(|d| d.get(b"Parent").ok()).and_then(|p| p.as_reference().ok());
+    for _ in 0..64 {
+        let Some(d) = no.and_then(|n| doc.get_dictionary(n).ok()) else { break };
+        match d.get(b"Resources") {
+            Ok(Object::Dictionary(r)) => return Ok((Some(r), Vec::new())),
+            Ok(Object::Reference(r)) => return Ok((None, vec![*r])),
+            _ => {}
+        }
+        no = d.get(b"Parent").ok().and_then(|p| p.as_reference().ok());
+    }
+    Ok((None, Vec::new()))
+}
+
+/// Fontes da página pelo nome, com os recursos de `recursos_da_pagina` (o primeiro nome vale).
+pub(crate) fn fontes_da_pagina(doc: &Document, id: ObjectId) -> HashMap<Vec<u8>, &Dictionary> {
+    let mut fontes = HashMap::new();
+    let Ok((direto, ids)) = recursos_da_pagina(doc, id) else { return fontes };
+    for r in direto.into_iter().chain(ids.iter().filter_map(|i| doc.get_dictionary(*i).ok())) {
+        let lista = match r.get(b"Font") { Ok(Object::Reference(i)) => doc.get_dictionary(*i).ok(), Ok(Object::Dictionary(d)) => Some(d), _ => None };
+        for (nome, f) in lista.into_iter().flat_map(|l| l.iter()) {
+            let f = match f { Object::Reference(i) => doc.get_dictionary(*i).ok(), Object::Dictionary(d) => Some(d), _ => None };
+            if let Some(f) = f { fontes.entry(nome.clone()).or_insert(f); }
+        }
+    }
+    fontes
+}
+
 /// Bytes do fluxo (descomprimido quando dá).
 pub(crate) fn texto_do_fluxo(doc: &Document, o: &Object) -> Vec<u8> {
     let Ok(r) = o.as_reference() else { return Vec::new() };
@@ -601,9 +633,9 @@ impl DocumentoPdf {
 
     /// Fontes e XObjects da página, com herança.
     pub(crate) fn recursos(&self, id: ObjectId) -> (HashMap<Vec<u8>, &Dictionary>, HashMap<Vec<u8>, ObjectId>) {
-        let fontes = self.documento.get_page_fonts(id).unwrap_or_default().into_iter().collect();
+        let fontes = fontes_da_pagina(&self.documento, id);
         let mut xobjetos = HashMap::new();
-        if let Ok((direto, herdados)) = self.documento.get_page_resources(id) {
+        if let Ok((direto, herdados)) = crate::objetos::recursos_da_pagina(&self.documento, id) {
             let mut dicts: Vec<&Dictionary> = direto.into_iter().collect();
             dicts.extend(herdados.iter().filter_map(|r| self.documento.get_dictionary(*r).ok()));
             for d in dicts {
@@ -623,7 +655,7 @@ impl DocumentoPdf {
     /// ExtGState da página que trazem fonte (`/Font [ref tamanho]`), pelo nome usado no `gs`.
     fn fontes_de_gs(&self, id: ObjectId) -> HashMap<Vec<u8>, (ObjectId, f32)> {
         let doc = &self.documento;
-        let Ok((direto, herdados)) = doc.get_page_resources(id) else { return HashMap::new() };
+        let Ok((direto, herdados)) = crate::objetos::recursos_da_pagina(doc, id) else { return HashMap::new() };
         let mut dicts: Vec<&Dictionary> = direto.into_iter().collect();
         dicts.extend(herdados.iter().filter_map(|r| doc.get_dictionary(*r).ok()));
         let mut achadas = HashMap::new();

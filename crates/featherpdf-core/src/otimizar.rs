@@ -381,7 +381,7 @@ pub(crate) fn exibicoes(doc: &Document) -> HashMap<ObjectId, ((f32, f32), BTreeS
     let mut saida = Saida::new();
     let mut orcamento = 10_000;
     for (pagina, id) in crate::paginas_numeradas(doc) {
-        let (recursos, herdados) = doc.get_page_resources(id).unwrap_or((None, vec![]));
+        let (recursos, herdados) = crate::objetos::recursos_da_pagina(doc, id).unwrap_or((None, vec![]));
         let mut nomes = xobjetos(doc, recursos.map(|r| Object::Dictionary(r.clone())).as_ref());
         for h in herdados { for (k, v) in xobjetos(doc, Some(&Object::Reference(h))) { nomes.entry(k).or_insert(v); } }
         let conteudo = doc.get_page_content_with_limit(id, crate::TETO_FLUXO).unwrap_or_default();

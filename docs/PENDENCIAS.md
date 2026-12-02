@@ -88,6 +88,9 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
   cabeçalho, números e Bates no conteúdo (agora a edição de objetos não os vê e os devolve no lugar; a tarja
   continua vendo a página inteira). Ficam: a imagem da marca continua no arquivo depois de Remover (como as
   fontes); uma página com um fluxo "q" solto do próprio PDF pode perder esse "q" no Remover (a conta q/Q fica par).
+- 02/12: /Resources escrito direto num /Pages (sem referência) não era achado pelo lopdf: a edição de objetos
+  ficava sem fontes e imagens e a tarja não trocava a imagem sob a caixa (2 dos 25 PDFs reais). Agora
+  `recursos_da_pagina` cobre esse caso em todo o núcleo e a tarja achata as páginas antes.
 - Depois da 1.0: subconjunto de fonte no texto novo com letras fora da Helvetica (hoje o programa TrueType vai
   inteiro, centenas de KB por fonte); pede um subsetter (crate nova), não entra perto do congelamento.
 - 02/12, tarde, varredura nos 25 PDFs reais (só ok/erro): marcadores pelos títulos, endireitar, tirar pontinhos,

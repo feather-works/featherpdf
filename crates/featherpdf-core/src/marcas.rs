@@ -265,7 +265,7 @@ impl DocumentoPdf {
     /// páginas pedidas (vazio = todas) e a camada "Marca d'água" dela; devolve quantas páginas tinham.
     pub fn tirar_marca_dagua(&mut self, paginas: &[u32]) -> Result<u32, String> {
         let camadas: Vec<ObjectId> = self.escolhidas(paginas)?.into_iter().filter_map(|(_, id)| {
-            let (direto, _) = self.documento.get_page_resources(id).ok()?;
+            let (direto, _) = crate::objetos::recursos_da_pagina(&self.documento, id).ok()?;
             let props = direto?.get(b"Properties").ok().and_then(|p| self.documento.dereference(p).ok()).and_then(|(_, p)| p.as_dict().ok())?;
             props.get(b"FPmdC").ok()?.as_reference().ok()
         }).collect();

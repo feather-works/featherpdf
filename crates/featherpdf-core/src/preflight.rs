@@ -114,8 +114,8 @@ fn uso_da_pagina(doc: &Document, id: ObjectId) -> Uso {
             _ => {}
         }
     }
-    if let Ok((Some(res), _)) = doc.get_page_resources(id) { recursos(doc, res, &mut uso, &mut BTreeSet::new(), 0); }
-    for r in doc.get_page_resources(id).map(|(_, ids)| ids).unwrap_or_default() {
+    if let Ok((Some(res), _)) = crate::objetos::recursos_da_pagina(doc, id) { recursos(doc, res, &mut uso, &mut BTreeSet::new(), 0); }
+    for r in crate::objetos::recursos_da_pagina(doc, id).map(|(_, ids)| ids).unwrap_or_default() {
         if let Ok(res) = doc.get_dictionary(r) { recursos(doc, res, &mut uso, &mut BTreeSet::new(), 0); }
     }
     uso

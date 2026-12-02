@@ -80,7 +80,7 @@ fn fontes_visiveis(doc: &Document) -> Leitura {
     l.percorridos.extend(doc.objects.iter().filter(|(_, o)| o.as_dict().is_ok_and(|d| nome(d, b"Type") == Some(b"Pages"))).map(|(id, _)| *id));
     for pagina in doc.get_pages().into_values() {
         l.percorridos.insert(pagina);
-        let Ok((direto, ids)) = doc.get_page_resources(pagina) else { continue };
+        let Ok((direto, ids)) = crate::objetos::recursos_da_pagina(doc, pagina) else { continue };
         l.percorridos.extend(ids.iter().copied());
         let recursos: Vec<&Dictionary> = direto.into_iter().chain(ids.iter().filter_map(|id| doc.get_dictionary(*id).ok())).collect();
         let (fontes, xobjetos) = (mapa(doc, &recursos, b"Font"), mapa(doc, &recursos, b"XObject"));
