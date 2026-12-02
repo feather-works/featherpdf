@@ -28,7 +28,8 @@ pub struct OpcoesCompressao {
     pub dpi: Option<f32>,
     /// Qualidade do JPEG regravado (1–100).
     pub qualidade: u8,
-    /// Miniaturas, dados privados de editor (PieceInfo), streams vazios e links e marcadores
+    /// Miniaturas, dados privados de editor (PieceInfo, em qualquer objeto), imagens alternativas,
+    /// dados de captura web, streams vazios e links e marcadores
     /// que levam a página que não existe.
     pub limpar: bool,
     pub anexos: bool,
@@ -513,9 +514,17 @@ impl DocumentoPdf {
         if opcoes.limpar {
             // Sem `delete_zero_length_streams`: ele apaga também a referência (/AP /N, /XObject /Fm0) e deixa o PDF inválido.
             for id in doc.get_pages().into_values() {
-                if let Ok(p) = doc.get_dictionary_mut(id) { p.remove(b"Thumb"); p.remove(b"PieceInfo"); }
+                if let Ok(p) = doc.get_dictionary_mut(id) { p.remove(b"Thumb"); }
             }
-            if let Ok(c) = doc.catalog_mut() { c.remove(b"PieceInfo"); }
+            // Dados privados de editor (o Illustrator guarda o desenho inteiro de novo no /PieceInfo de uma forma)
+            // e imagens alternativas de impressão (/Alternates, que nenhum leitor atual usa), em qualquer objeto.
+            for o in doc.objects.values_mut() {
+                let d = match o { Object::Dictionary(d) => d, Object::Stream(s) => &mut s.dict, _ => continue };
+                d.remove(b"PieceInfo");
+                d.remove(b"Alternates");
+            }
+            // Dados de captura de página web.
+            if let Ok(c) = doc.catalog_mut() { c.remove(b"SpiderInfo"); }
         }
         if opcoes.anexos { tirar_anexos(&mut doc); }
         if let Some(dpi) = opcoes.dpi { reduzir_imagens(&mut doc, dpi, opcoes.qualidade, reamostrar); }
@@ -655,6 +664,23 @@ mod testes {
         }
         assert!(pdf.seguranca().is_none());
         assert!(pdf.protegido(&Protecao { senha_abrir: String::new(), limitar: None, aes256: true }).is_err());
+    }
+
+    #[test]
+    fn limpar_tira_dados_de_editor_e_imagens_alternativas() {
+        let mut pdf = exemplo();
+        let privado = pdf.documento.add_object(lopdf::Stream::new(lopdf::dictionary! {}, vec![7; 4000]));
+        let forma = pdf.documento.add_object(lopdf::Stream::new(lopdf::dictionary! { "Type" => "XObject", "Subtype" => "Form",
+            "PieceInfo" => lopdf::dictionary! { "Illustrator" => lopdf::dictionary! { "Private" => privado } },
+            "Alternates" => vec![Object::Reference(privado)] }, b"0 0 m".to_vec()));
+        let pagina = pdf.id_pagina(1).unwrap();
+        pdf.documento.get_dictionary_mut(pagina).unwrap().set("Teste", forma);
+        pdf.documento.catalog_mut().unwrap().set("SpiderInfo", lopdf::dictionary! { "V" => 1.0 });
+        let bytes = pdf.comprimido(OpcoesCompressao { dpi: None, qualidade: 75, limpar: true, anexos: false, zopfli: false }, &|_, _, _| None).unwrap();
+        let d = Document::load_mem(&bytes).unwrap();
+        assert!(!d.objects.values().any(|o| o.as_dict().or_else(|_| o.as_stream().map(|s| &s.dict)).is_ok_and(|d| d.has(b"PieceInfo") || d.has(b"Alternates"))));
+        assert!(!d.catalog().unwrap().has(b"SpiderInfo"));
+        assert!(!d.objects.values().filter_map(|o| o.as_stream().ok()).any(|s| s.decompressed_content().unwrap_or(s.content.clone()) == vec![7; 4000]), "o dado privado sai do arquivo");
     }
 
     #[test]

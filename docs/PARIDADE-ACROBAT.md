@@ -7,7 +7,7 @@
 
 ## Resumo
 
-Total: **649** itens. ✅ feito: **375** · 🟡 parcial: **35** · ❌ falta: **239**.
+Total: **649** itens. ✅ feito: **376** · 🟡 parcial: **34** · ❌ falta: **239**.
 
 Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherPDF não tem nada que dependa de internet ou de IA: saíram da lista os serviços da Adobe (nuvem, compartilhamento, Acrobat Sign remoto, AI Assistant), as seções Compartilhamento e Inteligência artificial e os itens que pedem rede (PDF de página da internet, enviar formulário, procurar atualizações). O OCR local com o modelo latino embutido continua; os modelos baixados de outras línguas saíram. Contagem refeita a partir das linhas de cada seção.
 
@@ -19,7 +19,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 4. Organização de páginas | 27 | 25 | 1 | 1 |
 | 5. Criação de PDF | 21 | 8 | 3 | 10 |
 | 6. Conversão e exportação | 33 | 19 | 3 | 11 |
-| 7. Compressão e otimização de PDF | 41 | 23 | 1 | 17 |
+| 7. Compressão e otimização de PDF | 41 | 24 | 0 | 17 |
 | 8. OCR e digitalização | 22 | 10 | 3 | 9 |
 | 9. Comentários e anotações | 40 | 32 | 0 | 8 |
 | 10. Formulários PDF | 42 | 30 | 1 | 11 |
@@ -37,7 +37,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 22. Recursos de engenharia, medições e PDF 3D | 28 | 8 | 1 | 19 |
 | 23. Multimídia e documentos interativos | 18 | 1 | 1 | 16 |
 | 24. Preferências e personalização | 15 | 4 | 2 | 9 |
-| **Total** | **649** | **375** | **35** | **239** |
+| **Total** | **649** | **376** | **34** | **239** |
 
 ## Próximos lotes sugeridos
 
@@ -297,7 +297,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Remover fontes incorporadas quando permitido e apropriado. | ❌ falta | não há no código |
 | Criar subconjuntos de fontes. | ❌ falta | não há no código |
 | Otimizar informações de fontes. | ❌ falta | não há no código |
-| Remover objetos desnecessários. | 🟡 parcial | limpar cobre miniaturas, PieceInfo e streams vazios, não outros objetos |
+| Remover objetos desnecessários. | ✅ feito | Comprimir ▸ limpar: miniaturas, dados privados de editor (PieceInfo em qualquer objeto), imagens alternativas, captura web, links quebrados; scripts, anexos e camadas ocultas em Limpar e sanitizar |
 | Remover miniaturas incorporadas. | ✅ feito | miniaturas (otimizar.rs limpar) |
 | Remover índices de pesquisa. | ❌ falta | não há no código |
 | Remover objetos não referenciados. | ✅ feito | prune_objects em serializar (lib.rs) |
