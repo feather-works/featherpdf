@@ -55,6 +55,22 @@ fn divisoria<'a>(altura: f32) -> Element<'a, Msg> {
     container(Space::new(1.0, altura)).style(|_| Style::default().background(COR_BORDA_SUAVE())).into()
 }
 
+/// Texto da página em parágrafos: a linha que não termina frase continua na seguinte (o hífen de fim de
+/// linha some); linha vazia, ponto final e dois-pontos fecham o parágrafo.
+pub(crate) fn texto_corrido(t: &str) -> String {
+    let mut saida = String::new();
+    for linha in t.lines().map(str::trim) {
+        if linha.is_empty() { if !saida.ends_with("\n\n") && !saida.is_empty() { saida.push_str("\n\n"); } continue; }
+        if saida.is_empty() || saida.ends_with('\n') { saida.push_str(linha); continue; }
+        let fecha = saida.ends_with(['.', ':', '!', '?']);
+        if fecha { saida.push_str("\n\n"); }
+        else if saida.ends_with('-') && linha.chars().next().is_some_and(char::is_lowercase) { saida.pop(); }
+        else { saida.push(' '); }
+        saida.push_str(linha);
+    }
+    saida
+}
+
 pub fn janela(app: &App) -> Element<'_, Msg> {
     if app.aberto.is_none() { return app.view_inicio(); }
     let corpo: Element<'_, Msg> = if app.apresentacao.is_some() {
@@ -67,7 +83,22 @@ pub fn janela(app: &App) -> Element<'_, Msg> {
             botao(tr(if app.modo_escuro { "Página clara" } else { "Página escura" }), Msg::ModoEscuro),
             botao(tr("Sair da leitura (Esc)"), Msg::Leitura),
         ].spacing(6);
-        column![barra_documento(app), stack![mesa(app), container(barra).width(Length::FILL).align_x(Align::End).padding(12u16)]].into()
+        let barra = barra.push(botao(tr(if app.leitura_corrida { "Página" } else { "Texto corrido" }), Msg::LeituraCorrida));
+        let fundo: Element<'_, Msg> = if app.leitura_corrida {
+            // Reflow: o texto da página em parágrafos, centrado, no tamanho do A−/A+; setas trocam de página.
+            let total = app.total_paginas();
+            let nav = row![
+                botao("‹".into(), Msg::IrPagina(app.pagina.saturating_sub(1).max(1))),
+                text(trf!("Página {} de {}", app.pagina, total)).size(12).color(COR_TEXTO_MUTED()),
+                botao("›".into(), Msg::IrPagina((app.pagina + 1).min(total.max(1)))),
+            ].spacing(10).align_y(Align::Center);
+            let corpo = column![
+                text(texto_corrido(&app.texto_da_pagina.1)).size((16.0 * app.zoom).clamp(12.0, 48.0)).line_height(1.5),
+                nav,
+            ].spacing(24);
+            scrollable(container(container(corpo).max_width(760.0)).width(Length::FILL).align_x(Align::Center).padding([56u16, 24])).height(Length::FILL).into()
+        } else { mesa(app) };
+        column![barra_documento(app), stack![fundo, container(barra).width(Length::FILL).align_x(Align::End).padding(12u16)]].into()
     } else {
         let mut meio = row![].spacing(10).height(Length::FILL);
         if app.ferramentas_abertas { meio = meio.push(painel_ferramentas(app)); }
@@ -1093,6 +1124,12 @@ pub(crate) fn alcas<'a>(puxar: impl Fn(ResizeDirection) -> Msg) -> Element<'a, M
 #[cfg(test)]
 mod testes {
     use super::{papel, comandos_achados, App, Msg};
+
+    #[test]
+    fn texto_corrido_junta_as_linhas_em_paragrafos() {
+        let t = "O contrato tem pra-\nzo de trinta\ndias corridos.\nCláusula 2:\nmulta de 2%.\n\n\nAssinaturas";
+        assert_eq!(super::texto_corrido(t), "O contrato tem prazo de trinta dias corridos.\n\nCláusula 2:\n\nmulta de 2%.\n\nAssinaturas");
+    }
 
     /// Nome de ícone errado desenha o quadrado vazio sem avisar: confere os da faixa e dos painéis.
     #[test]

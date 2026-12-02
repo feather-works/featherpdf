@@ -1207,7 +1207,7 @@
  "Página em branco inserida depois da {depois}.": "Blank page inserted after page {depois}.",
  "Página entre 1 e {total}.": "Page between 1 and {total}.",
  "Página escura": "Dark page",
- "Página escura inverte as cores para ler à noite: fotos ficam como são, mas logotipo em fundo branco e página escaneada escurecem junto. Leitura esconde as barras e deixa à mão A−/A+ (zoom) e Página escura. Apresentar (F5) mostra uma página por vez em tela cheia: setas, espaço ou Page Down passam, Esc sai. Rolagem automática (Ctrl+Shift+H) desce o documento sozinha: ↓ acelera, ↑ desacelera, Esc para.": "Dark page inverts the colors for reading at night: photos stay as they are, but logos on white background and scanned pages darken too. Reading hides the bars and keeps A−/A+ (zoom) and Dark page at hand. Present (F5) shows one page at a time in full screen: arrows, space or Page Down advance, Esc exits. Auto-scroll (Ctrl+Shift+H) scrolls the document by itself: ↓ speeds up, ↑ slows down, Esc stops.",
+ "Página escura inverte as cores para ler à noite: fotos ficam como são, mas logotipo em fundo branco e página escaneada escurecem junto. Leitura esconde as barras e deixa à mão A−/A+ (zoom), Página escura e Texto corrido (o texto da página em parágrafos, no tamanho do A−/A+, bom para tela pequena). Apresentar (F5) mostra uma página por vez em tela cheia: setas, espaço ou Page Down passam, Esc sai. Rolagem automática (Ctrl+Shift+H) desce o documento sozinha: ↓ acelera, ↑ desacelera, Esc para.": "Dark page inverts the colors for reading at night: photos stay as they are, but logos on white background and scanned pages darken too. Reading hides the bars and keeps A−/A+ (zoom), Dark page and Flowing text (the page text in paragraphs, at the A−/A+ size, good for small screens) at hand. Present (F5) shows one page at a time in full screen: arrows, space or Page Down advance, Esc exits. Auto-scroll (Ctrl+Shift+H) scrolls the document by itself: ↓ speeds up, ↑ slows down, Esc stops.",
  "Página fora do documento.": "Page outside the document.",
  "Página ou endereço": "Page or address",
  "Página web (.html)": "Web page (.html)",
@@ -2432,5 +2432,8 @@
  "Endireitar": "Straighten",
  "Tirar pontinhos do scan": "Remove scan specks",
  "pontinhos soltos do scanner\nviram papel": "loose scanner specks\nbecome paper",
- "{} imagem(ns) escaneada(s) sem pontinhos soltos": "{} scanned image(s) without loose specks"
+ "{} imagem(ns) escaneada(s) sem pontinhos soltos": "{} scanned image(s) without loose specks",
+ "Texto corrido": "Flowing text",
+ "Página": "Page",
+ "Página {} de {}": "Page {} of {}"
 }

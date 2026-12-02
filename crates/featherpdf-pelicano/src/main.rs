@@ -278,6 +278,7 @@ pub enum Msg {
     AlternarFaixa,
     /// Modo leitura: só a barra de título e as páginas.
     Leitura,
+    LeituraCorrida,
     /// Apresentação: tela cheia, uma página por vez em fundo preto (F5; Esc sai).
     Apresentar,
     /// Rolagem automática (Ctrl+Shift+H, como no Acrobat): liga/desliga.
@@ -432,6 +433,8 @@ pub struct App {
     pub aba: Aba,
     pub faixa_aberta: bool,
     pub leitura: bool,
+    /// Na leitura, o texto da página em parágrafos, no tamanho do A−/A+ (reflow), em vez da página.
+    pub leitura_corrida: bool,
     /// Rolagem automática ligada: velocidade (px por segundo) e a hora do último quadro.
     rolagem_auto: Option<(f32, Instant)>,
     /// Em apresentação: o zoom e a disposição de antes, para voltar ao sair.
@@ -586,6 +589,7 @@ impl App {
             aba: Aba::Inicio,
             faixa_aberta: config.faixa,
             leitura: false,
+            leitura_corrida: false,
             apresentacao: None,
             rolagem_auto: None,
             ferramentas_abertas: config.ferramentas,
@@ -1476,7 +1480,8 @@ impl App {
 
     /// Lê o texto da página atual só quando o painel "Texto da página" está aberto.
     fn atualizar_texto(&mut self) {
-        if self.painel != Some(Painel::Texto) || self.texto_da_pagina.0 == self.pagina { return; }
+        let quer = self.painel == Some(Painel::Texto) || (self.leitura && self.leitura_corrida);
+        if !quer || self.texto_da_pagina.0 == self.pagina { return; }
         let Some(a) = &self.aberto else { return };
         let texto = match a.pdf.texto_pagina(self.pagina) {
             Ok(t) if t.trim().is_empty() => tr("Esta página não tem texto: pode ser imagem ou texto em curvas.").into(),
@@ -1837,6 +1842,7 @@ impl App {
             }
             Msg::AlternarFaixa => { self.faixa_aberta = !self.faixa_aberta; self.config.faixa = self.faixa_aberta; self.config.gravar(); }
             Msg::Leitura => self.leitura = !self.leitura,
+            Msg::LeituraCorrida => { self.leitura_corrida = !self.leitura_corrida; self.texto_da_pagina.0 = 0; }
             Msg::RolagemAuto => {
                 if self.rolagem_auto.take().is_some() { self.status = tr("Rolagem automática desligada.").into(); }
                 else if self.aberto.is_some() {
@@ -2938,7 +2944,7 @@ mod testes {
             let geracao = app.geracao;
             let _ = app.update(Msg::Desenhada { geracao, pagina, escala: 1.0, trecho: None, resultado });
         }
-        // `FEATHERPDF_CAPTURA_PAINEL=acessibilidade|tarja|assinar|marca|comentarios|folha|senha|comparar|leitura|comprimir|marcadores|regras`: com esse painel (ou diálogo) aberto.
+        // `FEATHERPDF_CAPTURA_PAINEL=acessibilidade|tarja|assinar|marca|comentarios|folha|senha|comparar|leitura|comprimir|marcadores|regras|corrido`: com esse painel (ou diálogo) aberto.
         match std::env::var("FEATHERPDF_CAPTURA_PAINEL").as_deref() {
             Ok("acessibilidade") => { let _ = app.update(Msg::Preflight(preflight::Pf::Acessibilidade)); }
             Ok("tarja") => { let _ = app.update(Msg::AlternarPainel(Painel::Tarja)); }
@@ -2953,6 +2959,7 @@ mod testes {
             Ok("marcadores") => { let _ = app.update(Msg::AlternarPainel(Painel::Marcadores)); }
             Ok("comprimir") => { let _ = app.update(Msg::Prot(proteger::Pr::AbrirComprimir)); }
             Ok("leitura") => { let _ = app.update(Msg::Leitura); }
+            Ok("corrido") => { let _ = app.update(Msg::Leitura); let _ = app.update(Msg::LeituraCorrida); }
             Ok("comparar") => {
                 use featherpdf_core::{Mudanca, Trecho};
                 let t = |m, x: &str| Trecho { mudanca: m, texto: x.into(), pagina_antiga: Some(1), pagina_nova: Some(1) };
