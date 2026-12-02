@@ -73,6 +73,10 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
 - 02/12: a Nuvem de revisão virou comentário (/Polygon com /BE /S /C, como no Acrobat): entra na lista, troca
   de cor e sai; antes era desenho fixo na página. Também na aba Comentar. Fontes do sistema carregam em segundo
   plano ao abrir (20 ms aqui, com o cache quente; antes no view da faixa Editar).
+- 02/12: Comprimir grava em cinza o scan colorido sem cor de verdade (no máximo 1 ponto em 10 mil com diferença de
+  canais acima de 40; caneta azul e carimbo ficam coloridos); o /ColorSpace e o /Decode seguem os canais do JPEG.
+  Nos 25 PDFs reais: 6 ganharam imagem em cinza; Comprimir Padrão levou o conjunto de 21,0 MB a 14,5 MB (sem
+  medir quanto disso é do cinza). Também: as 11 mensagens de erro do núcleo sem tradução ganharam en/es.
 - Quinta revisão independente de 02/12 (PDF/A-3b, fontes, tags, limpeza), corrigida com teste: o PDF/A-3b punha no
   /AF anexo já removido (o objeto solto voltava ao arquivo; agora poda antes e mantém o /AF que havia); a regra
   das fontes sem uso deixava passar fonte visível desenhada por forma (recursos por referência ou herdados) —
