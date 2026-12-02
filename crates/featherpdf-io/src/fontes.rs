@@ -214,6 +214,16 @@ mod testes {
     use super::ler_nome;
 
     #[test]
+    fn lista_em_fonte_de_dois_bytes_vira_lista_nas_tags() {
+        let linhas = ["Itens do pedido →", "• primeiro item", "• segundo item", "1. terceiro item"];
+        let Some(fonte) = super::fonte_que_tem(&linhas.concat(), false, false) else { return }; // máquina sem fonte com →
+        let mut pdf = crate::criar_a4().unwrap();
+        for (i, l) in linhas.iter().enumerate() { pdf.inserir_texto_unicode(1, 72.0, 700.0 - 20.0 * i as f32, l, 11.0, false, [0.0; 3], &fonte).unwrap(); }
+        let t = pdf.criar_tags().unwrap();
+        assert_eq!((t.itens, t.paragrafos), (3, 1), "{t:?}");
+    }
+
+    #[test]
     fn texto_com_letras_fora_da_helvetica() {
         let texto = "Seta → ≥ α ✓ €";
         let Some(fonte) = super::fonte_que_tem(texto, false, false) else { return }; // máquina sem fonte com essas letras

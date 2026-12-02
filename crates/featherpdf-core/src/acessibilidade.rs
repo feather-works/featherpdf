@@ -289,28 +289,46 @@ fn letras_do_bloco(bloco: &[lopdf::content::Operation]) -> usize {
 
 /// Item de lista pelo começo do texto do bloco: `Some(true)` se o bloco é só o marcador ("•" sozinho,
 /// como o Word grava), `Some(false)` se o marcador vem junto do texto, `None` se não é item.
-// shortcut: lê os bytes da primeira string, então só pega fonte simples (WinAnsi/Symbol); fonte de dois bytes
-// (Type0) fica como parágrafo. Decodificar pelo /ToUnicode se aparecer lista de Type0 sem tag.
-fn item_de_lista(bloco: &[lopdf::content::Operation]) -> Option<bool> {
-    fn bytes(o: &Object, saida: &mut Vec<u8>) {
-        match o { Object::String(s, _) => saida.extend_from_slice(s), Object::Array(a) => a.iter().for_each(|x| bytes(x, saida)), _ => {} }
-    }
-    let mut t = Vec::new();
-    for o in bloco.iter().filter(|o| matches!(o.operator.as_str(), "Tj" | "TJ" | "'" | "\"")) { o.operands.iter().for_each(|x| bytes(x, &mut t)); }
-    let t: Vec<u8> = t.into_iter().skip_while(|c| *c == b' ').collect();
-    let vazio = |r: &[u8]| r.iter().all(|c| *c == b' ');
-    // • (WinAnsi 0x95, Symbol 0xB7), – (0x96): marcador com ou sem texto depois.
-    if let Some((&c, resto)) = t.split_first() {
-        if matches!(c, 0x95 | 0xB7 | 0x96) && (resto.is_empty() || resto[0] == b' ') { return Some(vazio(resto)); }
-        if c == b'-' && resto.first() == Some(&b' ') && !vazio(resto) { return Some(false); }
+fn item_de_lista(texto: &str) -> Option<bool> {
+    let t = texto.trim_start();
+    let vazio = |r: &str| r.trim().is_empty();
+    let mut letras = t.chars();
+    // Marcadores: •, ·, –, ▪, ◦, ●, ■, ○ e os do Symbol/Wingdings que o Word grava na área privada.
+    if let Some(c) = letras.next() {
+        let resto = letras.as_str();
+        if matches!(c, '•' | '·' | '–' | '▪' | '◦' | '●' | '■' | '○' | '\u{f0b7}' | '\u{f0a7}' | '\u{f0d8}' | '\u{f076}')
+            && (resto.is_empty() || resto.starts_with([' ', '\t'])) { return Some(vazio(resto)); }
+        if c == '-' && resto.starts_with(' ') && !vazio(resto) { return Some(false); }
     }
     // 1. 2) 10.
-    let digitos = t.iter().take_while(|c| c.is_ascii_digit()).count();
-    if (1..=2).contains(&digitos) && matches!(t.get(digitos), Some(b'.' | b')')) {
+    let digitos = t.chars().take_while(char::is_ascii_digit).count();
+    if (1..=2).contains(&digitos) && matches!(t[digitos..].chars().next(), Some('.' | ')')) {
         let resto = &t[digitos + 1..];
-        if resto.is_empty() || resto[0] == b' ' { return Some(vazio(resto)); }
+        if resto.is_empty() || resto.starts_with(' ') { return Some(vazio(resto)); }
     }
     None
+}
+
+/// Começo do texto do bloco (as primeiras strings), decodificado pela fonte em uso (`fonte` segue o Tf,
+/// como `tf` em `tamanho_do_bloco`). Sem codificação lida, os bytes valem como WinAnsi.
+fn comeco_do_texto<'a>(bloco: &[lopdf::content::Operation], fonte: &mut Vec<u8>, cods: &HashMap<Vec<u8>, lopdf::Encoding<'a>>) -> String {
+    let mut saida = String::new();
+    for op in bloco {
+        match op.operator.as_str() {
+            "Tf" => if let Some(n) = op.operands.first().and_then(|o| o.as_name().ok()) { *fonte = n.to_vec(); },
+            "Tj" | "TJ" | "'" | "\"" if saida.chars().count() < 8 => {
+                let mut bytes = Vec::new();
+                fn junta(o: &Object, b: &mut Vec<u8>) { match o { Object::String(s, _) => b.extend_from_slice(s), Object::Array(a) => a.iter().for_each(|x| junta(x, b)), _ => {} } }
+                op.operands.iter().for_each(|o| junta(o, &mut bytes));
+                match cods.get(fonte.as_slice()).and_then(|e| lopdf::Document::decode_text(e, &bytes).ok()) {
+                    Some(t) => saida.push_str(&t),
+                    None => saida.extend(bytes.iter().map(|&b| match b { 0x95 | 0xB7 => '•', 0x96 => '–', b => b as char })),
+                }
+            }
+            _ => {}
+        }
+    }
+    saida
 }
 
 /// Tamanho da letra de um bloco BT…ET (Tf × escala do Tm), seguindo o Tf que vem de antes (`tf`).
@@ -375,7 +393,14 @@ impl DocumentoPdf {
         for (i, id) in self.ids_paginas().into_iter().enumerate() {
             let pagina = i as u32 + 1;
             let Ok(conteudo) = crate::objetos::conteudo_da_pagina(&self.documento, id, crate::TETO_FLUXO) else { feito.puladas.push(pagina); continue };
-            let (_, xobjetos) = self.recursos(id);
+            let (fontes, xobjetos) = self.recursos(id);
+            // Codificação de cada fonte da página, lida uma vez (o /ToUnicode da Type0 vale mais que o /Encoding).
+            let copias: HashMap<Vec<u8>, lopdf::Dictionary> = fontes.iter().filter_map(|(n, d)| Some((n.clone(), crate::objetos::copia_para_codificar(d)?))).collect();
+            let cods: HashMap<Vec<u8>, lopdf::Encoding> = fontes.iter().filter_map(|(n, d)| {
+                let d = copias.get(n).unwrap_or(d);
+                Some((n.clone(), d.get_font_encoding_with_limit(&self.documento, crate::TETO_FLUXO).ok()?))
+            }).collect();
+            let mut fonte = Vec::new();
             let imagem = |nome: &[u8]| xobjetos.get(nome).and_then(|r| self.documento.get_object(*r).ok()).and_then(|o| o.as_stream().ok())
                 .is_some_and(|s| s.dict.get(b"Subtype").and_then(Object::as_name).ok() == Some(b"Image"));
             let mut ops = Vec::with_capacity(conteudo.operations.len() + 8);
@@ -403,7 +428,7 @@ impl DocumentoPdf {
                     while let Some(o) = it.next() { let fim = o.operator == "ET"; bloco.push(o); if fim { break } }
                     let tamanho = tamanho_do_bloco(&bloco, &mut tf);
                     if bloco.iter().any(|o| matches!(o.operator.as_str(), "Tj" | "TJ" | "'" | "\"")) {
-                        let tipo = match (tipo_do_texto(tamanho, letras_do_bloco(&bloco)), item_de_lista(&bloco)) {
+                        let tipo = match (tipo_do_texto(tamanho, letras_do_bloco(&bloco)), item_de_lista(&comeco_do_texto(&bloco, &mut fonte, &cods))) {
                             ("P", Some(true)) => "Lbl",
                             ("P", Some(false)) => "LBody",
                             ("P", None) if depois_do_marcador => "LBody",
@@ -417,6 +442,7 @@ impl DocumentoPdf {
                     } else { ops.extend(bloco); }
                 } else if op.operator == "Tf" {
                     tamanho_do_bloco(std::slice::from_ref(&op), &mut tf);
+                    comeco_do_texto(std::slice::from_ref(&op), &mut fonte, &cods);
                     ops.push(op);
                 } else if op.operator == "Do" && op.operands.first().and_then(|o| o.as_name().ok()).is_some_and(imagem) {
                     depois_do_marcador = false;

@@ -151,7 +151,7 @@ struct Fonte<'a> {
 /// Cópia da fonte Type0 sem o /Encoding, para a codificação sair do /ToUnicode.
 /// O lopdf não lê CMap de codificação embutido (o Word grava assim) e cai num
 /// código de 1 byte que não decifra nada; com o /ToUnicode ele acerta.
-fn copia_para_codificar(dict: &Dictionary) -> Option<Dictionary> {
+pub(crate) fn copia_para_codificar(dict: &Dictionary) -> Option<Dictionary> {
     let tipo0 = dict.get(b"Subtype").and_then(Object::as_name).is_ok_and(|s| s == b"Type0");
     if !tipo0 || !dict.has(b"ToUnicode") { return None; }
     let mut c = dict.clone();
