@@ -282,6 +282,9 @@ pub(crate) fn lzw_para_flate(doc: &mut Document, estrito: bool) -> Result<usize,
     Ok(n)
 }
 
+/// Chave na página endireitada, com o ângulo (chave própria: os leitores ignoram).
+const MARCA_ENDIREITADA: &[u8] = b"FeatherPDFEndireitada";
+
 pub(crate) fn trocar_por_jpeg(doc: &mut Document, id: ObjectId, jpeg: Vec<u8>, largura: u32, altura: u32) {
     // Já era de um canal (DeviceGray, CalGray, ICCBased com /N 1): fica como está, com o perfil.
     let um_canal = doc.get_object(id).and_then(Object::as_stream).ok().and_then(|s| s.dict.get(b"ColorSpace").ok()).is_some_and(|cs| {
@@ -570,13 +573,20 @@ impl DocumentoPdf {
     // shortcut: scan em CCITT (fax) não é lido por `extrair_foto` e fica como está; ler pelo io se aparecer.
     pub fn endireitar(&mut self, paginas: &[u32], medir: &dyn Fn(ImagemCrua<'_>) -> Option<f32>) -> Result<Vec<(u32, f32)>, String> {
         let exibidas = exibicoes(&self.documento);
+        // A máscara de transparência entra em `exibicoes` com o tamanho da dona: não é candidata.
+        let mascaras: HashSet<ObjectId> = exibidas.keys().filter_map(|id| {
+            self.documento.get_object(*id).and_then(Object::as_stream).ok()?.dict.get(b"SMask").ok()?.as_reference().ok()
+        }).collect();
         let mut feitas = Vec::new();
         for &p in paginas {
             let id_pg = self.id_pagina(p)?;
-            let Some(caixa) = self.herdado(id_pg, b"MediaBox").and_then(matriz_4) else { continue };
+            // Já endireitada (os pixels continuam tortos: medir de novo giraria outra vez).
+            if self.documento.get_dictionary(id_pg).is_ok_and(|d| d.has(MARCA_ENDIREITADA)) { continue; }
+            // Gira em volta do centro da área visível (CropBox), não da folha.
+            let Some(caixa) = self.herdado(id_pg, b"CropBox").or_else(|| self.herdado(id_pg, b"MediaBox")).and_then(matriz_4) else { continue };
             let (lp, ap) = ((caixa[2] - caixa[0]).abs(), (caixa[3] - caixa[1]).abs());
             // A maior imagem da página, se cobre metade dela e está em pé (proporção da tela = a dos pixels).
-            let Some((id, (l, a))) = exibidas.iter().filter(|(_, (_, pags))| pags.contains(&p)).map(|(id, (t, _))| (*id, *t))
+            let Some((id, (l, a))) = exibidas.iter().filter(|(id, (_, pags))| pags.contains(&p) && !mascaras.contains(*id)).map(|(id, (t, _))| (*id, *t))
                 .max_by(|x, y| (x.1 .0 * x.1 .1).total_cmp(&(y.1 .0 * y.1 .1))) else { continue };
             if l * a < lp * ap * 0.5 { continue; }
             let Some(img) = self.extrair_foto(p, id) else { continue };
@@ -592,6 +602,7 @@ impl DocumentoPdf {
             let abre = self.fluxo(format!("q {cos:.6} {sen:.6} {:.6} {cos:.6} {e:.3} {f:.3} cm\n", -sen));
             let fecha = self.fluxo("\nQ".into());
             self.envolver(id_pg, abre, fecha)?;
+            if let Ok(d) = self.documento.get_dictionary_mut(id_pg) { d.set(MARCA_ENDIREITADA, Object::Real(graus)); }
             feitas.push((p, graus));
         }
         if !feitas.is_empty() { self.modificado = true; }

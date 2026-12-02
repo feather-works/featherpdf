@@ -2424,7 +2424,7 @@
  "{} página(s) endireitada(s)": "{} página(s) enderezada(s)",
  "Procurando pontinhos…": "Buscando puntitos…",
  "Nenhum pontinho solto para tirar (só funciona em páginas escaneadas).": "Ningún puntito suelto para quitar (solo funciona en páginas escaneadas).",
- "Pontinhos soltos tirados de {n} página(s) escaneada(s); ponto final e pingo do i ficam (Ctrl+Z desfaz).": "Puntitos sueltos quitados de {n} página(s) escaneada(s); el punto final y el punto de la i se quedan (Ctrl+Z deshace).",
+ "Pontinhos soltos tirados de {n} imagem(ns) escaneada(s); ponto final e pingo do i ficam (Ctrl+Z desfaz).": "Puntitos sueltos quitados de {n} imagen(es) escaneada(s); el punto final y el punto de la i se quedan (Ctrl+Z deshace).",
  "Medindo a inclinação…": "Midiendo la inclinación…",
  "Nenhuma página escaneada torta (até 6°) para endireitar.": "Ninguna página escaneada torcida (hasta 6°) para enderezar.",
  "Endireitada(s): página {} (Ctrl+Z desfaz).": "Enderezada(s): página {} (Ctrl+Z deshace).",
@@ -2432,5 +2432,5 @@
  "Endireitar": "Enderezar",
  "Tirar pontinhos do scan": "Quitar puntitos del escaneo",
  "pontinhos soltos do scanner\nviram papel": "los puntitos sueltos del escáner\nse vuelven papel",
- "{} página(s) sem pontinhos soltos": "{} página(s) sin puntitos sueltos"
+ "{} imagem(ns) escaneada(s) sem pontinhos soltos": "{} imagen(es) escaneada(s) sin puntitos sueltos"
 }

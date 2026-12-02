@@ -300,7 +300,7 @@ fn tirar_pontinhos(brilho: &[u8], l: u32, h: u32, limiar: f32, mut apagar: impl 
         for x0 in 0..l as i64 {
             let i = (y0 * l as i64 + x0) as usize;
             if visto[i] || !escuro(x0, y0) { continue; }
-            // A mancha toda (vizinhança de 8), parando de juntar depois do tamanho máximo.
+            // A mancha toda (vizinhança de 8). Mancha enorme (texto) também é percorrida inteira, uma vez só.
             let (mut pilha, mut mancha) = (vec![(x0, y0)], Vec::new());
             visto[i] = true;
             while let Some((x, y)) = pilha.pop() {
@@ -1104,11 +1104,19 @@ pub(crate) mod testes {
         pdf.inserir_imagem(1, [0.0, 0.0, 595.0, 744.0], featherpdf_core::ImagemNova::Pixels { largura: w, altura: h, rgb, alfa: None }).unwrap();
         let feitas = pdf.endireitar(&[1], &super::inclinacao).unwrap();
         assert_eq!(feitas.len(), 1);
+        assert!(pdf.endireitar(&[1], &super::inclinacao).unwrap().is_empty(), "a segunda vez não gira de novo");
         let v = crate::Visualizador::novo(pdf.serializar().unwrap()).unwrap();
         let r = v.desenhar(1, 1.0).unwrap();
         let cinza = image::GrayImage::from_fn(r.largura, r.altura, |x, y| { let i = ((y * r.largura + x) * 4) as usize; image::Luma([r.rgba[i]]) });
         let depois = super::inclinacao_cinza(&cinza).unwrap();
         assert!(depois.abs() <= 0.3, "depois de endireitar: {depois}");
+        // Scan com transparência (/SMask do mesmo tamanho): a máscara não é escolhida no lugar dele.
+        for _ in 0..6 {
+            let mut com_alfa = crate::criar_a4().unwrap();
+            let rgb: Vec<u8> = img.pixels().flat_map(|p| [p.0[0]; 3]).collect();
+            com_alfa.inserir_imagem(1, [0.0, 0.0, 595.0, 744.0], featherpdf_core::ImagemNova::Pixels { largura: w, altura: h, rgb, alfa: Some(vec![255; (w * h) as usize]) }).unwrap();
+            assert_eq!(com_alfa.endireitar(&[1], &super::inclinacao).unwrap().len(), 1);
+        }
     }
 
     #[test]

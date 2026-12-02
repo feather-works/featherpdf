@@ -73,6 +73,12 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
 - 02/12: a Nuvem de revisão virou comentário (/Polygon com /BE /S /C, como no Acrobat): entra na lista, troca
   de cor e sai; antes era desenho fixo na página. Também na aba Comentar. Fontes do sistema carregam em segundo
   plano ao abrir (20 ms aqui, com o cache quente; antes no view da faixa Editar).
+- Oitava revisão (02/12), corrigida com teste: Endireitar girava de novo a cada vez (os pixels seguem tortos;
+  agora a página ganha a marca /FeatherPDFEndireitada e é pulada) e escolhia ao acaso entre o scan e a /SMask dele
+  (máscara fora das candidatas); gira em volta da CropBox. Duplicar esvazia também campo somente leitura/calculado;
+  Excluir tira o campo do /CO mesmo no meio da hierarquia; setas e Excluir valem para todos os pedaços do nome.
+  Anotados: imagem em duas páginas com tamanhos diferentes usa o maior; imagem espelhada inverte o sinal; setas
+  numa página com /Rotate 90 andam no sentido do PDF, não da tela.
 - 02/12: Clarear fundo, Limpar caderno e Tirar pontinhos só mexem na imagem que cobre metade da página ou mais
   (o scan). Nos 25 PDFs reais o filtro antigo (qualquer imagem com cara de papel) clareava 191 imagens, das quais só
   16 eram scans: um fluxo com "Clarear fundo" em documentos comuns desbotava gráficos e logotipos.

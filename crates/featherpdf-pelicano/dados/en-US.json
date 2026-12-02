@@ -2424,7 +2424,7 @@
  "{} página(s) endireitada(s)": "{} page(s) straightened",
  "Procurando pontinhos…": "Looking for specks…",
  "Nenhum pontinho solto para tirar (só funciona em páginas escaneadas).": "No loose specks to remove (only works on scanned pages).",
- "Pontinhos soltos tirados de {n} página(s) escaneada(s); ponto final e pingo do i ficam (Ctrl+Z desfaz).": "Loose specks removed from {n} scanned page(s); full stops and i dots stay (Ctrl+Z undoes).",
+ "Pontinhos soltos tirados de {n} imagem(ns) escaneada(s); ponto final e pingo do i ficam (Ctrl+Z desfaz).": "Loose specks removed from {n} scanned image(s); full stops and i dots stay (Ctrl+Z undoes).",
  "Medindo a inclinação…": "Measuring the tilt…",
  "Nenhuma página escaneada torta (até 6°) para endireitar.": "No crooked scanned page (up to 6°) to straighten.",
  "Endireitada(s): página {} (Ctrl+Z desfaz).": "Straightened: page {} (Ctrl+Z undoes).",
@@ -2432,5 +2432,5 @@
  "Endireitar": "Straighten",
  "Tirar pontinhos do scan": "Remove scan specks",
  "pontinhos soltos do scanner\nviram papel": "loose scanner specks\nbecome paper",
- "{} página(s) sem pontinhos soltos": "{} page(s) without loose specks"
+ "{} imagem(ns) escaneada(s) sem pontinhos soltos": "{} scanned image(s) without loose specks"
 }

@@ -621,7 +621,8 @@ impl DocumentoPdf {
         // Vazio: texto sem valor; caixa desmarcada.
         if let Some(copia) = self.campos().into_iter().find(|x| x.widget == id) {
             match copia.tipo {
-                TipoCampo::Texto { .. } | TipoCampo::Lista { .. } => { let _ = self.preencher(&copia, ""); }
+                // Direto no valor: `preencher` recusa somente leitura e calculado, e a cópia sairia preenchida.
+                TipoCampo::Texto { .. } | TipoCampo::Lista { .. } => { let _ = self.gravar_valor(&copia, ""); }
                 TipoCampo::Caixa => if let Ok(d) = self.documento.get_dictionary_mut(id) { d.set("V", "Off"); d.set("AS", "Off"); },
                 _ => {}
             }
@@ -643,6 +644,11 @@ impl DocumentoPdf {
         }
         // Sobe pelos pais enquanto o de cima ficar vazio; no topo, sai do /Fields e do /CO.
         let af = self.garantir_acroform()?;
+        // O campo em si (que pode estar no meio da hierarquia) sai da ordem de cálculo.
+        if let Some(l) = self.documento.get_dictionary(af).ok().and_then(|d| d.get(b"CO").ok()).and_then(|o| self.resolver_array(o)) {
+            let l = sem(l, c.campo);
+            self.documento.get_dictionary_mut(af).map_err(|e| e.to_string())?.set("CO", l);
+        }
         let mut tirar = c.widget;
         loop {
             let pai = self.documento.get_dictionary(tirar).ok().and_then(|d| d.get(b"Parent").ok()).and_then(|p| p.as_reference().ok());
@@ -815,6 +821,16 @@ mod testes {
         assert!(b.caixa[3] < a.caixa[1], "logo abaixo");
         let ap = |w: ObjectId| pdf.documento.get_dictionary(w).unwrap().get(b"AP").unwrap().as_dict().unwrap().get(b"N").unwrap().as_reference().unwrap();
         assert_ne!(ap(a.widget), ap(b.widget), "aparência própria");
+        // Somente leitura preenchido: a cópia sai vazia mesmo assim.
+        pdf.criar_campo(1, [300.0, 700.0, 450.0, 720.0], &CampoNovo::Texto, "CPF").unwrap();
+        let cpf = pdf.campos().into_iter().find(|x| x.nome == "CPF").unwrap();
+        pdf.preencher(&cpf, "123").unwrap();
+        let cpf = pdf.campos().into_iter().find(|x| x.nome == "CPF").unwrap();
+        pdf.definir_comportamento(&cpf, false, true, None).unwrap();
+        let cpf = pdf.campos().into_iter().find(|x| x.nome == "CPF").unwrap();
+        pdf.duplicar_campo(&cpf).unwrap();
+        assert_eq!(pdf.campos().into_iter().find(|x| x.nome == "CPF 2").unwrap().valor, "");
+        for n in ["CPF 2", "CPF"] { let x = pdf.campos().into_iter().find(|x| x.nome == n).unwrap(); pdf.excluir_campo(&x).unwrap(); }
         // No pé da página a cópia vai para cima.
         pdf.criar_campo(1, [100.0, 4.0, 250.0, 20.0], &CampoNovo::Texto, "Rodape").unwrap();
         let r = pdf.campos().into_iter().find(|x| x.nome == "Rodape").unwrap();

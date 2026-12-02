@@ -143,10 +143,14 @@ impl App {
                     Ok(tr("Ordem do Tab mudada (Ctrl+Z desfaz).").into())
                 });
             }
+            // Todos os pedaços com o nome (grupo de opções, o mesmo campo em vários lugares) andam juntos.
             Rg::Empurrar(dx, dy) => {
                 let Some(c) = self.campo_escolhido() else { return Task::none() };
                 let mm = 72.0 / 25.4;
-                return self.editar(move |pdf| { pdf.mover_campo(&c, dx as f32 * mm, dy as f32 * mm)?; Ok(trf!("“{}” movido 1 mm (Ctrl+Z desfaz).", c.nome)) });
+                return self.editar(move |pdf| {
+                    for p in pdf.campos().into_iter().filter(|x| x.nome == c.nome) { pdf.mover_campo(&p, dx as f32 * mm, dy as f32 * mm)?; }
+                    Ok(trf!("“{}” movido 1 mm (Ctrl+Z desfaz).", c.nome))
+                });
             }
             Rg::Duplicar => {
                 let Some(c) = self.campo_escolhido() else { return Task::none() };
@@ -157,7 +161,10 @@ impl App {
             }
             Rg::Excluir => {
                 let Some(c) = self.campo_escolhido() else { return Task::none() };
-                let tarefa = self.editar(move |pdf| { pdf.excluir_campo(&c)?; Ok(trf!("Campo “{}” excluído (Ctrl+Z desfaz).", c.nome)) });
+                let tarefa = self.editar(move |pdf| {
+                    for p in pdf.campos().into_iter().filter(|x| x.nome == c.nome) { pdf.excluir_campo(&p)?; }
+                    Ok(trf!("Campo “{}” excluído (Ctrl+Z desfaz).", c.nome))
+                });
                 if self.ultima_edicao_ok { self.regras.campo = self.aberto.as_ref().and_then(|a| a.pdf.campos().into_iter().next()).map(|c| c.nome); }
                 return tarefa;
             }
