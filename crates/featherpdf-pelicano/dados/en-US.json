@@ -2399,5 +2399,6 @@
  "A linha não diz a fonte (Tf); não dá para mudar o tamanho.": "The line does not state its font (Tf); the size cannot be changed.",
  "Não é texto.": "It is not text.",
  "Linha não encontrada.": "Line not found.",
- "Nenhuma fonte do computador tem todas essas letras.": "No font on this computer has all these letters."
+ "Nenhuma fonte do computador tem todas essas letras.": "No font on this computer has all these letters.",
+ "Página clara": "Light page"
 }

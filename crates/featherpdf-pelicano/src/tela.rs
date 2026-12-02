@@ -60,8 +60,14 @@ pub fn janela(app: &App) -> Element<'_, Msg> {
     let corpo: Element<'_, Msg> = if app.apresentacao.is_some() {
         mesa(app)
     } else if app.leitura {
-        let sair = button(text(tr("Sair da leitura (Esc)")).size(12)).padding([5u16, 12]).style(estilo_botao_secundario).on_press(Msg::Leitura);
-        column![barra_documento(app), stack![mesa(app), container(sair).width(Length::FILL).align_x(Align::End).padding(12u16)]].into()
+        // Leitura com o que ajuda quem enxerga pouco ou lê à noite: letra maior ou menor e página escura (inverte as cores).
+        let botao = |r: &str, msg: Msg| button(text(r.to_string()).size(12)).padding([5u16, 12]).style(estilo_botao_secundario).on_press(msg);
+        let barra = row![
+            botao("A−", Msg::ZoomMenos), botao("A+", Msg::ZoomMais),
+            botao(tr(if app.modo_escuro { "Página clara" } else { "Página escura" }), Msg::ModoEscuro),
+            botao(tr("Sair da leitura (Esc)"), Msg::Leitura),
+        ].spacing(6);
+        column![barra_documento(app), stack![mesa(app), container(barra).width(Length::FILL).align_x(Align::End).padding(12u16)]].into()
     } else {
         let mut meio = row![].spacing(10).height(Length::FILL);
         if app.ferramentas_abertas { meio = meio.push(painel_ferramentas(app)); }
