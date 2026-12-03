@@ -155,6 +155,21 @@ impl DocumentoPdf {
         Ok(primeira)
     }
 
+    /// Põe as páginas na ordem de livreto (folha dobrada ao meio): completa com páginas em branco até um
+    /// múltiplo de 4 e ordena última, 1, 2, penúltima, … Impressa com 2 páginas por folha, frente e verso
+    /// virando pela borda curta, a pilha dobrada vira o livreto. Devolve quantas páginas em branco entraram.
+    pub fn ordem_de_livreto(&mut self) -> Result<u32, String> {
+        let total = self.total_paginas();
+        if total < 2 { return Err("O livreto precisa de pelo menos 2 páginas.".into()); }
+        let brancas = (4 - total % 4) % 4;
+        for _ in 0..brancas { self.inserir_em_branco(self.total_paginas() + 1)?; }
+        let ids = self.achatar()?;
+        let n = ids.len();
+        let ordem: Vec<ObjectId> = (0..n / 4).flat_map(|k| [n - 1 - 2 * k, 2 * k, 2 * k + 1, n - 2 - 2 * k]).map(|i| ids[i]).collect();
+        self.definir_ordem(&ordem)?;
+        Ok(brancas)
+    }
+
     /// Cada página escolhida ganha uma cópia logo depois dela.
     pub fn duplicar_paginas(&mut self, paginas: &[u32]) -> Result<(), String> {
         let indices = self.indices(paginas)?;
@@ -597,6 +612,21 @@ mod testes {
         pdf.excluir_paginas(&[2]).unwrap();
         let titulos: Vec<String> = pdf.marcadores().into_iter().map(|m| m.titulo).collect();
         assert_eq!(titulos, ["Fica"]);
+    }
+
+    #[test]
+    fn ordem_de_livreto_completa_e_intercala() {
+        // 4 páginas com larguras 101..104, e mais duas: 6 viram 8 (2 brancas) na ordem 8,1,2,7,6,3,4,5.
+        let mut pdf = quatro();
+        pdf.duplicar_paginas(&[3, 4]).unwrap();
+        let largura = |pdf: &DocumentoPdf, p: u32| pdf.geometria(p).unwrap().0[2] as u32;
+        let antes: Vec<u32> = (1..=6).map(|p| largura(&pdf, p)).collect();
+        assert_eq!(pdf.ordem_de_livreto().unwrap(), 2);
+        assert_eq!(pdf.total_paginas(), 8);
+        let depois: Vec<u32> = (1..=8).map(|p| largura(&pdf, p)).collect();
+        let branca = depois[0];
+        assert_eq!(depois, [branca, antes[0], antes[1], branca, antes[5], antes[2], antes[3], antes[4]]);
+        assert!(crate::DocumentoPdf::de_bytes(&pdf.serializar().unwrap(), None).is_ok());
     }
 
     #[test]

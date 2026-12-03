@@ -2475,5 +2475,8 @@
  "Escolha outro nome: o relatório não pode ficar por cima de um dos documentos comparados.": "Elija otro nombre: el informe no puede quedar encima de uno de los documentos comparados.",
  "Relatório da comparação salvo em {}": "Informe de la comparación guardado en {}",
  "Não consegui gravar o relatório: {e}": "No pude guardar el informe: {e}",
- " (p. {p} da antiga)": " (p. {p} de la antigua)"
+ " (p. {p} da antiga)": " (p. {p} de la antigua)",
+ "Ordem de livreto": "Orden de folleto",
+ " ({b} página(s) em branco no fim)": " ({b} página(s) en blanco al final)",
+ "Páginas na ordem de livreto{brancas}. Imprima com 2 por folha, frente e verso pela borda curta, e dobre ao meio. Ctrl+Z desfaz.": "Páginas en orden de folleto{brancas}. Imprima 2 por hoja, a doble cara por el borde corto, y doble por la mitad. Ctrl+Z deshace."
 }

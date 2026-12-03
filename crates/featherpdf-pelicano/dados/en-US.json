@@ -2475,5 +2475,8 @@
  "Escolha outro nome: o relatório não pode ficar por cima de um dos documentos comparados.": "Choose another name: the report cannot overwrite one of the compared documents.",
  "Relatório da comparação salvo em {}": "Comparison report saved to {}",
  "Não consegui gravar o relatório: {e}": "Could not save the report: {e}",
- " (p. {p} da antiga)": " (p. {p} of the old one)"
+ " (p. {p} da antiga)": " (p. {p} of the old one)",
+ "Ordem de livreto": "Booklet order",
+ " ({b} página(s) em branco no fim)": " ({b} blank page(s) at the end)",
+ "Páginas na ordem de livreto{brancas}. Imprima com 2 por folha, frente e verso pela borda curta, e dobre ao meio. Ctrl+Z desfaz.": "Pages in booklet order{brancas}. Print 2 per sheet, double-sided flipping on the short edge, and fold in half. Ctrl+Z undoes."
 }

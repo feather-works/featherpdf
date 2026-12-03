@@ -95,6 +95,8 @@ pub enum Pag {
     AplicarBates,
     /// Tira a numeração Bates que o FeatherPDF escreveu.
     TirarBates,
+    /// Põe as páginas na ordem de livreto.
+    Livreto,
     CapitulosImpar,
     AplicarColunas,
     AplicarRotulos,
@@ -393,6 +395,10 @@ impl App {
                     Ok(trf!("Bates {de} a {ate}. O próximo lote começa em {proximo}."))
                 });
             },
+            Pag::Livreto => return self.editar(|pdf| pdf.ordem_de_livreto().map(|b| {
+                let brancas = if b > 0 { trf!(" ({b} página(s) em branco no fim)") } else { String::new() };
+                trf!("Páginas na ordem de livreto{brancas}. Imprima com 2 por folha, frente e verso pela borda curta, e dobre ao meio. Ctrl+Z desfaz.")
+            })),
             Pag::TirarBates => {
                 self.fechar_dialogo();
                 return self.editar(|pdf| pdf.tirar_bates().and_then(|n| if n == 0 {

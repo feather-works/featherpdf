@@ -475,6 +475,7 @@ fn faixa_paginas(app: &App) -> Vec<Element<'_, Msg>> {
             pequeno("list-numbers", None, "Numeração Bates…", p(Dialogos::Bates { prefixo: String::new(), sufixo: String::new(), primeiro: "1".into(), digitos: 6, posicao: PosicaoNumero::RodapeDireita }),
                 dialogo(|d| matches!(d, Dialogos::Bates { .. }))),
             pequeno("columns", None, "Dividir colunas…", p(Dialogos::Colunas { colunas: 2, todas: true }), dialogo(|d| matches!(d, Dialogos::Colunas { .. }))),
+            pequeno("book-2", None, "Ordem de livreto", Some(Msg::Pag(crate::organizar::Pag::Livreto)), false),
         ], "Lote e leitura"),
         grupo(row![
             grande("wordart", Some(AZUL), "Marca d'água", Some(Msg::Marca(crate::marcas::Mc::Abrir(crate::marcas::Modo::Marca))),
