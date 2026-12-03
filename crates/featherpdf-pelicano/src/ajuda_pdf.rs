@@ -143,7 +143,7 @@ pub fn modelo() -> &'static Catalogo {
                     topico("versoes", "Versões e comparar", vec![
                         t("Versões guardadas no arquivo e diferenças."),
                         m("Converter → Versões lista as atualizações guardadas dentro do arquivo (comum em PDFs assinados); Comparar mostra o que mudou desde aquela versão. Salvar por cima grava o arquivo inteiro e as versões antigas saem dele."),
-                        m("Comentar → Comparar mostra o que mudou entre o aberto e outro PDF: o que saiu, o que entrou e, junto, o que foi trocado (antes e depois)."),
+                        m("Comentar → Comparar mostra o que mudou entre o aberto e outro PDF: o que saiu, o que entrou e, junto, o que foi trocado (antes e depois); Relatório PDF… grava a lista com as páginas."),
                     ]),
                     topico("exibir", "Exibir e navegar", vec![
                         t("Zoom, leitura, apresentação e tela cheia."),

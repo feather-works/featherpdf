@@ -322,7 +322,7 @@
  "Com zoom de {min:.0}% ou mais": "At {min:.0}% zoom or more",
  "Comentar": "Comment",
  "Comentar e anotar": "Comment and annotate",
- "Comentar → Comparar mostra o que mudou entre o aberto e outro PDF: o que saiu, o que entrou e, junto, o que foi trocado (antes e depois).": "Comment → Compare shows what changed between the open PDF and another one: what was removed, what was added and, together, what was replaced (before and after).",
+ "Comentar → Comparar mostra o que mudou entre o aberto e outro PDF: o que saiu, o que entrou e, junto, o que foi trocado (antes e depois); Relatório PDF… grava a lista com as páginas.": "Comment → Compare shows what changed between the open PDF and another one: what was removed, what was added and, together, what was replaced (before and after); Report PDF… saves the list with the pages.",
  "Comentário alterado. Ctrl+Z desfaz.": "Comment changed. Ctrl+Z undoes.",
  "Comentário apagado. Ctrl+Z desfaz.": "Comment deleted. Ctrl+Z undoes.",
  "Comentário com {:.0}% de opacidade. Ctrl+Z desfaz.": "Comment at {:.0}% opacity. Ctrl+Z undoes.",
