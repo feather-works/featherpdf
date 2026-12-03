@@ -146,11 +146,11 @@ impl App {
             }
             Cmp::RelatorioPara(None) => {}
             Cmp::RelatorioPara(Some(destino)) => {
-                let (Some(a), Some((caminho, _))) = (self.aberto.as_ref(), self.comparar.outro.as_ref()) else { return Task::none() };
-                // Destino igual a um dos dois arquivos apagaria o documento: recusa (caminhos canônicos: link e "./").
+                let (Some(_), Some((caminho, _))) = (self.aberto.as_ref(), self.comparar.outro.as_ref()) else { return Task::none() };
+                // Destino igual a um dos comparados ou a outro PDF aberto apagaria o documento: recusa (caminho real).
                 let real = |p: &std::path::Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
                 let alvo = real(&destino);
-                if a.pdf.origem().is_some_and(|o| real(o) == alvo) || real(caminho) == alvo {
+                if self.aba_do_arquivo(&destino).is_some() || real(caminho) == alvo {
                     self.status = tr("Escolha outro nome: o relatório não pode ficar por cima de um dos documentos comparados.").into();
                     return Task::none();
                 }
