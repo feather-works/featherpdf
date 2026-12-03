@@ -7,7 +7,7 @@
 
 ## Resumo
 
-Total: **649** itens. ✅ feito: **402** · 🟡 parcial: **37** · ❌ falta: **210**.
+Total: **649** itens. ✅ feito: **403** · 🟡 parcial: **37** · ❌ falta: **209**.
 
 Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherPDF não tem nada que dependa de internet ou de IA: saíram da lista os serviços da Adobe (nuvem, compartilhamento, Acrobat Sign remoto, AI Assistant), as seções Compartilhamento e Inteligência artificial e os itens que pedem rede (PDF de página da internet, enviar formulário, procurar atualizações). O OCR local com o modelo latino embutido continua; os modelos baixados de outras línguas saíram. Contagem refeita a partir das linhas de cada seção.
 
@@ -27,7 +27,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 12. Segurança e proteção de documentos | 33 | 24 | 1 | 8 |
 | 13. Hiperlinks, marcadores e navegação | 21 | 18 | 0 | 3 |
 | 14. Camadas PDF | 18 | 9 | 0 | 9 |
-| 15. Cabeçalhos, rodapés, marcas d'água e numeração | 33 | 29 | 1 | 3 |
+| 15. Cabeçalhos, rodapés, marcas d'água e numeração | 33 | 30 | 1 | 2 |
 | 16. Acessibilidade | 25 | 13 | 3 | 9 |
 | 17. Impressão | 25 | 17 | 1 | 7 |
 | 18. Produção gráfica profissional | 41 | 12 | 3 | 26 |
@@ -37,7 +37,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 22. Recursos de engenharia, medições e PDF 3D | 28 | 8 | 1 | 19 |
 | 23. Multimídia e documentos interativos | 18 | 1 | 1 | 16 |
 | 24. Preferências e personalização | 15 | 5 | 2 | 8 |
-| **Total** | **649** | **402** | **37** | **210** |
+| **Total** | **649** | **403** | **37** | **209** |
 
 ## Próximos lotes sugeridos
 
@@ -589,7 +589,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Configurar posicionamento. | ❌ falta | não há no código |
 | Colocar marca d'água à frente do conteúdo. | ✅ feito | sempre por cima do conteúdo (core marcas.rs) |
 | Colocar marca d'água atrás do conteúdo. | ✅ feito | Marca d'água ▸ Atrás do conteúdo: entra antes do conteúdo da página (depois do fundo, se houver); Remover tira as duas formas (core marcas.rs, 02/12) |
-| Atualizar marca d'água. | ❌ falta | não há no código |
+| Atualizar marca d'água. | ✅ feito | aplicar de novo substitui a marca do mesmo tipo nas páginas escolhidas (texto troca texto, imagem troca imagem) (core marcas.rs) |
 | Remover marca d'água. | ✅ feito | Marca d'água ▸ Remover: tira a que o FeatherPDF pôs (nas páginas escolhidas) e a camada dela quando sai de todas |
 | Aplicar marcas d'água em lote. | ✅ feito | Fluxos em lote, bloco Marca d'água |
 | Adicionar numeração Bates. | ✅ feito | Páginas ▸ Numeração Bates… (core paginas.rs numerar_bates) |

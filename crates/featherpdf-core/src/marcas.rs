@@ -65,6 +65,8 @@ impl DocumentoPdf {
         let texto = m.texto.trim();
         if texto.is_empty() { return Err("Escreva o texto da marca d'água.".into()); }
         if !(4.0..=400.0).contains(&m.tamanho) { return Err("Tamanho da letra entre 4 e 400 pt.".into()); }
+        // Aplicar de novo atualiza: a marca de texto anterior dessas páginas sai (a de imagem fica).
+        self.tirar_nossos(&m.paginas, marca_de_texto)?;
         let paginas = self.escolhidas(&m.paginas)?;
         let fonte = self.documento.add_object(Self::fonte_helvetica(true));
         let estado = self.documento.add_object(dictionary! {
@@ -106,6 +108,8 @@ impl DocumentoPdf {
     pub fn marca_imagem(&mut self, imagem: &crate::ImagemNova, l: u32, a: u32, largura: f32, opacidade: f32, atras: bool, paginas: &[u32]) -> Result<u32, String> {
         if l == 0 || a == 0 { return Err("Imagem vazia.".into()); }
         if !(0.05..=1.0).contains(&largura) { return Err("Largura da imagem entre 5% e 100% da página.".into()); }
+        // Aplicar de novo atualiza: a marca de imagem anterior dessas páginas sai (a de texto fica).
+        self.tirar_nossos(paginas, marca_de_imagem)?;
         let escolhidas = self.escolhidas(paginas)?;
         let img = self.objeto_imagem(imagem.clone())?;
         let estado = self.documento.add_object(dictionary! {
@@ -270,10 +274,7 @@ impl DocumentoPdf {
             props.get(b"FPmdC").ok()?.as_reference().ok()
         }).collect();
         // Uma passada só: a página com marca de texto e de imagem conta uma vez.
-        let n = self.tirar_nossos(paginas, |t| {
-            if t.starts_with(b"%FPmdAtras\n") || t.starts_with(b"%FPmdImg\n") { Some(false) }
-            else { (t.starts_with(b"Q\n%FPmdImg\n") || t.starts_with(b"Q\n%FPmdTxt\n") || (t.starts_with(b"Q\n") && t.windows(20).any(|w| w == b"/FPmdG gs BT /FPmdF "))).then_some(true) }
-        })?;
+        let n = self.tirar_nossos(paginas, |t| marca_de_texto(t).or_else(|| marca_de_imagem(t)))?;
         // A camada sai da lista só quando a marca sai de todas as páginas (senão as outras ainda a usam).
         let soltas: std::collections::HashSet<ObjectId> = camadas.into_iter().collect();
         if n > 0 && paginas.is_empty() && !soltas.is_empty() {
@@ -320,6 +321,17 @@ impl DocumentoPdf {
 pub fn paginas_do_texto(texto: &str, total: u32) -> Result<Vec<u32>, String> {
     if texto.trim().is_empty() { return Ok(Vec::new()); }
     Ok(crate::ler_intervalos(texto, total)?.into_iter().flat_map(|(a, b)| a..=b).collect())
+}
+
+/// Fluxo de marca d'água de texto do FeatherPDF (`Some(true)`: por cima, com "q" de abertura; `Some(false)`: atrás).
+fn marca_de_texto(t: &[u8]) -> Option<bool> {
+    if t.starts_with(b"%FPmdAtras\n") { return Some(false); }
+    (t.starts_with(b"Q\n%FPmdTxt\n") || (t.starts_with(b"Q\n") && t.windows(20).any(|w| w == b"/FPmdG gs BT /FPmdF "))).then_some(true)
+}
+
+/// Fluxo de marca d'água de imagem do FeatherPDF (como `marca_de_texto`).
+fn marca_de_imagem(t: &[u8]) -> Option<bool> {
+    if t.starts_with(b"%FPmdImg\n") { Some(false) } else { t.starts_with(b"Q\n%FPmdImg\n").then_some(true) }
 }
 
 #[cfg(test)]
@@ -374,6 +386,13 @@ mod testes {
         assert_eq!(relido.total_paginas(), 2);
         assert_eq!(pdf.tirar_marca_dagua(&[]).unwrap(), 2);
         assert_eq!(partes(&pdf, 1).len(), 2);
+        // Aplicar de novo atualiza a do mesmo tipo: um texto por vez, e a imagem não sai por causa do texto.
+        pdf.marca_dagua(&MarcaDagua { texto: "UM".into(), atras: false, paginas: vec![1], ..m.clone() }).unwrap();
+        pdf.marca_imagem(&logo, 2, 1, 0.5, 0.3, false, &[1]).unwrap();
+        pdf.marca_dagua(&MarcaDagua { texto: "DOIS".into(), atras: true, paginas: vec![1], ..m.clone() }).unwrap();
+        let t = DocumentoPdf::de_bytes(&pdf.serializar().unwrap(), None).unwrap().texto_pagina(1).unwrap();
+        assert!(t.contains("DOIS") && !t.contains("UM"), "{t}");
+        assert_eq!(partes(&pdf, 1).len(), 2 + 2 + 1, "fundo e conteúdo, imagem por cima (q e fecho), texto atrás");
     }
 
     #[test]
@@ -391,18 +410,20 @@ mod testes {
         let fundo = p.iter().position(|o| texto(&pdf, o).starts_with(b"%FPfundo")).unwrap();
         let marca = p.iter().position(|o| texto(&pdf, o).starts_with(b"%FPmdAtras")).unwrap();
         assert!(marca > fundo, "a marca atrás vai depois do fundo");
-        pdf.marca_dagua(&MarcaDagua { texto: "TOPO".into(), atras: false, ..m.clone() }).unwrap();
+        let logo = crate::ImagemNova::Pixels { largura: 1, altura: 1, rgb: vec![9, 9, 9], alfa: None };
+        pdf.marca_imagem(&logo, 1, 1, 0.3, 0.4, false, &[]).unwrap();
         pdf.numerar_bates("B-", "", 1, 4, PosicaoNumero::RodapeDireita, 9.0).unwrap();
         // Editar um objeto da página: os nossos não aparecem como objetos e continuam separados.
         let objetos = pdf.objetos(1).unwrap();
-        assert!(objetos.iter().all(|o| !matches!(&o.tipo, crate::TipoObjeto::Texto { texto, .. } if texto.contains("SEGREDO") || texto.contains("TOPO") || texto.contains("B-0001"))));
+        assert!(objetos.iter().all(|o| !matches!(&o.tipo, crate::TipoObjeto::Texto { texto, .. } if texto.contains("SEGREDO") || texto.contains("B-0001"))));
+        assert!(!objetos.iter().any(|o| matches!(o.tipo, crate::TipoObjeto::Imagem { .. })), "a marca de imagem não é objeto");
         assert!(!objetos.iter().any(|o| matches!(o.tipo, crate::TipoObjeto::Desenho)), "o retângulo do fundo não é objeto");
         let antes = objetos.len();
         pdf.mover_objetos(1, &[0], 5.0, 5.0).unwrap();
         assert_eq!(pdf.objetos(1).unwrap().len(), antes);
         let relido = DocumentoPdf::de_bytes(&pdf.serializar().unwrap(), None).unwrap();
         let t = relido.texto_pagina(1).unwrap();
-        assert!(t.contains("SEGREDO") && t.contains("TOPO") && t.contains("B-0001"), "{t}");
+        assert!(t.contains("SEGREDO") && t.contains("B-0001"), "{t}");
         let mut tarjado = pdf.clone();
         assert_eq!(pdf.tirar_bates().unwrap(), 1);
         assert_eq!(pdf.tirar_marca_dagua(&[]).unwrap(), 1, "uma página, mesmo com duas marcas");
@@ -412,16 +433,15 @@ mod testes {
         // A tarja vê a página inteira: o texto da marca sob a caixa sai.
         tarjado.tarjar(&[(1, [0.0, 0.0, 2000.0, 2000.0])], "", &|_, _| None).unwrap();
         let t = DocumentoPdf::de_bytes(&tarjado.serializar().unwrap(), None).unwrap().texto_pagina(1).unwrap();
-        assert!(!t.contains("SEGREDO") && !t.contains("TOPO"), "{t}");
-        // Duas marcas de imagem: cada uma com o seu nome de recurso.
+        assert!(!t.contains("SEGREDO"), "{t}");
+        // Duas marcas de imagem seguidas: a segunda substitui a primeira.
         let mut pdf = pdf_teste();
         let a = crate::ImagemNova::Pixels { largura: 1, altura: 1, rgb: vec![255, 0, 0], alfa: None };
         let b = crate::ImagemNova::Pixels { largura: 2, altura: 1, rgb: vec![0, 0, 255, 0, 0, 255], alfa: None };
         pdf.marca_imagem(&a, 1, 1, 0.3, 0.5, true, &[]).unwrap();
         pdf.marca_imagem(&b, 2, 1, 0.3, 0.9, false, &[]).unwrap();
         let nomes: Vec<Vec<u8>> = partes(&pdf).iter().map(|o| texto(&pdf, o)).filter(|t| t.windows(5).any(|w| w == b"FPmiI")).collect();
-        assert_eq!(nomes.len(), 2);
-        assert_ne!(nomes[0][nomes[0].len() - 20..], nomes[1][nomes[1].len() - 20..]);
+        assert_eq!(nomes.len(), 1, "a segunda imagem atualiza a primeira");
     }
 
     #[test]
