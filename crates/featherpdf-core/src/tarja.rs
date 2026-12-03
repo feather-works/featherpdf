@@ -407,25 +407,28 @@ impl DocumentoPdf {
         if let Ok(p) = self.documento.get_dictionary_mut(pagina) { p.set("Resources", recursos); }
     }
 
-    /// Tira o texto alternativo das propriedades `nomes` dos recursos da página (diretas ou por referência).
+    /// Tira o texto alternativo das propriedades `nomes` dos recursos da página. Os recursos podem ser
+    /// divididos com outras páginas (herdados do /Pages, ou a mesma propriedade por referência): a página
+    /// tarjada ganha cópias próprias e só elas perdem o texto (as outras páginas ficam com o seu /Alt).
     fn tirar_texto_das_propriedades(&mut self, pagina: ObjectId, nomes: &[Vec<u8>]) {
-        fn limpar(props: &mut Dictionary, nomes: &[Vec<u8>], refs: &mut Vec<ObjectId>) {
-            for n in nomes {
-                match props.get_mut(n) { Ok(Object::Dictionary(d)) => tirar_texto_alt(d), Ok(Object::Reference(r)) => refs.push(*r), _ => {} }
+        let doc = &self.documento;
+        let resolver = |o: &Object| match o { Object::Reference(r) => doc.get_dictionary(*r).ok().cloned(), Object::Dictionary(d) => Some(d.clone()), _ => None };
+        let Some(mut recursos) = self.herdado(pagina, b"Resources").and_then(resolver) else { return };
+        let Some(mut props) = recursos.get(b"Properties").ok().and_then(resolver) else { return };
+        let mut copias = Vec::new();
+        for n in nomes {
+            match props.get(n).ok().cloned() {
+                Some(Object::Reference(r)) => if let Ok(mut d) = self.documento.get_dictionary(r).cloned() {
+                    tirar_texto_alt(&mut d);
+                    copias.push((n.clone(), d));
+                },
+                Some(Object::Dictionary(mut d)) => { tirar_texto_alt(&mut d); props.set(n.clone(), d); }
+                _ => {}
             }
         }
-        fn em(rec: &mut Dictionary, nomes: &[Vec<u8>], refs: &mut Vec<ObjectId>, props: &mut Vec<ObjectId>) {
-            match rec.get_mut(b"Properties") { Ok(Object::Dictionary(p)) => limpar(p, nomes, refs), Ok(Object::Reference(r)) => props.push(*r), _ => {} }
-        }
-        let Ok((direto, herdados)) = crate::objetos::recursos_da_pagina(&self.documento, pagina) else { return };
-        let direto = direto.is_some();
-        let (mut refs, mut props) = (Vec::new(), Vec::new());
-        if direto {
-            if let Ok(Object::Dictionary(rec)) = self.documento.get_dictionary_mut(pagina).and_then(|p| p.get_mut(b"Resources")) { em(rec, nomes, &mut refs, &mut props); }
-        }
-        for h in herdados { if let Ok(rec) = self.documento.get_dictionary_mut(h) { em(rec, nomes, &mut refs, &mut props); } }
-        for r in props { if let Ok(p) = self.documento.get_dictionary_mut(r) { limpar(p, nomes, &mut refs); } }
-        for r in refs { if let Ok(d) = self.documento.get_dictionary_mut(r) { tirar_texto_alt(d); } }
+        for (n, d) in copias { let novo = self.documento.add_object(d); props.set(n, novo); }
+        recursos.set("Properties", props);
+        if let Ok(p) = self.documento.get_dictionary_mut(pagina) { p.set("Resources", recursos); }
     }
 
     fn tirar_anotacoes(&mut self, pagina: ObjectId, caixas: &[[f32; 4]]) {
@@ -639,6 +642,35 @@ mod testes {
             Object::Stream(st) => achar(&st.decompressed_content_with_limit(crate::TETO_FLUXO).unwrap_or_else(|_| st.content.clone())) || st.dict.iter().any(|(_, v)| tem(v)),
             _ => false,
         }
+    }
+
+    #[test]
+    fn tarja_tira_o_alt_so_da_pagina_tarjada() {
+        use lopdf::dictionary;
+        let mut pdf = crate::objetos::testes::pdf_com("/Span /P1 BDC BT /F1 12 Tf 72 700 Td (Oi) Tj ET EMC");
+        let id = pdf.id_pagina(1).unwrap();
+        let alt = pdf.documento.add_object(dictionary! { "Alt" => Object::string_literal("Segredo") });
+        let mut recursos = pdf.documento.get_dictionary(id).unwrap().get(b"Resources").ok().and_then(|r| match r {
+            Object::Reference(r) => pdf.documento.get_dictionary(*r).ok().cloned(), Object::Dictionary(d) => Some(d.clone()), _ => None }).unwrap();
+        recursos.set("Properties", dictionary! { "P1" => alt });
+        let compartilhado = pdf.documento.add_object(recursos);
+        pdf.documento.get_dictionary_mut(id).unwrap().set("Resources", compartilhado);
+        // Segunda página igual, com os mesmos recursos por referência.
+        let segunda = pdf.documento.add_object(pdf.documento.get_dictionary(id).unwrap().clone());
+        let pai = pdf.documento.get_dictionary(id).unwrap().get(b"Parent").unwrap().as_reference().unwrap();
+        let no = pdf.documento.get_dictionary_mut(pai).unwrap();
+        if let Ok(Object::Array(k)) = no.get_mut(b"Kids") { k.push(segunda.into()); }
+        no.set("Count", 2);
+        pdf.tarjar(&[(1, [0.0, 0.0, 2000.0, 2000.0])], "", &|_, _| None).unwrap();
+        let alt_de = |p: u32| {
+            let pid = pdf.id_pagina(p).unwrap();
+            let rec = match pdf.herdado(pid, b"Resources").unwrap() { Object::Reference(r) => pdf.documento.get_dictionary(*r).unwrap().clone(), o => o.as_dict().unwrap().clone() };
+            let props = match rec.get(b"Properties").unwrap() { Object::Reference(r) => pdf.documento.get_dictionary(*r).unwrap().clone(), o => o.as_dict().unwrap().clone() };
+            let d = match props.get(b"P1").unwrap() { Object::Reference(r) => pdf.documento.get_dictionary(*r).unwrap().clone(), o => o.as_dict().unwrap().clone() };
+            d.has(b"Alt")
+        };
+        assert!(!alt_de(1), "a página tarjada perde o texto alternativo");
+        assert!(alt_de(2), "a outra página fica com o dela");
     }
 
     #[test]

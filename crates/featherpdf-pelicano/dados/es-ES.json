@@ -2474,5 +2474,6 @@
  "Relatório PDF…": "Informe PDF…",
  "Escolha outro nome: o relatório não pode ficar por cima de um dos documentos comparados.": "Elija otro nombre: el informe no puede quedar encima de uno de los documentos comparados.",
  "Relatório da comparação salvo em {}": "Informe de la comparación guardado en {}",
- "Não consegui gravar o relatório: {e}": "No pude guardar el informe: {e}"
+ "Não consegui gravar o relatório: {e}": "No pude guardar el informe: {e}",
+ " (p. {p} da antiga)": " (p. {p} de la antigua)"
 }

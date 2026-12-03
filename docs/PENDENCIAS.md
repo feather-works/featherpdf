@@ -93,6 +93,11 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
   `recursos_da_pagina` cobre esse caso em todo o núcleo e a tarja achata as páginas antes.
   Também a extração de texto (lopdf) dava zero letras nesses arquivos (busca, copiar, exportar): ao abrir, o
   /Resources escrito no /Pages vira objeto com referência (mesmo desenho, conferido pixel a pixel nos 25).
+- 11ª revisão (02/12, noite): corrigidos imagem de marca trocada/tirada que ficava no arquivo (os nomes sem
+  uso saem dos recursos da página), tarja tirando o /Alt de propriedades divididas com outras páginas (agora
+  cópia só da tarjada), /Pages sem /Type na abertura, marca antiga tirada antes de validar a nova, relatório da
+  comparação (caminho canônico na proteção, página "da antiga", mudança só de espaços). Fica: a proteção do
+  relatório não olha documentos abertos em outras abas.
 - Depois da 1.0: subconjunto de fonte no texto novo com letras fora da Helvetica (hoje o programa TrueType vai
   inteiro, centenas de KB por fonte); pede um subsetter (crate nova), não entra perto do congelamento.
 - 02/12, tarde, varredura nos 25 PDFs reais (só ok/erro): marcadores pelos títulos, endireitar, tirar pontinhos,

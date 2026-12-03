@@ -2474,5 +2474,6 @@
  "Relatório PDF…": "Report PDF…",
  "Escolha outro nome: o relatório não pode ficar por cima de um dos documentos comparados.": "Choose another name: the report cannot overwrite one of the compared documents.",
  "Relatório da comparação salvo em {}": "Comparison report saved to {}",
- "Não consegui gravar o relatório: {e}": "Could not save the report: {e}"
+ "Não consegui gravar o relatório: {e}": "Could not save the report: {e}",
+ " (p. {p} da antiga)": " (p. {p} of the old one)"
 }

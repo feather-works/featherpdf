@@ -65,9 +65,10 @@ impl DocumentoPdf {
         let texto = m.texto.trim();
         if texto.is_empty() { return Err("Escreva o texto da marca d'água.".into()); }
         if !(4.0..=400.0).contains(&m.tamanho) { return Err("Tamanho da letra entre 4 e 400 pt.".into()); }
+        let paginas = self.escolhidas(&m.paginas)?;
         // Aplicar de novo atualiza: a marca de texto anterior dessas páginas sai (a de imagem fica).
         self.tirar_nossos(&m.paginas, marca_de_texto)?;
-        let paginas = self.escolhidas(&m.paginas)?;
+        self.soltar_recursos_nossos(&m.paginas)?;
         let fonte = self.documento.add_object(Self::fonte_helvetica(true));
         let estado = self.documento.add_object(dictionary! {
             "Type" => "ExtGState", "ca" => m.opacidade.clamp(0.0, 1.0), "CA" => m.opacidade.clamp(0.0, 1.0),
@@ -108,10 +109,11 @@ impl DocumentoPdf {
     pub fn marca_imagem(&mut self, imagem: &crate::ImagemNova, l: u32, a: u32, largura: f32, opacidade: f32, atras: bool, paginas: &[u32]) -> Result<u32, String> {
         if l == 0 || a == 0 { return Err("Imagem vazia.".into()); }
         if !(0.05..=1.0).contains(&largura) { return Err("Largura da imagem entre 5% e 100% da página.".into()); }
-        // Aplicar de novo atualiza: a marca de imagem anterior dessas páginas sai (a de texto fica).
-        self.tirar_nossos(paginas, marca_de_imagem)?;
         let escolhidas = self.escolhidas(paginas)?;
         let img = self.objeto_imagem(imagem.clone())?;
+        // Aplicar de novo atualiza: a marca de imagem anterior dessas páginas sai (a de texto fica).
+        self.tirar_nossos(paginas, marca_de_imagem)?;
+        self.soltar_recursos_nossos(paginas)?;
         let estado = self.documento.add_object(dictionary! {
             "Type" => "ExtGState", "ca" => opacidade.clamp(0.0, 1.0), "CA" => opacidade.clamp(0.0, 1.0),
         });
@@ -275,6 +277,7 @@ impl DocumentoPdf {
         }).collect();
         // Uma passada só: a página com marca de texto e de imagem conta uma vez.
         let n = self.tirar_nossos(paginas, |t| marca_de_texto(t).or_else(|| marca_de_imagem(t)))?;
+        self.soltar_recursos_nossos(paginas)?;
         // A camada sai da lista só quando a marca sai de todas as páginas (senão as outras ainda a usam).
         let soltas: std::collections::HashSet<ObjectId> = camadas.into_iter().collect();
         if n > 0 && paginas.is_empty() && !soltas.is_empty() {
@@ -321,6 +324,29 @@ impl DocumentoPdf {
 pub fn paginas_do_texto(texto: &str, total: u32) -> Result<Vec<u32>, String> {
     if texto.trim().is_empty() { return Ok(Vec::new()); }
     Ok(crate::ler_intervalos(texto, total)?.into_iter().flat_map(|(a, b)| a..=b).collect())
+}
+
+impl DocumentoPdf {
+    /// Tira dos recursos próprios das páginas (os que `por_recurso` grava direto na página) os nomes das
+    /// nossas marcas que o conteúdo não usa mais: sem isto, a imagem de uma marca trocada ou tirada
+    /// continuava no arquivo (extraível) e ele crescia a cada aplicação.
+    fn soltar_recursos_nossos(&mut self, paginas: &[u32]) -> Result<(), String> {
+        for (_, id) in self.escolhidas(paginas)? {
+            let conteudo: Vec<u8> = self.documento.get_page_contents(id).iter()
+                .flat_map(|r| crate::objetos::texto_do_fluxo(&self.documento, &Object::Reference(*r))).collect();
+            let usado = |nome: &[u8]| conteudo.windows(nome.len() + 1).enumerate().any(|(i, w)| w[0] == b'/' && &w[1..] == nome
+                && conteudo.get(i + nome.len() + 1).is_none_or(|c| !c.is_ascii_alphanumeric()));
+            let Ok(pagina) = self.documento.get_dictionary_mut(id) else { continue };
+            let Ok(Object::Dictionary(recursos)) = pagina.get_mut(b"Resources") else { continue };
+            for categoria in [&b"XObject"[..], b"ExtGState"] {
+                let Ok(Object::Dictionary(lista)) = recursos.get_mut(categoria) else { continue };
+                let soltos: Vec<Vec<u8>> = lista.iter().map(|(k, _)| k.clone())
+                    .filter(|k| [&b"FPmiI"[..], b"FPmiG", b"FPmdG"].iter().any(|p| k.starts_with(p)) && !usado(k)).collect();
+                for k in soltos { lista.remove(&k); }
+            }
+        }
+        Ok(())
+    }
 }
 
 /// Fluxo de marca d'água de texto do FeatherPDF (`Some(true)`: por cima, com "q" de abertura; `Some(false)`: atrás).
@@ -442,6 +468,13 @@ mod testes {
         pdf.marca_imagem(&b, 2, 1, 0.3, 0.9, false, &[]).unwrap();
         let nomes: Vec<Vec<u8>> = partes(&pdf).iter().map(|o| texto(&pdf, o)).filter(|t| t.windows(5).any(|w| w == b"FPmiI")).collect();
         assert_eq!(nomes.len(), 1, "a segunda imagem atualiza a primeira");
+        // A imagem trocada sai dos recursos da página (não fica no arquivo).
+        let recursos = pdf.documento.get_dictionary(pdf.id_pagina(1).unwrap()).unwrap().get(b"Resources").unwrap().as_dict().unwrap().clone();
+        let xobj = recursos.get(b"XObject").unwrap().as_dict().unwrap();
+        assert_eq!(xobj.iter().filter(|(k, _)| k.starts_with(b"FPmiI")).count(), 1);
+        pdf.tirar_marca_dagua(&[]).unwrap();
+        let recursos = pdf.documento.get_dictionary(pdf.id_pagina(1).unwrap()).unwrap().get(b"Resources").unwrap().as_dict().unwrap().clone();
+        assert!(recursos.get(b"XObject").unwrap().as_dict().unwrap().iter().all(|(k, _)| !k.starts_with(b"FPmiI")));
     }
 
     #[test]

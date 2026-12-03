@@ -339,7 +339,8 @@ pub(crate) fn espacar_cmap(c: &[u8]) -> Vec<u8> {
 fn recursos_por_referencia(doc: &mut Document) {
     let nos: Vec<ObjectId> = doc.objects.iter().filter_map(|(id, o)| {
         let d = o.as_dict().ok()?;
-        (d.get(b"Type").and_then(Object::as_name).ok() == Some(b"Pages") && matches!(d.get(b"Resources"), Ok(Object::Dictionary(_)))).then_some(*id)
+        // Nó intermediário pelo /Kids (há /Pages sem /Type, malformado mas aberto pelos leitores).
+        (d.has(b"Kids") && matches!(d.get(b"Resources"), Ok(Object::Dictionary(_)))).then_some(*id)
     }).collect();
     for id in nos {
         let Some(Object::Dictionary(r)) = doc.get_dictionary(id).ok().and_then(|d| d.get(b"Resources").ok()).cloned() else { continue };

@@ -41,13 +41,20 @@ pub(crate) fn relatorio(nova: &str, antiga: &str, trechos: &[Trecho]) -> String 
         let t = &trechos[i];
         i += 1;
         if t.mudanca == Mudanca::Igual { continue; }
-        let pagina = |x: &Trecho| x.pagina_nova.or(x.pagina_antiga).map_or(String::new(), |p| format!(" (p. {p})"));
+        // Página da nova; sem ela (texto que saiu), a da antiga, dita como tal.
+        let pagina = |x: &Trecho| match (x.pagina_nova, x.pagina_antiga) {
+            (Some(p), _) => format!(" (p. {p})"),
+            (None, Some(p)) => trf!(" (p. {p} da antiga)"),
+            _ => String::new(),
+        };
         n += 1;
-        match trechos.get(i).filter(|x| t.mudanca == Mudanca::Saiu && x.mudanca == Mudanca::Entrou) {
+        match trechos.get(i).filter(|x| t.mudanca == Mudanca::Saiu && x.mudanca == Mudanca::Entrou && !x.texto.trim().is_empty()) {
             Some(novo) => {
                 i += 1;
                 s.push_str(&format!("{n}. {}{}\n   {}: {}\n   {}: {}\n\n", tr("Trocado"), pagina(novo), tr("antes"), t.texto.trim(), tr("depois"), novo.texto.trim()));
             }
+            // Mudança só de espaços: não vira item.
+            None if t.texto.trim().is_empty() => { n -= 1; }
             None => {
                 let rotulo = if t.mudanca == Mudanca::Saiu { tr("Saiu") } else { tr("Entrou") };
                 s.push_str(&format!("{n}. {rotulo}{}\n   {}\n\n", pagina(t), t.texto.trim()));
@@ -69,6 +76,9 @@ mod testes {
         assert!(r.contains("1. Trocado (p. 1)") && r.contains("antes: 30 dias") && r.contains("depois: 60 dias"), "{r}");
         assert!(r.contains("2. Entrou (p. 2)") && !r.contains("3."), "{r}");
         assert!(super::relatorio("a", "b", &[t(Mudanca::Igual, "x", 1)]).contains("mesmo"));
+        let saiu = Trecho { mudanca: Mudanca::Saiu, texto: "Multa.".into(), pagina_antiga: Some(4), pagina_nova: None };
+        let r = super::relatorio("a", "b", &[saiu, t(Mudanca::Entrou, "  ", 1)]);
+        assert!(r.contains("(p. 4 da antiga)") && !r.contains("2."), "{r}");
     }
 }
 
@@ -137,8 +147,10 @@ impl App {
             Cmp::RelatorioPara(None) => {}
             Cmp::RelatorioPara(Some(destino)) => {
                 let (Some(a), Some((caminho, _))) = (self.aberto.as_ref(), self.comparar.outro.as_ref()) else { return Task::none() };
-                // Destino igual a um dos dois arquivos apagaria o documento: recusa.
-                if a.pdf.origem().is_some_and(|o| o == destino) || *caminho == destino {
+                // Destino igual a um dos dois arquivos apagaria o documento: recusa (caminhos canônicos: link e "./").
+                let real = |p: &std::path::Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+                let alvo = real(&destino);
+                if a.pdf.origem().is_some_and(|o| real(o) == alvo) || real(caminho) == alvo {
                     self.status = tr("Escolha outro nome: o relatório não pode ficar por cima de um dos documentos comparados.").into();
                     return Task::none();
                 }
