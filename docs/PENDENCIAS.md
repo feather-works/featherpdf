@@ -86,8 +86,8 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
   quando algo entrou entre os dois, duas marcas na página trocando de imagem/opacidade (nomes únicos), fundo
   comprimido não reconhecido, contagem dobrada no Remover, e editar um objeto da página fundindo fundo, marcas,
   cabeçalho, números e Bates no conteúdo (agora a edição de objetos não os vê e os devolve no lugar; a tarja
-  continua vendo a página inteira). Ficam: a imagem da marca continua no arquivo depois de Remover (como as
-  fontes); uma página com um fluxo "q" solto do próprio PDF pode perder esse "q" no Remover (a conta q/Q fica par).
+  continua vendo a página inteira). Fica: uma página com um fluxo "q" solto do próprio PDF
+  pode perder esse "q" no Remover (a conta q/Q fica par). (A imagem da marca no arquivo saiu na 11ª revisão.)
 - 02/12: /Resources escrito direto num /Pages (sem referência) não era achado pelo lopdf: a edição de objetos
   ficava sem fontes e imagens e a tarja não trocava a imagem sob a caixa (2 dos 25 PDFs reais). Agora
   `recursos_da_pagina` cobre esse caso em todo o núcleo e a tarja achata as páginas antes.
