@@ -44,7 +44,7 @@ de busca com Enter/F3 (a busca passa pelo IrPagina); fluxo de brancas desfeito (
 Feito em 04/12 (loop): Exibir ▸ **Duas com capa** (a página 1 sozinha, depois 2-3, 4-5: livro e revista abertos). Os três modos
 de duas/uma página viraram botões pequenos empilhados na faixa Exibir (com um grande a mais, "Tela cheia" saía da faixa).
 Feito em 04/12 (loop): **Ctrl+Shift+T** reabre o documento da última aba fechada (só os salvos em arquivo; lista só na memória,
-até 20; arquivo sumido é pulado); na Ajuda (F1). Menu ▸ **Abrir a pasta do arquivo** (04/12). Do brainstorm com o ChatGPT (04/12, 2ª rodada), tudo feito: menu da página ▸ **Copiar a página N como imagem** (a nitidez do Copiar área, até ~16 MP); imprimir só a atual já existia (Imprimir ▸ Atual).
+até 20; arquivo sumido é pulado); na Ajuda (F1). Menu ▸ **Abrir a pasta do arquivo** (04/12). **Ctrl+Shift+Tab** vai para a aba anterior (04/12). Do brainstorm com o ChatGPT (04/12, 2ª rodada), tudo feito: menu da página ▸ **Copiar a página N como imagem** (a nitidez do Copiar área, até ~16 MP); imprimir só a atual já existia (Imprimir ▸ Atual).
 Ideias do brainstorm cruzado (04/12, com o ChatGPT) para depois: reabrir as abas da última vez (opcional, por privacidade).
 
 A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` no código):

@@ -2291,6 +2291,7 @@ impl App {
             else if ctrl && c("0") { Msg::Zoom(1.0) }
             else if ctrl && c("w") { Msg::IrInicio }
             else if ctrl && shift && c("t") { Msg::ReabrirFechada }
+            else if ctrl && shift && n(N::Tab) { Msg::Guia((self.ativa + self.guias.len() - 1) % self.guias.len()) }
             else if ctrl && n(N::Tab) { Msg::ProximaGuia }
             else if n(N::F11) { Msg::TelaCheia }
             else if n(N::F5) && self.aberto.is_some() { Msg::Apresentar }
