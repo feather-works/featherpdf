@@ -47,7 +47,9 @@ Feito em 04/12 (loop): **Ctrl+Shift+T** reabre o documento da última aba fechad
 até 20; arquivo sumido é pulado); na Ajuda (F1). Menu ▸ **Abrir a pasta do arquivo** (04/12). **Ctrl+Shift+Tab** vai para a aba anterior (04/12). Do brainstorm com o ChatGPT (04/12, 2ª rodada), tudo feito: menu da página ▸ **Copiar a página N como imagem** (a nitidez do Copiar área, até ~16 MP); imprimir só a atual já existia (Imprimir ▸ Atual).
 Feito em 04/12 (loop): **Alt+↓ / Alt+↑** vai à próxima/anterior página com comentário, sem abrir o painel (na Ajuda).
 Brainstorm de revisão com o ChatGPT (04/12, 3ª rodada): buscar nos comentários já existe (filtro do painel lê texto e
-respostas). Ficam: copiar o texto sob um realce pelo menu, ocultar comentários com um clique, realçar todas as ocorrências da busca.
+respostas); realçar todas as ocorrências já existe (amarelo, a atual mais forte). Feito: botão copiar no cartão do comentário
+(no realce, o trecho marcado). Fica: ocultar comentários com um clique (o `render_annotations` do hayro-interpret esconde também
+os campos de formulário; filtrar por tipo pede vendorizar o hayro-interpret).
 Ideias do brainstorm cruzado (04/12, com o ChatGPT) para depois: reabrir as abas da última vez (opcional, por privacidade).
 
 A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` no código):

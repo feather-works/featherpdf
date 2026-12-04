@@ -52,6 +52,8 @@ pub enum Rv {
     ParaSheet,
     /// Alt+↓ / Alt+↑: a próxima (`true`) ou a anterior página com comentário.
     Vizinho(bool),
+    /// O texto do comentário (no realce, o trecho marcado) vai para a área de transferência.
+    CopiarTexto(String),
 }
 
 pub fn id_resposta() -> &'static str { "comentario-resposta" }
@@ -93,6 +95,7 @@ impl App {
         let r = &mut self.revisao;
         match m {
             Rv::Filtro(t) => r.filtro = t,
+            Rv::CopiarTexto(t) => { self.status = tr("Texto do comentário copiado.").into(); return Task::write_clipboard(t); }
             Rv::Vizinho(frente) => return match self.pagina_com_comentario(frente) {
                 Some(p) => self.update_interno(Msg::IrPagina(p)),
                 None => { self.status = tr(if frente { "Nenhum comentário depois desta página." } else { "Nenhum comentário antes desta página." }).into(); Task::none() }
@@ -224,6 +227,9 @@ impl App {
             if !assinatura.is_empty() { info = info.push(text(assinatura).size(11).color(muted)); }
             let mut cartao = column![row![
                 button(info).padding(0).width(Length::FILL).style(tema::estilo_botao_pequeno(false)).on_press(Msg::IrPagina(pagina)),
+                // O realce guarda o texto marcado: copia sem precisar selecionar de novo na página.
+                button(ic::icone("copy", 13.0)).padding(3).style(tema::estilo_botao_pequeno(false))
+                    .on_press_maybe((!a.texto.is_empty()).then(|| Msg::Rev(Rv::CopiarTexto(a.texto.clone())))),
                 button(ic::icone("trash", 13.0)).padding(3).style(tema::estilo_botao_pequeno(false)).on_press(Msg::Com(crate::comentar::Cm::Apagar(pagina, indice))),
             ].spacing(6).align_y(Align::Start)].spacing(6);
             // Respostas, recuadas, na ordem em que foram gravadas.
