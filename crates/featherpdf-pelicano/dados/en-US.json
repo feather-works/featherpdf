@@ -2487,6 +2487,8 @@
  "Ir para a página": "Go to page",
  "Nenhum salto para voltar.": "No jump to go back from.",
  "Voltar de onde veio (link, marcador, busca)": "Back to where you were (link, bookmark, search)",
+ "Nenhum salto para refazer.": "No jump to go forward to.",
+ "Ir de novo para onde voltou": "Forward again to where you went back from",
  "Formato de imagem que o FeatherPDF não lê: use PNG ou JPG.": "FeatherPDF can't read this image format: use PNG or JPG.",
  "Imagem grande demais para abrir.": "Image too large to open.",
  "Não consegui ler o arquivo da imagem.": "Couldn't read the image file.",

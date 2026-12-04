@@ -24,7 +24,7 @@ Feito em 04/12 (loop): **Ctrl+G** escolhe o número da página na barra de baixo
 Limite: no modo leitura e na apresentação a barra some e o Ctrl+G não faz nada (lá valem PageUp/PageDown).
 Feito em 04/12 (loop): **Alt+←** volta à página de antes do último salto (link, marcador, busca, Ctrl+G, miniatura;
 a página vizinha não conta), por aba, até 50; página excluída depois do salto é pulada. Limite: vai pelo número da página
-(depois de reordenar, volta para o mesmo número); sem Alt+→. Conferir no app se o sistema não fica com o Alt+←.
+(depois de reordenar, volta para o mesmo número). **Alt+→** (04/12) vai de novo para onde o Alt+← voltou; um salto novo apaga esse caminho. Conferir no app se o sistema não fica com o Alt+←.
 Feito em 04/12 (loop): erro de imagem (Ctrl+C, Inserir ▸ Imagem, assinatura de arquivo e guardada) sai numa frase clara
 (formato não lido, grande demais, arquivo ilegível, estragada) em vez do texto em inglês do crate `image` (`inserir::erro_imagem`).
 Feito em 04/12 (loop): **Página a página** (Exibir e barra de baixo): só a página atual na tela; trocar de disposição fica
