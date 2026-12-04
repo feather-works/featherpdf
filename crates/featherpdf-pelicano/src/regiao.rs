@@ -30,6 +30,8 @@ pub enum Rr {
     Pesquisavel,
     /// A área foi para a área de transferência: largura × altura em pixels.
     ImagemCopiada(Result<(u32, u32), String>),
+    /// Menu da página: a página inteira (como na tela, girada) vai como imagem.
+    CopiarPagina(u32),
 }
 
 /// O texto lido da última área: página, linhas (caixa em fração da página vista) e o giro da leitura.
@@ -146,8 +148,19 @@ impl App {
                 self.status = tr("Texto da área copiado.").into();
                 return Task::write_clipboard(v.iter().map(|x| x.0.as_str()).collect::<Vec<_>>().join("\n"));
             },
+            Rr::CopiarPagina(pagina) => {
+                let Some(aberto) = &self.aberto else { return Task::none() };
+                let Some(&t) = aberto.tamanhos.get(pagina as usize - 1) else { return Task::none() };
+                let ((pl, pa), vis) = (aberto.virar(t), aberto.vis.girado(aberto.giro_vista));
+                let escala = escala_da_copia((pl, pa), self.zoom);
+                self.status = tr("Copiando a página…").into();
+                return Task::perform(async move {
+                    tokio::task::spawn_blocking(move || copiar_area(&vis, pagina, (pl, pa), [0.0, 0.0, 1.0, 1.0], escala))
+                        .await.unwrap_or_else(|e| Err(e.to_string()))
+                }, |r| Msg::Regiao(Rr::ImagemCopiada(r)));
+            }
             Rr::ImagemCopiada(r) => self.status = match r {
-                Ok((l, a)) => trf!("Área copiada como imagem ({l} × {a} pixels): cole com Ctrl+V."),
+                Ok((l, a)) => trf!("Copiada como imagem ({l} × {a} pixels): cole com Ctrl+V."),
                 Err(e) => e,
             },
             Rr::Pesquisavel if self.id_aberto().map(|id| (id, self.scripts.rodada)) != Some(self.regiao.quando) => {

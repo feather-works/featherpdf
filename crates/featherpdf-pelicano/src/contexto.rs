@@ -83,6 +83,7 @@ impl App {
         let pags = if k > 1 { trf!("{k} páginas") } else { tr("página").into() };
         vec![
             Some(Item::new("copy", trf!("Copiar texto da página {n}"), Msg::Ctx(Ct::CopiarTexto(n)))),
+            Some(Item::new("photo", trf!("Copiar a página {n} como imagem"), acao(Msg::Regiao(crate::regiao::Rr::CopiarPagina(n))))),
             None,
             Some(Item::new("refresh", tr("Girar à direita").into(), acao(Msg::GirarDireita))),
             Some(Item::new("refresh", tr("Girar à esquerda").into(), acao(Msg::GirarEsquerda))),
