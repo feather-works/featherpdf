@@ -37,11 +37,17 @@ impl Voz {
         } else {
             // espeak-ng primeiro: calar é só matar o processo. O speech-dispatcher fala por um serviço
             // compartilhado (o do leitor de tela também).
+            // O RHVoice (apt: speech-dispatcher-rhvoice + rhvoice-brazilian-portuguese) soa bem menos robótico:
+            // vai primeiro quando tem voz nesta língua.
+            let mut rh = Command::new("spd-say");
+            rh.args(["-w", "-e", "-o", "rhvoice", "-l", lingua]);
             let mut espeak = Command::new("espeak-ng");
             espeak.args(["-v", &lingua.to_lowercase(), "--stdin"]);
             let mut spd = Command::new("spd-say");
             spd.args(["-w", "-e", "-l", lingua]);
-            vec![(espeak, false), (spd, true)]
+            let mut v = vec![(espeak, false), (spd, true)];
+            if rhvoice_fala(lingua) { v.insert(0, (rh, true)); }
+            v
         };
         for (mut c, servico) in tentativas {
             // Sem isto o Windows abre uma janela de console preta enquanto o PowerShell fala.
@@ -78,6 +84,23 @@ impl Voz {
     }
 }
 
+/// O módulo rhvoice do speech-dispatcher tem voz na língua ("pt-BR" casa com "pt" ou "pt-BR" da lista).
+/// Pergunta uma vez por execução: instalar a voz pede reabrir o app.
+fn rhvoice_fala(lingua: &str) -> bool {
+    static LISTA: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    let saida = |a: &[&str]| Command::new("spd-say").args(a).stderr(Stdio::null()).output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).to_lowercase()).unwrap_or_default();
+    // Sem o módulo, o -L lista as vozes do módulo padrão (espeak): primeiro confere que o rhvoice existe.
+    let lista = LISTA.get_or_init(|| if saida(&["-O"]).lines().any(|l| l.trim() == "rhvoice") { saida(&["-o", "rhvoice", "-L"]) } else { String::new() });
+    tem_lingua(lista, lingua)
+}
+
+fn tem_lingua(lista: &str, lingua: &str) -> bool {
+    let base = lingua.split('-').next().unwrap_or(lingua).to_lowercase();
+    lista.lines().skip(1).flat_map(str::split_whitespace)
+        .any(|t| t == base || t.strip_prefix(base.as_str()).is_some_and(|r| r.starts_with('-') || r.starts_with('_')))
+}
+
 impl Drop for Voz {
     fn drop(&mut self) { self.parar(); }
 }
@@ -90,5 +113,15 @@ mod testes {
         assert!(v.falar("  \n ", "pt-BR").is_err());
         assert!(!v.falando());
         v.parar(); // sem fala: não faz nada
+    }
+
+    #[test]
+    fn rhvoice_so_quando_tem_voz_na_lingua() {
+        let lista = "name lang variant\nleticia-f123 pt-br none\nalan en none\n";
+        assert!(super::tem_lingua(lista, "pt-BR"));
+        assert!(super::tem_lingua(lista, "en-US"));
+        assert!(!super::tem_lingua(lista, "es"));
+        assert!(!super::tem_lingua("", "pt-BR")); // módulo ausente: lista vazia
+        assert!(!super::tem_lingua("name lang\npiotr pl none\n", "pt-BR"));
     }
 }
