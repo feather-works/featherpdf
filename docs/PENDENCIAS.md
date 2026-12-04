@@ -28,7 +28,7 @@ a página vizinha não conta), por aba, até 50; página excluída depois do sal
 Feito em 04/12 (loop): erro de imagem (Ctrl+C, Inserir ▸ Imagem, assinatura de arquivo e guardada) sai numa frase clara
 (formato não lido, grande demais, arquivo ilegível, estragada) em vez do texto em inglês do crate `image` (`inserir::erro_imagem`).
 Feito em 04/12 (loop): **Página a página** (Exibir e barra de baixo): só a página atual na tela; trocar de disposição fica
-na mesma página. Limite (`shortcut:`): a roda não passa para a próxima no fim da página. Fora do grupo da Página Inicial
+na mesma página. Com a página inteira à vista, a roda troca de página (um clique = uma; touchpad soma). Limite (`shortcut:`): página maior que a tela, a roda só rola dentro dela (PageDown passa). Fora do grupo da Página Inicial
 (4 itens empurravam "Leitura" por cima do rótulo). Ícone `file-text` (o `file` é o desenho colorido de quebra de página).
 Feito em 04/12 (loop): Páginas ▸ **Inverter a ordem** (escolhidas trocam entre si; sem escolha, o documento todo), core
 `inverter_ordem`. Feito em 04/12 (loop): Páginas ▸ **Escolher em branco** desenha cada página a 50% e escolhe as com tinta < 0,01% (sem 5% de

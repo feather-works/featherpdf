@@ -79,6 +79,8 @@ const ROLAGEM_MAX: f32 = 800.0;
 const ROLAGEM_PASSO: f32 = 20.0;
 /// Espaço entre páginas e margem da mesa, em pixels lógicos.
 pub const VAO_PAGINAS: f32 = 16.0;
+/// Roda que troca uma página no Página a página (um clique da roda dá 48 px no pelicano; no Windows, mais).
+const PASSO_RODA: f32 = 40.0;
 /// Passos de Ctrl+Z guardados.
 const LIMITE_DESFAZER: usize = 20;
 /// Teto do Ctrl+Z pelo peso: 20 cópias de um PDF de 200 MB não cabem na memória.
@@ -267,6 +269,8 @@ pub enum Msg {
     Modificadores(Modifiers),
     /// Roda do mouse com Ctrl: zoom (passos, positivo aproxima).
     Roda(f32),
+    /// Roda sem Ctrl no Página a página com a página inteira na tela (`dy` em pixels, positivo sobe).
+    RodaPagina(f32),
     /// Arquivo solto na janela: abre, ou junta na aba Páginas.
     Soltou(PathBuf),
     GirarEsquerda,
@@ -439,6 +443,8 @@ pub struct App {
     /// Tamanho da mesa no último layout: o `Rolou` não chega antes da primeira rolagem nem
     /// quando a janela muda de tamanho, e o zoom no mouse precisa dele desde o começo.
     pub tamanho_mesa: std::cell::Cell<Size>,
+    /// Roda somada no Página a página até dar um passo (o touchpad manda pedacinhos).
+    pub roda_somada: f32,
     /// Zoom mudou e o desenho espera ele parar (`ZoomParou`).
     pub zoom_esperando: bool,
     pub status: String,
@@ -599,6 +605,7 @@ impl App {
             rolagem_x: 0.0,
             zoom_animado: None,
             tamanho_mesa: std::cell::Cell::new(Size::new(0.0, 0.0)),
+            roda_somada: 0.0,
             zoom_esperando: false,
             status: String::new(),
             leitor_padrao: None,
@@ -1150,7 +1157,7 @@ impl App {
 
     /// Página no terço de cima da área visível.
     fn pagina_no_meio(&self) -> u32 {
-        // shortcut: página a página, a roda não passa para a próxima no fim da página; PageDown passa.
+        // shortcut: página a página maior que a tela, a roda só rola dentro dela (passa com PageDown); cabendo, a roda troca.
         if self.disposicao == Disposicao::PaginaAPagina { return self.pagina; }
         let Some((topo, _, altura)) = self.viewport else { return self.pagina };
         let meio = topo + altura / 3.0;
@@ -1713,6 +1720,16 @@ impl App {
             Msg::Roda(passos) => if self.aba != Aba::Paginas {
                 return self.zoom_no_ponteiro(1.1f32.powf(passos));
             },
+            Msg::RodaPagina(dy) => {
+                // Troca de sentido zera a soma; um passo (~um clique da roda) troca uma página.
+                if dy * self.roda_somada < 0.0 { self.roda_somada = 0.0; }
+                self.roda_somada += dy;
+                if self.roda_somada.abs() >= PASSO_RODA {
+                    let p = if self.roda_somada < 0.0 { self.pagina + 1 } else { self.pagina.saturating_sub(1) };
+                    self.roda_somada = 0.0;
+                    return self.update_interno(Msg::IrPagina(p));
+                }
+            }
             Msg::BuscaRecentes(t) => self.busca_recentes = t,
             Msg::InicioMais => self.inicio_mais = !self.inicio_mais,
             Msg::AbrirSalvo(pasta) => if let Some((_, alvo)) = &self.salvo {
@@ -2607,6 +2624,16 @@ mod testes {
         // Rolar dentro da página (viewport longe do topo) não troca de página.
         app.viewport = Some((5000.0, 800.0, 600.0));
         assert_eq!(app.pagina_no_meio(), 4);
+        // Roda: um clique (48 px) troca uma página; pedacinhos do touchpad somam; virar o sentido zera.
+        let _ = app.update(Msg::RodaPagina(-48.0));
+        assert_eq!(app.pagina, 5);
+        let _ = app.update(Msg::RodaPagina(-48.0));
+        assert_eq!(app.pagina, 5, "depois da última fica");
+        for _ in 0..2 { let _ = app.update(Msg::RodaPagina(20.0)); }
+        assert_eq!(app.pagina, 4);
+        let _ = app.update(Msg::RodaPagina(-30.0));
+        let _ = app.update(Msg::RodaPagina(30.0));
+        assert_eq!(app.pagina, 4, "ida e volta pequenas não trocam");
         let _ = app.update(Msg::Disposicao(Disposicao::UmaPagina));
         assert_eq!(app.posicoes().len(), 5);
     }

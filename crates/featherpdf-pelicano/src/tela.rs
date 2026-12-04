@@ -943,6 +943,11 @@ fn paginas(app: &App, largura_visivel: f32) -> Element<'_, Msg> {
     // Ctrl+roda é zoom: a área pega a roda antes do scrollable, senão ele também rola e a tela treme.
     let mut dentro = mouse_area(coluna.width(largura));
     if app.modificadores.control_key() { dentro = dentro.on_scroll(|_, dy, _| Msg::Roda(dy.signum())); }
+    // Página a página com a página inteira à vista: não há o que rolar, então a roda troca de página.
+    else if app.disposicao == Disposicao::PaginaAPagina
+        && app.linhas().first().is_some_and(|l| l.1 + 2.0 * VAO_PAGINAS <= app.tamanho_mesa.get().height) {
+        dentro = dentro.on_scroll(|_, dy, _| Msg::RodaPagina(dy));
+    }
     let mut rolagem = scrollable(dentro).id(ID_MESA).direction(Direction::Both).on_scroll(Msg::Rolou)
         .width(Length::FILL).height(Length::FILL);
     // O padrão (cor do texto translúcida) fica claro demais sobre a mesa escura.
