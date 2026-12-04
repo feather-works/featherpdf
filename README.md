@@ -2,7 +2,7 @@
 
 [![Discord](https://img.shields.io/badge/Discord-Maragon.Dev-5865F2?logo=discord&logoColor=white)](https://discord.gg/b4Epb4eSSH)
 
-**The PDF editor of the FeatherWorks suite · version 0.1.11**
+**The PDF editor of the FeatherWorks suite · version 0.2.0**
 
 The interface is in English, Portuguese and Spanish: it follows the system language, and Settings ▸ Language changes it on the spot.
 
@@ -20,7 +20,7 @@ The interface is in English, Portuguese and Spanish: it follows the system langu
 
 Every version and the `SHA256SUMS` are on the [releases page](https://github.com/feather-works/featherpdf/releases). FeatherPDF is also on [SourceForge](https://sourceforge.net/projects/featherpdf/).
 
-### In the next version
+### New in 0.2.0
 
 - **Accessibility check:** Optimize ▸ *Accessibility* (or *Screen reader* in Preflight) lists what a screen reader needs and the PDF lacks: tags, language, title, real text (not scanned), alternate text for figures, descriptions for fields and links, tab order and bookmarks, with the pages of each problem.
 - **Accessibility fixes from the same panel:** *Create tags* on an untagged PDF (paragraphs and figures in reading order), set the document language, show the title in the reader's window, Tab follows the structure, describe figures and form fields one by one, describe every link by where it goes, and *Save report* as a text file.
