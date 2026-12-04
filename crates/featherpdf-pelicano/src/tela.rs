@@ -449,6 +449,7 @@ fn faixa_paginas(app: &App) -> Vec<Element<'_, Msg>> {
             ],
             column![
                 pequeno("arrows-vertical", None, "Inverter a ordem", (total > 1).then_some(Msg::Pag(Pag::Inverter)), false),
+                pequeno("page-break", None, "Escolher em branco", Some(Msg::Pag(Pag::EscolherBrancas)), false),
             ],
         ].spacing(4), "Seleção"),
         grupo(row![

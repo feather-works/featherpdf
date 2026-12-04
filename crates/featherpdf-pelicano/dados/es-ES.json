@@ -2495,5 +2495,10 @@
  "Inverter a ordem": "Invertir el orden",
  "Ordem de {n} página(s) invertida. Ctrl+Z desfaz.": "Orden de {n} página(s) invertido. Ctrl+Z deshace.",
  "Escolha duas páginas ou mais para inverter.": "Elija dos páginas o más para invertir.",
- "A página {p} não existe.": "La página {p} no existe."
+ "A página {p} não existe.": "La página {p} no existe.",
+ "Escolher em branco": "Elegir en blanco",
+ "Procurando páginas em branco em {total} página(s)…": "Buscando páginas en blanco en {total} página(s)…",
+ "O documento mudou durante a procura: nada foi escolhido. Tente de novo.": "El documento cambió durante la búsqueda: no se eligió nada. Inténtelo de nuevo.",
+ "Nenhuma página em branco.": "Ninguna página en blanco.",
+ "{} página(s) em branco escolhida(s): confira e tecle Delete para excluir.": "{} página(s) en blanco elegida(s): revíselas y pulse Supr para eliminar."
 }

@@ -64,6 +64,9 @@ pub enum Dialogos {
     Rotulos { de: String, ate: String, estilo: EstiloRotulo, prefixo: String, primeiro: String },
 }
 
+/// Tinta (fração de pixels escuros) abaixo da qual a página conta como em branco.
+const BRANCA: f32 = 0.0001;
+
 #[derive(Debug, Clone)]
 pub enum Pag {
     Pressionou(u32),
@@ -99,6 +102,10 @@ pub enum Pag {
     Livreto,
     /// Inverte a ordem das escolhidas (ou de todas, sem escolha).
     Inverter,
+    /// Escolhe as páginas sem tinta (vazias ou escaneadas em branco) para conferir e excluir.
+    EscolherBrancas,
+    /// (documento, vez da vista) de quando pediu e as páginas em branco achadas.
+    Brancas((u64, u64), Result<Vec<u32>, String>),
     CapitulosImpar,
     AplicarColunas,
     AplicarRotulos,
@@ -405,6 +412,36 @@ impl App {
                 // Uma só escolhida (ou nenhuma, fora da aba Páginas) = o documento todo.
                 let escolhidas: Vec<u32> = if self.org.selecao.len() > 1 { self.org.selecao.iter().copied().collect() } else { Vec::new() };
                 return self.editar(move |pdf| pdf.inverter_ordem(&escolhidas).map(|n| trf!("Ordem de {n} página(s) invertida. Ctrl+Z desfaz.")));
+            }
+            Pag::EscolherBrancas => {
+                let Some(a) = &self.aberto else { return Task::none() };
+                let (vis, total, quando) = (a.vis.clone(), a.pdf.total_paginas(), (a.id, self.vez_da_vista));
+                self.status = trf!("Procurando páginas em branco em {total} página(s)…");
+                return Task::perform(async move {
+                    tokio::task::spawn_blocking(move || {
+                        // shortcut: desenha todas a 50%; num livro de centenas de páginas leva alguns segundos.
+                        let mut brancas = Vec::new();
+                        for p in 1..=total {
+                            // Página que não desenha não é escolhida (o seguro), e a procura segue.
+                            let Ok(r) = vis.desenhar(p, 0.5) else { continue };
+                            // Sem a borda (sombra do scanner). Limite baixo de propósito: "Recebido em" a 11 pt dá 0,03%.
+                            // shortcut: escaneado em branco com muita sujeira (> 0,01%) não é escolhido; errar para cá é o seguro.
+                            if featherpdf_core::tinta(&r.rgba, r.largura, r.altura, [0.05, 0.05, 0.95, 0.95], &[]) < BRANCA { brancas.push(p); }
+                        }
+                        Ok::<_, String>(brancas)
+                    }).await.unwrap_or_else(|e| Err(e.to_string()))
+                }, move |r| Msg::Pag(Pag::Brancas(quando, r)));
+            }
+            Pag::Brancas(_, Err(e)) => self.status = crate::idioma::tr_erro(&e),
+            Pag::Brancas(quando, Ok(brancas)) => {
+                if self.aberto.as_ref().map(|a| (a.id, self.vez_da_vista)) != Some(quando) {
+                    self.status = tr("O documento mudou durante a procura: nada foi escolhido. Tente de novo.").into();
+                } else if brancas.is_empty() {
+                    self.status = tr("Nenhuma página em branco.").into();
+                } else {
+                    self.status = trf!("{} página(s) em branco escolhida(s): confira e tecle Delete para excluir.", brancas.len());
+                    self.org.selecao = brancas.into_iter().collect();
+                }
             }
             Pag::TirarBates => {
                 self.fechar_dialogo();
@@ -936,4 +973,20 @@ fn margens_pt(mm: &[String; 4], negativo: bool) -> Option<[f32; 4]> {
         v[i] = n * 72.0 / 25.4;
     }
     Some(v)
+}
+
+#[cfg(test)]
+mod testes {
+    /// O limite de tinta do "Escolher em branco": A4 vazia passa, uma linha curta de texto não.
+    #[test]
+    fn limite_de_tinta_separa_branca_de_uma_linha() {
+        let tinta = |pdf: &featherpdf_core::DocumentoPdf| {
+            let r = featherpdf_io::Visualizador::novo(pdf.serializar().unwrap()).unwrap().desenhar(1, 0.5).unwrap();
+            featherpdf_core::tinta(&r.rgba, r.largura, r.altura, [0.05, 0.05, 0.95, 0.95], &[])
+        };
+        let mut pdf = featherpdf_io::criar_a4().unwrap();
+        assert!(tinta(&pdf) < super::BRANCA);
+        pdf.inserir_texto(1, 72.0, 400.0, "Recebido em", 11.0, false, [0.0; 3]).unwrap();
+        assert!(tinta(&pdf) > super::BRANCA * 2.0, "{}", tinta(&pdf));
+    }
 }

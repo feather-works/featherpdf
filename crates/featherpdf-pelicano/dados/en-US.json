@@ -2495,5 +2495,10 @@
  "Inverter a ordem": "Reverse order",
  "Ordem de {n} página(s) invertida. Ctrl+Z desfaz.": "Order of {n} page(s) reversed. Ctrl+Z undoes.",
  "Escolha duas páginas ou mais para inverter.": "Choose two or more pages to reverse.",
- "A página {p} não existe.": "Page {p} doesn't exist."
+ "A página {p} não existe.": "Page {p} doesn't exist.",
+ "Escolher em branco": "Select blank pages",
+ "Procurando páginas em branco em {total} página(s)…": "Looking for blank pages in {total} page(s)…",
+ "O documento mudou durante a procura: nada foi escolhido. Tente de novo.": "The document changed during the search: nothing was selected. Try again.",
+ "Nenhuma página em branco.": "No blank pages.",
+ "{} página(s) em branco escolhida(s): confira e tecle Delete para excluir.": "{} blank page(s) selected: check them and press Delete to remove."
 }
