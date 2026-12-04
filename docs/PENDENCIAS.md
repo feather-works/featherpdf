@@ -33,7 +33,9 @@ na mesma página. Limite (`shortcut:`): a roda não passa para a próxima no fim
 Feito em 04/12 (loop): Páginas ▸ **Inverter a ordem** (escolhidas trocam entre si; sem escolha, o documento todo), core
 `inverter_ordem`. Feito em 04/12 (loop): Páginas ▸ **Escolher em branco** desenha cada página a 50% e escolhe as com tinta < 0,01% (sem 5% de
 borda), também escaneadas em branco; a pessoa confere e tecla Delete. O `pagina_em_branco` do core (usado nos Fluxos) só vê
-conteúdo: escaneado em branco passa por ele. Limites: limite baixo de propósito ("Recebido em" a 11 pt = 0,03%), então escaneado
+conteúdo: escaneado em branco passa por ele. ✅ (04/12) Fluxos ▸ Tirar páginas em branco agora também tira escaneado em branco
+(`featherpdf_io::paginas_em_branco`, a mesma regra), mas só página de imagem: com texto/desenho claro só sai se o conteúdo
+estiver vazio (ninguém confere antes). O bloco ficou mais lento (desenha cada página). Limites: limite baixo de propósito ("Recebido em" a 11 pt = 0,03%), então escaneado
 sujo pode não ser escolhido; conferir com escaneados reais em 11–12/12; num livro grande leva alguns segundos, sem barra.
 Ideias do brainstorm cruzado (04/12, com o ChatGPT) para depois: reabrir as abas da última vez (opcional, por privacidade).
 

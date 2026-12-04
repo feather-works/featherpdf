@@ -15,6 +15,20 @@ use feather_io::{Documento, Registro};
 /// Perfil sRGB (CC0, do colord) para a intenção de saída do PDF/A.
 pub const PERFIL_SRGB: &[u8] = include_bytes!("../perfis/sRGB.icc");
 
+/// Tinta (fração de pixels escuros, sem 5% de borda) abaixo da qual a página conta como em branco.
+/// Baixo de propósito: "Recebido em" a 11 pt numa A4 dá 0,03%.
+/// shortcut: escaneado em branco com muita sujeira (> 0,01%) não conta; errar para cá é o seguro.
+pub const TINTA_BRANCA: f32 = 0.0001;
+
+/// Páginas sem tinta, também as escaneadas em branco (o `pagina_em_branco` do core só vê conteúdo).
+/// Desenha cada uma a 50%; a que não desenha não entra.
+pub fn paginas_em_branco(vis: &Visualizador, total: u32) -> Vec<u32> {
+    (1..=total).filter(|&p| vis.desenhar(p, 0.5).is_ok_and(|r| {
+        // Sem a borda: a sombra do scanner não é conteúdo.
+        featherpdf_core::tinta(&r.rgba, r.largura, r.altura, [0.05, 0.05, 0.95, 0.95], &[]) < TINTA_BRANCA
+    })).collect()
+}
+
 pub fn criar_a4() -> Result<DocumentoPdf, String> {
     let cena = Cena::nova(595.0, 842.0);
     let bytes = Registro::padrao()
@@ -1064,6 +1078,48 @@ pub fn dados_do_computador() -> String {
 #[cfg(test)]
 pub(crate) mod testes {
     use super::*;
+
+    /// O limite de tinta: A4 vazia passa, uma linha curta de texto não.
+    #[test]
+    fn limite_de_tinta_separa_branca_de_uma_linha() {
+        let tinta = |pdf: &DocumentoPdf| {
+            let r = Visualizador::novo(pdf.serializar().unwrap()).unwrap().desenhar(1, 0.5).unwrap();
+            featherpdf_core::tinta(&r.rgba, r.largura, r.altura, [0.05, 0.05, 0.95, 0.95], &[])
+        };
+        let mut pdf = criar_a4().unwrap();
+        assert!(tinta(&pdf) < TINTA_BRANCA);
+        pdf.inserir_texto(1, 72.0, 400.0, "Recebido em", 11.0, false, [0.0; 3]).unwrap();
+        assert!(tinta(&pdf) > TINTA_BRANCA * 2.0, "{}", tinta(&pdf));
+    }
+
+    /// O bloco "Tirar páginas em branco" tira também a escaneada em branco (uma foto branca), não a com texto.
+    #[test]
+    fn fluxo_tira_branca_e_escaneada_em_branco() {
+        let mut pdf = criar_a4().unwrap();
+        pdf.inserir_texto(1, 72.0, 400.0, "Recebido em", 11.0, false, [0.0; 3]).unwrap();
+        // Brancas depois da com texto (a posição é a que a página nova passa a ter).
+        pdf.inserir_em_branco(2).unwrap();
+        pdf.inserir_em_branco(3).unwrap();
+        assert_eq!(pdf.total_paginas(), 3);
+        let branco = featherpdf_core::ImagemNova::Pixels { largura: 4, altura: 4, rgb: vec![250; 48], alfa: None };
+        pdf.inserir_imagem(3, [0.0, 0.0, 595.0, 842.0], branco).unwrap();
+        assert!(!pdf.pagina_em_branco(3), "o core vê a foto como conteúdo");
+        let (bytes, relato) = executar_fluxo(pdf, &[Bloco::TirarBrancas]).unwrap();
+        let fim = DocumentoPdf::de_bytes(&bytes, None).unwrap();
+        assert_eq!(fim.total_paginas(), 1, "{relato:?}");
+        assert!(fim.texto_pagina(1).unwrap().contains("Recebido"));
+    }
+
+    /// Página só com texto bem claro (sem tinta escura) não sai no fluxo: o conteúdo não está vazio.
+    #[test]
+    fn fluxo_nao_tira_pagina_de_texto_claro() {
+        let mut pdf = criar_a4().unwrap();
+        pdf.inserir_texto(1, 72.0, 400.0, "Recebido em", 11.0, false, [0.0; 3]).unwrap();
+        pdf.inserir_em_branco(2).unwrap();
+        pdf.inserir_texto(2, 72.0, 400.0, "Rascunho", 40.0, false, [0.85; 3]).unwrap();
+        let (bytes, _) = executar_fluxo(pdf, &[Bloco::TirarBrancas]).unwrap();
+        assert_eq!(DocumentoPdf::de_bytes(&bytes, None).unwrap().total_paginas(), 2);
+    }
 
     /// Página com 12 linhas "de texto" (traços pretos) descendo `graus` para a direita, 800 × 1000.
     pub(crate) fn scan_torto(graus: f32) -> image::GrayImage {
