@@ -784,18 +784,19 @@ impl App {
 
     /// Documento da gaveta para a frente: a tela volta como estava (as ferramentas recomeçam).
     fn trazer(&mut self, g: Guia) -> Task<Msg> {
-        let (pdf, vis, id, tamanhos) = (g.aberto.pdf, g.aberto.vis, g.aberto.id, g.aberto.tamanhos);
+        let (pdf, vis, id, tamanhos, voltar) = (g.aberto.pdf, g.aberto.vis, g.aberto.id, g.aberto.tamanhos, g.aberto.voltar);
         // A aba volta girada como estava (o giro é só da vista, não está no arquivo).
         let tarefa = self.entrar_sem_registro(pdf, vis, g.aberto.giro_vista);
         // É o mesmo documento de antes: um diálogo aberto para ele continua valendo. Os tamanhos vêm
         // da aba: o desenhador refeito em segundo plano depois de uma edição ainda pode ter os velhos.
-        if let Some(a) = &mut self.aberto { a.id = id; a.tamanhos = tamanhos; }
+        if let Some(a) = &mut self.aberto { a.id = id; a.tamanhos = tamanhos; a.voltar = voltar; }
         self.historico = g.historico;
         self.refeitos = g.refeitos;
         self.zoom = g.zoom;
         self.disposicao = g.disposicao;
         self.pagina = g.pagina;
         if self.painel == Some(Painel::Preflight) { self.reler_preflight(); }
+        if self.disposicao == Disposicao::PaginaAPagina { return Task::batch([tarefa, self.rolar_para(self.pagina)]); }
         Task::batch([tarefa, Task::scroll_to(ID_MESA, g.rolagem)])
     }
 
@@ -1178,13 +1179,16 @@ impl App {
         self.linhas().iter().map(|(_, h)| h + VAO_PAGINAS).sum::<f32>()
     }
 
-    fn rolar_para(&self, pagina: u32) -> Task<Msg> {
+    fn rolar_para(&mut self, pagina: u32) -> Task<Msg> {
         let mut y = 0.0;
         for (paginas, h) in self.linhas() {
             if paginas.contains(&pagina) { break; }
             y += h + VAO_PAGINAS;
         }
-        Task::scroll_to(ID_MESA, Point::new(self.rolagem_x, y))
+        let rolar = Task::scroll_to(ID_MESA, Point::new(self.rolagem_x, y));
+        // Página a página: a mesa troca de página no lugar e a rolagem pode já estar no topo (sem Rolou que peça o desenho).
+        if self.disposicao == Disposicao::PaginaAPagina { return Task::batch([rolar, self.pedir_visiveis()]); }
+        rolar
     }
 
     /// Ctrl+roda: o ponto da página embaixo do mouse fica embaixo do mouse.
@@ -1782,8 +1786,6 @@ impl App {
                 self.pagina = p;
                 self.campo_pagina = None;
                 if self.leitura && self.leitura_corrida { return Task::scroll_to(ID_CORRIDO, Point::new(0.0, 0.0)); }
-                // Página a página: a mesa troca de página no lugar; a rolagem já pode estar no topo (sem Rolou).
-                if self.disposicao == Disposicao::PaginaAPagina { return Task::batch([self.rolar_para(p), self.pedir_visiveis()]); }
                 return self.rolar_para(p);
             },
             Msg::Voltar => {
@@ -2607,6 +2609,18 @@ mod testes {
         assert_eq!(app.pagina_no_meio(), 4);
         let _ = app.update(Msg::Disposicao(Disposicao::UmaPagina));
         assert_eq!(app.posicoes().len(), 5);
+    }
+
+    #[test]
+    fn alt_seta_sobrevive_a_troca_de_aba() {
+        let mut app = com_a4();
+        for _ in 0..4 { let _ = app.update(Msg::Pag(organizar::Pag::InserirBranco)); }
+        let _ = app.update(Msg::IrPagina(1));
+        let _ = app.update(Msg::IrPagina(5));
+        let _ = app.update(Msg::NovoA4);
+        let _ = app.update(Msg::Guia(0));
+        let _ = app.update(Msg::Voltar);
+        assert_eq!(app.pagina, 1, "{}", app.status);
     }
 
     #[test]

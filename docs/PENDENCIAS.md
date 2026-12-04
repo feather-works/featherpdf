@@ -33,10 +33,14 @@ na mesma página. Limite (`shortcut:`): a roda não passa para a próxima no fim
 Feito em 04/12 (loop): Páginas ▸ **Inverter a ordem** (escolhidas trocam entre si; sem escolha, o documento todo), core
 `inverter_ordem`. Feito em 04/12 (loop): Páginas ▸ **Escolher em branco** desenha cada página a 50% e escolhe as com tinta < 0,01% (sem 5% de
 borda), também escaneadas em branco; a pessoa confere e tecla Delete. O `pagina_em_branco` do core (usado nos Fluxos) só vê
-conteúdo: escaneado em branco passa por ele. ✅ (04/12) Fluxos ▸ Tirar páginas em branco agora também tira escaneado em branco
-(`featherpdf_io::paginas_em_branco`, a mesma regra), mas só página de imagem: com texto/desenho claro só sai se o conteúdo
-estiver vazio (ninguém confere antes). O bloco ficou mais lento (desenha cada página). Limites: limite baixo de propósito ("Recebido em" a 11 pt = 0,03%), então escaneado
+conteúdo: escaneado em branco passa por ele. Fluxos ▸ Tirar páginas em branco
+continua só pelo conteúdo (desfeito no mesmo dia, revisão independente): pelos pixels, lápis claro, cupom desbotado ou caneta
+clara contam como sem tinta, e no fluxo ninguém confere. **Decidir com escaneados reais (11–12/12)** se o fluxo passa a usar os
+pixels, com que limite. Limites: limite baixo de propósito ("Recebido em" a 11 pt = 0,03%), então escaneado
 sujo pode não ser escolhido; conferir com escaneados reais em 11–12/12; num livro grande leva alguns segundos, sem barra.
+Revisão independente de 04/12 (os 10 commits do loop), corrigida: página a página não desenhava a página nova na busca, na
+troca de aba e ao reabrir onde parou (`rolar_para` agora pede o desenho); Alt+← perdia o histórico na troca de aba e não voltava
+de busca com Enter/F3 (a busca passa pelo IrPagina); fluxo de brancas desfeito (acima).
 Ideias do brainstorm cruzado (04/12, com o ChatGPT) para depois: reabrir as abas da última vez (opcional, por privacidade).
 
 A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` no código):

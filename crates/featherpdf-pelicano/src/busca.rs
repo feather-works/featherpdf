@@ -214,8 +214,8 @@ impl App {
 
     fn ir_ao_atual(&mut self) -> Task<Msg> {
         let Some(a) = self.busca.achados.get(self.busca.atual).copied() else { return Task::none() };
-        self.pagina = a.pagina;
-        self.rolar_para(a.pagina)
+        // Pelo IrPagina: o salto entra no Alt+← e a página a página desenha a página nova.
+        self.update_interno(Msg::IrPagina(a.pagina))
     }
 
     pub fn update_busca(&mut self, msg: Busca) -> Task<Msg> {

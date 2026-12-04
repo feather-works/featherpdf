@@ -66,11 +66,9 @@ pub fn executar_fluxo(mut pdf: DocumentoPdf, blocos: &[Bloco]) -> Result<(Vec<u8
         let todas: Vec<u32> = (1..=pdf.total_paginas()).collect();
         relato.push(match b {
             Bloco::TirarBrancas => {
-                // Pelos pixels pega o escaneado em branco (uma foto), mas aqui ninguém confere antes de tirar:
-                // a página com texto ou desenho claro (marca d'água suave) só sai se o conteúdo também estiver vazio.
-                let so_imagem = |p: u32| pdf.objetos(p).is_ok_and(|o| o.iter().all(|x| matches!(x.tipo, featherpdf_core::TipoObjeto::Imagem { .. })));
-                let brancas: Vec<u32> = crate::paginas_em_branco(&crate::Visualizador::novo(pdf.serializar()?)?, pdf.total_paginas())
-                    .into_iter().filter(|&p| pdf.pagina_em_branco(p) || so_imagem(p)).collect();
+                // Só pelo conteúdo: aqui ninguém confere antes de tirar, e pelos pixels lápis claro, cupom desbotado
+                // ou caneta clara contam como sem tinta. Escaneado em branco: Páginas ▸ Escolher em branco (com conferência).
+                let brancas: Vec<u32> = todas.iter().copied().filter(|&p| pdf.pagina_em_branco(p)).collect();
                 if !brancas.is_empty() && brancas.len() < todas.len() { pdf.excluir_paginas(&brancas)?; }
                 format!("{} página(s) em branco tiradas", if brancas.len() < todas.len() { brancas.len() } else { 0 })
             }
