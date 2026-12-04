@@ -33,7 +33,6 @@ mod testes {
     #[test]
     fn datas_do_calendario() {
         assert_eq!(dias_de(1970, 1, 1), 0);
-        assert_eq!(data_de(dias_de(2026, 10, 19)), (2026, 10, 19));
         assert_eq!((dias_no_mes(2024, 2), dias_no_mes(2026, 2), dias_no_mes(2026, 12)), (29, 28, 31));
         assert_eq!((dias_de(2026, 10, 1) + 4).rem_euclid(7), 4, "1/10/2026 é quinta");
     }
@@ -100,14 +99,11 @@ fn dias_de(ano: i32, mes: u32, dia: u32) -> i64 {
     era * 146_097 + ae * 365 + ae / 4 - ae / 100 + dda - 719_468
 }
 
-fn data_de(dias: i64) -> (i32, u32, u32) {
-    let (a, m, d) = featherpdf_core::data_civil(dias);
-    (a as i32, m, d)
-}
-
+/// No fuso do computador: o dia em destaque no calendário é o de quem está preenchendo.
 fn hoje() -> (i32, u32, u32) {
-    let s = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
-    data_de(s.div_euclid(86_400))
+    use chrono::Datelike;
+    let d = chrono::Local::now().date_naive();
+    (d.year(), d.month(), d.day())
 }
 
 fn dias_no_mes(ano: i32, mes: u32) -> u32 {

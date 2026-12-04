@@ -134,10 +134,9 @@ pub(crate) fn data_pdf() -> String {
     format!("D:{a:04}{m:02}{d:02}{:02}{:02}{:02}Z", s / 3600, s / 60 % 60, s % 60)
 }
 
-/// Hoje como "dd/mm/aaaa" (UTC), para o carimbo.
+/// Hoje como "dd/mm/aaaa" no fuso do computador (carimbo, rodapé): em UTC, às 21h no Brasil já seria amanhã.
 pub fn hoje() -> String {
-    let (a, m, d, _) = agora();
-    format!("{d:02}/{m:02}/{a:04}")
+    chrono::Local::now().format("%d/%m/%Y").to_string()
 }
 
 /// Ano, mês, dia e segundos do dia agora, em UTC.

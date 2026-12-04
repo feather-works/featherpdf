@@ -2621,7 +2621,7 @@ mod testes {
         let textos: Vec<String> = app.aberto.as_ref().unwrap().pdf.objetos(1).unwrap().into_iter()
             .filter_map(|o| match o.tipo { featherpdf_core::TipoObjeto::Texto { texto, .. } => Some(texto.trim().to_string()), _ => None }).collect();
         assert_eq!(textos.iter().filter(|t| *t == "•").count(), 2, "{textos:?}");
-        assert!(textos.contains(&chrono::Local::now().format("%d/%m/%Y").to_string()), "{textos:?}");
+        assert!(textos.contains(&featherpdf_core::hoje()), "{textos:?}");
         assert!(app.ins.texto.is_none(), "sem caixa de texto aberta");
     }
 

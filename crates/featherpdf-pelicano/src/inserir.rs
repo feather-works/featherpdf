@@ -669,8 +669,7 @@ impl App {
                 crate::focar(id_texto_novo())
             }
             Insercao::Marca(m) => {
-                // No fuso do computador: o `hoje()` do core é UTC e às 21h no Brasil já daria amanhã.
-                let texto = if m == "data" { chrono::Local::now().format("%d/%m/%Y").to_string() } else { m.to_string() };
+                let texto = if m == "data" { featherpdf_core::hoje() } else { m.to_string() };
                 // A marca sai centrada no clique; a data, com o meio da altura no clique.
                 let t = self.ins.tamanho * z;
                 let dx = if m == "data" { 0.0 } else { t * 0.35 };

@@ -2006,6 +2006,7 @@ dependencies = [
 name = "featherpdf-core"
 version = "0.2.0"
 dependencies = [
+ "chrono",
  "cms",
  "der",
  "feather-draw",

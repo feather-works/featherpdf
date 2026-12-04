@@ -17,8 +17,9 @@ Feito em 01/12 (17 commits, de `fa48f90` a `67a5cc6`; paridade de 327 ✅ / 72 �
 Feito em 04/12 (loop): Preencher e assinar ▸ **Marcas rápidas** ✓ ✗ • e Data (de hoje, no fuso do computador): a ferramenta
 fica ativa para marcar várias caixas, a marca sai centrada no clique. Entra no "New in" do README da 1.0. Limites: ✓ e ✗ precisam
 de uma fonte do computador com eles (sem nenhuma, aparece o erro e nada entra); a data é dd/mm/aaaa também em inglês.
-Achado do audit, de antes: `featherpdf_core::hoje()` é UTC; o `{data}` de cabeçalho/rodapé (e data de comentário) sai como
-amanhã depois das 21h no Brasil. Trocar pede revisar cada chamador.
+✅ (04/12) `featherpdf_core::hoje()` agora é no fuso do computador (chrono, que já vinha no lock): `{data}` de cabeçalho/rodapé,
+fluxos em lote, carimbo, marca Data e o "hoje" do calendário dos campos. A data gravada no PDF (/M, D:…Z) segue em UTC, certa.
+Fica: o ano padrão de campo de data no core (`formularios.rs`, `agora().0`) é UTC (só erra das 21h à meia-noite de 31/12).
 Feito em 04/12 (loop): **Ctrl+G** escolhe o número da página na barra de baixo (digitar troca, Enter vai); na Ajuda (F1).
 Limite: no modo leitura e na apresentação a barra some e o Ctrl+G não faz nada (lá valem PageUp/PageDown).
 Feito em 04/12 (loop): **Alt+←** volta à página de antes do último salto (link, marcador, busca, Ctrl+G, miniatura;

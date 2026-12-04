@@ -12,6 +12,8 @@ lopdf = "0.45"
 weezl = "0.2"
 # Busca sem diferenciar acentos (ação = acao); a mesma versão que já vem por outra dependência.
 unicode-normalization = "0.1"
+# "Hoje" no fuso do computador (rodapé, carimbo); o mesmo chrono que a GUI e outra dependência já trazem.
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 # Chave da criptografia (a mesma versão que o lopdf já traz).
 getrandom = "0.4"
 # Métricas da Helvetica (sem dependências próprias).
