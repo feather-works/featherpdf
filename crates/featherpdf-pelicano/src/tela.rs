@@ -731,6 +731,7 @@ fn faixa_exibir(app: &App) -> Vec<Element<'_, Msg>> {
         grupo(row![
             grande("layout-sidebar", None, "Uma página", Some(Msg::Disposicao(Disposicao::UmaPagina)), app.disposicao == Disposicao::UmaPagina),
             grande("book-2", None, "Duas páginas", Some(Msg::Disposicao(Disposicao::DuasPaginas)), app.disposicao == Disposicao::DuasPaginas),
+            grande("file-text", None, "Página a página", Some(Msg::Disposicao(Disposicao::PaginaAPagina)), app.disposicao == Disposicao::PaginaAPagina),
             grande("eye", None, "Leitura", Some(Msg::Leitura), false),
             grande("player-play", None, "Apresentar (F5)", Some(Msg::Apresentar), false),
             grande("arrow-down", None, "Rolagem automática", app.aberto.is_some().then_some(Msg::RolagemAuto), app.rolagem_auto.is_some()),
@@ -1012,6 +1013,7 @@ fn rodape(app: &App) -> Element<'_, Msg> {
         container(text(crate::idioma::tr_erro(&app.status)).size(12).color(COR_TEXTO_MUTED()).ellipsis()).width(Length::FILL).padding([0u16, 16]),
         modo("layout-sidebar", "Uma página", Disposicao::UmaPagina),
         modo("book-2", "Duas páginas", Disposicao::DuasPaginas),
+        modo("file-text", "Página a página", Disposicao::PaginaAPagina),
         girar_vista(app),
         Space::new(10.0, 0.0),
         pick_list(&NIVEIS[..], Some(NivelZoom(zoom)), |n: NivelZoom| Msg::Zoom(n.0 as f32 / 100.0)).size(13).width(82.0),

@@ -2490,5 +2490,6 @@
  "Formato de imagem que o FeatherPDF não lê: use PNG ou JPG.": "FeatherPDF can't read this image format: use PNG or JPG.",
  "Imagem grande demais para abrir.": "Image too large to open.",
  "Não consegui ler o arquivo da imagem.": "Couldn't read the image file.",
- "A imagem está estragada ou incompleta.": "The image is damaged or incomplete."
+ "A imagem está estragada ou incompleta.": "The image is damaged or incomplete.",
+ "Página a página": "Page by page"
 }

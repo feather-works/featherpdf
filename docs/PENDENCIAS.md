@@ -27,8 +27,10 @@ a página vizinha não conta), por aba, até 50; página excluída depois do sal
 (depois de reordenar, volta para o mesmo número); sem Alt+→. Conferir no app se o sistema não fica com o Alt+←.
 Feito em 04/12 (loop): erro de imagem (Ctrl+C, Inserir ▸ Imagem, assinatura de arquivo e guardada) sai numa frase clara
 (formato não lido, grande demais, arquivo ilegível, estragada) em vez do texto em inglês do crate `image` (`inserir::erro_imagem`).
-Ideias do brainstorm cruzado (04/12, com o ChatGPT) para depois: modo página a página;
-reabrir as abas da última vez (opcional, por privacidade).
+Feito em 04/12 (loop): **Página a página** (Exibir e barra de baixo): só a página atual na tela; trocar de disposição fica
+na mesma página. Limite (`shortcut:`): a roda não passa para a próxima no fim da página. Fora do grupo da Página Inicial
+(4 itens empurravam "Leitura" por cima do rótulo). Ícone `file-text` (o `file` é o desenho colorido de quebra de página).
+Ideias do brainstorm cruzado (04/12, com o ChatGPT) para depois: reabrir as abas da última vez (opcional, por privacidade).
 
 A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` no código):
 - Criar tags: sem tabelas nem artefatos (títulos e listas entraram em 02/12); traços e Form XObject ficam fora (o PDF/UA reclama).

@@ -7,13 +7,13 @@
 
 ## Resumo
 
-Total: **649** itens. ✅ feito: **403** · 🟡 parcial: **38** · ❌ falta: **208**.
+Total: **649** itens. ✅ feito: **404** · 🟡 parcial: **37** · ❌ falta: **208**.
 
 Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherPDF não tem nada que dependa de internet ou de IA: saíram da lista os serviços da Adobe (nuvem, compartilhamento, Acrobat Sign remoto, AI Assistant), as seções Compartilhamento e Inteligência artificial e os itens que pedem rede (PDF de página da internet, enviar formulário, procurar atualizações). O OCR local com o modelo latino embutido continua; os modelos baixados de outras línguas saíram. Contagem refeita a partir das linhas de cada seção.
 
 | Seção | Itens | ✅ feito | 🟡 parcial | ❌ falta |
 |---|---|---|---|---|
-| 1. Visualização e leitura de PDF | 35 | 32 | 3 | 0 |
+| 1. Visualização e leitura de PDF | 35 | 33 | 2 | 0 |
 | 2. Edição de texto | 24 | 19 | 1 | 4 |
 | 3. Edição de imagens | 18 | 13 | 1 | 4 |
 | 4. Organização de páginas | 27 | 25 | 1 | 1 |
@@ -37,7 +37,7 @@ Ver a contagem por seção abaixo. Desde 10/11 (decisão do usuário) o FeatherP
 | 22. Recursos de engenharia, medições e PDF 3D | 28 | 8 | 1 | 19 |
 | 23. Multimídia e documentos interativos | 18 | 1 | 1 | 16 |
 | 24. Preferências e personalização | 15 | 5 | 2 | 8 |
-| **Total** | **649** | **403** | **38** | **208** |
+| **Total** | **649** | **404** | **37** | **208** |
 
 ## Próximos lotes sugeridos
 
@@ -90,7 +90,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Abrir arquivos PDF. | ✅ feito | io abrir (Ctrl+O) |
 | Abrir vários PDFs simultaneamente. | ✅ feito | abas de documento (main.rs `guias`) |
 | Visualização por abas. | ✅ feito | abas de documento (tela.rs) |
-| Visualização de página única. | 🟡 parcial | "Uma página" é coluna contínua, sem modo página a página |
+| Visualização de página única. | ✅ feito | Exibir ▸ Página a página (e na barra de baixo): só a página atual, PageUp/PageDown trocam; a roda não passa de página |
 | Visualização contínua. | ✅ feito | rolagem contínua da mesa (documento.rs mesa_paginas) |
 | Visualização de duas páginas. | ✅ feito | Disposicao::DuasPaginas (main.rs) |
 | Visualização contínua de duas páginas. | 🟡 parcial | linhas de duas páginas já rolam, sem modo separado |

@@ -142,7 +142,8 @@ pub enum Painel { Comentarios, Miniaturas, Marcadores, Links, Camadas, Anexos, T
 pub enum Ferramenta { Selecionar, Mao, Texto, Editar, Tarja, Comentar(comentar::Anotador), Campo(formularios::Novo), Inserir(inserir::Insercao), Medir(medir::Medidor), Regiao(regiao::Uso) }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Disposicao { UmaPagina, DuasPaginas }
+/// `PaginaAPagina`: só a página atual na tela; PageUp/PageDown trocam.
+pub enum Disposicao { UmaPagina, DuasPaginas, PaginaAPagina }
 
 /// Menu suspenso da faixa (aberto embaixo do botão, na largura do texto).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1014,7 +1015,7 @@ impl App {
             let paginas = (0..grupo.len()).map(|j| (i * por_linha + j + 1) as u32).collect();
             let altura = grupo.iter().map(|t| (t.1 * self.zoom).round()).fold(0.0, f32::max);
             (paginas, altura)
-        }).collect()
+        }).filter(|(paginas, _): &(Vec<u32>, f32)| self.disposicao != Disposicao::PaginaAPagina || paginas.contains(&self.pagina)).collect()
     }
 
     /// Retângulo de cada página no conteúdo da mesa (o mesmo arranjo de `tela::paginas`).
@@ -1148,6 +1149,8 @@ impl App {
 
     /// Página no terço de cima da área visível.
     fn pagina_no_meio(&self) -> u32 {
+        // shortcut: página a página, a roda não passa para a próxima no fim da página; PageDown passa.
+        if self.disposicao == Disposicao::PaginaAPagina { return self.pagina; }
         let Some((topo, _, altura)) = self.viewport else { return self.pagina };
         let meio = topo + altura / 3.0;
         let mut y = VAO_PAGINAS;
@@ -1779,6 +1782,8 @@ impl App {
                 self.pagina = p;
                 self.campo_pagina = None;
                 if self.leitura && self.leitura_corrida { return Task::scroll_to(ID_CORRIDO, Point::new(0.0, 0.0)); }
+                // Página a página: a mesa troca de página no lugar; a rolagem já pode estar no topo (sem Rolou).
+                if self.disposicao == Disposicao::PaginaAPagina { return Task::batch([self.rolar_para(p), self.pedir_visiveis()]); }
                 return self.rolar_para(p);
             },
             Msg::Voltar => {
@@ -1829,7 +1834,12 @@ impl App {
                 let (_, _, altura) = self.viewport.unwrap_or((0.0, 800.0, 600.0));
                 return self.mudar_zoom((altura - 2.0 * VAO_PAGINAS) / a);
             }
-            Msg::Disposicao(d) => { self.disposicao = d; return self.invalidar(); }
+            Msg::Disposicao(d) => {
+                self.disposicao = d;
+                // A mesa muda de altura: fica na página em que estava (saindo de página a página, a rolagem estava no topo).
+                let tarefa = self.invalidar();
+                return Task::batch([tarefa, self.rolar_para(self.pagina)]);
+            }
             Msg::GirarVista(graus) => {
                 let Some(a) = &mut self.aberto else { return Task::none() };
                 a.giro_vista = (a.giro_vista + graus).rem_euclid(360);
@@ -2581,6 +2591,22 @@ mod testes {
         assert!(!a.exists(), "não grava por cima do arquivo da outra aba");
         assert!(app.fechar_depois_de_salvar.is_none() && app.salvando.is_none());
         assert_eq!(app.status, "Esse arquivo está aberto em outra aba: feche-a ou salve com outro nome.");
+    }
+
+    #[test]
+    fn pagina_a_pagina_mostra_so_a_atual_e_rolar_nao_troca() {
+        let mut app = com_a4();
+        for _ in 0..4 { let _ = app.update(Msg::Pag(organizar::Pag::InserirBranco)); }
+        let _ = app.update(Msg::IrPagina(3));
+        let _ = app.update(Msg::Disposicao(Disposicao::PaginaAPagina));
+        assert_eq!(app.posicoes().iter().map(|p| p.0).collect::<Vec<_>>(), [3]);
+        let _ = app.update(Msg::Proxima);
+        assert_eq!((app.pagina, app.posicoes()[0].0), (4, 4));
+        // Rolar dentro da página (viewport longe do topo) não troca de página.
+        app.viewport = Some((5000.0, 800.0, 600.0));
+        assert_eq!(app.pagina_no_meio(), 4);
+        let _ = app.update(Msg::Disposicao(Disposicao::UmaPagina));
+        assert_eq!(app.posicoes().len(), 5);
     }
 
     #[test]
