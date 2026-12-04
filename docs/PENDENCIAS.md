@@ -19,7 +19,7 @@ fica ativa para marcar várias caixas, a marca sai centrada no clique. Entra no 
 de uma fonte do computador com eles (sem nenhuma, aparece o erro e nada entra); a data é dd/mm/aaaa também em inglês.
 ✅ (04/12) `featherpdf_core::hoje()` agora é no fuso do computador (chrono, que já vinha no lock): `{data}` de cabeçalho/rodapé,
 fluxos em lote, carimbo, marca Data e o "hoje" do calendário dos campos. A data gravada no PDF (/M, D:…Z) segue em UTC, certa.
-Fica: o ano padrão de campo de data no core (`formularios.rs`, `agora().0`) é UTC (só erra das 21h à meia-noite de 31/12).
+✅ O ano padrão de campo de data (`formularios.rs`) também é local agora.
 Feito em 04/12 (loop): **Ctrl+G** escolhe o número da página na barra de baixo (digitar troca, Enter vai); na Ajuda (F1).
 Limite: no modo leitura e na apresentação a barra some e o Ctrl+G não faz nada (lá valem PageUp/PageDown).
 Feito em 04/12 (loop): **Alt+←** volta à página de antes do último salto (link, marcador, busca, Ctrl+G, miniatura;
