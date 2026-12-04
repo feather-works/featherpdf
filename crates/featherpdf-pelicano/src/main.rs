@@ -144,8 +144,9 @@ pub enum Painel { Comentarios, Miniaturas, Marcadores, Links, Camadas, Anexos, T
 pub enum Ferramenta { Selecionar, Mao, Texto, Editar, Tarja, Comentar(comentar::Anotador), Campo(formularios::Novo), Inserir(inserir::Insercao), Medir(medir::Medidor), Regiao(regiao::Uso) }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-/// `PaginaAPagina`: só a página atual na tela; PageUp/PageDown trocam.
-pub enum Disposicao { UmaPagina, DuasPaginas, PaginaAPagina }
+/// `PaginaAPagina`: só a página atual na tela; PageUp/PageDown trocam. `DuasComCapa`: a 1 sozinha,
+/// depois 2-3, 4-5 (livro e revista abertos: par à esquerda, ímpar à direita).
+pub enum Disposicao { UmaPagina, DuasPaginas, PaginaAPagina, DuasComCapa }
 
 /// Menu suspenso da faixa (aberto embaixo do botão, na largura do texto).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1019,11 +1020,17 @@ impl App {
     /// Altura de cada "linha" da mesa (uma página, ou duas lado a lado).
     pub fn linhas(&self) -> Vec<(Vec<u32>, f32)> {
         let Some(aberto) = &self.aberto else { return Vec::new() };
-        let por_linha = if self.disposicao == Disposicao::DuasPaginas { 2 } else { 1 };
-        let vistos: Vec<(f32, f32)> = aberto.tamanhos.iter().map(|&t| aberto.virar(t)).collect();
-        vistos.chunks(por_linha).enumerate().map(|(i, grupo)| {
-            let paginas = (0..grupo.len()).map(|j| (i * por_linha + j + 1) as u32).collect();
-            let altura = grupo.iter().map(|t| (t.1 * self.zoom).round()).fold(0.0, f32::max);
+        let mut grupos: Vec<Vec<u32>> = Vec::new();
+        for n in 1..=aberto.tamanhos.len() as u32 {
+            let comeca = match self.disposicao {
+                Disposicao::DuasPaginas => n % 2 == 1,
+                Disposicao::DuasComCapa => n == 1 || n % 2 == 0,
+                Disposicao::UmaPagina | Disposicao::PaginaAPagina => true,
+            };
+            match grupos.last_mut() { Some(g) if !comeca => g.push(n), _ => grupos.push(vec![n]) }
+        }
+        grupos.into_iter().map(|paginas| {
+            let altura = paginas.iter().map(|&n| (aberto.virar(aberto.tamanhos[n as usize - 1]).1 * self.zoom).round()).fold(0.0, f32::max);
             (paginas, altura)
         }).filter(|(paginas, _): &(Vec<u32>, f32)| self.disposicao != Disposicao::PaginaAPagina || paginas.contains(&self.pagina)).collect()
     }
@@ -1846,13 +1853,13 @@ impl App {
                 let largura_pagina = self.aberto.as_ref()
                     .and_then(|a| a.tamanho_visto(self.pagina)).map_or(595.0, |t| t.0);
                 let visivel = self.viewport.map_or(800.0, |v| v.1);
-                let por_linha = if self.disposicao == Disposicao::DuasPaginas { 2.0 } else { 1.0 };
+                let por_linha = if matches!(self.disposicao, Disposicao::DuasPaginas | Disposicao::DuasComCapa) { 2.0 } else { 1.0 };
                 return self.mudar_zoom((visivel - 3.0 * VAO_PAGINAS - 12.0) / (largura_pagina * por_linha));
             }
             Msg::AjustarPagina => {
                 let (l, a) = self.aberto.as_ref().and_then(|x| x.tamanho_visto(self.pagina)).unwrap_or((595.0, 842.0));
                 let (_, largura, altura) = self.viewport.unwrap_or((0.0, 800.0, 600.0));
-                let por_linha = if self.disposicao == Disposicao::DuasPaginas { 2.0 } else { 1.0 };
+                let por_linha = if matches!(self.disposicao, Disposicao::DuasPaginas | Disposicao::DuasComCapa) { 2.0 } else { 1.0 };
                 let zoom = ((largura - 3.0 * VAO_PAGINAS) / (l * por_linha)).min((altura - 2.0 * VAO_PAGINAS) / a);
                 return self.mudar_zoom(zoom);
             }
@@ -2645,6 +2652,17 @@ mod testes {
         assert_eq!(app.pagina, 4, "ida e volta pequenas não trocam");
         let _ = app.update(Msg::Disposicao(Disposicao::UmaPagina));
         assert_eq!(app.posicoes().len(), 5);
+    }
+
+    #[test]
+    fn duas_com_capa_deixa_a_primeira_sozinha() {
+        let mut app = com_a4();
+        for _ in 0..4 { let _ = app.update(Msg::Pag(organizar::Pag::InserirBranco)); }
+        let grupos = |app: &App| app.linhas().into_iter().map(|l| l.0).collect::<Vec<_>>();
+        let _ = app.update(Msg::Disposicao(Disposicao::DuasComCapa));
+        assert_eq!(grupos(&app), [vec![1], vec![2, 3], vec![4, 5]]);
+        let _ = app.update(Msg::Disposicao(Disposicao::DuasPaginas));
+        assert_eq!(grupos(&app), [vec![1, 2], vec![3, 4], vec![5]]);
     }
 
     #[test]

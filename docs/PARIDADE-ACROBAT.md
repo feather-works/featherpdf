@@ -90,9 +90,9 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Abrir arquivos PDF. | ✅ feito | io abrir (Ctrl+O) |
 | Abrir vários PDFs simultaneamente. | ✅ feito | abas de documento (main.rs `guias`) |
 | Visualização por abas. | ✅ feito | abas de documento (tela.rs) |
-| Visualização de página única. | ✅ feito | Exibir ▸ Página a página (e na barra de baixo): só a página atual, PageUp/PageDown trocam; a roda não passa de página |
+| Visualização de página única. | ✅ feito | Exibir ▸ Página a página (e na barra de baixo): só a página atual, PageUp/PageDown e a roda (com a página inteira à vista) trocam |
 | Visualização contínua. | ✅ feito | rolagem contínua da mesa (documento.rs mesa_paginas) |
-| Visualização de duas páginas. | ✅ feito | Disposicao::DuasPaginas (main.rs) |
+| Visualização de duas páginas. | ✅ feito | Exibir ▸ Duas páginas, e Duas com capa (a 1 sozinha, depois 2-3, 4-5, como livro aberto) |
 | Visualização contínua de duas páginas. | 🟡 parcial | linhas de duas páginas já rolam, sem modo separado |
 | Modo de tela cheia. | ✅ feito | F11 (Msg::TelaCheia) |
 | Modo apresentação. | ✅ feito | Exibir ▸ Apresentar (F5), desde a v0.1.8 |

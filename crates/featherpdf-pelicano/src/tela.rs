@@ -733,8 +733,11 @@ fn faixa_exibir(app: &App) -> Vec<Element<'_, Msg>> {
     vec![
         grupo_zoom(app),
         grupo(row![
-            grande("layout-sidebar", None, "Uma página", Some(Msg::Disposicao(Disposicao::UmaPagina)), app.disposicao == Disposicao::UmaPagina),
-            grande("book-2", None, "Duas páginas", Some(Msg::Disposicao(Disposicao::DuasPaginas)), app.disposicao == Disposicao::DuasPaginas),
+            column![
+                pequeno("layout-sidebar", None, "Uma página", Some(Msg::Disposicao(Disposicao::UmaPagina)), app.disposicao == Disposicao::UmaPagina),
+                pequeno("book-2", None, "Duas páginas", Some(Msg::Disposicao(Disposicao::DuasPaginas)), app.disposicao == Disposicao::DuasPaginas),
+                pequeno("files", None, "Duas com capa", Some(Msg::Disposicao(Disposicao::DuasComCapa)), app.disposicao == Disposicao::DuasComCapa),
+            ].spacing(0),
             grande("file-text", None, "Página a página", Some(Msg::Disposicao(Disposicao::PaginaAPagina)), app.disposicao == Disposicao::PaginaAPagina),
             grande("eye", None, "Leitura", Some(Msg::Leitura), false),
             grande("player-play", None, "Apresentar (F5)", Some(Msg::Apresentar), false),

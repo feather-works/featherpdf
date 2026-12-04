@@ -41,6 +41,8 @@ sujo pode não ser escolhido; conferir com escaneados reais em 11–12/12; num l
 Revisão independente de 04/12 (os 10 commits do loop), corrigida: página a página não desenhava a página nova na busca, na
 troca de aba e ao reabrir onde parou (`rolar_para` agora pede o desenho); Alt+← perdia o histórico na troca de aba e não voltava
 de busca com Enter/F3 (a busca passa pelo IrPagina); fluxo de brancas desfeito (acima).
+Feito em 04/12 (loop): Exibir ▸ **Duas com capa** (a página 1 sozinha, depois 2-3, 4-5: livro e revista abertos). Os três modos
+de duas/uma página viraram botões pequenos empilhados na faixa Exibir (com um grande a mais, "Tela cheia" saía da faixa).
 Ideias do brainstorm cruzado (04/12, com o ChatGPT) para depois: reabrir as abas da última vez (opcional, por privacidade).
 
 A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` no código):
