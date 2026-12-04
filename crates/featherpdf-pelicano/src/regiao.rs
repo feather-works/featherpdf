@@ -201,10 +201,11 @@ impl App {
 }
 
 /// Pixels por ponto da cópia: o dobro do zoom da tela (nítida colada em outro lugar), de 2 a 8,
-/// e no máximo ~16 MP (uma área enorme não estoura a memória nem a área de transferência).
+/// no máximo ~16 MP e 8000 px de lado (uma área enorme não estoura a memória nem a área de transferência).
 fn escala_da_copia((l, a): (f32, f32), zoom: f32) -> f32 {
     let teto = (16_000_000.0 / (l * a).max(1.0)).sqrt();
-    (zoom * 2.0).clamp(2.0, 8.0).min(teto)
+    // O desenhador recusa lado acima de 8000 px (página comprida: planta, faixa).
+    (zoom * 2.0).clamp(2.0, 8.0).min(teto).min(8000.0 / l.max(a).max(1.0))
 }
 
 /// Bloqueante: desenha o trecho `f` (fração da página vista) e põe na área de transferência.
@@ -298,6 +299,8 @@ mod testes {
         // Folha A1 inteira (2384 × 1684 pt): cai para caber em ~16 MP.
         let e = escala_da_copia((2384.0, 1684.0), 2.0);
         assert!(2384.0 * e * 1684.0 * e <= 16_000_001.0 && e > 1.0, "{e}");
+        // Faixa comprida (600 × 20000 pt): o lado maior não passa de 8000 px.
+        assert!(20000.0 * escala_da_copia((600.0, 20000.0), 2.0) <= 8000.0);
     }
 
     #[test]
