@@ -224,6 +224,7 @@ pub fn modelo() -> &'static Catalogo {
                         a("Ir para a página", "Ctrl+G"),
                         a("Voltar de onde veio (link, marcador, busca)", "Alt+←"),
                         a("Ir de novo para onde voltou", "Alt+→"),
+                        a("Próximo / anterior comentário", "Alt+↓ / Alt+↑"),
                         a("Aumentar zoom", "Ctrl++"),
                         a("Diminuir zoom", "Ctrl+-"),
                         a("Zoom 100%", "Ctrl+0"),

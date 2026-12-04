@@ -2216,6 +2216,7 @@ impl App {
         use NamedKey as N;
         if mods.alt_key() && n(N::ArrowLeft) && self.aberto.is_some() { return self.update(Msg::Voltar(false)); }
         if mods.alt_key() && n(N::ArrowRight) && self.aberto.is_some() { return self.update(Msg::Voltar(true)); }
+        if mods.alt_key() && (n(N::ArrowDown) || n(N::ArrowUp)) && self.aberto.is_some() { return self.update(Msg::Rev(revisao::Rv::Vizinho(n(N::ArrowDown)))); }
         if self.rolagem_auto.is_some() {
             if n(N::Escape) { return self.update(Msg::RolagemAuto); }
             if n(N::ArrowDown) { return self.update(Msg::RolagemVelocidade(ROLAGEM_PASSO)); }
@@ -2694,6 +2695,25 @@ mod testes {
         let _ = app.update(Msg::ReabrirFechada);
         assert!(app.fechadas.is_empty());
         assert_eq!(app.status, "Nenhuma aba fechada para reabrir.");
+    }
+
+    #[test]
+    fn alt_seta_baixo_vai_de_comentario_em_comentario() {
+        let mut app = com_a4();
+        for _ in 0..4 { let _ = app.update(Msg::Pag(organizar::Pag::InserirBranco)); }
+        for p in [2, 4] {
+            let nota = featherpdf_core::AnotacaoNova::Nota { ponto: (100.0, 100.0), texto: "ver".into() };
+            app.aberto.as_mut().unwrap().pdf.anotar(p, &nota, "Ana").unwrap();
+        }
+        let _ = app.update(Msg::IrPagina(1));
+        let _ = app.update(Msg::Rev(revisao::Rv::Vizinho(true)));
+        assert_eq!(app.pagina, 2);
+        let _ = app.update(Msg::Rev(revisao::Rv::Vizinho(true)));
+        assert_eq!(app.pagina, 4);
+        let _ = app.update(Msg::Rev(revisao::Rv::Vizinho(true)));
+        assert_eq!((app.pagina, app.status.as_str()), (4, "Nenhum comentário depois desta página."));
+        let _ = app.update(Msg::Rev(revisao::Rv::Vizinho(false)));
+        assert_eq!(app.pagina, 2);
     }
 
     #[test]

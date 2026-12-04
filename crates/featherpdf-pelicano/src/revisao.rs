@@ -50,6 +50,8 @@ pub enum Rv {
     Resumo,
     ResumoPara(Option<PathBuf>),
     ParaSheet,
+    /// Alt+↓ / Alt+↑: a próxima (`true`) ou a anterior página com comentário.
+    Vizinho(bool),
 }
 
 pub fn id_resposta() -> &'static str { "comentario-resposta" }
@@ -91,6 +93,10 @@ impl App {
         let r = &mut self.revisao;
         match m {
             Rv::Filtro(t) => r.filtro = t,
+            Rv::Vizinho(frente) => return match self.pagina_com_comentario(frente) {
+                Some(p) => self.update_interno(Msg::IrPagina(p)),
+                None => { self.status = tr(if frente { "Nenhum comentário depois desta página." } else { "Nenhum comentário antes desta página." }).into(); Task::none() }
+            },
             Rv::Estado(e) => r.estado = e,
             Rv::Responder(p, i) => { r.respondendo = Some(((p, i), String::new())); r.editando = false; return crate::focar(id_resposta()); }
             Rv::Editar(p, i, atual) => { r.respondendo = Some(((p, i), atual)); r.editando = true; return crate::focar(id_resposta()); }
@@ -162,6 +168,12 @@ impl App {
             }
         }
         Task::none()
+    }
+
+    /// A página com comentário depois (ou antes) da atual; respostas e estados contam pela página do comentário.
+    fn pagina_com_comentario(&self, frente: bool) -> Option<u32> {
+        let paginas: std::collections::BTreeSet<u32> = self.aberto.as_ref()?.pdf.anotacoes().into_iter().map(|a| a.pagina).collect();
+        if frente { paginas.range(self.pagina + 1..).next().copied() } else { paginas.range(..self.pagina).next_back().copied() }
     }
 
     pub fn painel_comentarios(&self) -> Element<'_, Msg> {
