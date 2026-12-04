@@ -14,6 +14,15 @@ Feito em 01/12 (17 commits, de `fa48f90` a `67a5cc6`; paridade de 327 ✅ / 72 �
 - Propriedades mostram o XMP e avisam divergência; Novo da área de transferência; cor da tarja;
   anexo PDF abre numa aba; Remover marca d'água; Máscara livre em campo; Rubricar todas as páginas.
 
+Feito em 04/12 (loop): Preencher e assinar ▸ **Marcas rápidas** ✓ ✗ • e Data (de hoje, no fuso do computador): a ferramenta
+fica ativa para marcar várias caixas, a marca sai centrada no clique. Entra no "New in" do README da 1.0. Limites: ✓ e ✗ precisam
+de uma fonte do computador com eles (sem nenhuma, aparece o erro e nada entra); a data é dd/mm/aaaa também em inglês.
+Achado do audit, de antes: `featherpdf_core::hoje()` é UTC; o `{data}` de cabeçalho/rodapé (e data de comentário) sai como
+amanhã depois das 21h no Brasil. Trocar pede revisar cada chamador.
+Ideias do brainstorm cruzado (04/12, com o ChatGPT) para depois: Ctrl+G vai para a página; Alt+← volta para onde estava antes
+de seguir um link; mensagens de erro de bibliotecas ainda em inglês (ex.: JPEG estragado no Ctrl+C); modo página a página;
+reabrir as abas da última vez (opcional, por privacidade).
+
 A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` no código):
 - Criar tags: sem tabelas nem artefatos (títulos e listas entraram em 02/12); traços e Form XObject ficam fora (o PDF/UA reclama).
 - ✅ Espaço entre linhas e rubrica seguem o /Rotate da página (corrigido no mesmo dia, com teste de página a 90°).

@@ -28,7 +28,8 @@ use crate::{App, Ferramenta, Msg};
 
 /// O que a ferramenta de inserir põe na página (forma e ícone pelo id do catálogo).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Insercao { Texto, Imagem, Forma(&'static str), Icone(&'static str), Link }
+/// `Marca`: ✓, ✗, • ou "data" (a de hoje), postos com um clique (Preencher e assinar).
+pub enum Insercao { Texto, Imagem, Forma(&'static str), Icone(&'static str), Link, Marca(&'static str) }
 
 /// Menus suspensos da faixa.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -452,6 +453,7 @@ impl App {
                 self.status = match i {
                     Insercao::Texto => tr("Clique na página onde o texto começa.").into(),
                     Insercao::Link => tr("Arraste sobre a área que vai ser clicável.").into(),
+                    Insercao::Marca(_) => tr("Clique em cada lugar da página onde vai a marca. Esc termina.").into(),
                     _ => tr("Arraste para marcar o tamanho, ou clique para o tamanho padrão.").into(),
                 };
             }
@@ -665,6 +667,23 @@ impl App {
                 }
                 self.ins.texto = Some((pagina, a, String::new()));
                 crate::focar(id_texto_novo())
+            }
+            Insercao::Marca(m) => {
+                // No fuso do computador: o `hoje()` do core é UTC e às 21h no Brasil já daria amanhã.
+                let texto = if m == "data" { chrono::Local::now().format("%d/%m/%Y").to_string() } else { m.to_string() };
+                // A marca sai centrada no clique; a data, com o meio da altura no clique.
+                let t = self.ins.tamanho * z;
+                let dx = if m == "data" { 0.0 } else { t * 0.35 };
+                self.ins.texto = Some((pagina, Point::new(a.x - dx, a.y - t * 0.5), texto));
+                let tarefa = self.update_ins(Ins::GravarTexto);
+                // Formulário tem várias caixas: a ferramenta fica para o próximo clique.
+                if self.ultima_edicao_ok {
+                    self.ferramenta = Ferramenta::Inserir(i);
+                    self.escolhidos = None;
+                } else {
+                    self.ins.texto = None;
+                }
+                tarefa
             }
             Insercao::Link => {
                 if clique { self.status = tr("Arraste sobre a área que vai ser clicável.").into(); return Task::none(); }

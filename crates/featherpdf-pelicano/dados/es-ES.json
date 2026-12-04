@@ -2478,5 +2478,11 @@
  " (p. {p} da antiga)": " (p. {p} de la antigua)",
  "Ordem de livreto": "Orden de folleto",
  " ({b} página(s) em branco no fim)": " ({b} página(s) en blanco al final)",
- "Páginas na ordem de livreto{brancas}. Imprima com 2 por folha, frente e verso pela borda curta, e dobre ao meio. Ctrl+Z desfaz.": "Páginas en orden de folleto{brancas}. Imprima 2 por hoja, a doble cara por el borde corto, y doble por la mitad. Ctrl+Z deshace."
+ "Páginas na ordem de livreto{brancas}. Imprima com 2 por folha, frente e verso pela borda curta, e dobre ao meio. Ctrl+Z desfaz.": "Páginas en orden de folleto{brancas}. Imprima 2 por hoja, a doble cara por el borde corto, y doble por la mitad. Ctrl+Z deshace.",
+ "Marcas rápidas": "Marcas rápidas",
+ "Clique em cada lugar da página onde vai a marca. Esc termina.": "Haga clic en cada lugar de la página donde va la marca. Esc termina.",
+ "Visto: clique em cada caixa": "Visto: haga clic en cada casilla",
+ "Xis: clique em cada caixa": "Equis: haga clic en cada casilla",
+ "Ponto: clique em cada lugar": "Punto: haga clic en cada lugar",
+ "Data de hoje: clique onde vai": "Fecha de hoy: haga clic donde va"
 }

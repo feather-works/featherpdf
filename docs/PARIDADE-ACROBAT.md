@@ -437,7 +437,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Configurar botões para limpar formulário. | ✅ feito | Limpar (formularios.rs, limpar_campos) |
 | Configurar ações de abertura de arquivos ou links. | ❌ falta | não há no código |
 | Preencher formulários interativos. | ✅ feito | preencher na própria página (formularios.rs, preencher) |
-| Preencher formulários não interativos. | ✅ feito | detectar e criar campo, ou texto livre |
+| Preencher formulários não interativos. | ✅ feito | detectar e criar campo, ou texto livre; Preencher e assinar ▸ Marcas rápidas (✓ ✗ • e a data de hoje, um clique por caixa) |
 | Preenchimento automático de informações. | ❌ falta | não há no código |
 | Salvar informações preenchidas. | ✅ feito | Salvar |
 | Imprimir formulários. | ✅ feito | Imprimir (Ctrl+P) ▸ Formulário: página inteira ou só os campos (para o formulário já impresso), também na prévia (core so_os_campos) |

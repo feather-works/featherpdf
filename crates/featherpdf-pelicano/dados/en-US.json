@@ -2478,5 +2478,11 @@
  " (p. {p} da antiga)": " (p. {p} of the old one)",
  "Ordem de livreto": "Booklet order",
  " ({b} página(s) em branco no fim)": " ({b} blank page(s) at the end)",
- "Páginas na ordem de livreto{brancas}. Imprima com 2 por folha, frente e verso pela borda curta, e dobre ao meio. Ctrl+Z desfaz.": "Pages in booklet order{brancas}. Print 2 per sheet, double-sided flipping on the short edge, and fold in half. Ctrl+Z undoes."
+ "Páginas na ordem de livreto{brancas}. Imprima com 2 por folha, frente e verso pela borda curta, e dobre ao meio. Ctrl+Z desfaz.": "Pages in booklet order{brancas}. Print 2 per sheet, double-sided flipping on the short edge, and fold in half. Ctrl+Z undoes.",
+ "Marcas rápidas": "Quick marks",
+ "Clique em cada lugar da página onde vai a marca. Esc termina.": "Click each place on the page where the mark goes. Esc stops.",
+ "Visto: clique em cada caixa": "Check mark: click each box",
+ "Xis: clique em cada caixa": "Cross: click each box",
+ "Ponto: clique em cada lugar": "Dot: click each place",
+ "Data de hoje: clique onde vai": "Today's date: click where it goes"
 }

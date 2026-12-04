@@ -2556,6 +2556,26 @@ mod testes {
     }
 
     #[test]
+    fn marca_rapida_poe_varias_e_a_ferramenta_fica() {
+        let mut app = com_a4();
+        let marca = Ferramenta::Inserir(inserir::Insercao::Marca("•"));
+        let _ = app.update(Msg::Ins(inserir::Ins::Ferramenta(inserir::Insercao::Marca("•"))));
+        for x in [100.0, 200.0] {
+            let p = Point::new(x, 150.0);
+            let _ = app.update(Msg::Ins(inserir::Ins::Colocar { pagina: 1, a: p, b: p }));
+            assert_eq!(app.ferramenta, marca, "continua marcando: {}", app.status);
+        }
+        let _ = app.update(Msg::Ins(inserir::Ins::Ferramenta(inserir::Insercao::Marca("data"))));
+        let p = Point::new(100.0, 300.0);
+        let _ = app.update(Msg::Ins(inserir::Ins::Colocar { pagina: 1, a: p, b: p }));
+        let textos: Vec<String> = app.aberto.as_ref().unwrap().pdf.objetos(1).unwrap().into_iter()
+            .filter_map(|o| match o.tipo { featherpdf_core::TipoObjeto::Texto { texto, .. } => Some(texto.trim().to_string()), _ => None }).collect();
+        assert_eq!(textos.iter().filter(|t| *t == "•").count(), 2, "{textos:?}");
+        assert!(textos.contains(&chrono::Local::now().format("%d/%m/%Y").to_string()), "{textos:?}");
+        assert!(app.ins.texto.is_none(), "sem caixa de texto aberta");
+    }
+
+    #[test]
     fn link_para_outro_arquivo_so_abre_pdf_que_existe() {
         let mut app = com_a4();
         let _ = app.update(Msg::Nav(navegar::Nv::Arquivo("/nao/existe/x.pdf".into(), 2)));

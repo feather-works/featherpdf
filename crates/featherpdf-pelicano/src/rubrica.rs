@@ -30,6 +30,11 @@ const CORES: [(&str, [u8; 3]); 3] = [("Preto", [0x1a, 0x1a, 0x1a]), ("Azul", [0x
 /// Quadro de desenho na tela, e quantas vezes maior sai a imagem.
 const QUADRO: (f32, f32) = (260.0, 120.0);
 const ESCALA: f32 = 3.0;
+/// Marcas do formulário de papel: rótulo, o que entra (`data` = a de hoje) e a dica.
+const MARCAS: [(&str, &str, &str); 4] = [
+    ("✓", "✓", "Visto: clique em cada caixa"), ("✗", "✗", "Xis: clique em cada caixa"),
+    ("•", "•", "Ponto: clique em cada lugar"), ("Data", "data", "Data de hoje: clique onde vai"),
+];
 /// Largura com que a assinatura entra na página com um clique (pt, ~5 cm).
 const LARGURA_PT: f32 = 150.0;
 
@@ -352,6 +357,16 @@ impl App {
             .style(tema::estilo_botao_primario).on_press_maybe(pode.then_some(Msg::Rub(Rb::Colocar))))
             .push(button(text(tr("Rubricar todas as páginas")).size(13)).padding([6, 14]).width(Length::FILL)
                 .style(tema::estilo_botao_pequeno(false)).on_press_maybe(pode.then_some(Msg::Rub(Rb::RubricarTodas))))
+            .push(crate::inicio::linha_horizontal())
+            .push(text(tr("Marcas rápidas")).size(13))
+            .push(row(MARCAS.iter().map(|&(rotulo, m, dica)| {
+                let ativa = self.ferramenta == Ferramenta::Inserir(Insercao::Marca(m));
+                let b = button(text(if m == "data" { tr(rotulo) } else { rotulo }).size(14).width(Length::FILL).align_x(Align::Center))
+                    .width(Length::FILL).padding([5, 2])
+                    .style(move |t, st| if ativa { tema::estilo_botao_pequeno(true)(t, st) } else { tema::estilo_botao_secundario(t, st) })
+                    .on_press_maybe(self.aberto.is_some().then_some(Msg::Ins(crate::inserir::Ins::Ferramenta(Insercao::Marca(m)))));
+                tooltip(b, tr(dica), TooltipPosition::Bottom).into()
+            })).spacing(4))
             .into()
     }
 }
