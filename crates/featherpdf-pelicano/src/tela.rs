@@ -944,7 +944,8 @@ fn paginas(app: &App, largura_visivel: f32) -> Element<'_, Msg> {
     let mut dentro = mouse_area(coluna.width(largura));
     if app.modificadores.control_key() { dentro = dentro.on_scroll(|_, dy, _| Msg::Roda(dy.signum())); }
     // Página a página com a página inteira à vista: não há o que rolar, então a roda troca de página.
-    else if app.disposicao == Disposicao::PaginaAPagina
+    // A página também cabe na largura: senão a roda (touchpad de lado, Shift) precisa rolar para o lado.
+    else if app.disposicao == Disposicao::PaginaAPagina && mais_larga + 2.0 * VAO_PAGINAS <= largura_visivel
         && app.linhas().first().is_some_and(|l| l.1 + 2.0 * VAO_PAGINAS <= app.tamanho_mesa.get().height) {
         dentro = dentro.on_scroll(|_, dy, _| Msg::RodaPagina(dy));
     }
