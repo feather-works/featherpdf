@@ -466,6 +466,8 @@ pub struct App {
     pub leitura_corrida: bool,
     /// Leitura em voz alta da página (voz do sistema).
     pub voz: voz::Voz,
+    /// Página que a voz está lendo: quando ela termina sozinha, segue para a próxima.
+    voz_pagina: Option<u32>,
     /// Rolagem automática ligada: velocidade (px por segundo) e a hora do último quadro.
     rolagem_auto: Option<(f32, Instant)>,
     /// Em apresentação: o zoom e a disposição de antes, para voltar ao sair.
@@ -624,6 +626,7 @@ impl App {
             leitura: false,
             leitura_corrida: false,
             voz: voz::Voz::default(),
+            voz_pagina: None,
             apresentacao: None,
             rolagem_auto: None,
             ferramentas_abertas: config.ferramentas,
@@ -1375,6 +1378,7 @@ impl App {
         // Outro documento: o texto guardado e a voz eram do anterior.
         self.texto_da_pagina.0 = 0;
         self.voz.parar();
+        self.voz_pagina = None;
         self.monitor.insp.novo_documento();
         self.validacao = None;
         self.assinatura = None;
@@ -1953,19 +1957,27 @@ impl App {
                 return self.rolar_para(self.pagina);
             }
             Msg::AlternarFaixa => { self.faixa_aberta = !self.faixa_aberta; self.config.faixa = self.faixa_aberta; self.config.gravar(); }
-            Msg::VozTique => {}
+            // A fala terminou sozinha na página que lia: vai para a próxima e continua (troca manual de página cala).
+            Msg::VozTique => if !self.voz.falando() {
+                let Some(p) = self.voz_pagina.take() else { return Task::none() };
+                if p != self.pagina || p >= self.total_paginas() { return Task::none(); }
+                let ir = self.update(Msg::IrPagina(p + 1));
+                return Task::batch([ir, self.update(Msg::Voz(true))]);
+            },
             Msg::Voz(falar) => {
+                self.voz_pagina = None;
                 if !falar { self.voz.parar(); return Task::none(); }
                 let Some(a) = &self.aberto else { return Task::none() };
-                let texto = a.pdf.texto_pagina(self.pagina).unwrap_or_default();
+                // Em parágrafos: com as quebras de linha do PDF a voz parava no fim de cada linha.
+                let texto = tela::texto_corrido(&a.pdf.texto_pagina(self.pagina).unwrap_or_default());
                 match self.voz.falar(&texto, crate::idioma::atual()) {
-                    Ok(()) => self.status = trf!("Lendo a página {} em voz alta.", self.pagina),
+                    Ok(()) => { self.voz_pagina = Some(self.pagina); self.status = trf!("Lendo a página {} em voz alta.", self.pagina) }
                     Err(e) => self.status = e,
                 }
             }
             Msg::Leitura => {
                 self.leitura = !self.leitura;
-                if !self.leitura { self.voz.parar(); }
+                if !self.leitura { self.voz.parar(); self.voz_pagina = None; }
                 // Saindo do texto corrido: a mesa vai para a página que estava sendo lida.
                 if !self.leitura && self.leitura_corrida { return self.rolar_para(self.pagina); }
             }
@@ -2695,6 +2707,22 @@ mod testes {
         let _ = app.update(Msg::ReabrirFechada);
         assert!(app.fechadas.is_empty());
         assert_eq!(app.status, "Nenhuma aba fechada para reabrir.");
+    }
+
+    #[test]
+    fn voz_que_termina_sozinha_segue_para_a_proxima_pagina() {
+        let mut app = com_a4();
+        for _ in 0..2 { let _ = app.update(Msg::Pag(organizar::Pag::InserirBranco)); }
+        let _ = app.update(Msg::IrPagina(1));
+        // A voz acabou a página 1: vai para a 2 (em branco: sem texto, não fala e não segue mais).
+        app.voz_pagina = Some(1);
+        let _ = app.update(Msg::VozTique);
+        assert_eq!(app.pagina, 2);
+        assert_eq!(app.voz_pagina, None);
+        // O usuário trocou de página no meio: não pula para outra.
+        app.voz_pagina = Some(1);
+        let _ = app.update(Msg::VozTique);
+        assert_eq!(app.pagina, 2);
     }
 
     #[test]

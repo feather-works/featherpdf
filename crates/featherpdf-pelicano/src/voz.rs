@@ -23,7 +23,8 @@ impl Voz {
         self.parar();
         let texto = texto.trim();
         if texto.is_empty() { return Err("Esta página não tem texto para ler (pode ser imagem: faça o OCR antes).".into()); }
-        let lingua = idioma.split('-').next().unwrap_or("pt");
+        // Com só "pt" o sistema escolhe o português de Portugal; o espanhol da voz é "es", sem país.
+        let lingua = if idioma.starts_with("es") { "es" } else { idioma };
         let tentativas: Vec<(Command, bool)> = if cfg!(target_os = "windows") {
             let mut c = Command::new("powershell");
             // Sem o UTF-8, o PowerShell lê a entrada na página de código OEM e "ação" sai errado.
@@ -37,7 +38,7 @@ impl Voz {
             // espeak-ng primeiro: calar é só matar o processo. O speech-dispatcher fala por um serviço
             // compartilhado (o do leitor de tela também).
             let mut espeak = Command::new("espeak-ng");
-            espeak.args(["-v", lingua, "--stdin"]);
+            espeak.args(["-v", &lingua.to_lowercase(), "--stdin"]);
             let mut spd = Command::new("spd-say");
             spd.args(["-w", "-e", "-l", lingua]);
             vec![(espeak, false), (spd, true)]
