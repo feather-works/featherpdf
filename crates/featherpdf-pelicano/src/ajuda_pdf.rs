@@ -201,6 +201,7 @@ pub fn modelo() -> &'static Catalogo {
                         a("Salvar como", "Ctrl+Shift+S"),
                         a("Imprimir", "Ctrl+P"),
                         a("Fechar documento", "Ctrl+W"),
+                        a("Reabrir o documento fechado", "Ctrl+Shift+T"),
                         a("Próxima aba", "Ctrl+Tab"),
                     ]),
                     topico("teclas-editar", "Editar", vec![

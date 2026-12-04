@@ -625,6 +625,8 @@
  "Fechar (Esc)": "Cerrar (Esc)",
  "Fechar aba": "Cerrar pestaña",
  "Fechar documento": "Cerrar documento",
+ "Reabrir o documento fechado": "Reabrir el documento cerrado",
+ "Nenhuma aba fechada para reabrir.": "Ninguna pestaña cerrada para reabrir.",
  "Fechar painel": "Cerrar panel",
  "Fechar painel ou cancelar": "Cerrar panel o cancelar",
  "Fechar uma aba com alterações não salvas pede confirmação. Abrir um PDF que já está aberto leva à aba dele.": "Cerrar una pestaña con cambios sin guardar pide confirmación. Abrir un PDF que ya está abierto lleva a su pestaña.",

@@ -194,6 +194,8 @@ pub enum Msg {
     Salvo(u64, PathBuf, bool, Result<(), (bool, String)>),
     /// Fecha o documento da frente (Ctrl+W).
     IrInicio,
+    /// Ctrl+Shift+T: reabre o último documento salvo que foi fechado.
+    ReabrirFechada,
     BuscaRecentes(String),
     InicioMais,
     /// Cartão "Salvo": abre o arquivo (`false`) ou a pasta dele (`true`).
@@ -406,6 +408,8 @@ pub struct App {
     pub aberto: Option<Aberto>,
     /// As abas de documento; `None` no lugar da que está na frente (ela vive nos campos).
     pub guias: Vec<Option<Guia>>,
+    /// Arquivos das abas fechadas nesta sessão (só memória), o último no fim.
+    pub fechadas: Vec<PathBuf>,
     pub ativa: usize,
     /// Aba com alterações à espera do segundo clique no ×; `usize::MAX`: fechar a janela.
     fechar_pendente: Option<usize>,
@@ -584,6 +588,7 @@ impl App {
             refeitos: Vec::new(),
             aberto: None,
             guias: vec![None],
+            fechadas: Vec::new(),
             ativa: 0,
             fechar_pendente: None,
             em_branco: None,
@@ -878,6 +883,13 @@ impl App {
             return Task::none();
         }
         self.fechar_pendente = None;
+        let origem = if i == self.ativa { self.aberto.as_ref().map(|a| &a.pdf) } else { self.guias[i].as_ref().map(|g| &g.aberto.pdf) }
+            .and_then(|pdf| pdf.origem()).map(PathBuf::from);
+        if let Some(c) = origem {
+            self.fechadas.retain(|f| *f != c);
+            if self.fechadas.len() >= 20 { self.fechadas.remove(0); }
+            self.fechadas.push(c);
+        }
         if let Some(id) = id { recuperacao::apagar(id); }
         if !self.algum_alterado_alem(id) { recuperacao::apagar_recolhidas(); }
         if self.guias.len() == 1 {
@@ -1705,6 +1717,13 @@ impl App {
                 }
             }
             Msg::IrInicio => return self.fechar_aba(self.ativa),
+            Msg::ReabrirFechada => {
+                // Arquivo apagado ou movido depois de fechar: pula para o anterior.
+                match std::iter::from_fn(|| self.fechadas.pop()).find(|c| c.is_file()) {
+                    Some(c) => return self.update_interno(Msg::AbrirCaminho(c)),
+                    None => self.status = tr("Nenhuma aba fechada para reabrir.").into(),
+                }
+            }
             Msg::Guia(i) => return self.ir_para_aba(i),
             Msg::FecharGuia(i) => return self.fechar_aba(i),
             Msg::ProximaGuia => return self.ir_para_aba((self.ativa + 1) % self.guias.len()),
@@ -2265,6 +2284,7 @@ impl App {
             else if ctrl && c("-") { Msg::ZoomMenos }
             else if ctrl && c("0") { Msg::Zoom(1.0) }
             else if ctrl && c("w") { Msg::IrInicio }
+            else if ctrl && shift && c("t") { Msg::ReabrirFechada }
             else if ctrl && n(N::Tab) { Msg::ProximaGuia }
             else if n(N::F11) { Msg::TelaCheia }
             else if n(N::F5) && self.aberto.is_some() { Msg::Apresentar }
@@ -2652,6 +2672,19 @@ mod testes {
         assert_eq!(app.pagina, 4, "ida e volta pequenas não trocam");
         let _ = app.update(Msg::Disposicao(Disposicao::UmaPagina));
         assert_eq!(app.posicoes().len(), 5);
+    }
+
+    #[test]
+    fn ctrl_shift_t_lembra_a_aba_fechada_e_pula_arquivo_sumido() {
+        let mut app = com_a4();
+        let _ = app.update(Msg::NovoA4);
+        let sumido = std::env::temp_dir().join("featherpdf-teste-nao-existe.pdf");
+        app.aberto.as_mut().unwrap().pdf.confirmar_salvo(sumido.clone());
+        let _ = app.update(Msg::FecharGuia(app.ativa));
+        assert_eq!(app.fechadas, [sumido], "{}", app.status);
+        let _ = app.update(Msg::ReabrirFechada);
+        assert!(app.fechadas.is_empty());
+        assert_eq!(app.status, "Nenhuma aba fechada para reabrir.");
     }
 
     #[test]

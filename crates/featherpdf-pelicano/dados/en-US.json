@@ -625,6 +625,8 @@
  "Fechar (Esc)": "Close (Esc)",
  "Fechar aba": "Close tab",
  "Fechar documento": "Close document",
+ "Reabrir o documento fechado": "Reopen the closed document",
+ "Nenhuma aba fechada para reabrir.": "No closed tab to reopen.",
  "Fechar painel": "Close panel",
  "Fechar painel ou cancelar": "Close panel or cancel",
  "Fechar uma aba com alterações não salvas pede confirmação. Abrir um PDF que já está aberto leva à aba dele.": "Closing a tab with unsaved changes asks for confirmation. Opening a PDF that is already open takes you to its tab.",

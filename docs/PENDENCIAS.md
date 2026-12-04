@@ -43,6 +43,9 @@ troca de aba e ao reabrir onde parou (`rolar_para` agora pede o desenho); Alt+�
 de busca com Enter/F3 (a busca passa pelo IrPagina); fluxo de brancas desfeito (acima).
 Feito em 04/12 (loop): Exibir ▸ **Duas com capa** (a página 1 sozinha, depois 2-3, 4-5: livro e revista abertos). Os três modos
 de duas/uma página viraram botões pequenos empilhados na faixa Exibir (com um grande a mais, "Tela cheia" saía da faixa).
+Feito em 04/12 (loop): **Ctrl+Shift+T** reabre o documento da última aba fechada (só os salvos em arquivo; lista só na memória,
+até 20; arquivo sumido é pulado); na Ajuda (F1). Do brainstorm com o ChatGPT (04/12, 2ª rodada) ficaram: copiar a página
+inteira como imagem, abrir a pasta do documento pelo menu da aba, imprimir só a página atual (conferir se já há atalho na janela).
 Ideias do brainstorm cruzado (04/12, com o ChatGPT) para depois: reabrir as abas da última vez (opcional, por privacidade).
 
 A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` no código):
