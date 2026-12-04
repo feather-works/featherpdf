@@ -1059,7 +1059,7 @@ impl<'a> ComDica<'a> for Button<'a, Msg> {
 }
 
 /// Os comandos do menu Arquivo: (ícone, rótulo, atalho, mensagem).
-fn itens_arquivo() -> [(&'static str, &'static str, &'static str, Msg); 10] {
+fn itens_arquivo() -> [(&'static str, &'static str, &'static str, Msg); 11] {
     [
         ("file-plus", "Novo PDF A4", "Ctrl+N", Msg::NovoA4),
         ("clipboard", "Novo da área de transferência", "", Msg::NovoDaArea),
@@ -1070,6 +1070,7 @@ fn itens_arquivo() -> [(&'static str, &'static str, &'static str, Msg); 10] {
         ("files", "Juntar outro PDF…", "", Msg::Pag(Pag::Juntar)),
         ("file-export", "Exportar…", "", Msg::Exp(crate::exportar::Ex::Abrir(crate::exportar::Formato::Word))),
         ("info-circle", "Propriedades do documento…", "Ctrl+D", Msg::Prop(crate::propriedades::Pp::Abrir)),
+        ("folder", "Abrir a pasta do arquivo", "", Msg::AbrirPasta),
         ("x", "Fechar documento", "Ctrl+W", Msg::IrInicio),
     ]
 }

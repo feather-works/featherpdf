@@ -196,6 +196,8 @@ pub enum Msg {
     IrInicio,
     /// Ctrl+Shift+T: reabre o último documento salvo que foi fechado.
     ReabrirFechada,
+    /// Abre no gerenciador de arquivos a pasta do documento da frente.
+    AbrirPasta,
     BuscaRecentes(String),
     InicioMais,
     /// Cartão "Salvo": abre o arquivo (`false`) ou a pasta dele (`true`).
@@ -1717,6 +1719,10 @@ impl App {
                 }
             }
             Msg::IrInicio => return self.fechar_aba(self.ativa),
+            Msg::AbrirPasta => match self.aberto.as_ref().and_then(|a| a.pdf.origem()).and_then(|c| c.parent()) {
+                Some(pasta) => if let Err(e) = exportar::abrir_no_sistema(pasta) { self.status = trf!("Não consegui abrir {}: {e}", pasta.display()) },
+                None => self.status = tr("O documento ainda não foi salvo num arquivo.").into(),
+            },
             Msg::ReabrirFechada => {
                 // Arquivo apagado ou movido depois de fechar: pula para o anterior.
                 match std::iter::from_fn(|| self.fechadas.pop()).find(|c| c.is_file()) {
@@ -2677,6 +2683,8 @@ mod testes {
     #[test]
     fn ctrl_shift_t_lembra_a_aba_fechada_e_pula_arquivo_sumido() {
         let mut app = com_a4();
+        let _ = app.update(Msg::AbrirPasta);
+        assert_eq!(app.status, "O documento ainda não foi salvo num arquivo.");
         let _ = app.update(Msg::NovoA4);
         let sumido = std::env::temp_dir().join("featherpdf-teste-nao-existe.pdf");
         app.aberto.as_mut().unwrap().pdf.confirmar_salvo(sumido.clone());

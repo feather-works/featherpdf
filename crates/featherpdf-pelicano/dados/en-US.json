@@ -1182,6 +1182,8 @@
  "Propriedades do documento": "Document properties",
  "Propriedades do documento gravadas (Ctrl+Z desfaz).": "Document properties saved (Ctrl+Z undoes).",
  "Propriedades do documento…": "Document properties…",
+ "Abrir a pasta do arquivo": "Open the file's folder",
+ "O documento ainda não foi salvo num arquivo.": "The document has not been saved to a file yet.",
  "Protegendo…": "Protecting…",
  "Proteger": "Protect",
  "Proteger com senha": "Protect with password",
