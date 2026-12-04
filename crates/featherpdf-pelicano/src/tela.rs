@@ -447,6 +447,9 @@ fn faixa_paginas(app: &App) -> Vec<Element<'_, Msg>> {
                 pequeno("cut", None, "Recortar páginas", (alvo < total as usize).then_some(Msg::Pag(Pag::Recortar)), false),
                 pequeno("clipboard", None, "Colar páginas", app.paginas_copiadas.is_some().then_some(Msg::Pag(Pag::Colar)), false),
             ],
+            column![
+                pequeno("arrows-vertical", None, "Inverter a ordem", (total > 1).then_some(Msg::Pag(Pag::Inverter)), false),
+            ],
         ].spacing(4), "Seleção"),
         grupo(row![
             grande("file-plus", None, "Inserir", Some(Msg::Pag(Pag::InserirBranco)), false),

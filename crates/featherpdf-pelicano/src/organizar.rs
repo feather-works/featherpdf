@@ -97,6 +97,8 @@ pub enum Pag {
     TirarBates,
     /// Põe as páginas na ordem de livreto.
     Livreto,
+    /// Inverte a ordem das escolhidas (ou de todas, sem escolha).
+    Inverter,
     CapitulosImpar,
     AplicarColunas,
     AplicarRotulos,
@@ -399,6 +401,11 @@ impl App {
                 let brancas = if b > 0 { trf!(" ({b} página(s) em branco no fim)") } else { String::new() };
                 trf!("Páginas na ordem de livreto{brancas}. Imprima com 2 por folha, frente e verso pela borda curta, e dobre ao meio. Ctrl+Z desfaz.")
             })),
+            Pag::Inverter => {
+                // Uma só escolhida (ou nenhuma, fora da aba Páginas) = o documento todo.
+                let escolhidas: Vec<u32> = if self.org.selecao.len() > 1 { self.org.selecao.iter().copied().collect() } else { Vec::new() };
+                return self.editar(move |pdf| pdf.inverter_ordem(&escolhidas).map(|n| trf!("Ordem de {n} página(s) invertida. Ctrl+Z desfaz.")));
+            }
             Pag::TirarBates => {
                 self.fechar_dialogo();
                 return self.editar(|pdf| pdf.tirar_bates().and_then(|n| if n == 0 {

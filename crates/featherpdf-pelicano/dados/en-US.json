@@ -2491,5 +2491,9 @@
  "Imagem grande demais para abrir.": "Image too large to open.",
  "Não consegui ler o arquivo da imagem.": "Couldn't read the image file.",
  "A imagem está estragada ou incompleta.": "The image is damaged or incomplete.",
- "Página a página": "Page by page"
+ "Página a página": "Page by page",
+ "Inverter a ordem": "Reverse order",
+ "Ordem de {n} página(s) invertida. Ctrl+Z desfaz.": "Order of {n} page(s) reversed. Ctrl+Z undoes.",
+ "Escolha duas páginas ou mais para inverter.": "Choose two or more pages to reverse.",
+ "A página {p} não existe.": "Page {p} doesn't exist."
 }

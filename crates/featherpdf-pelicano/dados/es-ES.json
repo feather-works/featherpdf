@@ -2491,5 +2491,9 @@
  "Imagem grande demais para abrir.": "Imagen demasiado grande para abrir.",
  "Não consegui ler o arquivo da imagem.": "No pude leer el archivo de la imagen.",
  "A imagem está estragada ou incompleta.": "La imagen está dañada o incompleta.",
- "Página a página": "Página a página"
+ "Página a página": "Página a página",
+ "Inverter a ordem": "Invertir el orden",
+ "Ordem de {n} página(s) invertida. Ctrl+Z desfaz.": "Orden de {n} página(s) invertido. Ctrl+Z deshace.",
+ "Escolha duas páginas ou mais para inverter.": "Elija dos páginas o más para invertir.",
+ "A página {p} não existe.": "La página {p} no existe."
 }

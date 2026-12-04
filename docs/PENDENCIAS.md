@@ -30,6 +30,8 @@ Feito em 04/12 (loop): erro de imagem (Ctrl+C, Inserir ▸ Imagem, assinatura de
 Feito em 04/12 (loop): **Página a página** (Exibir e barra de baixo): só a página atual na tela; trocar de disposição fica
 na mesma página. Limite (`shortcut:`): a roda não passa para a próxima no fim da página. Fora do grupo da Página Inicial
 (4 itens empurravam "Leitura" por cima do rótulo). Ícone `file-text` (o `file` é o desenho colorido de quebra de página).
+Feito em 04/12 (loop): Páginas ▸ **Inverter a ordem** (escolhidas trocam entre si; sem escolha, o documento todo), core
+`inverter_ordem`. Próxima ideia do 2º brainstorm: "Escolher em branco" (marca as páginas vazias para conferir e excluir).
 Ideias do brainstorm cruzado (04/12, com o ChatGPT) para depois: reabrir as abas da última vez (opcional, por privacidade).
 
 A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` no código):

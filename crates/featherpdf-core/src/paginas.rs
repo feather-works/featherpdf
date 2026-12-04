@@ -515,6 +515,23 @@ impl DocumentoPdf {
         self.definir_ordem(&ordem)
     }
 
+    /// Inverte a ordem das `paginas` (1…) entre os lugares delas; vazio = o documento todo. Para o
+    /// escaneamento que saiu da última para a primeira.
+    pub fn inverter_ordem(&mut self, paginas: &[u32]) -> Result<u32, String> {
+        let mut ids = self.achatar()?;
+        let mut lugares: Vec<usize> = if paginas.is_empty() { (0..ids.len()).collect() } else {
+            paginas.iter().map(|&p| (p as usize).checked_sub(1).filter(|&i| i < ids.len()).ok_or(format!("A página {p} não existe.")))
+                .collect::<Result<_, _>>()?
+        };
+        lugares.sort_unstable();
+        lugares.dedup();
+        if lugares.len() < 2 { return Err("Escolha duas páginas ou mais para inverter.".into()); }
+        let escolhidas: Vec<ObjectId> = lugares.iter().map(|&i| ids[i]).collect();
+        for (k, &i) in lugares.iter().enumerate() { ids[i] = escolhidas[escolhidas.len() - 1 - k]; }
+        self.definir_ordem(&ids)?;
+        Ok(lugares.len() as u32)
+    }
+
     /// Deixa todas as páginas do tamanho dado (em pontos), mantendo a orientação de
     /// cada uma; o conteúdo é reduzido ou ampliado e centrado. Devolve quantas mudaram.
     /// shortcut: comentários e links não acompanham a escala (o /Rect fica onde estava);
@@ -612,6 +629,21 @@ mod testes {
         pdf.excluir_paginas(&[2]).unwrap();
         let titulos: Vec<String> = pdf.marcadores().into_iter().map(|m| m.titulo).collect();
         assert_eq!(titulos, ["Fica"]);
+    }
+
+    #[test]
+    fn inverter_ordem_todas_ou_so_as_escolhidas() {
+        let largura = |pdf: &DocumentoPdf| (1..=4).map(|p| pdf.geometria(p).unwrap().0[2] as u32).collect::<Vec<_>>();
+        let mut pdf = quatro();
+        let antes = largura(&pdf);
+        assert_eq!(pdf.inverter_ordem(&[]).unwrap(), 4);
+        assert_eq!(largura(&pdf), [antes[3], antes[2], antes[1], antes[0]]);
+        // Só a 1 e a 3: trocam entre si, a 2 e a 4 ficam.
+        let mut pdf = quatro();
+        pdf.inverter_ordem(&[3, 1, 3]).unwrap();
+        assert_eq!(largura(&pdf), [antes[2], antes[1], antes[0], antes[3]]);
+        assert!(pdf.inverter_ordem(&[2]).is_err() && pdf.inverter_ordem(&[1, 9]).is_err());
+        assert!(crate::DocumentoPdf::de_bytes(&pdf.serializar().unwrap(), None).is_ok());
     }
 
     #[test]
