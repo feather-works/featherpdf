@@ -985,7 +985,7 @@ fn rodape(app: &App) -> Element<'_, Msg> {
     let (l, a) = app.aberto.as_ref().and_then(|ab| ab.tamanhos.get(atual as usize - 1)).copied().unwrap_or((595.0, 842.0));
     let nav = |nome: &str, dica_: &str, msg: Msg, pode: bool| botao_icone(icone(nome, 18.), tr(dica_), pode.then_some(msg), false);
     let pagina = app.campo_pagina.clone().unwrap_or_else(|| atual.to_string());
-    let campo = container(text_input("", pagina).on_input(Msg::CampoPagina).on_submit(Msg::ConfirmarPagina)
+    let campo = container(text_input("", pagina).id(crate::ID_CAMPO_PAGINA).on_input(Msg::CampoPagina).on_submit(Msg::ConfirmarPagina)
         .size(13).padding([4u16, 8]).width(40.0).style(|_, _| Style::default().text_color(COR_TEXTO()))).style(caixa);
     let modo = |nome: &str, rotulo: &str, d: Disposicao| {
         let ativo = app.disposicao == d;

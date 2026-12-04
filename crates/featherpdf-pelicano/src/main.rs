@@ -106,6 +106,8 @@ fn aparar_historico(historico: &mut Vec<DocumentoPdf>, teto: usize) {
 pub const ID_MESA: &str = "featherpdf.mesa";
 /// A rolagem do texto corrido da leitura (volta ao topo a cada página).
 pub const ID_CORRIDO: &str = "featherpdf.corrido";
+/// O número da página na barra de baixo (Ctrl+G).
+pub const ID_CAMPO_PAGINA: &str = "featherpdf.campo-pagina";
 
 /// Desenho de uma página inteira, ou só do trecho à vista quando a página
 /// inteira passaria de [`LIMITE_INTEIRA`] pixels (zoom alto numa planta A1).
@@ -2159,6 +2161,8 @@ impl App {
             if n(N::Backspace) { return self.update(Msg::Medir(medir::Med::DesfazerPonto)); }
         }
         if ctrl && c("f") { return self.update(Msg::Busca(busca::Busca::Abrir(false))); }
+        // Ir para a página: o número todo escolhido, digitar troca e Enter vai.
+        if ctrl && c("g") && self.aberto.is_some() { return Task::select_all(ID_CAMPO_PAGINA); }
         if ctrl && shift && c("h") { return self.update(Msg::RolagemAuto); }
         if ctrl && c("h") { return self.update(Msg::Busca(busca::Busca::Abrir(true))); }
         if (n(N::Delete) || n(N::Backspace)) && self.escolhidos.is_some() && self.editando_objetos() { return self.update(Msg::Obj(edicao::Obj::Excluir)); }

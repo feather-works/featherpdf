@@ -219,6 +219,7 @@ pub fn modelo() -> &'static Catalogo {
                         t("Páginas, zoom e medidas."),
                         a("Página anterior", "PageUp"),
                         a("Próxima página", "PageDown"),
+                        a("Ir para a página", "Ctrl+G"),
                         a("Aumentar zoom", "Ctrl++"),
                         a("Diminuir zoom", "Ctrl+-"),
                         a("Zoom 100%", "Ctrl+0"),
