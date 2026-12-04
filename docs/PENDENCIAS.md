@@ -25,7 +25,9 @@ Limite: no modo leitura e na apresentação a barra some e o Ctrl+G não faz nad
 Feito em 04/12 (loop): **Alt+←** volta à página de antes do último salto (link, marcador, busca, Ctrl+G, miniatura;
 a página vizinha não conta), por aba, até 50; página excluída depois do salto é pulada. Limite: vai pelo número da página
 (depois de reordenar, volta para o mesmo número); sem Alt+→. Conferir no app se o sistema não fica com o Alt+←.
-Ideias do brainstorm cruzado (04/12, com o ChatGPT) para depois: mensagens de erro de bibliotecas ainda em inglês (ex.: JPEG estragado no Ctrl+C); modo página a página;
+Feito em 04/12 (loop): erro de imagem (Ctrl+C, Inserir ▸ Imagem, assinatura de arquivo e guardada) sai numa frase clara
+(formato não lido, grande demais, arquivo ilegível, estragada) em vez do texto em inglês do crate `image` (`inserir::erro_imagem`).
+Ideias do brainstorm cruzado (04/12, com o ChatGPT) para depois: modo página a página;
 reabrir as abas da última vez (opcional, por privacidade).
 
 A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` no código):

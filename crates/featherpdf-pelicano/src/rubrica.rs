@@ -199,7 +199,7 @@ impl Rubrica {
             Modo::Imagem => self.imagem.clone().map(|img| if self.tirar_fundo { sem_fundo(img) } else { img }),
             Modo::Salvas => {
                 let p = self.salva.and_then(|i| self.salvas.get(i)).ok_or(tr("Escolha uma das assinaturas guardadas."))?;
-                Some(::image::open(p).map_err(|e| trf!("Não consegui abrir {}: {e}", p.display()))?.to_rgba8())
+                Some(::image::open(p).map_err(crate::inserir::erro_imagem)?.to_rgba8())
             }
         };
         img.and_then(cortar).ok_or_else(|| tr("A assinatura está vazia.").into())
@@ -234,7 +234,7 @@ impl App {
                 // Foto de celular tem 12 Mpx: 1600 px de largura sobram para uma assinatura.
                 Some(tokio::task::spawn_blocking(move || ::image::load_from_memory(&bytes)
                     .map(|i| if i.width() > 1600 { i.resize(1600, u32::MAX, ::image::imageops::FilterType::Triangle) } else { i }.to_rgba8())
-                    .map_err(|e| trf!("Não consegui ler a imagem: {e}"))).await.unwrap_or_else(|e| Err(e.to_string())))
+                    .map_err(crate::inserir::erro_imagem)).await.unwrap_or_else(|e| Err(e.to_string())))
             }, |r| Msg::Rub(Rb::ImagemLida(r))),
             Rb::ImagemLida(None) => {}
             Rb::ImagemLida(Some(Ok(img))) => {

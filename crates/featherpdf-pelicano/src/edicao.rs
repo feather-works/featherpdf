@@ -62,7 +62,7 @@ pub enum Obj {
 /// Pixels de 8 bits (cinza ou RGB) ou JPEG → RGBA.
 fn em_rgba(f: featherpdf_core::ImagemExtraida) -> Result<(u32, u32, Vec<u8>), String> {
     if f.jpeg {
-        let i = image::load_from_memory(&f.dados).map_err(|e| e.to_string())?.to_rgba8();
+        let i = image::load_from_memory(&f.dados).map_err(crate::inserir::erro_imagem)?.to_rgba8();
         return Ok((i.width(), i.height(), i.into_raw()));
     }
     let rgba: Vec<u8> = match f.componentes {

@@ -985,7 +985,6 @@
  "Não consegui gravar o resumo: {e}": "No se pudo guardar el resumen: {e}",
  "Não consegui gravar os dados: {e}": "No pude guardar los datos: {e}",
  "Não consegui guardar a assinatura: {e}": "No se pudo guardar la firma: {e}",
- "Não consegui ler a imagem: {e}": "No se pudo leer la imagen: {e}",
  "Não consegui ler o arquivo: {e}": "No se pudo leer el archivo: {e}",
  "Não consegui ler {}: {e}": "No pude leer {}: {e}",
  "Não consegui mandar a página {n} para a impressora.": "No se pudo enviar la página {n} a la impresora.",
@@ -2487,5 +2486,9 @@
  "Data de hoje: clique onde vai": "Fecha de hoy: haga clic donde va",
  "Ir para a página": "Ir a la página",
  "Nenhum salto para voltar.": "Ningún salto para volver.",
- "Voltar de onde veio (link, marcador, busca)": "Volver a donde estaba (enlace, marcador, búsqueda)"
+ "Voltar de onde veio (link, marcador, busca)": "Volver a donde estaba (enlace, marcador, búsqueda)",
+ "Formato de imagem que o FeatherPDF não lê: use PNG ou JPG.": "FeatherPDF no lee este formato de imagen: use PNG o JPG.",
+ "Imagem grande demais para abrir.": "Imagen demasiado grande para abrir.",
+ "Não consegui ler o arquivo da imagem.": "No pude leer el archivo de la imagen.",
+ "A imagem está estragada ou incompleta.": "La imagen está dañada o incompleta."
 }

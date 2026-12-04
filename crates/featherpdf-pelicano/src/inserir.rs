@@ -1067,11 +1067,22 @@ fn componentes_jpeg(b: &[u8]) -> Option<u8> {
     None
 }
 
+/// O erro do crate `image` dito ao usuário (o texto dele vem em inglês técnico).
+pub(crate) fn erro_imagem(e: image::ImageError) -> String {
+    use image::ImageError as E;
+    tr(match e {
+        E::Unsupported(_) => "Formato de imagem que o FeatherPDF não lê: use PNG ou JPG.",
+        E::Limits(_) => "Imagem grande demais para abrir.",
+        E::IoError(_) => "Não consegui ler o arquivo da imagem.",
+        _ => "A imagem está estragada ou incompleta.",
+    }).into()
+}
+
 /// Lê PNG ou JPEG. O JPEG em RGB ou cinza vai como está para o PDF.
 pub(crate) fn ler_imagem(bytes: Vec<u8>) -> Result<(Arc<ImagemNova>, u32, u32), String> {
     // A foto do celular vem deitada com a orientação no EXIF; o PDF só leva os pixels.
     let bytes = girada_pelo_exif(&bytes).unwrap_or(bytes);
-    let img = image::load_from_memory(&bytes).map_err(|e| trf!("Não consegui ler a imagem: {e}"))?;
+    let img = image::load_from_memory(&bytes).map_err(erro_imagem)?;
     let (w, h) = (img.width(), img.height());
     // CMYK/YCCK sai do decodificador como Rgb8: os bytes originais (4 componentes) iriam como DeviceRGB.
     let jpeg = bytes.starts_with(&[0xFF, 0xD8]) && matches!(componentes_jpeg(&bytes), Some(1 | 3));
@@ -1093,6 +1104,12 @@ pub(crate) fn ler_imagem(bytes: Vec<u8>) -> Result<(Arc<ImagemNova>, u32, u32), 
 
 #[cfg(test)]
 mod testes {
+    #[test]
+    fn erro_de_imagem_sai_em_frase_clara() {
+        assert_eq!(super::ler_imagem(vec![0xFF, 0xD8, 0xFF, 0, 1, 2]).err().as_deref(), Some("A imagem está estragada ou incompleta."));
+        assert_eq!(super::ler_imagem(b"nada disso".to_vec()).err().as_deref(), Some("Formato de imagem que o FeatherPDF não lê: use PNG ou JPG."));
+    }
+
     #[test]
     fn jpeg_cmyk_nao_vai_como_rgb() {
         let mut rgb = Vec::new();

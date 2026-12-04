@@ -985,7 +985,6 @@
  "Não consegui gravar o resumo: {e}": "Could not save the summary: {e}",
  "Não consegui gravar os dados: {e}": "Couldn't save the data: {e}",
  "Não consegui guardar a assinatura: {e}": "Couldn't save the signature: {e}",
- "Não consegui ler a imagem: {e}": "Could not read the image: {e}",
  "Não consegui ler o arquivo: {e}": "Couldn't read the file: {e}",
  "Não consegui ler {}: {e}": "Couldn't read {}: {e}",
  "Não consegui mandar a página {n} para a impressora.": "Couldn't send page {n} to the printer.",
@@ -2487,5 +2486,9 @@
  "Data de hoje: clique onde vai": "Today's date: click where it goes",
  "Ir para a página": "Go to page",
  "Nenhum salto para voltar.": "No jump to go back from.",
- "Voltar de onde veio (link, marcador, busca)": "Back to where you were (link, bookmark, search)"
+ "Voltar de onde veio (link, marcador, busca)": "Back to where you were (link, bookmark, search)",
+ "Formato de imagem que o FeatherPDF não lê: use PNG ou JPG.": "FeatherPDF can't read this image format: use PNG or JPG.",
+ "Imagem grande demais para abrir.": "Image too large to open.",
+ "Não consegui ler o arquivo da imagem.": "Couldn't read the image file.",
+ "A imagem está estragada ou incompleta.": "The image is damaged or incomplete."
 }
