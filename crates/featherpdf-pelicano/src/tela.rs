@@ -1026,6 +1026,7 @@ fn rodape(app: &App) -> Element<'_, Msg> {
         container(text(crate::idioma::tr_erro(&app.status)).size(12).color(COR_TEXTO_MUTED()).ellipsis()).width(Length::FILL).padding([0u16, 16]),
         modo("layout-sidebar", "Uma página", Disposicao::UmaPagina),
         modo("book-2", "Duas páginas", Disposicao::DuasPaginas),
+        modo("files", "Duas com capa", Disposicao::DuasComCapa),
         modo("file-text", "Página a página", Disposicao::PaginaAPagina),
         girar_vista(app),
         Space::new(10.0, 0.0),
