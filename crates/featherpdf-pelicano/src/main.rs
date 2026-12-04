@@ -216,6 +216,8 @@ pub enum Msg {
     Desenhada { geracao: u64, pagina: u32, escala: f32, trecho: Option<[u32; 4]>, resultado: Result<featherpdf_io::PaginaRaster, String> },
     Rolou(Viewport),
     IrPagina(u32),
+    /// Alt+←: volta à página de antes do último salto.
+    Voltar,
     Anterior,
     Proxima,
     ZoomMais,
@@ -355,6 +357,8 @@ pub struct Aberto {
     pub tamanhos: Vec<(f32, f32)>,
     /// Giro só da tela (Ctrl+Shift+= / Ctrl+Shift+-), somado ao /Rotate: o arquivo não muda.
     pub giro_vista: i64,
+    /// Páginas de onde se saltou (link, marcador, busca, Ctrl+G): Alt+← volta, a mais recente primeiro.
+    pub voltar: Vec<u32>,
 }
 
 impl Aberto {
@@ -1330,7 +1334,7 @@ impl App {
     fn entrar_sem_registro(&mut self, pdf: DocumentoPdf, vis: Visualizador, giro_vista: i64) -> Task<Msg> {
         let tamanhos = vis.tamanhos();
         self.status = trf!("{} página(s)", tamanhos.len());
-        self.aberto = Some(Aberto { id: novo_id(), pdf, vis, tamanhos, giro_vista });
+        self.aberto = Some(Aberto { id: novo_id(), pdf, vis, tamanhos, giro_vista, voltar: Vec::new() });
         // Outro documento: o texto guardado e a voz eram do anterior.
         self.texto_da_pagina.0 = 0;
         self.voz.parar();
@@ -1767,11 +1771,30 @@ impl App {
             Msg::IrPagina(p) => if (1..=self.total_paginas()).contains(&p) {
                 // A voz lia a página de antes.
                 if p != self.pagina { self.voz.parar(); }
+                // Salto (não a página vizinha): guarda de onde saiu para o Alt+←.
+                if let Some(a) = self.aberto.as_mut().filter(|_| p.abs_diff(self.pagina) > 1) {
+                    if a.voltar.len() >= 50 { a.voltar.remove(0); }
+                    a.voltar.push(self.pagina);
+                }
                 self.pagina = p;
                 self.campo_pagina = None;
                 if self.leitura && self.leitura_corrida { return Task::scroll_to(ID_CORRIDO, Point::new(0.0, 0.0)); }
                 return self.rolar_para(p);
             },
+            Msg::Voltar => {
+                let total = self.total_paginas();
+                let Some(a) = self.aberto.as_mut() else { return Task::none() };
+                // Página que sumiu (excluída depois do salto) fica de fora.
+                let Some(p) = std::iter::from_fn(|| a.voltar.pop()).find(|&p| p <= total) else {
+                    self.status = tr("Nenhum salto para voltar.").into();
+                    return Task::none();
+                };
+                let resto = a.voltar.len();
+                let tarefa = self.update_interno(Msg::IrPagina(p));
+                // Voltar não é um salto novo: tira o que o IrPagina guardou.
+                if let Some(a) = self.aberto.as_mut() { a.voltar.truncate(resto); }
+                return tarefa;
+            }
             Msg::Anterior => return self.update_interno(Msg::IrPagina(self.pagina.saturating_sub(1))),
             Msg::Proxima => return self.update_interno(Msg::IrPagina(self.pagina + 1)),
             Msg::CampoPagina(t) => self.campo_pagina = Some(t.chars().filter(char::is_ascii_digit).take(6).collect()),
@@ -2122,6 +2145,7 @@ impl App {
         let c = |k: &str| letra == k;
         let n = |k: NamedKey| key == Key::Named(k);
         use NamedKey as N;
+        if mods.alt_key() && n(N::ArrowLeft) && self.aberto.is_some() { return self.update(Msg::Voltar); }
         if self.rolagem_auto.is_some() {
             if n(N::Escape) { return self.update(Msg::RolagemAuto); }
             if n(N::ArrowDown) { return self.update(Msg::RolagemVelocidade(ROLAGEM_PASSO)); }
@@ -2557,6 +2581,28 @@ mod testes {
         assert!(!a.exists(), "não grava por cima do arquivo da outra aba");
         assert!(app.fechar_depois_de_salvar.is_none() && app.salvando.is_none());
         assert_eq!(app.status, "Esse arquivo está aberto em outra aba: feche-a ou salve com outro nome.");
+    }
+
+    #[test]
+    fn alt_seta_volta_do_salto_e_nao_da_pagina_vizinha() {
+        let mut app = com_a4();
+        for _ in 0..4 { let _ = app.update(Msg::Pag(organizar::Pag::InserirBranco)); }
+        assert_eq!(app.total_paginas(), 5);
+        let _ = app.update(Msg::IrPagina(1));
+        app.aberto.as_mut().unwrap().voltar.clear();
+        let _ = app.update(Msg::IrPagina(5));
+        let _ = app.update(Msg::Anterior);
+        assert_eq!(app.pagina, 4);
+        assert_eq!(app.aberto.as_ref().unwrap().voltar, [1], "só o salto conta, não a vizinha");
+        let _ = app.update(Msg::Voltar);
+        assert_eq!(app.pagina, 1, "volta para antes do salto, não para a vizinha");
+        assert!(app.aberto.as_ref().unwrap().voltar.is_empty(), "voltar não vira salto novo");
+        let _ = app.update(Msg::Voltar);
+        assert_eq!((app.pagina, app.status.as_str()), (1, "Nenhum salto para voltar."));
+        // Página excluída depois do salto: pulada.
+        app.aberto.as_mut().unwrap().voltar = vec![3, 9];
+        let _ = app.update(Msg::Voltar);
+        assert_eq!(app.pagina, 3);
     }
 
     #[test]

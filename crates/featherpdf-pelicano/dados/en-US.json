@@ -2485,5 +2485,7 @@
  "Xis: clique em cada caixa": "Cross: click each box",
  "Ponto: clique em cada lugar": "Dot: click each place",
  "Data de hoje: clique onde vai": "Today's date: click where it goes",
- "Ir para a página": "Go to page"
+ "Ir para a página": "Go to page",
+ "Nenhum salto para voltar.": "No jump to go back from.",
+ "Voltar de onde veio (link, marcador, busca)": "Back to where you were (link, bookmark, search)"
 }

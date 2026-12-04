@@ -21,8 +21,10 @@ Achado do audit, de antes: `featherpdf_core::hoje()` é UTC; o `{data}` de cabe�
 amanhã depois das 21h no Brasil. Trocar pede revisar cada chamador.
 Feito em 04/12 (loop): **Ctrl+G** escolhe o número da página na barra de baixo (digitar troca, Enter vai); na Ajuda (F1).
 Limite: no modo leitura e na apresentação a barra some e o Ctrl+G não faz nada (lá valem PageUp/PageDown).
-Ideias do brainstorm cruzado (04/12, com o ChatGPT) para depois: Alt+← volta para onde estava antes
-de seguir um link; mensagens de erro de bibliotecas ainda em inglês (ex.: JPEG estragado no Ctrl+C); modo página a página;
+Feito em 04/12 (loop): **Alt+←** volta à página de antes do último salto (link, marcador, busca, Ctrl+G, miniatura;
+a página vizinha não conta), por aba, até 50; página excluída depois do salto é pulada. Limite: vai pelo número da página
+(depois de reordenar, volta para o mesmo número); sem Alt+→. Conferir no app se o sistema não fica com o Alt+←.
+Ideias do brainstorm cruzado (04/12, com o ChatGPT) para depois: mensagens de erro de bibliotecas ainda em inglês (ex.: JPEG estragado no Ctrl+C); modo página a página;
 reabrir as abas da última vez (opcional, por privacidade).
 
 A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` no código):

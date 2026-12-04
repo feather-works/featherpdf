@@ -2485,5 +2485,7 @@
  "Xis: clique em cada caixa": "Equis: haga clic en cada casilla",
  "Ponto: clique em cada lugar": "Punto: haga clic en cada lugar",
  "Data de hoje: clique onde vai": "Fecha de hoy: haga clic donde va",
- "Ir para a página": "Ir a la página"
+ "Ir para a página": "Ir a la página",
+ "Nenhum salto para voltar.": "Ningún salto para volver.",
+ "Voltar de onde veio (link, marcador, busca)": "Volver a donde estaba (enlace, marcador, búsqueda)"
 }
