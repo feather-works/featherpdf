@@ -55,8 +55,9 @@ se perdia (agora uma por vez, a da frente marcada com "* " no abas.txt; erro ou 
 também ao abrir com arquivo (uma queda depois não traz a lista velha); os testes não tocam no abas.txt real; a .otf precisa de
 ç/ã/é com o nome padrão (com "uni00E7" os acentos sairiam em branco); .otf com contorno TrueType entra na lista. Ficam:
 - Dois PDFs com senha na lista: `pedido_senha` guarda um só, o segundo some sem aviso (a lista já foi apagada).
-- Duas instâncias abertas sem arquivo: a que fecha por último grava/apaga o abas.txt da outra. Mais grave e de antes: o
-  `recuperacao::apagar_tudo()` do fechar apaga as cópias de recuperação da instância que segue aberta (perda de dados). Ver na auditoria de 08/12.
+- Duas instâncias abertas sem arquivo: a que fecha por último grava/apaga o abas.txt da outra. (A revisão dizia que o
+  `recuperacao::apagar_tudo()` apagava as cópias da outra instância viva: conferido, não apaga; só a pasta própria e as
+  recolhidas de execuções que caíram, e a pasta viva fica presa pelo `try_lock`.)
 - Desligar o computador com o app aberto (SIGTERM, sem CloseRequested) não grava a lista.
 Feito em 07/12: **fontes OpenType (.otf)** na lista Fonte da faixa Editar e na troca de fonte (negrito/itálico, voltar à família,
 PDF/A): a tabela `CFF ` vai como `FontFile3 /Type1C` numa fonte /Type1 WinAnsi (letras achadas pelo nome do glifo). Nesta máquina eram
