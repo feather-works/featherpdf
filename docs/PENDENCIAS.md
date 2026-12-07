@@ -68,6 +68,9 @@ arquivo e os que faltavam (agora `lista_de_abas` junta os pendentes e o tique de
 trocava o pedido da fila (agora avisa "Digite antes a senha de…") e um erro de outro arquivo andava a fila; destino abaixo da página
 rolava para a seguinte (limite no pé); página a página também rola até o ponto. ✅ Destino nomeado (link "arquivo.pdf#nome" e a lista do painel) também rola até
 o ponto (`DestinoNomeado::topo`).
+Captura sem janela de 07/12 (pelicano 0.1.36 e o `widget::Stack` explícito): tela principal, Página Inicial, Editar e
+Comentar iguais às de antes, nada sumido nem deslocado. A lista "Fonte…" segue na borda direita da faixa Editar (já anotado em
+01/12: a faixa passa de 1672 px e rola). Menu suspenso aberto (largura nova) e Configurações não saem na captura: conferir no app.
 Feito em 07/12: **fontes OpenType (.otf)** na lista Fonte da faixa Editar e na troca de fonte (negrito/itálico, voltar à família,
 PDF/A): a tabela `CFF ` vai como `FontFile3 /Type1C` numa fonte /Type1 WinAnsi (letras achadas pelo nome do glifo). Nesta máquina eram
 91 de 355 famílias fora da lista. Ficam de fora (`programa_cff`): TTC (coleções, como Noto CJK), CFF2 (variáveis, como Cantarell) e CFF
