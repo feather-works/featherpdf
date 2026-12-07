@@ -181,7 +181,7 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
   (texto em pé fica fora); a varinha roda fora da thread da janela. Anotado: a fonte das listas não segue q/Q.
 - 02/12: Marcadores ▸ varinha cria o sumário pelos títulos, com /XYZ no topo do título. ✅ (07/12) O clique no marcador
   rola até a altura do destino (/XYZ, /FitH, /FitBH, /FitR), com 12 px de folga; página de lado (90°/270°), texto corrido e
-  página a página continuam só na página. Fica: link dentro da página (`Destino::Pagina`) ainda vai só para a página.
+  página a página continuam só na página. O link interno da página também (07/12: `LinkPdf::topo`, `links_com_topo`, `Nv::IrPonto`).
   Em 1 dos 25 PDFs reais o Criar tags acha títulos e a varinha não (régua de tamanho diferente: Tf×Tm × altura da caixa).
 - Sexta revisão (02/12): corrigidos validade traduzida (datas separadas), /Params por referência no PDF/A-3,
   /Matte da máscara ao virar cinza e mensagem do /ByteRange (malformado × regravado/download cortado). O pico de memória do

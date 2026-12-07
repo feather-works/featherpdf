@@ -22,6 +22,8 @@ pub struct LinkPdf {
     pub indice: usize,
     pub caixa: [f32; 4],
     pub destino: Option<crate::Destino>,
+    /// Destino dentro do documento com altura (/XYZ, /FitH…): onde fica o topo da tela, em pontos do PDF.
+    pub topo: Option<f32>,
     /// Contorno visível do link (`None` = invisível, o comum).
     pub borda: Option<BordaLink>,
 }
@@ -578,6 +580,11 @@ impl DocumentoPdf {
         self.links_da_pagina(pagina).into_iter().filter_map(|l| Some((l.caixa, l.destino?))).collect()
     }
 
+    /// Como [`links`](Self::links), com a altura do destino interno (o clique rola até ela).
+    pub fn links_com_topo(&self, pagina: u32) -> Vec<([f32; 4], crate::Destino, Option<f32>)> {
+        self.links_da_pagina(pagina).into_iter().filter_map(|l| Some((l.caixa, l.destino?, l.topo))).collect()
+    }
+
     /// Todos os links da página, com o índice na lista de anotações (para apagar ou trocar o
     /// destino). `destino` fica `None` no que não abrimos (arquivo, programa, script…).
     pub fn links_da_pagina(&self, pagina: u32) -> Vec<LinkPdf> {
@@ -593,19 +600,21 @@ impl DocumentoPdf {
             let [x0, y0, x1, y1] = v[..] else { continue };
             let caixa = [x0.min(x1), y0.min(y1), x0.max(x1), y0.max(y1)];
             let acao = d.get(b"A").ok().and_then(|a| resolver(doc, a)).and_then(|a| a.as_dict().ok());
+            let mut topo = None;
+            let mut interno = |x: &Object| self.ponto_do_destino(x, &numeros).map(|(p, t)| { topo = t; crate::Destino::Pagina(p) });
             let destino = match acao {
                 Some(a) => match a.get(b"S").and_then(Object::as_name).ok() {
                     Some(b"URI") => a.get(b"URI").ok().and_then(|u| resolver(doc, u)).and_then(|u| u.as_str().ok())
                         .map(|u| String::from_utf8_lossy(u).trim().to_string())
                         .filter(|u| ["http://", "https://", "mailto:"].iter().any(|e| u.to_ascii_lowercase().starts_with(e)))
                         .map(crate::Destino::Endereco),
-                    Some(b"GoTo") => a.get(b"D").ok().and_then(|x| self.pagina_do_destino(x, &numeros)).map(crate::Destino::Pagina),
+                    Some(b"GoTo") => a.get(b"D").ok().and_then(&mut interno),
                     Some(b"GoToR") => arquivo_do_link(doc, a),
                     _ => None,
                 },
-                None => d.get(b"Dest").ok().and_then(|x| self.pagina_do_destino(x, &numeros)).map(crate::Destino::Pagina),
+                None => d.get(b"Dest").ok().and_then(&mut interno),
             };
-            saida.push(LinkPdf { indice, caixa, destino, borda: borda_do_link(doc, d) });
+            saida.push(LinkPdf { indice, caixa, destino, topo, borda: borda_do_link(doc, d) });
         }
         saida
     }
@@ -1329,10 +1338,16 @@ mod testes {
         doc.catalog_mut().unwrap().set("Names", dictionary! { "Dests" => dictionary! { "Names" => vec![Object::string_literal("cap1"), vec![pagina.into(), "Fit".into()].into()] } });
         let annots = doc.get_dictionary(pagina).unwrap().get(b"Annots").unwrap().clone();
         let mut lista = match annots { Object::Array(v) => v, Object::Reference(r) => doc.get_object(r).unwrap().as_array().unwrap().clone(), _ => vec![] };
-        lista.extend([nomeado.into(), programa.into()]);
+        // Link de sumário com a altura do título (/XYZ): o clique rola até ela.
+        let xyz = doc.add_object(dictionary! { "Type" => "Annot", "Subtype" => "Link", "Rect" => vec![0.into(), 0.into(), 5.into(), 5.into()],
+            "Dest" => vec![pagina.into(), "XYZ".into(), Object::Null, Object::Real(480.0), Object::Null] });
+        lista.extend([nomeado.into(), programa.into(), xyz.into()]);
         doc.get_dictionary_mut(pagina).unwrap().set("Annots", lista);
         let destinos: Vec<crate::Destino> = pdf.links(1).into_iter().map(|l| l.1).collect();
-        assert_eq!(destinos, [crate::Destino::Endereco("https://exemplo.com".into()), crate::Destino::Pagina(1), crate::Destino::Pagina(1)]);
+        assert_eq!(destinos, [crate::Destino::Endereco("https://exemplo.com".into()), crate::Destino::Pagina(1), crate::Destino::Pagina(1), crate::Destino::Pagina(1)]);
+        let topos: Vec<Option<f32>> = pdf.links_com_topo(1).into_iter().map(|l| l.2).collect();
+        assert_eq!(topos.last(), Some(&Some(480.0)));
+        assert_eq!(topos[2], None, "/Fit não tem altura");
         // Link para a página 3 de outro PDF: grava /GoToR e lê de volta; o Comprimir não o toma por quebrado.
         pdf.inserir_link(1, [60.0, 10.0, 90.0, 20.0], crate::Destino::Arquivo("anexos\\contrato.pdf".into(), 3)).unwrap();
         pdf.inserir_link(1, [60.0, 30.0, 90.0, 40.0], crate::Destino::ArquivoNomeado("contrato.pdf".into(), " Cláusula 2 ".into())).unwrap();

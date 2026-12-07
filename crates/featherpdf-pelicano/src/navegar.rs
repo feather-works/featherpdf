@@ -17,6 +17,8 @@ use crate::{App, Msg};
 pub enum Nv {
     /// Marcadores tirados dos títulos (letra maior), num PDF sem marcadores.
     DosTitulos,
+    /// Link interno: a página e, se o destino tiver, a altura do topo (pontos do PDF).
+    IrPonto(u32, Option<f32>),
     Salvar(usize),
     /// Abre a escolha do arquivo a anexar.
     Anexar,
@@ -148,6 +150,14 @@ pub(crate) fn caminho_para_link(arquivo: &std::path::Path, pdf: Option<&std::pat
 }
 
 impl App {
+    /// Vai à página `p` e, com `topo` (/XYZ, /FitH… de marcador ou link), rola até essa altura, não só até a página.
+    /// No texto corrido e no página a página, o IrPagina já basta.
+    pub(crate) fn ir_para_ponto(&mut self, p: u32, topo: Option<f32>) -> Task<Msg> {
+        let ir = self.update_interno(Msg::IrPagina(p));
+        if self.leitura && self.leitura_corrida || self.disposicao == crate::Disposicao::PaginaAPagina { return ir; }
+        match topo.and_then(|t| self.deslocamento_do_topo(p, t)) { Some(dy) => self.rolar_para_em(p, dy), None => ir }
+    }
+
     /// O PDF de um link para outro arquivo, a partir da pasta deste; `None` (com aviso) se não é PDF ou não está lá.
     fn pdf_do_link(&mut self, f: &str) -> Option<PathBuf> {
         let base = self.aberto.as_ref().and_then(|a| a.pdf.origem()).and_then(std::path::Path::parent).map(std::path::Path::to_path_buf);
@@ -230,6 +240,7 @@ impl App {
                     Err(e) => self.status = trf!("Não consegui abrir o anexo: {}", crate::idioma::tr_erro(&e)),
                 }
             }
+            Nv::IrPonto(p, topo) => return self.ir_para_ponto(p, topo),
             Nv::RemoverAnexo(i) => {
                 let tarefa = self.editar(move |pdf| pdf.remover_anexo(i).map(|()| tr("Anexo tirado do PDF. Ctrl+Z desfaz.").to_string()));
                 self.ler_navegacao();
@@ -239,11 +250,7 @@ impl App {
                 self.navegacao.escolhido = Some(i);
                 self.navegacao.edicao = None;
                 if let Some((p, topo)) = self.navegacao.marcadores.get(i).map(|m| (m.pagina, m.topo)).filter(|m| m.0 > 0) {
-                    let ir = self.update_interno(Msg::IrPagina(p));
-                    // Destino com altura (/XYZ da varinha, de outros editores): rola até o título, não só até a página.
-                    // No texto corrido e no página a página, o IrPagina já basta.
-                    if self.leitura && self.leitura_corrida || self.disposicao == crate::Disposicao::PaginaAPagina { return ir; }
-                    return match topo.and_then(|t| self.deslocamento_do_topo(p, t)) { Some(dy) => self.rolar_para_em(p, dy), None => ir };
+                    return self.ir_para_ponto(p, topo);
                 }
                 self.status = tr("Este marcador não aponta para uma página do documento.").into();
             }
@@ -378,14 +385,14 @@ impl App {
     pub fn camada_links(&self, n: u32, l: f32, a: f32) -> Option<Element<'_, Msg>> {
         if self.ferramenta != crate::Ferramenta::Selecionar { return None; }
         let ab = self.aberto.as_ref()?;
-        let links = ab.pdf.links(n);
+        let links = ab.pdf.links_com_topo(n);
         if links.is_empty() { return None; }
         let (pagina, giro) = ab.geometria_vista(n).ok()?;
         let mut pilha = Stack::new().width(l).height(a);
-        for (caixa, destino) in links {
+        for (caixa, destino, topo) in links {
             let r = crate::edicao::na_tela(caixa, pagina, giro, self.zoom);
             let (msg, dica) = match destino {
-                Destino::Pagina(p) => (Msg::IrPagina(p), trf!("Ir para a página {p}")),
+                Destino::Pagina(p) => (Msg::Nav(Nv::IrPonto(p, topo)), trf!("Ir para a página {p}")),
                 Destino::Endereco(url) => (Msg::Nav(Nv::Site(url.clone())), url),
                 Destino::Arquivo(f, p) => (Msg::Nav(Nv::Arquivo(f.clone(), p)), trf!("Abrir {f} na página {p}")),
                 Destino::ArquivoNomeado(f, n) => (Msg::Nav(Nv::ArquivoNomeado(f.clone(), n.clone())), trf!("Abrir {f} em “{n}”")),
