@@ -736,10 +736,15 @@ impl App {
     }
 
     /// Os arquivos das abas, na ordem, e o da frente (documento sem arquivo fica de fora).
+    /// No meio da reabertura (esperando uma senha, por exemplo), os que ainda não abriram vêm no fim: fechar ali não os perde.
     fn lista_de_abas(&self) -> (Vec<PathBuf>, Option<PathBuf>) {
-        let abas = (0..self.guias.len()).filter_map(|i| if i == self.ativa { self.aberto.as_ref().map(|a| &a.pdf) } else { self.guias[i].as_ref().map(|g| &g.aberto.pdf) })
+        let mut abas: Vec<PathBuf> = (0..self.guias.len()).filter_map(|i| if i == self.ativa { self.aberto.as_ref().map(|a| &a.pdf) } else { self.guias[i].as_ref().map(|g| &g.aberto.pdf) })
             .filter_map(|pdf| pdf.origem()).map(PathBuf::from).collect();
-        (abas, self.aberto.as_ref().and_then(|a| a.pdf.origem()).map(PathBuf::from))
+        for c in self.reabrir_esperando.iter().chain(self.reabrir.iter().rev()) {
+            if !abas.contains(c) { abas.push(c.clone()); }
+        }
+        let ativa = self.reabrir_ativa.clone().or_else(|| self.aberto.as_ref().and_then(|a| a.pdf.origem()).map(PathBuf::from));
+        (abas, ativa)
     }
 
     /// Abre a próxima aba da última vez; acabando, volta para a que estava na frente.
@@ -1279,7 +1284,9 @@ impl App {
         let (pag, giro) = self.aberto.as_ref()?.geometria_vista(pagina).ok()?;
         if giro % 180 != 0 { return None; }
         let r = crate::edicao::na_tela([pag[0], topo, pag[2], topo], pag, giro, self.zoom);
-        Some((r.y - 12.0).max(0.0))
+        // Topo abaixo da página (/XYZ com 0, /FitR estranho): no máximo o pé dela, não o vão nem a página seguinte.
+        let altura = (pag[3] - pag[1]) * self.zoom;
+        Some((r.y.min(altura) - 12.0).max(0.0))
     }
 
     /// Ctrl+roda: o ponto da página embaixo do mouse fica embaixo do mouse.
@@ -1650,7 +1657,13 @@ impl App {
                 let entrar = self.entrar(pdf, vis);
                 return match self.depois_de_abrir.take() { Some(m) => Task::batch([entrar, self.update_interno(m), seguinte]), None => Task::batch([entrar, seguinte]) };
             }
-            Msg::Aberto(Err(e)) => { self.depois_de_abrir = None; self.status = e; return self.reabriu(None); }
+            Msg::Aberto(Err(e)) => {
+                self.depois_de_abrir = None;
+                self.status = e;
+                // Com a senha da fila na tela, o erro é de outro arquivo: a fila continua esperando.
+                if self.pedido_senha.as_ref().is_some_and(|p| self.reabrir_esperando.as_ref() == Some(&p.caminho)) { return Task::none(); }
+                return self.reabriu(None);
+            }
             Msg::Recuperar => {
                 // shortcut: copia mesmo sem mudança desde o último minuto (clonar + serializar); medir se pesar em PDF enorme.
                 // Uma gravação por vez: duas escreveriam no mesmo .tmp (disco lento, PDF enorme).
@@ -2468,8 +2481,8 @@ impl pelicano::App for App {
         if (0..self.guias.len()).any(|i| self.modificada(i)) {
             subs.push(Subscription::every(Duration::from_secs(60)).map(|_| Msg::Recuperar));
         }
-        // Só depois de reabrir tudo: no meio, a lista gravada sairia pela metade.
-        if self.config.reabrir_abas && self.reabrir.is_empty() && self.reabrir_esperando.is_none() {
+        // Também no meio da reabertura: `lista_de_abas` junta os que ainda não abriram.
+        if self.config.reabrir_abas {
             subs.push(Subscription::every(Duration::from_secs(60)).map(|_| Msg::GuardarAbas));
         }
         if self.rolagem_auto.is_some() {
@@ -2782,6 +2795,8 @@ mod testes {
         assert_eq!(app.deslocamento_do_topo(1, 700.0), Some(272.0));
         // Acima da página (topo maior que a altura): o topo da página.
         assert_eq!(app.deslocamento_do_topo(1, 900.0), Some(0.0));
+        // Abaixo da página: no máximo o pé dela (842 × 2 − 12), não a página seguinte.
+        assert_eq!(app.deslocamento_do_topo(1, -300.0), Some(1672.0));
     }
 
     #[test]
@@ -2797,6 +2812,14 @@ mod testes {
         // b pede senha: a fila espera (um pedido por vez), também com senha errada; Cancelar pula para c.
         let _ = app.update(Msg::Senha(desbloquear::Sb::Pedir(b.clone(), None)));
         let _ = app.update(Msg::Senha(desbloquear::Sb::Pedir(b.clone(), Some("errada".into()))));
+        assert_eq!(app.reabrir_esperando.as_ref(), Some(&b));
+        // Fechar a janela agora não perde b nem c (vão para o fim da lista gravada).
+        assert_eq!(app.lista_de_abas().0, [b.clone(), c.clone()]);
+        // Enter com o campo vazio não some com a caixa; outro PDF com senha não troca o pedido; erro de outro arquivo não anda a fila.
+        let _ = app.update(Msg::Senha(desbloquear::Sb::Abrir));
+        let _ = app.update(Msg::Senha(desbloquear::Sb::Pedir(PathBuf::from("/y/outro.pdf"), None)));
+        let _ = app.update(Msg::Aberto(Err("de outro".into())));
+        assert_eq!(app.pedido_senha.as_ref().map(|p| p.caminho.clone()), Some(b.clone()));
         assert_eq!(app.reabrir_esperando.as_ref(), Some(&b));
         let _ = app.update(Msg::Senha(desbloquear::Sb::Fechar));
         assert_eq!(app.reabrir_esperando.as_ref(), Some(&c));

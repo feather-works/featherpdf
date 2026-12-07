@@ -62,6 +62,12 @@ também ao abrir com arquivo (uma queda depois não traz a lista velha); os test
 - ✅ (07/12, tarde) Desligar o computador com o app aberto (SIGTERM, sem CloseRequested) não gravava a lista: agora ela é gravada
   também a cada minuto, se mudou (`Msg::GuardarAbas`, só com a opção ligada e depois de reabrir tudo). Efeito: depois de uma
   queda a lista volta junto com as cópias de recuperação; a cópia de um arquivo salvo e o arquivo ficam em abas separadas.
+Revisão independente de 07/12, tarde (fila da senha, abas a cada minuto, rolar até o /XYZ), corrigida com teste: Enter com a senha
+vazia sumia com a caixa sem Abrir nem Cancelar e a fila travava (`take_if`); fechar com a senha da fila na tela perdia da lista o
+arquivo e os que faltavam (agora `lista_de_abas` junta os pendentes e o tique de 60 s roda também no meio); outro PDF com senha
+trocava o pedido da fila (agora avisa "Digite antes a senha de…") e um erro de outro arquivo andava a fila; destino abaixo da página
+rolava para a seguinte (limite no pé); página a página também rola até o ponto. Fica: destino nomeado de outro arquivo
+(`IrDestinoEm`, `destinos_nomeados`) vai só até a página.
 Feito em 07/12: **fontes OpenType (.otf)** na lista Fonte da faixa Editar e na troca de fonte (negrito/itálico, voltar à família,
 PDF/A): a tabela `CFF ` vai como `FontFile3 /Type1C` numa fonte /Type1 WinAnsi (letras achadas pelo nome do glifo). Nesta máquina eram
 91 de 355 famílias fora da lista. Ficam de fora (`programa_cff`): TTC (coleções, como Noto CJK), CFF2 (variáveis, como Cantarell) e CFF

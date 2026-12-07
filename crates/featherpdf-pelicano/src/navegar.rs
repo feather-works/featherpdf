@@ -151,10 +151,10 @@ pub(crate) fn caminho_para_link(arquivo: &std::path::Path, pdf: Option<&std::pat
 
 impl App {
     /// Vai à página `p` e, com `topo` (/XYZ, /FitH… de marcador ou link), rola até essa altura, não só até a página.
-    /// No texto corrido e no página a página, o IrPagina já basta.
+    /// No texto corrido, o IrPagina já basta (lá não há página desenhada).
     pub(crate) fn ir_para_ponto(&mut self, p: u32, topo: Option<f32>) -> Task<Msg> {
         let ir = self.update_interno(Msg::IrPagina(p));
-        if self.leitura && self.leitura_corrida || self.disposicao == crate::Disposicao::PaginaAPagina { return ir; }
+        if self.leitura && self.leitura_corrida { return ir; }
         match topo.and_then(|t| self.deslocamento_do_topo(p, t)) { Some(dy) => self.rolar_para_em(p, dy), None => ir }
     }
 

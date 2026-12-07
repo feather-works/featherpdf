@@ -805,6 +805,7 @@
  "Links da página: para onde cada link vai; o lápis troca o destino (número = página, o resto = site ou e-mail) e a lixeira apaga.": "Enlaces de la página: adónde va cada enlace; el lápiz cambia el destino (número = página, lo demás = sitio o correo) y la papelera lo borra.",
  "Reabrir as abas": "Reabrir las pestañas",
  "Abrir o FeatherPDF sem arquivo volta com os PDFs que estavam abertos ao fechar.": "Abrir FeatherPDF sin archivo vuelve con los PDF que estaban abiertos al cerrarlo.",
+ "Digite antes a senha de “{}”; depois abra “{}” de novo.": "Escriba antes la contraseña de “{}”; después abra “{}” de nuevo.",
  "Links de sites": "Enlaces a sitios",
  "Links externos": "Enlaces externos",
  "Links para sites, para outros arquivos e envio de formulário.": "Enlaces a sitios web, a otros archivos y envío de formularios.",
