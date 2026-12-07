@@ -90,8 +90,8 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
 - Criar tags: sem tabelas nem artefatos (títulos e listas entraram em 02/12); traços e Form XObject ficam fora (o PDF/UA reclama).
 - ✅ Espaço entre linhas e rubrica seguem o /Rotate da página (corrigido no mesmo dia, com teste de página a 90°).
 - ✅ Rubrica grava a imagem uma vez só (`desenhar_imagem`). Efeito: brilho/contraste numa rubrica muda todas (a tarja já trata imagem repetida).
-- Copiar imagem lê o fluxo na thread da janela. Fica (04/12): levar para o fundo com `pdf.clone()` copia o documento
-  inteiro na janela, pior que descomprimir uma foto; só vale clonando o fluxo e o espaço de cor da imagem.
+- ✅ (07/12) Copiar imagem (Ctrl+C) descomprime no fundo: a janela só copia o fluxo da imagem e o que ele aponta (espaço
+  de cor, paleta, ICC; a /SMask fica de fora, a foto já saía opaca) num documento à parte (`foto_do_objeto_para_ler`, com teste).
 - Trocar cor de comentário sem /AP só muda o /C (pode não aparecer na página). Fica (04/12): o hayro só desenha
   anotação com /AP, então ela já é invisível no FeatherPDF com qualquer cor; consertar = gerar aparência por tipo.
 - ✅ Links escritos direto em /Annots viram objeto à parte e ganham descrição (02/12, com teste).

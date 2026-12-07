@@ -34,9 +34,27 @@ impl DocumentoPdf {
 
     /// Os pixels originais da imagem `objeto` (o JPEG como está), para copiar sem a escala da tela.
     pub fn foto_do_objeto(&self, pagina: u32, objeto: usize) -> Result<crate::ImagemExtraida, String> {
+        self.foto_do_objeto_para_ler(pagina, objeto)?()
+    }
+
+    /// Como `foto_do_objeto`, mas a leitura (descomprimir o fluxo) fica para quem chamar, fora da janela:
+    /// só a imagem e o que ela aponta (espaço de cor, paleta, perfil ICC) vão junto, não o documento.
+    pub fn foto_do_objeto_para_ler(&self, pagina: u32, objeto: usize)
+        -> Result<impl FnOnce() -> Result<crate::ImagemExtraida, String> + Send + 'static, String> {
         let analise = self.imagem_da_pagina(pagina, objeto)?;
         let xid = self.id_da_imagem(pagina, &analise, objeto)?;
-        self.extrair_foto(pagina, xid).ok_or_else(|| "Esta imagem está num formato que ainda não sai (1 bit, CMYK, JPEG 2000 ou fax): use Copiar área.".into())
+        let mut so_ela = lopdf::Document::new();
+        let mut pendentes = vec![xid];
+        while let Some(id) = pendentes.pop() {
+            if so_ela.objects.contains_key(&id) { continue; }
+            let Ok(mut o) = self.documento.get_object(id).cloned() else { continue };
+            // A máscara de transparência não entra na foto copiada (sai opaca), e o fluxo dela pode ser grande.
+            if let Object::Stream(s) = &mut o { s.dict.remove(b"SMask"); }
+            juntar_referencias(&o, &mut pendentes);
+            so_ela.objects.insert(id, o);
+        }
+        Ok(move || crate::otimizar::extrair_foto_de(&so_ela, pagina, xid)
+            .ok_or_else(|| "Esta imagem está num formato que ainda não sai (1 bit, CMYK, JPEG 2000 ou fax): use Copiar área.".into()))
     }
 
     /// Gira a imagem 90° em volta do centro dela (`horario`: no sentido do relógio).
@@ -136,6 +154,16 @@ impl DocumentoPdf {
     }
 }
 
+fn juntar_referencias(o: &Object, ids: &mut Vec<lopdf::ObjectId>) {
+    match o {
+        Object::Reference(id) => ids.push(*id),
+        Object::Array(a) => a.iter().for_each(|x| juntar_referencias(x, ids)),
+        Object::Dictionary(d) => d.iter().for_each(|(_, x)| juntar_referencias(x, ids)),
+        Object::Stream(s) => s.dict.iter().for_each(|(_, x)| juntar_referencias(x, ids)),
+        _ => {}
+    }
+}
+
 #[cfg(test)]
 mod testes {
     use crate::objetos::testes::pdf_com;
@@ -176,6 +204,10 @@ mod testes {
         let f = pdf.foto_do_objeto(1, k).unwrap();
         assert_eq!((f.largura, f.altura, f.componentes, f.jpeg, f.dados), (2, 1, 3, false, vec![255, 0, 0, 0, 0, 255]), "sem a escala da página");
         assert!(pdf.foto_do_objeto(1, k + 9).is_err());
+        // Com transparência (/SMask por referência): sai a foto, opaca, só com o que ela aponta.
+        pdf.inserir_imagem(1, [10.0, 200.0, 210.0, 300.0], ImagemNova::Pixels { largura: 1, altura: 1, rgb: vec![0, 255, 0], alfa: Some(vec![128]) }).unwrap();
+        let k = pdf.objetos(1).unwrap().iter().rposition(|o| matches!(o.tipo, crate::TipoObjeto::Imagem { .. })).unwrap();
+        assert_eq!(pdf.foto_do_objeto_para_ler(1, k).unwrap()().unwrap().dados, vec![0, 255, 0]);
     }
 
     #[test]

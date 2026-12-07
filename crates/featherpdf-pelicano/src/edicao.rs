@@ -611,11 +611,11 @@ impl App {
                     self.status = tr("Ctrl+C copia texto ou uma imagem escolhida; para desenhos, use Copiar área.").into();
                     return Task::none();
                 };
-                // shortcut: a leitura do fluxo é na thread da janela (uma foto, não a página); levar para o fundo se travar com escaneado enorme.
-                let foto = match a.pdf.foto_do_objeto(pagina, objeto) { Ok(f) => f, Err(e) => { self.status = crate::idioma::tr_erro(&e); return Task::none() } };
+                // Descomprimir (o caro num escaneado) vai para o fundo; aqui só se copia o fluxo da imagem.
+                let ler = match a.pdf.foto_do_objeto_para_ler(pagina, objeto) { Ok(f) => f, Err(e) => { self.status = crate::idioma::tr_erro(&e); return Task::none() } };
                 self.status = tr("Copiando a imagem…").into();
                 return Task::perform(async move {
-                    tokio::task::spawn_blocking(move || em_rgba(foto).and_then(|(l, a, px)| crate::regiao::por_na_area(l, a, px)))
+                    tokio::task::spawn_blocking(move || ler().map_err(|e| crate::idioma::tr_erro(&e)).and_then(em_rgba).and_then(|(l, a, px)| crate::regiao::por_na_area(l, a, px)))
                         .await.unwrap_or_else(|e| Err(e.to_string()))
                 }, |r| Msg::Obj(Obj::ImagemCopiada(r)));
             }

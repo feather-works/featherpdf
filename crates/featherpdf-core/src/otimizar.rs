@@ -144,6 +144,41 @@ fn componentes(doc: &Document, cs: &Object) -> Option<u8> {
     }
 }
 
+/// A foto `id` lida de `doc` (corpo de `DocumentoPdf::extrair_foto`, sem o resto do documento).
+pub(crate) fn extrair_foto_de(doc: &Document, pagina: u32, id: ObjectId) -> Option<ImagemExtraida> {
+    let s = doc.get_object(id).and_then(Object::as_stream).ok()?;
+    let num = |k: &[u8]| s.dict.get(k).and_then(Object::as_i64).ok().and_then(|n| u32::try_from(n).ok());
+    // JPEG sai como está, em qualquer espaço de cor: é o arquivo original da foto.
+    // Com /Decode o PDF inverte as cores por fora do JPEG; só o JPEG com a marca Adobe (que os
+    // leitores de JPEG já desinvertem) sai certo assim. Os outros caem no ler_imagem, que recusa.
+    // Marcador APP14 (FF EE, tamanho, "Adobe"), não a palavra solta (o XMP também a tem); e só em CMYK,
+    // onde a inversão Adobe existe: um JPEG RGB com /Decode invertido é um negativo de propósito.
+    let inverte = s.dict.get(b"Decode").and_then(Object::as_array).is_ok_and(|d| d.iter().enumerate()
+        .any(|(i, v)| v.as_float().map_or(true, |v| v != (i % 2) as f32)));
+    // JPEG embrulhado de novo em filtros sem perda ([/FlateDecode /DCTDecode], de otimizadores de PDF):
+    // desfeitos esses, sobra o arquivo JPEG.
+    let filtros = s.filters().unwrap_or_default();
+    let jpeg = match filtros.split_last() {
+        Some((&b"DCTDecode", [])) => Some(s.content.clone()),
+        Some((&b"DCTDecode", antes)) => {
+            let mut sem_dct = s.clone();
+            sem_dct.dict.set("Filter", antes.iter().map(|f| Object::Name(f.to_vec())).collect::<Vec<Object>>());
+            sem_dct.decompressed_content_with_limit(crate::TETO_FLUXO).ok()
+        }
+        _ => None,
+    };
+    if let (Some(jpeg), Some(l), Some(a)) = (jpeg, num(b"Width"), num(b"Height")) {
+        let adobe_cmyk = s.dict.get(b"ColorSpace").and_then(Object::as_name).ok() == Some(b"DeviceCMYK")
+            && jpeg[..jpeg.len().min(1 << 16)].windows(9).any(|w| w[..2] == [0xFF, 0xEE] && &w[4..] == b"Adobe");
+        if !inverte || adobe_cmyk { return Some(ImagemExtraida { pagina, largura: l, altura: a, componentes: 3, jpeg: true, dados: jpeg }); }
+    }
+    if let Some((largura, altura, dados)) = paleta_em_rgb(doc, s) {
+        return Some(ImagemExtraida { pagina, largura, altura, componentes: 3, jpeg: false, dados });
+    }
+    let (largura, altura, componentes, jpeg, dados) = ler_imagem(doc, id)?;
+    Some(ImagemExtraida { pagina, largura, altura, componentes, jpeg, dados })
+}
+
 /// Imagem de paleta (/Indexed sobre RGB ou cinza, 1 a 8 bits) em RGB de 8 bits: `(largura, altura, rgb)`.
 /// A máscara de cor (/Mask) se perde: a foto sai opaca.
 fn paleta_em_rgb(doc: &Document, s: &lopdf::Stream) -> Option<(u32, u32, Vec<u8>)> {
@@ -531,40 +566,7 @@ impl DocumentoPdf {
     }
 
     /// Lê uma foto da lista de [`Self::fotos_para_extrair`]. `None`: formato que ainda não sai.
-    pub fn extrair_foto(&self, pagina: u32, id: ObjectId) -> Option<ImagemExtraida> {
-        let doc = &self.documento;
-        let s = doc.get_object(id).and_then(Object::as_stream).ok()?;
-        let num = |k: &[u8]| s.dict.get(k).and_then(Object::as_i64).ok().and_then(|n| u32::try_from(n).ok());
-        // JPEG sai como está, em qualquer espaço de cor: é o arquivo original da foto.
-        // Com /Decode o PDF inverte as cores por fora do JPEG; só o JPEG com a marca Adobe (que os
-        // leitores de JPEG já desinvertem) sai certo assim. Os outros caem no ler_imagem, que recusa.
-        // Marcador APP14 (FF EE, tamanho, "Adobe"), não a palavra solta (o XMP também a tem); e só em CMYK,
-        // onde a inversão Adobe existe: um JPEG RGB com /Decode invertido é um negativo de propósito.
-        let inverte = s.dict.get(b"Decode").and_then(Object::as_array).is_ok_and(|d| d.iter().enumerate()
-            .any(|(i, v)| v.as_float().map_or(true, |v| v != (i % 2) as f32)));
-        // JPEG embrulhado de novo em filtros sem perda ([/FlateDecode /DCTDecode], de otimizadores de PDF):
-        // desfeitos esses, sobra o arquivo JPEG.
-        let filtros = s.filters().unwrap_or_default();
-        let jpeg = match filtros.split_last() {
-            Some((&b"DCTDecode", [])) => Some(s.content.clone()),
-            Some((&b"DCTDecode", antes)) => {
-                let mut sem_dct = s.clone();
-                sem_dct.dict.set("Filter", antes.iter().map(|f| Object::Name(f.to_vec())).collect::<Vec<Object>>());
-                sem_dct.decompressed_content_with_limit(crate::TETO_FLUXO).ok()
-            }
-            _ => None,
-        };
-        if let (Some(jpeg), Some(l), Some(a)) = (jpeg, num(b"Width"), num(b"Height")) {
-            let adobe_cmyk = s.dict.get(b"ColorSpace").and_then(Object::as_name).ok() == Some(b"DeviceCMYK")
-                && jpeg[..jpeg.len().min(1 << 16)].windows(9).any(|w| w[..2] == [0xFF, 0xEE] && &w[4..] == b"Adobe");
-            if !inverte || adobe_cmyk { return Some(ImagemExtraida { pagina, largura: l, altura: a, componentes: 3, jpeg: true, dados: jpeg }); }
-        }
-        if let Some((largura, altura, dados)) = paleta_em_rgb(doc, s) {
-            return Some(ImagemExtraida { pagina, largura, altura, componentes: 3, jpeg: false, dados });
-        }
-        let (largura, altura, componentes, jpeg, dados) = ler_imagem(doc, id)?;
-        Some(ImagemExtraida { pagina, largura, altura, componentes, jpeg, dados })
-    }
+    pub fn extrair_foto(&self, pagina: u32, id: ObjectId) -> Option<ImagemExtraida> { extrair_foto_de(&self.documento, pagina, id) }
 
     /// Endireita página escaneada torta: `medir` dá a inclinação das linhas na imagem (graus; positivo = desce
     /// para a direita, com y para baixo) e o conteúdo da página gira o contrário em volta do centro. Só a imagem
