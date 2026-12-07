@@ -52,11 +52,12 @@ pub fn guardar_abas(abas: &[PathBuf], ativa: Option<&Path>) {
     let _ = featherpdf_io::gravar_atomico(&a, texto.as_bytes());
 }
 
-fn texto_abas(abas: &[PathBuf], ativa: Option<&Path>) -> String {
+pub fn texto_abas(abas: &[PathBuf], ativa: Option<&Path>) -> String {
     abas.iter().map(|c| format!("{}{}\n", if Some(c.as_path()) == ativa { "* " } else { "" }, c.display())).collect()
 }
 
-/// Lê e apaga a lista (as abas e a da frente): depois de uma queda a lista velha não volta junto com as cópias de recuperação.
+/// Lê e apaga a lista (as abas e a da frente); o app a grava de novo a cada minuto e ao fechar. Depois de uma queda ela volta
+/// junto com as cópias de recuperação: a cópia de um arquivo salvo e o próprio arquivo ficam em abas separadas.
 pub fn tomar_abas() -> (Vec<PathBuf>, Option<PathBuf>) {
     // Os testes criam o App: sem isso apagariam a lista de verdade do usuário.
     if cfg!(test) { return (Vec::new(), None); }

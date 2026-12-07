@@ -167,6 +167,8 @@ pub enum Msg {
     /// De minuto em minuto, com alteração por salvar: grava as cópias de recuperação.
     Recuperar,
     RecuperacaoGravada,
+    /// A cada minuto, com Reabrir as abas ligado: grava a lista se mudou (desligar o computador não passa pelo fechar).
+    GuardarAbas,
     Salvar,
     SalvarComo,
     ParaFeatherDocs,
@@ -417,6 +419,8 @@ pub struct App {
     reabrir: Vec<PathBuf>,
     reabrir_esperando: Option<PathBuf>,
     reabrir_ativa: Option<PathBuf>,
+    /// O que está no abas.txt (para não regravar o mesmo a cada minuto).
+    abas_gravadas: String,
     pub ativa: usize,
     /// Aba com alterações à espera do segundo clique no ×; `usize::MAX`: fechar a janela.
     fechar_pendente: Option<usize>,
@@ -601,6 +605,7 @@ impl App {
             reabrir: Vec::new(),
             reabrir_esperando: None,
             reabrir_ativa: None,
+            abas_gravadas: String::new(),
             ativa: 0,
             fechar_pendente: None,
             em_branco: None,
@@ -728,6 +733,13 @@ impl App {
         if perdidas > 0 { tarefas.push(Task::done(Msg::Status(trf!("{perdidas} cópia(s) de recuperação estavam corrompidas e não abriram.")))); }
         tarefas.push(app.pedir_capas());
         (app, Task::batch(tarefas))
+    }
+
+    /// Os arquivos das abas, na ordem, e o da frente (documento sem arquivo fica de fora).
+    fn lista_de_abas(&self) -> (Vec<PathBuf>, Option<PathBuf>) {
+        let abas = (0..self.guias.len()).filter_map(|i| if i == self.ativa { self.aberto.as_ref().map(|a| &a.pdf) } else { self.guias[i].as_ref().map(|g| &g.aberto.pdf) })
+            .filter_map(|pdf| pdf.origem()).map(PathBuf::from).collect();
+        (abas, self.aberto.as_ref().and_then(|a| a.pdf.origem()).map(PathBuf::from))
     }
 
     /// Abre a próxima aba da última vez; acabando, volta para a que estava na frente.
@@ -1635,6 +1647,14 @@ impl App {
                 self.recuperando = true;
                 return Task::perform(async move { let _ = tokio::task::spawn_blocking(move || recuperacao::gravar(docs)).await; }, |_| Msg::RecuperacaoGravada);
             }
+            Msg::GuardarAbas => {
+                let (abas, ativa) = self.lista_de_abas();
+                let texto = configuracoes::texto_abas(&abas, ativa.as_deref());
+                if texto != self.abas_gravadas {
+                    configuracoes::guardar_abas(&abas, ativa.as_deref());
+                    self.abas_gravadas = texto;
+                }
+            }
             Msg::RecuperacaoGravada => {
                 self.recuperando = false;
                 let alterados: Vec<u64> = self.alterados().map(|(id, _)| id).collect();
@@ -2196,11 +2216,7 @@ impl App {
                     return Task::none();
                 }
                 self.lembrar_pagina();
-                let abas: Vec<PathBuf> = if !self.config.reabrir_abas { Vec::new() } else {
-                    (0..self.guias.len()).filter_map(|i| if i == self.ativa { self.aberto.as_ref().map(|a| &a.pdf) } else { self.guias[i].as_ref().map(|g| &g.aberto.pdf) })
-                        .filter_map(|pdf| pdf.origem()).map(PathBuf::from).collect()
-                };
-                let ativa = self.aberto.as_ref().and_then(|a| a.pdf.origem()).map(PathBuf::from);
+                let (abas, ativa) = if self.config.reabrir_abas { self.lista_de_abas() } else { (Vec::new(), None) };
                 configuracoes::guardar_abas(&abas, ativa.as_deref());
                 recuperacao::apagar_tudo();
                 instancia::parar();
@@ -2439,6 +2455,10 @@ impl pelicano::App for App {
         }
         if (0..self.guias.len()).any(|i| self.modificada(i)) {
             subs.push(Subscription::every(Duration::from_secs(60)).map(|_| Msg::Recuperar));
+        }
+        // Só depois de reabrir tudo: no meio, a lista gravada sairia pela metade.
+        if self.config.reabrir_abas && self.reabrir.is_empty() && self.reabrir_esperando.is_none() {
+            subs.push(Subscription::every(Duration::from_secs(60)).map(|_| Msg::GuardarAbas));
         }
         if self.rolagem_auto.is_some() {
             subs.push(Subscription::every(Duration::from_millis(16)).map(|_| Msg::RolagemQuadro));

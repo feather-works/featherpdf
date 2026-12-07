@@ -59,7 +59,9 @@ também ao abrir com arquivo (uma queda depois não traz a lista velha); os test
 - Duas instâncias abertas sem arquivo: a que fecha por último grava/apaga o abas.txt da outra. (A revisão dizia que o
   `recuperacao::apagar_tudo()` apagava as cópias da outra instância viva: conferido, não apaga; só a pasta própria e as
   recolhidas de execuções que caíram, e a pasta viva fica presa pelo `try_lock`.)
-- Desligar o computador com o app aberto (SIGTERM, sem CloseRequested) não grava a lista.
+- ✅ (07/12, tarde) Desligar o computador com o app aberto (SIGTERM, sem CloseRequested) não gravava a lista: agora ela é gravada
+  também a cada minuto, se mudou (`Msg::GuardarAbas`, só com a opção ligada e depois de reabrir tudo). Efeito: depois de uma
+  queda a lista volta junto com as cópias de recuperação; a cópia de um arquivo salvo e o arquivo ficam em abas separadas.
 Feito em 07/12: **fontes OpenType (.otf)** na lista Fonte da faixa Editar e na troca de fonte (negrito/itálico, voltar à família,
 PDF/A): a tabela `CFF ` vai como `FontFile3 /Type1C` numa fonte /Type1 WinAnsi (letras achadas pelo nome do glifo). Nesta máquina eram
 91 de 355 famílias fora da lista. Ficam de fora (`programa_cff`): TTC (coleções, como Noto CJK), CFF2 (variáveis, como Cantarell) e CFF
