@@ -54,6 +54,7 @@ pub fn modelo() -> &'static Catalogo {
                     topico("texto", "Editar texto e objetos", vec![
                         t("Troque palavras e mova objetos no próprio PDF."),
                         m("A troca usa a fonte do arquivo. Se faltar alguma letra nela, a linha passa para a mesma família instalada no computador (embutida); sem nada parecido, vai em Helvetica. Letras que nem a Helvetica tem (→, ≥, ✓, outras escritas) saem com uma fonte do computador que as tenha, no mesmo lugar, tamanho e cor; vale também para texto novo. A mensagem diz qual entrou."),
+                        m("A lista Fonte (aba Editar) traz as fontes TrueType (.ttf) e OpenType (.otf) do computador. Coleções (.ttc) e fontes variáveis ficam de fora: não dá para embuti-las no PDF."),
                         m("Texto novo: Negrito, Itálico e Sublinhado. Nas linhas escolhidas, Linhas mais separadas e Linhas mais juntas mudam o espaço entre elas."),
                         m("Ctrl+C com uma imagem escolhida copia os pixels originais dela; com linhas de texto escolhidas, o texto delas. ☰ Menu ▸ Novo da área de transferência faz um PDF com a imagem ou o texto copiado."),
                         m("Ctrl+H localiza e substitui em todas as páginas."),
@@ -157,7 +158,9 @@ pub fn modelo() -> &'static Catalogo {
                         m("Imprimir (Ctrl+P): Papel escolhe A4, Carta, Ofício/Legal, A3 ou A5 (ou deixa o da impressora); Comentários: Imprimir ou Só o documento; num formulário, Só os campos imprime só os valores preenchidos, para o formulário que já está no papel."),
                         m("Ctrl+F também procura nos campos de formulário (leva à página) e no nome e no texto dos anexos."),
                         m("Comentários: 100%, 70% e 40% mudam a opacidade de cada um. Configurações ▸ Documentos ▸ Links de sites liga ou desliga abrir o navegador pelo link."),
+                        m("Configurações ▸ Documentos ▸ Reabrir as abas: abrir o FeatherPDF sem arquivo volta com os PDFs que estavam abertos, na mesma ordem (desligado por padrão)."),
                         m("Marcadores: + cria um na página atual (ou dentro do escolhido), o lápis renomeia, o elo faz o escolhido levar à página atual e a lixeira exclui (com os de dentro). A varinha, num PDF sem marcadores, cria todos pelos títulos (letra maior que o texto)."),
+                        m("Clicar num marcador, num link do sumário ou num destino leva ao ponto da página para onde ele aponta, não só ao topo da página."),
                         m("As setas sobem e descem o marcador; recuar põe dentro do de cima e o outro botão tira de dentro."),
                         m("Procurar nos marcadores filtra a lista pelo título. No Ctrl+F: Maiúsculas/minúsculas, Palavra inteira, Acentos (sem ela, \"acao\" acha \"ação\"), Variações (contrato acha contratos, contratada) e salvar os achados em CSV."),
                         m("Ctrl+K pesquisa comandos pelo nome."),
