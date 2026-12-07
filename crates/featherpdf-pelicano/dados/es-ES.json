@@ -2038,7 +2038,7 @@
  "Nome completo": "Nombre completo",
  "Nome de campo com \"*/\" não entra em cálculo: renomeie o campo.": "Un nombre de campo con \"*/\" no entra en un cálculo: cambie el nombre del campo.",
  "Nome de quem recebeu": "Nombre de quien recibió",
- "Não achei a fonte {fam} (TrueType) neste computador.": "No se encontró la fuente {fam} (TrueType) en este equipo.",
+ "Não achei a fonte {fam} neste computador.": "No se encontró la fuente {fam} en este equipo.",
  "Não achei a linha do trecho riscado.": "No se encontró la línea del fragmento tachado.",
  "Não consegui ler o TIFF: {e}": "No se pudo leer el TIFF: {e}",
  "Não consegui ler o anexo {nome}.": "No se pudo leer el adjunto {nome}.",

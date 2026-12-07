@@ -8,6 +8,8 @@ use feather_ui::dialogo::{self as dlg, Dialogo};
 use featherpdf_core::{AcaoBotao, Campo, CampoNovo, DocumentoPdf, TipoCampo};
 
 use pelicano::*;
+// O `Stack` de camadas (o `pelicano::Stack` da raiz, desde a 0.1.35, é o empilhamento de pixel).
+use pelicano::widget::Stack;
 use pelicano::column;
 use crate::compat::*;
 use crate::edicao::na_tela;

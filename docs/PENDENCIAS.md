@@ -50,6 +50,12 @@ Brainstorm de revisão com o ChatGPT (04/12, 3ª rodada): buscar nos comentário
 respostas); realçar todas as ocorrências já existe (amarelo, a atual mais forte). Feito: botão copiar no cartão do comentário
 (no realce, o trecho marcado). Fica: ocultar comentários com um clique (o `render_annotations` do hayro-interpret esconde também
 os campos de formulário; filtrar por tipo pede vendorizar o hayro-interpret).
+Feito em 07/12: **fontes OpenType (.otf)** na lista Fonte da faixa Editar e na troca de fonte (negrito/itálico, voltar à família,
+PDF/A): a tabela `CFF ` vai como `FontFile3 /Type1C` numa fonte /Type1 WinAnsi (letras achadas pelo nome do glifo). Nesta máquina eram
+91 de 355 famílias fora da lista. Ficam de fora (`programa_cff`): TTC (coleções, como Noto CJK), CFF2 (variáveis, como Cantarell) e CFF
+por CID (chinês/japonês). Conferido no poppler (Type 1C embutida, desenho certo) e no hayro (teste). pelicano 0.1.34 → 0.1.36 (menu
+suspenso cresce até o nome mais longo, até 360 px; barra arrastável). A 0.1.35 exporta na raiz um `Stack` de empilhamento de pixel que
+esconde o `widget::Stack` de camadas: cada arquivo que usa importa `pelicano::widget::Stack`. Os outros apps vão bater nisso ao atualizar.
 Feito em 07/12 (loop): Configurações ▸ Documentos ▸ **Reabrir as abas** (desligado por padrão, por privacidade): ao fechar a janela
 grava os arquivos das abas em `abas.txt` (pasta de config); abrir sem arquivo reabre os que ainda existem e apaga a lista (depois
 de uma queda ela não volta junto com as cópias de recuperação). Documento nunca salvo fica de fora. Limite (`shortcut:`): caminho

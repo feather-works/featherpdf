@@ -136,12 +136,15 @@ fn unicode(dados: &[u8], indice: u32, letras: &[char]) -> Option<featherpdf_core
     })
 }
 
-/// Famílias do sistema que dá para embutir (TrueType de arquivo próprio), em ordem.
+/// Famílias do sistema que dá para embutir (TrueType ou OpenType CFF de arquivo próprio), em ordem.
+/// A `.ttf` entra pelo nome do arquivo; a `.otf` é lida (pode ser CFF2 variável ou por CID, que não entram).
 pub fn familias_do_sistema() -> &'static [String] {
     static FAMILIAS: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
     FAMILIAS.get_or_init(|| {
-    let mut v: Vec<String> = banco().faces()
-        .filter(|f| f.index == 0 && matches!(&f.source, fontdb::Source::File(c) if c.extension().is_some_and(|e| e.eq_ignore_ascii_case("ttf"))))
+    let db = banco();
+    let extensao = |f: &fontdb::FaceInfo, e: &str| matches!(&f.source, fontdb::Source::File(c) if c.extension().is_some_and(|x| x.eq_ignore_ascii_case(e)));
+    let mut v: Vec<String> = db.faces()
+        .filter(|f| f.index == 0 && (extensao(f, "ttf") || extensao(f, "otf") && db.with_face_data(f.id, |d, i| programa_cff(d, i).is_some()) == Some(true)))
         .filter_map(|f| f.families.first().map(|(n, _)| n.clone())).collect();
     v.sort_by_key(|n| n.to_lowercase());
     v.dedup();
@@ -164,7 +167,7 @@ pub fn trocar_fonte_texto(pdf: &mut DocumentoPdf, pagina: u32, objetos: &[usize]
         let (negrito, italico) = (b != alternar_negrito, it != alternar_italico);
         let fam = familia.map_or(antes, str::to_string);
         let nova = candidatas(&fam).iter().find_map(|f| achar(banco(), f, negrito, italico))
-            .ok_or_else(|| format!("Não achei a fonte {fam} (TrueType) neste computador."))?;
+            .ok_or_else(|| format!("Não achei a fonte {fam} neste computador."))?;
         pdf.trocar_fonte_texto(pagina, i, nova)?;
         n += 1;
     }
@@ -183,12 +186,22 @@ pub fn voltar_a_familia(pdf: &mut DocumentoPdf, pagina: u32, objeto: usize, font
     Ok(nome)
 }
 
-/// Lê o programa e as medidas. Só TrueType de verdade (contorno `glyf`, arquivo de uma fonte só):
-/// é o que o `FontFile2` aceita.
+/// A tabela `CFF ` de uma OpenType de arquivo próprio, se as letras forem achadas pelo nome do glifo
+/// (é como o `FontFile3 /Type1C` com WinAnsi as acha). CFF2 (variável) e CFF por CID (chinês, japonês) não servem.
+fn programa_cff(dados: &[u8], indice: u32) -> Option<Vec<u8>> {
+    if indice != 0 || dados.starts_with(b"ttcf") { return None; }
+    let face = ttf_parser::Face::parse(dados, 0).ok()?;
+    face.tables().cff?;
+    face.glyph_index('A').and_then(|g| face.glyph_name(g))?;
+    face.raw_face().table(ttf_parser::Tag::from_bytes(b"CFF ")).map(<[u8]>::to_vec)
+}
+
+/// Lê o programa e as medidas. TrueType (contorno `glyf`, vai inteiro no `FontFile2`) ou OpenType CFF
+/// (só a tabela `CFF `, no `FontFile3`), de arquivo com uma fonte só.
 fn medir(dados: &[u8], indice: u32) -> Option<FonteNova> {
     if indice != 0 || dados.starts_with(b"ttcf") { return None; }
     let face = ttf_parser::Face::parse(dados, 0).ok()?;
-    face.tables().glyf?;
+    let programa = if face.tables().glyf.is_some() { dados.to_vec() } else { programa_cff(dados, indice)? };
     let em = face.units_per_em() as f32;
     let k = 1000.0 / em;
     let largura = |c: char| face.glyph_index(c).and_then(|g| face.glyph_hor_advance(g)).map_or(0.0, |a| a as f32 * k);
@@ -197,7 +210,7 @@ fn medir(dados: &[u8], indice: u32) -> Option<FonteNova> {
     let r = face.global_bounding_box();
     Some(FonteNova {
         nome_ps: nome_ps.replace(' ', ""),
-        programa: dados.to_vec(),
+        programa,
         larguras,
         ascent: face.ascender() as f32 * k,
         descent: face.descender() as f32 * k,
@@ -306,6 +319,27 @@ mod testes {
         }
         let fonte = pdf.objetos(1).unwrap().into_iter().find_map(|o| match o.tipo { featherpdf_core::TipoObjeto::Texto { fonte, texto, .. } => Some((fonte, texto)), _ => None }).unwrap();
         assert!(fonte.0.contains("Bold") && fonte.1 == "Texto comum", "{fonte:?}");
+    }
+
+    #[test]
+    fn familia_opentype_cff_desenha_e_mantem_o_texto() {
+        // A primeira família da lista que só existe em .otf (CFF); máquina sem nenhuma, o teste não tem o que ver.
+        let db = super::banco();
+        let Some(familia) = super::familias_do_sistema().iter().find(|f| super::achar(db, f, false, false).is_some_and(|n| n.programa.first() == Some(&1))) else {
+            eprintln!("sem OpenType CFF neste sistema"); return;
+        };
+        let mut pdf = crate::criar_a4().unwrap();
+        pdf.inserir_texto(1, 72.0, 700.0, "Texto comum", 12.0, false, [0.0; 3]).unwrap();
+        let i = pdf.objetos(1).unwrap().iter().position(|o| matches!(o.tipo, featherpdf_core::TipoObjeto::Texto { .. })).unwrap();
+        assert_eq!(super::trocar_fonte_texto(&mut pdf, 1, &[i], Some(familia), false, false).unwrap(), 1);
+        let bytes = pdf.serializar().unwrap();
+        if let Some(c) = std::env::var_os("FEATHERPDF_OTF_SAIDA") { std::fs::write(c, &bytes).unwrap(); eprintln!("{familia}"); }
+        let relido = featherpdf_core::DocumentoPdf::de_bytes(&bytes, None).unwrap();
+        let texto: String = relido.objetos(1).unwrap().into_iter().filter_map(|o| match o.tipo { featherpdf_core::TipoObjeto::Texto { texto, .. } => Some(texto), _ => None }).collect();
+        assert_eq!(texto.trim(), "Texto comum", "{familia}");
+        // Com a fonte certa há tinta na página (letra não achada pelo nome sairia em branco).
+        let img = crate::Visualizador::novo(bytes).unwrap().desenhar(1, 1.0).unwrap();
+        assert!(img.rgba.chunks(4).any(|p| p[0] < 128), "{familia} não desenhou");
     }
 
     #[test]

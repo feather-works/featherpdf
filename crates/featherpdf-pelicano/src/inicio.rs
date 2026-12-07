@@ -4,6 +4,8 @@
 use feather_ui::{icones, tema};
 
 use pelicano::*;
+// O `Stack` de camadas (o `pelicano::Stack` da raiz, desde a 0.1.35, é o empilhamento de pixel).
+use pelicano::widget::Stack;
 use pelicano::column;
 use crate::compat::*;
 use crate::{recentes, App, Msg};

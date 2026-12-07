@@ -25,6 +25,9 @@ pub struct FonteNova {
 
 const SIMBOLICAS: [&str; 2] = ["Symbol", "ZapfDingbats"];
 
+/// Programa CFF puro (a tabela `CFF ` de uma OpenType, versão 1), não TrueType (que começa com 0 ou "true").
+fn e_cff(programa: &[u8]) -> bool { programa.first() == Some(&1) }
+
 impl DocumentoPdf {
     /// Fontes simples (TrueType/Type1) sem o programa dentro do arquivo, que dá para embutir
     /// com a codificação WinAnsi: id e /BaseFont.
@@ -62,8 +65,10 @@ impl DocumentoPdf {
             f.larguras[0x27 - 32] = f.larguras[0x92 - 32];
             f.larguras[0x60 - 32] = f.larguras[0x91 - 32];
         }
+        let cff = e_cff(&f.programa);
         let tamanho = f.programa.len() as i64;
-        let mut programa = Stream::new(dictionary! { "Length1" => tamanho }, f.programa);
+        let dict_programa = if cff { dictionary! { "Subtype" => "Type1C" } } else { dictionary! { "Length1" => tamanho } };
+        let mut programa = Stream::new(dict_programa, f.programa);
         let _ = programa.compress();
         let programa = doc.add_object(programa);
         let flags = 32 | i64::from(f.fixa) | (i64::from(f.serifa) << 1) | (i64::from(f.italico != 0.0) << 6);
@@ -71,10 +76,10 @@ impl DocumentoPdf {
             "Type" => "FontDescriptor", "FontName" => Object::Name(f.nome_ps.clone().into_bytes()), "Flags" => flags,
             "FontBBox" => f.caixa.iter().map(|&v| Object::Real(v)).collect::<Vec<_>>(),
             "ItalicAngle" => f.italico, "Ascent" => f.ascent, "Descent" => f.descent, "CapHeight" => f.cap,
-            "StemV" => 80, "FontFile2" => programa,
+            "StemV" => 80, if cff { "FontFile3" } else { "FontFile2" } => programa,
         });
         let d: &mut Dictionary = doc.get_object_mut(id).and_then(Object::as_dict_mut).map_err(|e| e.to_string())?;
-        d.set("Subtype", "TrueType");
+        d.set("Subtype", if cff { "Type1" } else { "TrueType" });
         d.set("BaseFont", Object::Name(f.nome_ps.into_bytes()));
         if padrao_type1 {
             d.set("Encoding", dictionary! { "Type" => "Encoding", "BaseEncoding" => "WinAnsiEncoding",
@@ -91,19 +96,21 @@ impl DocumentoPdf {
 }
 
 impl DocumentoPdf {
-    /// Fonte TrueType WinAnsi já embutida com o nome PostScript `nome_ps` (trocar a fonte de outra
+    /// Fonte TrueType ou CFF WinAnsi já embutida com o nome PostScript `nome_ps` (trocar a fonte de outra
     /// linha para a mesma não embute o programa de novo).
     fn fonte_embutida(&self, nome_ps: &str) -> Option<ObjectId> {
         let doc = &self.documento;
         doc.objects.iter().find_map(|(id, o)| {
             let d = o.as_dict().ok()?;
+            // TrueType com FontFile2 ou, de uma OpenType CFF, Type1 com FontFile3.
+            let tipo1 = d.get(b"Subtype").and_then(Object::as_name).ok()? == b"Type1";
             let ok = d.get(b"Type").and_then(Object::as_name).ok()? == b"Font"
-                && d.get(b"Subtype").and_then(Object::as_name).ok()? == b"TrueType"
+                && (tipo1 || d.get(b"Subtype").and_then(Object::as_name).ok()? == b"TrueType")
                 && d.get(b"BaseFont").and_then(Object::as_name).ok()? == nome_ps.as_bytes()
                 // Só a que o próprio app embutiu inteira: uma do PDF com o mesmo nome pode ser subconjunto.
                 && d.has(b"FeatherInteira")
                 && d.get(b"Encoding").and_then(Object::as_name).ok()? == b"WinAnsiEncoding"
-                && d.get(b"FontDescriptor").ok().and_then(|x| doc.dereference(x).ok()).and_then(|(_, x)| x.as_dict().ok())?.has(b"FontFile2");
+                && d.get(b"FontDescriptor").ok().and_then(|x| doc.dereference(x).ok()).and_then(|(_, x)| x.as_dict().ok())?.has(if tipo1 { &b"FontFile3"[..] } else { b"FontFile2" });
             ok.then_some(*id)
         })
     }
@@ -190,6 +197,20 @@ mod testes {
             crate::TipoObjeto::Texto { texto, fonte, .. } => Some((texto, fonte)), _ => None }).collect();
         assert_eq!(textos, [("Ola".into(), "LiberationSerif-Bold".into()), ("mundo".into(), "LiberationSerif-Bold".into())]);
         assert_eq!(pdf.documento.objects.values().filter(|o| o.as_dict().is_ok_and(|d| d.has(b"FontFile2"))).count(), 1);
+    }
+
+    #[test]
+    fn fonte_cff_vai_no_fontfile3_uma_vez() {
+        let mut pdf = crate::objetos::testes::pdf_com("BT /F1 12 Tf 72 700 Td (Ola) Tj 0 -20 Td (mundo) Tj ET");
+        let nova = || FonteNova { nome_ps: "Inter-Regular".into(), programa: vec![1, 0, 4, 4], larguras: vec![600.0; 224],
+            ascent: 900.0, descent: -200.0, cap: 700.0, caixa: [0.0, -200.0, 1000.0, 900.0], italico: 0.0, fixa: false, serifa: false };
+        pdf.trocar_fonte_texto(1, 0, nova()).unwrap();
+        pdf.trocar_fonte_texto(1, 1, nova()).unwrap();
+        let programas: Vec<_> = pdf.documento.objects.values().filter_map(|o| o.as_stream().ok())
+            .filter(|s| s.dict.get(b"Subtype").and_then(Object::as_name).is_ok_and(|n| n == b"Type1C")).collect();
+        assert_eq!(programas.len(), 1);
+        assert_eq!(pdf.documento.objects.values().filter(|o| o.as_dict().is_ok_and(|d| d.has(b"FontFile3"))).count(), 1);
+        assert!(!pdf.documento.objects.values().any(|o| o.as_dict().is_ok_and(|d| d.has(b"FontFile2"))));
     }
 
     #[test]

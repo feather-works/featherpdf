@@ -10,6 +10,8 @@ use featherpdf_core::{DocumentoPdf, Padrao};
 use featherpdf_io::{Bloco, Visualizador, NIVEIS_COMPRESSAO, PAGINAS_GIRAR, TAMANHOS_PAGINA};
 
 use pelicano::*;
+// O `Stack` de camadas (o `pelicano::Stack` da raiz, desde a 0.1.35, é o empilhamento de pixel).
+use pelicano::widget::Stack;
 use pelicano::column;
 use crate::compat::*;
 use crate::compat::mouse::Cursor;

@@ -9,6 +9,8 @@ use feather_ui::{cromo, icones, tema};
 use featherpdf_core::{ler_valor, TabelaPdf, TipoColuna};
 
 use pelicano::*;
+// O `Stack` de camadas (o `pelicano::Stack` da raiz, desde a 0.1.35, é o empilhamento de pixel).
+use pelicano::widget::Stack;
 use pelicano::column;
 use crate::compat::*;
 use crate::{App, Auxiliar, Msg};

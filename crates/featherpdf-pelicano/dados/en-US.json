@@ -2038,7 +2038,7 @@
  "Nome completo": "Full name",
  "Nome de campo com \"*/\" não entra em cálculo: renomeie o campo.": "A field name with \"*/\" cannot go into a calculation: rename the field.",
  "Nome de quem recebeu": "Recipient's name",
- "Não achei a fonte {fam} (TrueType) neste computador.": "Could not find the font {fam} (TrueType) on this computer.",
+ "Não achei a fonte {fam} neste computador.": "Could not find the font {fam} on this computer.",
  "Não achei a linha do trecho riscado.": "Could not find the line of the struck-out passage.",
  "Não consegui ler o TIFF: {e}": "Could not read the TIFF: {e}",
  "Não consegui ler o anexo {nome}.": "Could not read the attachment {nome}.",

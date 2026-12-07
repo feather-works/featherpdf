@@ -3,6 +3,8 @@
 //! shortcut: ponte da migração; trocar pelos nomes do pelicano quando cada módulo for mexido.
 
 use pelicano::*;
+// O `Stack` de camadas (o `pelicano::Stack` da raiz, desde a 0.1.35, é o empilhamento de pixel).
+use pelicano::widget::Stack;
 pub use crate::idioma::tr;
 
 pub trait FlexCompat {
