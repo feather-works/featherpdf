@@ -62,6 +62,12 @@ também ao abrir com arquivo (uma queda depois não traz a lista velha); os test
   testado com duas janelas de verdade (um app por vez): conferir em 11–12/12. (A revisão dizia que o
   `recuperacao::apagar_tudo()` apagava as cópias da outra instância viva: conferido, não apaga; só a pasta própria e as
   recolhidas de execuções que caíram, e a pasta viva fica presa pelo `try_lock`.)
+  Revisão independente de 07/12, noite, corrigida: a segunda janela gravava a porta dela por cima e, ao fechar, apagava o
+  instancia.txt, e uma terceira reabria as abas da primeira; agora a segunda não escuta (o duplo clique vai para a primeira).
+  Ficam: porta velha reaproveitada por outro programa faz a única janela se achar a segunda (não reabre nem grava a lista,
+  nada se perde; conferir com a senha se aparecer); duas janelas abertas no mesmo instante não se veem.
+  Na mesma revisão (Ctrl+C na imagem): o resultado é idêntico ao de antes; a cópia agora segue só o /ColorSpace da imagem
+  (/Alternates, /AF ou chave estranha podiam levar fluxos grandes, ou o documento inteiro, para a thread da janela).
 - ✅ (07/12, tarde) Desligar o computador com o app aberto (SIGTERM, sem CloseRequested) não gravava a lista: agora ela é gravada
   também a cada minuto, se mudou (`Msg::GuardarAbas`, só com a opção ligada e depois de reabrir tudo). Efeito: depois de uma
   queda a lista volta junto com as cópias de recuperação; a cópia de um arquivo salvo e o arquivo ficam em abas separadas.

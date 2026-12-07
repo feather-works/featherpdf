@@ -60,6 +60,9 @@ pub fn escutar() {
     let viva = std::fs::read_to_string(&destino).ok().and_then(|t| t.split_whitespace().next()?.parse::<u16>().ok())
         .is_some_and(|porta| TcpStream::connect_timeout(&SocketAddr::from((Ipv4Addr::LOCALHOST, porta)), Duration::from_millis(300)).is_ok());
     OUTRA.store(viva, std::sync::atomic::Ordering::Relaxed);
+    // A primeira segue dona do instancia.txt (duplo clique vai para ela); gravar por cima e apagar ao sair
+    // deixaria uma terceira janela sem achar ninguém, reabrindo as mesmas abas.
+    if viva { return; }
     let Ok(ouvinte) = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)) else { return };
     let Ok(porta) = ouvinte.local_addr().map(|a| a.port()) else { return };
     let senha = senha_aleatoria();

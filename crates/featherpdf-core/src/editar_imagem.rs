@@ -47,10 +47,13 @@ impl DocumentoPdf {
         let mut pendentes = vec![xid];
         while let Some(id) = pendentes.pop() {
             if so_ela.objects.contains_key(&id) { continue; }
-            let Ok(mut o) = self.documento.get_object(id).cloned() else { continue };
-            // A máscara de transparência não entra na foto copiada (sai opaca), e o fluxo dela pode ser grande.
-            if let Object::Stream(s) = &mut o { s.dict.remove(b"SMask"); }
-            juntar_referencias(&o, &mut pendentes);
+            let Ok(o) = self.documento.get_object(id).cloned() else { continue };
+            // Da imagem, só o espaço de cor (paleta, ICC) é lido: /SMask, /Alternates, /AF e chaves estranhas
+            // podiam arrastar fluxos grandes (ou o documento inteiro) para a thread da janela.
+            match (&o, id == xid) {
+                (Object::Stream(s), true) => if let Ok(cs) = s.dict.get(b"ColorSpace") { juntar_referencias(cs, &mut pendentes) },
+                _ => juntar_referencias(&o, &mut pendentes),
+            }
             so_ela.objects.insert(id, o);
         }
         Ok(move || crate::otimizar::extrair_foto_de(&so_ela, pagina, xid)
