@@ -50,6 +50,14 @@ Brainstorm de revisão com o ChatGPT (04/12, 3ª rodada): buscar nos comentário
 respostas); realçar todas as ocorrências já existe (amarelo, a atual mais forte). Feito: botão copiar no cartão do comentário
 (no realce, o trecho marcado). Fica: ocultar comentários com um clique (o `render_annotations` do hayro-interpret esconde também
 os campos de formulário; filtrar por tipo pede vendorizar o hayro-interpret).
+Revisão independente de 07/12 (abas e .otf), corrigida: as abas voltavam na ordem em que terminavam de carregar e a da frente
+se perdia (agora uma por vez, a da frente marcada com "* " no abas.txt; erro ou senha não travam a fila, com teste); a lista sai
+também ao abrir com arquivo (uma queda depois não traz a lista velha); os testes não tocam no abas.txt real; a .otf precisa de
+ç/ã/é com o nome padrão (com "uni00E7" os acentos sairiam em branco); .otf com contorno TrueType entra na lista. Ficam:
+- Dois PDFs com senha na lista: `pedido_senha` guarda um só, o segundo some sem aviso (a lista já foi apagada).
+- Duas instâncias abertas sem arquivo: a que fecha por último grava/apaga o abas.txt da outra. Mais grave e de antes: o
+  `recuperacao::apagar_tudo()` do fechar apaga as cópias de recuperação da instância que segue aberta (perda de dados). Ver na auditoria de 08/12.
+- Desligar o computador com o app aberto (SIGTERM, sem CloseRequested) não grava a lista.
 Feito em 07/12: **fontes OpenType (.otf)** na lista Fonte da faixa Editar e na troca de fonte (negrito/itálico, voltar à família,
 PDF/A): a tabela `CFF ` vai como `FontFile3 /Type1C` numa fonte /Type1 WinAnsi (letras achadas pelo nome do glifo). Nesta máquina eram
 91 de 355 famílias fora da lista. Ficam de fora (`programa_cff`): TTC (coleções, como Noto CJK), CFF2 (variáveis, como Cantarell) e CFF

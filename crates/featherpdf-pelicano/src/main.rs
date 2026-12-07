@@ -412,6 +412,11 @@ pub struct App {
     pub guias: Vec<Option<Guia>>,
     /// Arquivos das abas fechadas nesta sessão (só memória), o último no fim.
     pub fechadas: Vec<PathBuf>,
+    /// Reabrir as abas da última vez: os que faltam (o próximo no fim), o que está carregando e o que estava na frente.
+    /// Um por vez, para as abas voltarem na mesma ordem (em paralelo entraria primeiro o que carrega mais rápido).
+    reabrir: Vec<PathBuf>,
+    reabrir_esperando: Option<PathBuf>,
+    reabrir_ativa: Option<PathBuf>,
     pub ativa: usize,
     /// Aba com alterações à espera do segundo clique no ×; `usize::MAX`: fechar a janela.
     fechar_pendente: Option<usize>,
@@ -593,6 +598,9 @@ impl App {
             aberto: None,
             guias: vec![None],
             fechadas: Vec::new(),
+            reabrir: Vec::new(),
+            reabrir_esperando: None,
+            reabrir_ativa: None,
             ativa: 0,
             fechar_pendente: None,
             em_branco: None,
@@ -699,10 +707,14 @@ impl App {
         // Sem arquivo, começa na página inicial (`aberto` vazio).
         let mut tarefas = Vec::new();
         // Arquivo pela linha de comando (abrir com…).
+        // A lista sai sempre: aberta com arquivo e caída depois, a próxima abertura não traria a lista velha.
+        let (abas, ativa) = configuracoes::tomar_abas();
         if let Some(caminho) = std::env::args_os().nth(1).map(PathBuf::from) {
             tarefas.push(Task::done(Msg::AbrirCaminho(caminho)));
         } else if app.config.reabrir_abas {
-            tarefas.extend(configuracoes::tomar_abas().into_iter().map(|c| Task::done(Msg::AbrirCaminho(c))));
+            app.reabrir = abas.into_iter().rev().collect();
+            app.reabrir_ativa = ativa;
+            tarefas.push(app.reabrir_proxima());
         }
         // O app caiu da última vez: os documentos não salvos voltam, cada um na sua aba.
         let (recuperados, mut perdidas) = recuperacao::recolher();
@@ -716,6 +728,26 @@ impl App {
         if perdidas > 0 { tarefas.push(Task::done(Msg::Status(trf!("{perdidas} cópia(s) de recuperação estavam corrompidas e não abriram.")))); }
         tarefas.push(app.pedir_capas());
         (app, Task::batch(tarefas))
+    }
+
+    /// Abre a próxima aba da última vez; acabando, volta para a que estava na frente.
+    pub(crate) fn reabrir_proxima(&mut self) -> Task<Msg> {
+        self.reabrir_esperando = self.reabrir.pop();
+        match (&self.reabrir_esperando, self.reabrir_ativa.as_deref()) {
+            (Some(c), _) => Task::done(Msg::AbrirCaminho(c.clone())),
+            (None, Some(a)) => {
+                let i = self.aba_do_arquivo(a);
+                self.reabrir_ativa = None;
+                i.map_or_else(Task::none, |i| self.ir_para_aba(i))
+            }
+            (None, None) => Task::none(),
+        }
+    }
+
+    /// Chegou (aberto, com erro ou pedindo senha) o arquivo `caminho`: se era o da fila, abre o seguinte.
+    pub(crate) fn reabriu(&mut self, caminho: Option<&std::path::Path>) -> Task<Msg> {
+        if self.reabrir_esperando.is_none() || caminho.is_some_and(|c| self.reabrir_esperando.as_deref() != Some(c)) { return Task::none(); }
+        self.reabrir_proxima()
     }
 
     /// Mostra o cartão "Salvo" (com Abrir e Abrir pasta) e o texto no rodapé.
@@ -1589,10 +1621,12 @@ impl App {
             // Cancelou o "Salvar como" do fechar: a aba fica aberta e o próximo Ctrl+S não a fecha.
             Msg::DestinoEscolhido(_, None) => self.fechar_depois_de_salvar = None,
             Msg::Aberto(Ok((pdf, vis))) => {
+                // Uma cópia de recuperação (sem origem) que chega no meio não conta como a da fila.
+                let seguinte = match pdf.origem().map(PathBuf::from) { Some(c) => self.reabriu(Some(&c)), None => Task::none() };
                 let entrar = self.entrar(pdf, vis);
-                return match self.depois_de_abrir.take() { Some(m) => Task::batch([entrar, self.update_interno(m)]), None => entrar };
+                return match self.depois_de_abrir.take() { Some(m) => Task::batch([entrar, self.update_interno(m), seguinte]), None => Task::batch([entrar, seguinte]) };
             }
-            Msg::Aberto(Err(e)) => { self.depois_de_abrir = None; self.status = e; }
+            Msg::Aberto(Err(e)) => { self.depois_de_abrir = None; self.status = e; return self.reabriu(None); }
             Msg::Recuperar => {
                 // shortcut: copia mesmo sem mudança desde o último minuto (clonar + serializar); medir se pesar em PDF enorme.
                 // Uma gravação por vez: duas escreveriam no mesmo .tmp (disco lento, PDF enorme).
@@ -1643,7 +1677,11 @@ impl App {
             Msg::FormDados(m) => return self.update_form_dados(m),
             Msg::Ocr(m) => return self.update_ocr(m),
             Msg::Ctx(m) => return self.update_contexto(m),
-            Msg::Senha(m) => return self.update_desbloquear(m),
+            Msg::Senha(m) => {
+                // PDF com senha na fila: a janela da senha fica, e os outros seguem abrindo.
+                let seguinte = match &m { desbloquear::Sb::Pedir(c, _) => self.reabriu(Some(&c.clone())), _ => Task::none() };
+                return Task::batch([self.update_desbloquear(m), seguinte]);
+            }
             Msg::Prop(m) => return self.update_propriedades(m),
             Msg::Preflight(m) => return self.update_preflight(m),
             Msg::Copia(m) => return self.update_copias(m),
@@ -2160,7 +2198,8 @@ impl App {
                     (0..self.guias.len()).filter_map(|i| if i == self.ativa { self.aberto.as_ref().map(|a| &a.pdf) } else { self.guias[i].as_ref().map(|g| &g.aberto.pdf) })
                         .filter_map(|pdf| pdf.origem()).map(PathBuf::from).collect()
                 };
-                configuracoes::guardar_abas(&abas);
+                let ativa = self.aberto.as_ref().and_then(|a| a.pdf.origem()).map(PathBuf::from);
+                configuracoes::guardar_abas(&abas, ativa.as_deref());
                 recuperacao::apagar_tudo();
                 instancia::parar();
                 return Task::window(WindowCmd::Close);
@@ -2699,6 +2738,24 @@ mod testes {
         assert_eq!(app.pagina, 4, "ida e volta pequenas não trocam");
         let _ = app.update(Msg::Disposicao(Disposicao::UmaPagina));
         assert_eq!(app.posicoes().len(), 5);
+    }
+
+    #[test]
+    fn reabrir_abas_vai_uma_por_vez_na_ordem() {
+        let (mut app, _) = App::novo();
+        let [a, b, c] = ["/x/a.pdf", "/x/b.pdf", "/x/c.pdf"].map(PathBuf::from);
+        app.reabrir = vec![c.clone(), b.clone(), a.clone()];
+        let _ = app.reabrir_proxima();
+        assert_eq!(app.reabrir_esperando.as_ref(), Some(&a));
+        // Erro ao abrir não trava a fila; a senha pedida de outro arquivo (fora da fila) não anda com ela.
+        let _ = app.update(Msg::Aberto(Err("estragado".into())));
+        assert_eq!(app.reabrir_esperando.as_ref(), Some(&b));
+        let _ = app.update(Msg::Senha(desbloquear::Sb::Pedir(PathBuf::from("/y/outro.pdf"), None)));
+        assert_eq!(app.reabrir_esperando.as_ref(), Some(&b));
+        let _ = app.update(Msg::Senha(desbloquear::Sb::Pedir(b.clone(), None)));
+        assert_eq!(app.reabrir_esperando.as_ref(), Some(&c));
+        let _ = app.update(Msg::Aberto(Err("sumiu".into())));
+        assert!(app.reabrir_esperando.is_none() && app.reabrir.is_empty());
     }
 
     #[test]

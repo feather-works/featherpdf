@@ -42,27 +42,39 @@ pub enum Cf { Tema(Tema), Idioma(&'static str), Zoom(ZoomInicial), LimparRecente
 fn arquivo() -> Option<PathBuf> { crate::recentes::pasta_config().map(|p| p.join("config.txt")) }
 fn arquivo_abas() -> Option<PathBuf> { crate::recentes::pasta_config().map(|p| p.join("abas.txt")) }
 
-/// Grava os arquivos das abas abertas (um por linha); lista vazia apaga o arquivo.
-pub fn guardar_abas(abas: &[PathBuf]) {
+/// Grava os arquivos das abas abertas (um por linha, a da frente com "* "); lista vazia apaga o arquivo.
+pub fn guardar_abas(abas: &[PathBuf], ativa: Option<&Path>) {
     if cfg!(test) { return; }
     let Some(a) = arquivo_abas() else { return };
     if abas.is_empty() { let _ = std::fs::remove_file(&a); return; }
-    let texto: String = abas.iter().map(|c| format!("{}\n", c.display())).collect();
+    let texto = texto_abas(abas, ativa);
     let _ = a.parent().map(std::fs::create_dir_all);
     let _ = featherpdf_io::gravar_atomico(&a, texto.as_bytes());
 }
 
-/// Lê e apaga a lista: depois de uma queda a lista velha não volta junto com as cópias de recuperação.
-pub fn tomar_abas() -> Vec<PathBuf> {
-    let Some(a) = arquivo_abas() else { return Vec::new() };
+fn texto_abas(abas: &[PathBuf], ativa: Option<&Path>) -> String {
+    abas.iter().map(|c| format!("{}{}\n", if Some(c.as_path()) == ativa { "* " } else { "" }, c.display())).collect()
+}
+
+/// Lê e apaga a lista (as abas e a da frente): depois de uma queda a lista velha não volta junto com as cópias de recuperação.
+pub fn tomar_abas() -> (Vec<PathBuf>, Option<PathBuf>) {
+    // Os testes criam o App: sem isso apagariam a lista de verdade do usuário.
+    if cfg!(test) { return (Vec::new(), None); }
+    let Some(a) = arquivo_abas() else { return (Vec::new(), None) };
     let lista = abas_de(&std::fs::read_to_string(&a).unwrap_or_default());
     let _ = std::fs::remove_file(&a);
     lista
 }
 
 // shortcut: caminho com quebra de linha ou fora do UTF-8 não volta (vira um que não existe e é pulado).
-fn abas_de(texto: &str) -> Vec<PathBuf> {
-    texto.lines().filter(|l| !l.is_empty()).map(PathBuf::from).filter(|c| c.is_file()).collect()
+// Caminho de verdade começa com "/" ou com a letra do disco, nunca com "* ".
+fn abas_de(texto: &str) -> (Vec<PathBuf>, Option<PathBuf>) {
+    let mut ativa = None;
+    let abas = texto.lines().filter(|l| !l.is_empty()).map(|l| match l.strip_prefix("* ") {
+        Some(c) => { ativa = Some(PathBuf::from(c)); PathBuf::from(c) }
+        None => PathBuf::from(l),
+    }).filter(|c| c.is_file()).collect();
+    (abas, ativa)
 }
 
 impl Config {
@@ -250,7 +262,10 @@ mod testes {
     #[test]
     fn lista_de_abas_pula_o_que_sumiu() {
         let existe = std::env::current_exe().unwrap();
-        let texto = format!("{}\n\n/nao/existe.pdf\n{}\n", existe.display(), existe.display());
-        assert_eq!(abas_de(&texto), [existe.clone(), existe]);
+        let outro = std::env::temp_dir();
+        let texto = texto_abas(&[existe.clone(), PathBuf::from("/nao/existe.pdf"), outro.clone()], Some(&existe)) + "\n";
+        // A pasta (não é arquivo) e o que sumiu ficam de fora; a da frente volta marcada.
+        assert_eq!(abas_de(&texto), (vec![existe.clone()], Some(existe)));
+        assert_eq!(abas_de(&texto_abas(std::slice::from_ref(&outro), None)).1, None);
     }
 }

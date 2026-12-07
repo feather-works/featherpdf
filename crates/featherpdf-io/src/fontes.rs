@@ -137,14 +137,14 @@ fn unicode(dados: &[u8], indice: u32, letras: &[char]) -> Option<featherpdf_core
 }
 
 /// Famílias do sistema que dá para embutir (TrueType ou OpenType CFF de arquivo próprio), em ordem.
-/// A `.ttf` entra pelo nome do arquivo; a `.otf` é lida (pode ser CFF2 variável ou por CID, que não entram).
+/// A `.ttf` entra pelo nome do arquivo; a `.otf` é lida (CFF2 variável, CFF por CID ou com nomes de glifo fora do padrão não entram).
 pub fn familias_do_sistema() -> &'static [String] {
     static FAMILIAS: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
     FAMILIAS.get_or_init(|| {
     let db = banco();
     let extensao = |f: &fontdb::FaceInfo, e: &str| matches!(&f.source, fontdb::Source::File(c) if c.extension().is_some_and(|x| x.eq_ignore_ascii_case(e)));
     let mut v: Vec<String> = db.faces()
-        .filter(|f| f.index == 0 && (extensao(f, "ttf") || extensao(f, "otf") && db.with_face_data(f.id, |d, i| programa_cff(d, i).is_some()) == Some(true)))
+        .filter(|f| f.index == 0 && (extensao(f, "ttf") || extensao(f, "otf") && db.with_face_data(f.id, |d, i| medir(d, i).is_some()) == Some(true)))
         .filter_map(|f| f.families.first().map(|(n, _)| n.clone())).collect();
     v.sort_by_key(|n| n.to_lowercase());
     v.dedup();
@@ -180,7 +180,7 @@ pub fn trocar_fonte_texto(pdf: &mut DocumentoPdf, pagina: u32, objetos: &[usize]
 pub fn voltar_a_familia(pdf: &mut DocumentoPdf, pagina: u32, objeto: usize, fonte_original: &str) -> Result<String, String> {
     let (familia, negrito, italico) = ler_nome(fonte_original);
     let nova = candidatas(&familia).iter().find_map(|f| achar(banco(), f, negrito, italico))
-        .ok_or_else(|| format!("Não achei a fonte {familia} (TrueType) neste computador."))?;
+        .ok_or_else(|| format!("Não achei a fonte {familia} neste computador."))?;
     let nome = nova.nome_ps.clone();
     pdf.trocar_fonte_texto(pagina, objeto, nova)?;
     Ok(nome)
@@ -192,7 +192,10 @@ fn programa_cff(dados: &[u8], indice: u32) -> Option<Vec<u8>> {
     if indice != 0 || dados.starts_with(b"ttcf") { return None; }
     let face = ttf_parser::Face::parse(dados, 0).ok()?;
     face.tables().cff?;
-    face.glyph_index('A').and_then(|g| face.glyph_name(g))?;
+    // O leitor acha cada código WinAnsi pelo nome padrão ("ccedilla"): fonte com "uni00E7" desenharia os acentos em branco.
+    for (c, nome) in [('A', "A"), ('ç', "ccedilla"), ('ã', "atilde"), ('é', "eacute")] {
+        if face.glyph_index(c).and_then(|g| face.glyph_name(g)) != Some(nome) { return None; }
+    }
     face.raw_face().table(ttf_parser::Tag::from_bytes(b"CFF ")).map(<[u8]>::to_vec)
 }
 
