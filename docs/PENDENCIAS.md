@@ -56,7 +56,10 @@ também ao abrir com arquivo (uma queda depois não traz a lista velha); os test
 ç/ã/é com o nome padrão (com "uni00E7" os acentos sairiam em branco); .otf com contorno TrueType entra na lista. Ficam:
 - ✅ (07/12, tarde) Dois PDFs com senha na lista: o segundo sumia (`pedido_senha` guarda um só). Agora o com senha segura a fila até a
   janela fechar: abriu, segue; senha errada pergunta de novo; Cancelar pula o arquivo (com teste).
-- Duas instâncias abertas sem arquivo: a que fecha por último grava/apaga o abas.txt da outra. (A revisão dizia que o
+- ✅ (07/12, noite) Duas instâncias abertas sem arquivo: a que fechava por último gravava/apagava o abas.txt da outra (e, com o
+  tique de 60 s, a segunda reabriria os PDFs da primeira). Agora `escutar` vê se a porta do instancia.txt ainda atende antes de
+  gravar a sua; se sim, esta janela não lê nem grava a lista (`instancia::outra_aberta`). Limite no código (`shortcut:`). Não
+  testado com duas janelas de verdade (um app por vez): conferir em 11–12/12. (A revisão dizia que o
   `recuperacao::apagar_tudo()` apagava as cópias da outra instância viva: conferido, não apaga; só a pasta própria e as
   recolhidas de execuções que caíram, e a pasta viva fica presa pelo `try_lock`.)
 - ✅ (07/12, tarde) Desligar o computador com o app aberto (SIGTERM, sem CloseRequested) não gravava a lista: agora ela é gravada

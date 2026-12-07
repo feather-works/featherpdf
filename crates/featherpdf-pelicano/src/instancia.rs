@@ -19,6 +19,13 @@ static RECEBIDOS: Mutex<Option<mpsc::UnboundedReceiver<PathBuf>>> = Mutex::new(N
 /// O que esta instância gravou em `instancia.txt` (para apagar só o dela ao sair).
 static GRAVADO: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 
+/// Outra janela do FeatherPDF já respondia quando esta começou (sem arquivo na linha de comando, as duas sobem).
+static OUTRA: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Esta não é a primeira janela aberta: a lista de abas (abas.txt) fica com a outra.
+/// shortcut: fechada a primeira, a segunda segue sem gravar a lista até ser reaberta; passar o posto se alguém sentir falta.
+pub fn outra_aberta() -> bool { OUTRA.load(std::sync::atomic::Ordering::Relaxed) }
+
 fn arquivo() -> Option<PathBuf> { crate::recentes::pasta_config().map(|p| p.join("instancia.txt")) }
 
 /// Manda `caminho` para o FeatherPDF que já está aberto. `true`: ele recebeu, esta pode sair.
@@ -49,6 +56,10 @@ pub fn mandar_para_aberta(caminho: &Path) -> bool {
 /// Passa a escutar os pedidos das próximas instâncias (falhar aqui só desliga o recurso).
 pub fn escutar() {
     let Some(destino) = arquivo() else { return };
+    // Antes de gravar a nossa porta por cima: a que está lá ainda atende? (conectar e fechar; a outra lê uma linha vazia e ignora)
+    let viva = std::fs::read_to_string(&destino).ok().and_then(|t| t.split_whitespace().next()?.parse::<u16>().ok())
+        .is_some_and(|porta| TcpStream::connect_timeout(&SocketAddr::from((Ipv4Addr::LOCALHOST, porta)), Duration::from_millis(300)).is_ok());
+    OUTRA.store(viva, std::sync::atomic::Ordering::Relaxed);
     let Ok(ouvinte) = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)) else { return };
     let Ok(porta) = ouvinte.local_addr().map(|a| a.port()) else { return };
     let senha = senha_aleatoria();

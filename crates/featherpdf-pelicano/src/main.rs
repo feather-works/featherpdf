@@ -713,10 +713,11 @@ impl App {
         let mut tarefas = Vec::new();
         // Arquivo pela linha de comando (abrir com…).
         // A lista sai sempre: aberta com arquivo e caída depois, a próxima abertura não traria a lista velha.
-        let (abas, ativa) = configuracoes::tomar_abas();
+        // Segunda janela aberta: a lista é da primeira (nem lê, nem grava; senão as duas abririam os mesmos PDFs).
+        let (abas, ativa) = if instancia::outra_aberta() { (Vec::new(), None) } else { configuracoes::tomar_abas() };
         if let Some(caminho) = std::env::args_os().nth(1).map(PathBuf::from) {
             tarefas.push(Task::done(Msg::AbrirCaminho(caminho)));
-        } else if app.config.reabrir_abas {
+        } else if app.config.reabrir_abas && !instancia::outra_aberta() {
             app.reabrir = abas.into_iter().rev().collect();
             app.reabrir_ativa = ativa;
             tarefas.push(app.reabrir_proxima());
@@ -2241,8 +2242,10 @@ impl App {
                     return Task::none();
                 }
                 self.lembrar_pagina();
-                let (abas, ativa) = if self.config.reabrir_abas { self.lista_de_abas() } else { (Vec::new(), None) };
-                configuracoes::guardar_abas(&abas, ativa.as_deref());
+                if !instancia::outra_aberta() {
+                    let (abas, ativa) = if self.config.reabrir_abas { self.lista_de_abas() } else { (Vec::new(), None) };
+                    configuracoes::guardar_abas(&abas, ativa.as_deref());
+                }
                 recuperacao::apagar_tudo();
                 instancia::parar();
                 return Task::window(WindowCmd::Close);
@@ -2482,7 +2485,7 @@ impl pelicano::App for App {
             subs.push(Subscription::every(Duration::from_secs(60)).map(|_| Msg::Recuperar));
         }
         // Também no meio da reabertura: `lista_de_abas` junta os que ainda não abriram.
-        if self.config.reabrir_abas {
+        if self.config.reabrir_abas && !instancia::outra_aberta() {
             subs.push(Subscription::every(Duration::from_secs(60)).map(|_| Msg::GuardarAbas));
         }
         if self.rolagem_auto.is_some() {
