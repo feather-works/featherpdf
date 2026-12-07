@@ -12,6 +12,8 @@ pub struct Marcador {
     pub nivel: usize,
     pub titulo: String,
     pub pagina: u32,
+    /// Altura (pontos do PDF) que o destino põe no topo da tela: /XYZ, /FitH, /FitBH e /FitR. `None`: a página inteira.
+    pub topo: Option<f32>,
 }
 
 /// Um link da página: o índice dele em /Annots, a área clicável e para onde vai.
@@ -135,8 +137,8 @@ impl DocumentoPdf {
             let titulo = d.get(b"Title").ok().and_then(|t| resolver(doc, t)).and_then(|t| lopdf::decode_text_string(t).ok()).unwrap_or_default();
             let destino = d.get(b"Dest").ok().or_else(|| d.get(b"A").ok().and_then(|a| resolver(doc, a)).and_then(|a| a.as_dict().ok())
                 .filter(|a| a.get(b"S").and_then(Object::as_name).ok() == Some(b"GoTo")).and_then(|a| a.get(b"D").ok()));
-            let pagina = destino.and_then(|x| self.pagina_do_destino(x, &numeros)).unwrap_or(0);
-            Some(Marcador { nivel, titulo, pagina })
+            let (pagina, topo) = destino.and_then(|x| self.ponto_do_destino(x, &numeros)).unwrap_or((0, None));
+            Some(Marcador { nivel, titulo, pagina, topo })
         }).collect()
     }
 
@@ -759,13 +761,26 @@ impl DocumentoPdf {
 
     /// Página de um destino: `[página /Fit…]`, `<< /D [...] >>` ou um nome (catálogo `/Dests` ou árvore `/Names /Dests`).
     fn pagina_do_destino(&self, destino: &Object, numeros: &std::collections::HashMap<lopdf::ObjectId, u32>) -> Option<u32> {
+        self.ponto_do_destino(destino, numeros).map(|(p, _)| p)
+    }
+
+    /// A página e a altura do topo, se o destino tiver uma (`[p /XYZ esq topo zoom]`, `[p /FitH topo]`, `[p /FitR e b d topo]`).
+    fn ponto_do_destino(&self, destino: &Object, numeros: &std::collections::HashMap<lopdf::ObjectId, u32>) -> Option<(u32, Option<f32>)> {
         let doc = &self.documento;
         let mut atual = resolver(doc, destino)?;
         // Nome → valor → (dicionário com /D) → vetor; o limite evita volta em círculo.
         for _ in 0..4 {
             match atual {
-                Object::Array(v) => return v.first().and_then(|p| p.as_reference().ok()).and_then(|p| numeros.get(&p).copied())
-                    .or_else(|| v.first().and_then(|p| p.as_i64().ok()).and_then(|i| u32::try_from(i + 1).ok())),
+                Object::Array(v) => {
+                    let pagina = v.first().and_then(|p| p.as_reference().ok()).and_then(|p| numeros.get(&p).copied())
+                        .or_else(|| v.first().and_then(|p| p.as_i64().ok()).and_then(|i| u32::try_from(i + 1).ok()))?;
+                    let posicao = match v.get(1).and_then(|n| n.as_name().ok()) {
+                        Some(b"XYZ") => 3, Some(b"FitH" | b"FitBH") => 2, Some(b"FitR") => 5, _ => usize::MAX,
+                    };
+                    // null (ou nada) no lugar do topo: fica onde está, que aqui é o topo da página.
+                    let topo = v.get(posicao).and_then(|t| resolver(doc, t)).and_then(|t| t.as_float().ok());
+                    return Some((pagina, topo));
+                }
                 Object::Dictionary(d) => atual = d.get(b"D").ok().and_then(|x| resolver(doc, x))?,
                 Object::Name(n) | Object::String(n, _) => atual = self.destino_com_nome(n)?,
                 _ => return None,
@@ -1066,6 +1081,13 @@ mod testes {
         let dest = pdf.documento.get_dictionary(primeiro).unwrap().get(b"Dest").unwrap().as_array().unwrap().clone();
         assert_eq!(dest[1].as_name().unwrap(), b"XYZ");
         assert!(dest[3].as_float().unwrap() > 750.0, "o topo do título, com folga");
+        // A leitura devolve a mesma altura (o clique rola até ela); /Fit sem altura fica None.
+        assert_eq!(pdf.marcadores()[0].topo, Some(dest[3].as_float().unwrap()));
+        let numeros = pdf.ids_paginas().into_iter().zip(1..).collect();
+        let pg = Object::Reference(pdf.id_pagina(1).unwrap());
+        assert_eq!(pdf.ponto_do_destino(&Object::Array(vec![pg.clone(), Object::Name(b"Fit".to_vec())]), &numeros), Some((1, None)));
+        assert_eq!(pdf.ponto_do_destino(&Object::Array(vec![pg.clone(), Object::Name(b"FitH".to_vec()), Object::Integer(500)]), &numeros), Some((1, Some(500.0))));
+        assert_eq!(pdf.ponto_do_destino(&Object::Array(vec![pg, Object::Name(b"XYZ".to_vec()), Object::Null, Object::Null, Object::Null]), &numeros), Some((1, None)));
         assert!(pdf.marcadores_dos_titulos().is_err(), "não cria por cima dos que existem");
         // "Introducao" em quatro capítulos fica; nota de margem girada (em pé) não vira marcador.
         let mut c = String::new();
@@ -1102,7 +1124,7 @@ mod testes {
         c.set("Outlines", raiz);
         assert_eq!(pdf.anexos(), [crate::Anexo { nome: "dados.csv".into(), tamanho: 7, pagina: None }]);
         assert_eq!(pdf.anexo(0).unwrap().1, b"a;b\n1;2");
-        assert_eq!(pdf.marcadores(), [crate::Marcador { nivel: 1, titulo: "POLÍCIA".into(), pagina: 1 }]);
+        assert_eq!(pdf.marcadores(), [crate::Marcador { nivel: 1, titulo: "POLÍCIA".into(), pagina: 1, topo: None }]);
     }
 
     #[test]

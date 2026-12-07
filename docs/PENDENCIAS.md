@@ -179,8 +179,9 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
   antes, só converte filtro único e o array de um dicionário vira o dicionário. Varinha: "Introdução" em vários
   capítulos ficava de fora (cabeçalho corrido agora exige a mesma altura) e nota de margem girada virava marcador
   (texto em pé fica fora); a varinha roda fora da thread da janela. Anotado: a fonte das listas não segue q/Q.
-- 02/12: Marcadores ▸ varinha cria o sumário pelos títulos, com /XYZ no topo do título. No próprio FeatherPDF o clique
-  no marcador (e em qualquer destino) vai para a página, não para o ponto: rolar até o /XYZ fica para depois da 1.0.
+- 02/12: Marcadores ▸ varinha cria o sumário pelos títulos, com /XYZ no topo do título. ✅ (07/12) O clique no marcador
+  rola até a altura do destino (/XYZ, /FitH, /FitBH, /FitR), com 12 px de folga; página de lado (90°/270°), texto corrido e
+  página a página continuam só na página. Fica: link dentro da página (`Destino::Pagina`) ainda vai só para a página.
   Em 1 dos 25 PDFs reais o Criar tags acha títulos e a varinha não (régua de tamanho diferente: Tf×Tm × altura da caixa).
 - Sexta revisão (02/12): corrigidos validade traduzida (datas separadas), /Params por referência no PDF/A-3,
   /Matte da máscara ao virar cinza e mensagem do /ByteRange (malformado × regravado/download cortado). O pico de memória do

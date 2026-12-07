@@ -238,8 +238,12 @@ impl App {
             Nv::Escolher(i) => {
                 self.navegacao.escolhido = Some(i);
                 self.navegacao.edicao = None;
-                if let Some(p) = self.navegacao.marcadores.get(i).map(|m| m.pagina).filter(|&p| p > 0) {
-                    return self.update_interno(Msg::IrPagina(p));
+                if let Some((p, topo)) = self.navegacao.marcadores.get(i).map(|m| (m.pagina, m.topo)).filter(|m| m.0 > 0) {
+                    let ir = self.update_interno(Msg::IrPagina(p));
+                    // Destino com altura (/XYZ da varinha, de outros editores): rola até o título, não só até a página.
+                    // No texto corrido e no página a página, o IrPagina já basta.
+                    if self.leitura && self.leitura_corrida || self.disposicao == crate::Disposicao::PaginaAPagina { return ir; }
+                    return match topo.and_then(|t| self.deslocamento_do_topo(p, t)) { Some(dy) => self.rolar_para_em(p, dy), None => ir };
                 }
                 self.status = tr("Este marcador não aponta para uma página do documento.").into();
             }

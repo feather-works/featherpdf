@@ -1258,8 +1258,11 @@ impl App {
         self.linhas().iter().map(|(_, h)| h + VAO_PAGINAS).sum::<f32>()
     }
 
-    fn rolar_para(&mut self, pagina: u32) -> Task<Msg> {
-        let mut y = 0.0;
+    fn rolar_para(&mut self, pagina: u32) -> Task<Msg> { self.rolar_para_em(pagina, 0.0) }
+
+    /// Rola até a página `pagina`, `dy` pixels abaixo do topo dela.
+    pub(crate) fn rolar_para_em(&mut self, pagina: u32, dy: f32) -> Task<Msg> {
+        let mut y = dy;
         for (paginas, h) in self.linhas() {
             if paginas.contains(&pagina) { break; }
             y += h + VAO_PAGINAS;
@@ -1268,6 +1271,15 @@ impl App {
         // Página a página: a mesa troca de página no lugar e a rolagem pode já estar no topo (sem Rolou que peça o desenho).
         if self.disposicao == Disposicao::PaginaAPagina { return Task::batch([rolar, self.pedir_visiveis()]); }
         rolar
+    }
+
+    /// Quantos pixels abaixo do topo da página está a altura `topo` (pontos do PDF), com uma folga em cima.
+    /// Página de lado (90°/270°): `None`, o destino fica na página inteira.
+    pub(crate) fn deslocamento_do_topo(&self, pagina: u32, topo: f32) -> Option<f32> {
+        let (pag, giro) = self.aberto.as_ref()?.geometria_vista(pagina).ok()?;
+        if giro % 180 != 0 { return None; }
+        let r = crate::edicao::na_tela([pag[0], topo, pag[2], topo], pag, giro, self.zoom);
+        Some((r.y - 12.0).max(0.0))
     }
 
     /// Ctrl+roda: o ponto da página embaixo do mouse fica embaixo do mouse.
@@ -2760,6 +2772,16 @@ mod testes {
         assert_eq!(app.pagina, 4, "ida e volta pequenas não trocam");
         let _ = app.update(Msg::Disposicao(Disposicao::UmaPagina));
         assert_eq!(app.posicoes().len(), 5);
+    }
+
+    #[test]
+    fn marcador_com_altura_rola_ate_o_titulo() {
+        let mut app = com_a4();
+        app.zoom = 2.0;
+        // A4 (842 de altura): o título a 700 fica 142 pt abaixo do topo, 284 px no zoom 2, menos a folga de 12.
+        assert_eq!(app.deslocamento_do_topo(1, 700.0), Some(272.0));
+        // Acima da página (topo maior que a altura): o topo da página.
+        assert_eq!(app.deslocamento_do_topo(1, 900.0), Some(0.0));
     }
 
     #[test]
