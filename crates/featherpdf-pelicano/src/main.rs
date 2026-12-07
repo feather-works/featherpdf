@@ -1678,9 +1678,11 @@ impl App {
             Msg::Ocr(m) => return self.update_ocr(m),
             Msg::Ctx(m) => return self.update_contexto(m),
             Msg::Senha(m) => {
-                // PDF com senha na fila: a janela da senha fica, e os outros seguem abrindo.
-                let seguinte = match &m { desbloquear::Sb::Pedir(c, _) => self.reabriu(Some(&c.clone())), _ => Task::none() };
-                return Task::batch([self.update_desbloquear(m), seguinte]);
+                // PDF com senha na fila: ela espera a janela da senha (só cabe um pedido por vez). Abriu, o Aberto
+                // segue a fila; senha errada pergunta de novo; Cancelar pula o arquivo.
+                let cancelou = match &m { desbloquear::Sb::Fechar => self.pedido_senha.as_ref().map(|p| p.caminho.clone()), _ => None };
+                let tarefa = self.update_desbloquear(m);
+                return match cancelou { Some(c) => Task::batch([tarefa, self.reabriu(Some(&c))]), None => tarefa };
             }
             Msg::Prop(m) => return self.update_propriedades(m),
             Msg::Preflight(m) => return self.update_preflight(m),
@@ -2747,12 +2749,14 @@ mod testes {
         app.reabrir = vec![c.clone(), b.clone(), a.clone()];
         let _ = app.reabrir_proxima();
         assert_eq!(app.reabrir_esperando.as_ref(), Some(&a));
-        // Erro ao abrir não trava a fila; a senha pedida de outro arquivo (fora da fila) não anda com ela.
+        // Erro ao abrir não trava a fila.
         let _ = app.update(Msg::Aberto(Err("estragado".into())));
         assert_eq!(app.reabrir_esperando.as_ref(), Some(&b));
-        let _ = app.update(Msg::Senha(desbloquear::Sb::Pedir(PathBuf::from("/y/outro.pdf"), None)));
-        assert_eq!(app.reabrir_esperando.as_ref(), Some(&b));
+        // b pede senha: a fila espera (um pedido por vez), também com senha errada; Cancelar pula para c.
         let _ = app.update(Msg::Senha(desbloquear::Sb::Pedir(b.clone(), None)));
+        let _ = app.update(Msg::Senha(desbloquear::Sb::Pedir(b.clone(), Some("errada".into()))));
+        assert_eq!(app.reabrir_esperando.as_ref(), Some(&b));
+        let _ = app.update(Msg::Senha(desbloquear::Sb::Fechar));
         assert_eq!(app.reabrir_esperando.as_ref(), Some(&c));
         let _ = app.update(Msg::Aberto(Err("sumiu".into())));
         assert!(app.reabrir_esperando.is_none() && app.reabrir.is_empty());

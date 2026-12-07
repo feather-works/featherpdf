@@ -22,7 +22,7 @@ pub enum Sb {
 
 #[derive(Debug, Clone, Default)]
 pub struct PedidoSenha {
-    caminho: PathBuf,
+    pub(crate) caminho: PathBuf,
     senha: String,
     erro: Option<String>,
 }

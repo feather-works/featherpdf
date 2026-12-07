@@ -54,7 +54,8 @@ Revisão independente de 07/12 (abas e .otf), corrigida: as abas voltavam na ord
 se perdia (agora uma por vez, a da frente marcada com "* " no abas.txt; erro ou senha não travam a fila, com teste); a lista sai
 também ao abrir com arquivo (uma queda depois não traz a lista velha); os testes não tocam no abas.txt real; a .otf precisa de
 ç/ã/é com o nome padrão (com "uni00E7" os acentos sairiam em branco); .otf com contorno TrueType entra na lista. Ficam:
-- Dois PDFs com senha na lista: `pedido_senha` guarda um só, o segundo some sem aviso (a lista já foi apagada).
+- ✅ (07/12, tarde) Dois PDFs com senha na lista: o segundo sumia (`pedido_senha` guarda um só). Agora o com senha segura a fila até a
+  janela fechar: abriu, segue; senha errada pergunta de novo; Cancelar pula o arquivo (com teste).
 - Duas instâncias abertas sem arquivo: a que fecha por último grava/apaga o abas.txt da outra. (A revisão dizia que o
   `recuperacao::apagar_tudo()` apagava as cópias da outra instância viva: conferido, não apaga; só a pasta própria e as
   recolhidas de execuções que caíram, e a pasta viva fica presa pelo `try_lock`.)
