@@ -365,8 +365,8 @@ impl App {
             },
             // Outro arquivo abriu no lugar (pediu senha, outra abertura no meio): não procura nele.
             Nv::IrDestinoEm(arquivo, nome) => if let Some(a) = self.aberto.as_ref().filter(|a| a.pdf.origem() == Some(arquivo.as_path())) {
-                match a.pdf.destinos_nomeados().into_iter().find(|d| d.nome == nome).and_then(|d| d.pagina) {
-                    Some(p) => return self.update_interno(Msg::IrPagina(p)),
+                match a.pdf.destinos_nomeados().into_iter().find(|d| d.nome == nome).and_then(|d| Some((d.pagina?, d.topo))) {
+                    Some((p, topo)) => return self.ir_para_ponto(p, topo),
                     None => self.status = trf!("Este PDF não tem o destino “{nome}”: ficou na primeira página."),
                 }
             },
@@ -563,7 +563,7 @@ impl App {
             let pagina = d.pagina.map_or_else(|| tr("sem página").to_string(), |p| trf!("p. {p}"));
             lista = lista.push(row![
                 button(text(d.nome.clone()).size(13)).width(Length::FILL).padding([3, 6]).style(tema::estilo_botao_pequeno(false))
-                    .on_press_maybe(d.pagina.map(Msg::IrPagina)),
+                    .on_press_maybe(d.pagina.map(|p| Msg::Nav(Nv::IrPonto(p, d.topo)))),
                 text(pagina).size(11.5).color(muted),
                 tooltip(botao("link", Some(Msg::Nav(Nv::DestinoAqui(d.nome.clone())))), tr("Passa a levar à página atual"), TooltipPosition::Bottom).style(tema::estilo_dica),
                 tooltip(botao("trash", Some(Msg::Nav(Nv::ApagarDestino(d.nome.clone())))), tr("Apagar o destino"), TooltipPosition::Bottom).style(tema::estilo_dica),

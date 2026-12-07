@@ -42,6 +42,8 @@ pub struct DestinoNomeado {
     pub nome: String,
     /// `None`: aponta para página que não existe mais.
     pub pagina: Option<u32>,
+    /// Altura do topo (/XYZ, /FitH…), em pontos do PDF.
+    pub topo: Option<f32>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -693,9 +695,9 @@ impl DocumentoPdf {
     /// /Names /Dests; com o mesmo nome nos dois, vale o do catálogo, como na hora de seguir o link.
     pub fn destinos_nomeados(&self) -> Vec<DestinoNomeado> {
         let numeros: std::collections::HashMap<lopdf::ObjectId, u32> = self.ids_paginas().into_iter().zip(1..).collect();
-        self.pares_destinos().into_iter().map(|(nome, valor)| DestinoNomeado {
-            nome: nome_legivel(&nome),
-            pagina: self.pagina_do_destino(&valor, &numeros),
+        self.pares_destinos().into_iter().map(|(nome, valor)| {
+            let ponto = self.ponto_do_destino(&valor, &numeros);
+            DestinoNomeado { nome: nome_legivel(&nome), pagina: ponto.map(|p| p.0), topo: ponto.and_then(|p| p.1) }
         }).collect()
     }
 
@@ -1277,6 +1279,12 @@ mod testes {
         assert!(pdf.criar_destino_nomeado("x", 9).is_err());
         let nomes = |pdf: &crate::DocumentoPdf| pdf.destinos_nomeados().into_iter().map(|d| (d.nome, d.pagina)).collect::<Vec<_>>();
         assert_eq!(nomes(&pdf), [("Capítulo 1".to_string(), Some(1)), ("antigo".to_string(), Some(2))]);
+        assert_eq!(pdf.destinos_nomeados()[1].topo, None, "/Fit não tem altura");
+        // Destino com altura (/XYZ): "arquivo.pdf#alto" rola até ela.
+        let mut alto = crate::testes::pdf_teste();
+        let p = alto.id_pagina(1).unwrap();
+        alto.documento.catalog_mut().unwrap().set("Dests", dictionary! { "alto" => vec![Object::Reference(p), "XYZ".into(), Object::Null, Object::Real(300.0), Object::Null] });
+        assert_eq!(alto.destinos_nomeados().into_iter().map(|d| (d.pagina, d.topo)).collect::<Vec<_>>(), [(Some(1), Some(300.0))]);
         let link = pdf.documento.add_object(dictionary! { "Type" => "Annot", "Subtype" => "Link", "Rect" => vec![0.into(), 0.into(), 9.into(), 9.into()], "Dest" => Object::Name(b"antigo".to_vec()) });
         let p1 = pdf.id_pagina(1).unwrap();
         pdf.por_anotacao(p1, link).unwrap();
