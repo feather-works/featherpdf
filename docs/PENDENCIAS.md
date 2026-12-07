@@ -50,7 +50,11 @@ Brainstorm de revisão com o ChatGPT (04/12, 3ª rodada): buscar nos comentário
 respostas); realçar todas as ocorrências já existe (amarelo, a atual mais forte). Feito: botão copiar no cartão do comentário
 (no realce, o trecho marcado). Fica: ocultar comentários com um clique (o `render_annotations` do hayro-interpret esconde também
 os campos de formulário; filtrar por tipo pede vendorizar o hayro-interpret).
-Ideias do brainstorm cruzado (04/12, com o ChatGPT) para depois: reabrir as abas da última vez (opcional, por privacidade).
+Feito em 07/12 (loop): Configurações ▸ Documentos ▸ **Reabrir as abas** (desligado por padrão, por privacidade): ao fechar a janela
+grava os arquivos das abas em `abas.txt` (pasta de config); abrir sem arquivo reabre os que ainda existem e apaga a lista (depois
+de uma queda ela não volta junto com as cópias de recuperação). Documento nunca salvo fica de fora. Limite (`shortcut:`): caminho
+com quebra de linha não volta. **Conferir no app em 11–12/12**: o teste de tela foi interrompido (o usuário usava o computador);
+só os testes de unidade e a conta das traduções passaram. Também: a página onde parou já volta pelos recentes.
 
 A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` no código):
 - Criar tags: sem tabelas nem artefatos (títulos e listas entraram em 02/12); traços e Form XObject ficam fora (o PDF/UA reclama).

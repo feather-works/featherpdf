@@ -28,16 +28,42 @@ pub struct Config {
     pub abrir_sites: bool,
     /// Código do idioma da interface ("pt-BR", "en-US", "es-ES"); vazio = segue o sistema.
     pub idioma: String,
+    /// Ao abrir sem arquivo, volta com as abas (salvas em arquivo) de quando o app foi fechado. Desligado por padrão: privacidade.
+    pub reabrir_abas: bool,
 }
 
 impl Default for Config {
-    fn default() -> Self { Self { tema: Tema::Automatico, zoom: ZoomInicial::Manter, ferramentas: true, faixa: true, abrir_sites: true, idioma: String::new() } }
+    fn default() -> Self { Self { tema: Tema::Automatico, zoom: ZoomInicial::Manter, ferramentas: true, faixa: true, abrir_sites: true, idioma: String::new(), reabrir_abas: false } }
 }
 
 #[derive(Debug, Clone)]
-pub enum Cf { Tema(Tema), Idioma(&'static str), Zoom(ZoomInicial), LimparRecentes, LeitorPadrao, AbrirSites(bool) }
+pub enum Cf { Tema(Tema), Idioma(&'static str), Zoom(ZoomInicial), LimparRecentes, LeitorPadrao, AbrirSites(bool), ReabrirAbas(bool) }
 
 fn arquivo() -> Option<PathBuf> { crate::recentes::pasta_config().map(|p| p.join("config.txt")) }
+fn arquivo_abas() -> Option<PathBuf> { crate::recentes::pasta_config().map(|p| p.join("abas.txt")) }
+
+/// Grava os arquivos das abas abertas (um por linha); lista vazia apaga o arquivo.
+pub fn guardar_abas(abas: &[PathBuf]) {
+    if cfg!(test) { return; }
+    let Some(a) = arquivo_abas() else { return };
+    if abas.is_empty() { let _ = std::fs::remove_file(&a); return; }
+    let texto: String = abas.iter().map(|c| format!("{}\n", c.display())).collect();
+    let _ = a.parent().map(std::fs::create_dir_all);
+    let _ = featherpdf_io::gravar_atomico(&a, texto.as_bytes());
+}
+
+/// Lê e apaga a lista: depois de uma queda a lista velha não volta junto com as cópias de recuperação.
+pub fn tomar_abas() -> Vec<PathBuf> {
+    let Some(a) = arquivo_abas() else { return Vec::new() };
+    let lista = abas_de(&std::fs::read_to_string(&a).unwrap_or_default());
+    let _ = std::fs::remove_file(&a);
+    lista
+}
+
+// shortcut: caminho com quebra de linha ou fora do UTF-8 não volta (vira um que não existe e é pulado).
+fn abas_de(texto: &str) -> Vec<PathBuf> {
+    texto.lines().filter(|l| !l.is_empty()).map(PathBuf::from).filter(|c| c.is_file()).collect()
+}
 
 impl Config {
     pub fn carregar() -> Self { arquivo().map(|a| Self::carregar_de(&a)).unwrap_or_default() }
@@ -56,6 +82,7 @@ impl Config {
                 ("ferramentas", v) => c.ferramentas = v != "0",
                 ("faixa", v) => c.faixa = v != "0",
                 ("sites", v) => c.abrir_sites = v != "0",
+                ("abas", v) => c.reabrir_abas = v == "1",
                 ("idioma", v) if crate::idioma::IDIOMAS.iter().any(|(cod, _)| *cod == v) => c.idioma = v.to_owned(),
                 _ => {}
             }
@@ -66,7 +93,7 @@ impl Config {
     fn texto(&self) -> String {
         let tema = match self.tema { Tema::Automatico => "auto", Tema::Claro => "claro", Tema::Escuro => "escuro" };
         let zoom = match self.zoom { ZoomInicial::Largura => "largura", ZoomInicial::Inteira => "inteira", ZoomInicial::Cem => "100", ZoomInicial::Manter => "manter" };
-        format!("tema={tema}\nzoom={zoom}\nferramentas={}\nfaixa={}\nsites={}\nidioma={}\n", self.ferramentas as u8, self.faixa as u8, self.abrir_sites as u8, self.idioma)
+        format!("tema={tema}\nzoom={zoom}\nferramentas={}\nfaixa={}\nsites={}\nidioma={}\nabas={}\n", self.ferramentas as u8, self.faixa as u8, self.abrir_sites as u8, self.idioma, self.reabrir_abas as u8)
     }
 
     /// Falha ao gravar não atrapalha o uso: só a preferência não volta na próxima abertura.
@@ -98,6 +125,7 @@ impl App {
             Cf::Idioma(i) => { self.config.idioma = i.to_owned(); crate::idioma::definir(i); }
             Cf::Zoom(z) => self.config.zoom = z,
             Cf::AbrirSites(v) => self.config.abrir_sites = v,
+            Cf::ReabrirAbas(v) => self.config.reabrir_abas = v,
             Cf::LimparRecentes => { self.recentes.limpar(); return Task::none(); }
             Cf::LeitorPadrao => {
                 self.leitor_padrao = Some(crate::leitor_padrao::pedir().unwrap_or_else(|e| e));
@@ -164,6 +192,8 @@ impl App {
                         button(text(tr("Limpar lista")).size(12.5)).padding([6u16, 13]).style(tema::estilo_botao_pequeno(false))
                             .on_press_maybe((!self.recentes.itens.is_empty()).then_some(Msg::Config(Cf::LimparRecentes))),
                     ].spacing(10).align_y(Align::Center)),
+                    linha(tr("Reabrir as abas"), tr("Abrir o FeatherPDF sem arquivo volta com os PDFs que estavam abertos ao fechar."),
+                        toggler("", c.reabrir_abas).on_toggle(|v| Msg::Config(Cf::ReabrirAbas(v)))),
                     linha(tr("Links de sites"), tr("Clicar num link do PDF abre o navegador. Desligado, só mostra o endereço (para PDF de origem duvidosa)."),
                         toggler("", c.abrir_sites).on_toggle(|v| Msg::Config(Cf::AbrirSites(v)))),
                     linha(tr("Motor de visualização"), tr("Desenha as páginas na tela e nas miniaturas, sem PDFium nem MuPDF."),
@@ -207,7 +237,7 @@ mod testes {
     #[test]
     fn grava_e_le_de_volta() {
         let a = std::env::temp_dir().join(format!("featherpdf-config-{}.txt", std::process::id()));
-        let c = Config { tema: Tema::Escuro, zoom: ZoomInicial::Largura, ferramentas: false, faixa: false, abrir_sites: false, idioma: "en-US".into() };
+        let c = Config { tema: Tema::Escuro, zoom: ZoomInicial::Largura, ferramentas: false, faixa: false, abrir_sites: false, idioma: "en-US".into(), reabrir_abas: true };
         std::fs::write(&a, c.texto()).unwrap();
         assert_eq!(Config::carregar_de(&a), c);
         // Arquivo estranho: o que não se entende fica no padrão.
@@ -215,5 +245,12 @@ mod testes {
         assert_eq!(Config::carregar_de(&a), Config { faixa: false, ..Config::default() });
         let _ = std::fs::remove_file(&a);
         assert_eq!(Config::carregar_de(&a), Config::default());
+    }
+
+    #[test]
+    fn lista_de_abas_pula_o_que_sumiu() {
+        let existe = std::env::current_exe().unwrap();
+        let texto = format!("{}\n\n/nao/existe.pdf\n{}\n", existe.display(), existe.display());
+        assert_eq!(abas_de(&texto), [existe.clone(), existe]);
     }
 }

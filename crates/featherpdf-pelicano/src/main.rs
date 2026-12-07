@@ -701,6 +701,8 @@ impl App {
         // Arquivo pela linha de comando (abrir com…).
         if let Some(caminho) = std::env::args_os().nth(1).map(PathBuf::from) {
             tarefas.push(Task::done(Msg::AbrirCaminho(caminho)));
+        } else if app.config.reabrir_abas {
+            tarefas.extend(configuracoes::tomar_abas().into_iter().map(|c| Task::done(Msg::AbrirCaminho(c))));
         }
         // O app caiu da última vez: os documentos não salvos voltam, cada um na sua aba.
         let (recuperados, mut perdidas) = recuperacao::recolher();
@@ -2154,6 +2156,11 @@ impl App {
                     return Task::none();
                 }
                 self.lembrar_pagina();
+                let abas: Vec<PathBuf> = if !self.config.reabrir_abas { Vec::new() } else {
+                    (0..self.guias.len()).filter_map(|i| if i == self.ativa { self.aberto.as_ref().map(|a| &a.pdf) } else { self.guias[i].as_ref().map(|g| &g.aberto.pdf) })
+                        .filter_map(|pdf| pdf.origem()).map(PathBuf::from).collect()
+                };
+                configuracoes::guardar_abas(&abas);
                 recuperacao::apagar_tudo();
                 instancia::parar();
                 return Task::window(WindowCmd::Close);

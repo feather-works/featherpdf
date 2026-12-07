@@ -803,6 +803,8 @@
  "Link para {url} (abrir sites está desligado nas Configurações).": "Link to {url} (opening websites is turned off in Settings).",
  "Links da página": "Page links",
  "Links da página: para onde cada link vai; o lápis troca o destino (número = página, o resto = site ou e-mail) e a lixeira apaga.": "Page links: where each link goes; the pencil changes the destination (number = page, anything else = website or e-mail) and the trash deletes it.",
+ "Reabrir as abas": "Reopen tabs",
+ "Abrir o FeatherPDF sem arquivo volta com os PDFs que estavam abertos ao fechar.": "Opening FeatherPDF without a file brings back the PDFs that were open when it was closed.",
  "Links de sites": "Website links",
  "Links externos": "External links",
  "Links para sites, para outros arquivos e envio de formulário.": "Links to websites, to other files and form submission.",
