@@ -143,12 +143,22 @@ pub fn executar_fluxo(mut pdf: DocumentoPdf, blocos: &[Bloco]) -> Result<(Vec<u8
             }
         });
     }
-    Ok((match pronto { Some(b) => b, None => pdf.serializar()? }, relato))
+    // bytes_para_gravar: PDF só com restrições (abre sem senha) não sai do lote sem elas.
+    Ok((match pronto { Some(b) => b, None => pdf.bytes_para_gravar()? }, relato))
 }
 
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn pdf_so_com_restricoes_sai_do_lote_com_elas() {
+        let perm = featherpdf_core::Permissoes { imprimir: true, alta_qualidade: false, copiar: false, preencher: false, comentar: false, editar: false, montar: false, leitor_de_tela: true };
+        let p = featherpdf_core::Protecao { senha_abrir: String::new(), limitar: Some((perm, "dono".into())), aes256: true };
+        let bytes = crate::criar_a4().unwrap().protegido(&p).unwrap();
+        let (saida, _) = executar_fluxo(DocumentoPdf::de_bytes(&bytes, None).unwrap(), &[Bloco::LimparMetadados]).unwrap();
+        assert!(DocumentoPdf::de_bytes(&saida, None).unwrap().tem_senha());
+    }
 
     #[test]
     fn bloco_endireitar() {
