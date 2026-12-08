@@ -130,7 +130,7 @@ Ficam (achados da revisão, não corrigidos):
 - A aparência do campo ignora /MK /R (página a 90°: texto de lado), /Q (centralizado) e comb (caixinhas de CPF).
 - ✅ Juntar leva as camadas (/OCProperties: lista, desligadas, ordem do painel). Fica: não leva /DR, /DA, /NeedAppearances, /CO e
   /SigFlags do formulário que entra; /StructParents colide ao juntar e duplicar páginas com tags.
-- XFDF exportado grava o texto mostrado da lista ("Brasil") e não o valor de exportação ("BR").
+- ✅ XFDF exportado grava o valor de exportação da lista ("BR"), não o texto mostrado ("Brasil").
 
 A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` no código):
 - Criar tags: sem tabelas nem artefatos (títulos e listas entraram em 02/12); traços e Form XObject ficam fora (o PDF/UA reclama).

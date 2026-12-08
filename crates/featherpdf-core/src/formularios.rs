@@ -165,7 +165,7 @@ impl DocumentoPdf {
     }
 
     /// /Opt como (valor de exportação, texto mostrado); opção simples tem os dois iguais.
-    fn pares_opt(&self, d: &Dictionary) -> Vec<(String, String)> {
+    pub(crate) fn pares_opt(&self, d: &Dictionary) -> Vec<(String, String)> {
         let texto = |x: &Object| lopdf::decode_text_string(x).ok();
         d.get(b"Opt").ok().and_then(|o| self.resolver_array(o)).unwrap_or_default().iter().filter_map(|o| match o {
             Object::Array(par) => Some((texto(par.first()?)?, texto(par.get(1)?)?)),
@@ -905,6 +905,7 @@ mod testes {
         let v = pdf.documento.get_dictionary(c.campo).unwrap().get(b"V").unwrap().clone();
         assert_eq!(lopdf::decode_text_string(&v).unwrap(), "BR");
         assert_eq!(pdf.campos()[0].valor, "Brasil");
+        assert!(pdf.formulario_xfdf("x.pdf").contains("<value>BR</value>"), "{}", pdf.formulario_xfdf("x.pdf"));
     }
 
     #[test]

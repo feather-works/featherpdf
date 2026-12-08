@@ -54,8 +54,15 @@ impl DocumentoPdf {
     /// XFDF com os valores; `arquivo` é o nome do PDF a que os dados pertencem.
     pub fn formulario_xfdf(&self, arquivo: &str) -> String {
         let mut s = format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<xfdf xmlns=\"http://ns.adobe.com/xfdf/\" xml:space=\"preserve\">\n  <f href=\"{}\"/>\n  <fields>\n", xml(arquivo));
-        for (n, v, caixa) in valores(&self.campos()) {
-            let v = if caixa == Some(false) || (v.is_empty() && caixa.is_some()) { "Off".to_string() } else { v };
+        let campos = self.campos();
+        // Lista com par [(BR) (Brasil)]: o XFDF leva o valor de exportação, que o Acrobat compara com as opções.
+        let exportado = |nome: &str, v: &str| -> Option<String> {
+            let c = campos.iter().find(|c| c.nome == nome && matches!(c.tipo, TipoCampo::Lista { .. }))?;
+            let pares = [c.widget, c.campo].iter().filter_map(|&i| self.documento.get_dictionary(i).ok()).map(|d| self.pares_opt(d)).find(|p| !p.is_empty())?;
+            pares.into_iter().find(|(_, m)| m == v).map(|(e, _)| e)
+        };
+        for (n, v, caixa) in valores(&campos) {
+            let v = if caixa == Some(false) || (v.is_empty() && caixa.is_some()) { "Off".to_string() } else { exportado(&n, &v).unwrap_or(v) };
             s += &format!("    <field name=\"{}\"><value>{}</value></field>\n", xml(&n), xml(&v));
         }
         s + "  </fields>\n</xfdf>\n"
