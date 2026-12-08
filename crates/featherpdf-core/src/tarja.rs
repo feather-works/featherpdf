@@ -232,8 +232,19 @@ impl DocumentoPdf {
         // Elementos da estrutura (PDF com tags) por página, lidos uma vez: varrer o arquivo a cada
         // página tarjada ficava quadrático num documento grande.
         let mut por_pg: std::collections::HashMap<ObjectId, Vec<ObjectId>> = std::collections::HashMap::new();
+        let pg_de = |d: &Dictionary| d.get(b"Pg").ok().and_then(|p| p.as_reference().ok());
         for (k, o) in &self.documento.objects {
-            if let Some(pg) = o.as_dict().ok().and_then(|d| d.get(b"Pg").ok()).and_then(|p| p.as_reference().ok()) { por_pg.entry(pg).or_default().push(*k); }
+            let Ok(d) = o.as_dict() else { continue };
+            let mut pg = pg_de(d);
+            // O /Pg é herdado: um Span sem ele vale pela página do <P> de cima (o ActualText dele ficava).
+            let mut acima = d;
+            for _ in 0..64 {
+                if pg.is_some() || !acima.has(b"S") { break; }
+                let Some(pai) = acima.get(b"P").ok().and_then(|p| p.as_reference().ok()).and_then(|r| self.documento.get_dictionary(r).ok()) else { break };
+                pg = pg_de(pai);
+                acima = pai;
+            }
+            if let Some(pg) = pg { por_pg.entry(pg).or_default().push(*k); }
         }
         for (&pagina, caixas) in &por_pagina {
             let id = self.id_pagina(pagina)?;
@@ -665,6 +676,19 @@ mod testes {
             Object::Stream(st) => achar(&st.decompressed_content_with_limit(crate::TETO_FLUXO).unwrap_or_else(|_| st.content.clone())) || st.dict.iter().any(|(_, v)| tem(v)),
             _ => false,
         }
+    }
+
+    #[test]
+    fn tarja_tira_actualtext_de_span_com_pg_so_no_pai() {
+        let mut pdf = crate::objetos::testes::pdf_com("BT /F1 12 Tf 72 700 Td (Oi) Tj ET");
+        let id = pdf.id_pagina(1).unwrap();
+        let p = pdf.documento.add_object(dictionary! { "S" => "P", "Pg" => id });
+        let span = pdf.documento.add_object(dictionary! { "S" => "Span", "P" => p, "ActualText" => Object::string_literal("ALTSECRET") });
+        pdf.documento.get_dictionary_mut(p).unwrap().set("K", span);
+        let raiz = pdf.documento.add_object(dictionary! { "Type" => "StructTreeRoot", "K" => p });
+        pdf.documento.catalog_mut().unwrap().set("StructTreeRoot", raiz);
+        pdf.tarjar(&[(1, [0.0, 0.0, 2000.0, 2000.0])], "", &|_, _| None).unwrap();
+        assert!(!pdf.documento.get_dictionary(span).unwrap().has(b"ActualText"));
     }
 
     #[test]
