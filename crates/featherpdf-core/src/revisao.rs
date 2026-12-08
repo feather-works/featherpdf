@@ -367,6 +367,26 @@ mod testes {
     }
 
     #[test]
+    fn apagar_comentario_leva_respostas_em_cadeia_e_os_baloes() {
+        let mut pdf = pdf_com("BT /F1 12 Tf 72 700 Td (Texto) Tj ET");
+        pdf.anotar(1, &AnotacaoNova::Nota { ponto: (300.0, 700.0), texto: "Pergunta".into() }, "Ana").unwrap();
+        pdf.anotar(1, &AnotacaoNova::Nota { ponto: (300.0, 600.0), texto: "Outra".into() }, "Ana").unwrap();
+        pdf.responder(1, 0, "Resposta", "Bia").unwrap();
+        let pg = pdf.id_pagina(1).unwrap();
+        let resposta = pdf.lista_anotacoes(pg).pop().unwrap();
+        // Resposta da resposta e o balão da resposta (o Acrobat faz um por resposta).
+        let r2 = pdf.documento.add_object(lopdf::dictionary! { "Type" => "Annot", "Subtype" => "Text", "IRT" => resposta.clone(), "Rect" => vec![0.into(); 4] });
+        let balao = pdf.documento.add_object(lopdf::dictionary! { "Type" => "Annot", "Subtype" => "Popup", "Parent" => resposta, "Rect" => vec![0.into(); 4] });
+        let mut lista = pdf.lista_anotacoes(pg);
+        lista.extend([r2.into(), balao.into()]);
+        pdf.documento.get_dictionary_mut(pg).unwrap().set("Annots", lista);
+        pdf.apagar_anotacao(1, 0).unwrap();
+        let textos: Vec<String> = pdf.anotacoes().into_iter().map(|a| a.texto).collect();
+        assert_eq!(textos, ["Outra"]);
+        assert_eq!(pdf.lista_anotacoes(pg).len(), 1, "nada solto na página");
+    }
+
+    #[test]
     fn editar_comentario_troca_o_texto_e_refaz_a_caixa() {
         let mut pdf = pdf_com("BT /F1 12 Tf 72 700 Td (Texto) Tj ET");
         pdf.anotar(1, &AnotacaoNova::Nota { ponto: (300.0, 700.0), texto: "Antes".into() }, "Ana").unwrap();

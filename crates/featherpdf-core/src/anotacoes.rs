@@ -431,10 +431,20 @@ impl DocumentoPdf {
         if indice >= lista.len() { return Err("Esse comentário não existe mais.".into()); }
         let alvo = lista.remove(indice);
         if let Object::Reference(r) = alvo {
-            // Vão junto o balão (/Parent) e as respostas e marcas de estado (/IRT).
-            let pai = |o: &Object| matches!(o, Object::Reference(x) if self.documento.get_dictionary(*x).is_ok_and(|d|
-                [&b"Parent"[..], b"IRT"].iter().any(|k| d.get(k).and_then(Object::as_reference).is_ok_and(|p| p == r))));
-            lista.retain(|o| !pai(o));
+            // Vão junto o balão (/Parent) e as respostas e marcas de estado (/IRT), e as deles, em cadeia
+            // (resposta de resposta, balão de cada resposta): senão ficavam soltas, como comentários novos.
+            let mut fora = std::collections::HashSet::from([r]);
+            loop {
+                let antes = fora.len();
+                for o in &lista {
+                    let Ok(x) = o.as_reference() else { continue };
+                    let ligado = self.documento.get_dictionary(x).is_ok_and(|d|
+                        [&b"Parent"[..], b"IRT"].iter().any(|k| d.get(k).and_then(Object::as_reference).is_ok_and(|p| fora.contains(&p))));
+                    if ligado { fora.insert(x); }
+                }
+                if fora.len() == antes { break; }
+            }
+            lista.retain(|o| !o.as_reference().is_ok_and(|x| fora.contains(&x)));
         }
         self.documento.get_dictionary_mut(id).map_err(|e| e.to_string())?.set("Annots", lista);
         self.modificado = true;
