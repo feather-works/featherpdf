@@ -136,8 +136,12 @@ impl DocumentoPdf {
         let canais = match espaco { b"DeviceGray" | b"CalGray" => 1, b"DeviceRGB" | b"CalRGB" => 3,
             _ => return Err("Brilho e contraste valem para imagens em cinza ou RGB.".into()) };
         if dict.get(b"ImageMask").and_then(Object::as_bool).unwrap_or(false) { return Err("Máscara não tem brilho nem contraste.".into()); }
-        if brilho.abs() < 1e-3 && (contraste - 1.0).abs() < 1e-3 { dict.remove(b"Decode"); } else {
+        // Escaneado guardado invertido (/Decode [1 0], comum em 1 bit): a inversão fica, senão a página vira negativo.
+        let invertida = dict.get(b"Decode").and_then(Object::as_array).ok()
+            .and_then(|v| Some(v.first()?.as_float().ok()? > v.get(1)?.as_float().ok()?)).unwrap_or(false);
+        if brilho.abs() < 1e-3 && (contraste - 1.0).abs() < 1e-3 && !invertida { dict.remove(b"Decode"); } else {
             let (d0, d1) = (0.5 - 0.5 * contraste + brilho, 0.5 + 0.5 * contraste + brilho);
+            let (d0, d1) = if invertida { (d1, d0) } else { (d0, d1) };
             dict.set("Decode", (0..canais).flat_map(|_| [Object::Real(d0), Object::Real(d1)]).collect::<Vec<_>>());
         }
         self.modificado = true;
@@ -152,7 +156,8 @@ impl DocumentoPdf {
             .and_then(|s| s.dict.get(b"Decode").ok()?.as_array().ok().cloned())
             .map(|v| v.iter().filter_map(|o| o.as_float().ok()).collect()).unwrap_or_default();
         if d.len() < 2 { return (0.0, 1.0); }
-        let contraste = d[1] - d[0];
+        // Sem o sinal: o invertido guardado no arquivo não é contraste negativo (o painel vai de 0,2 a 2,5).
+        let contraste = (d[1] - d[0]).abs();
         ((d[0] + d[1]) / 2.0 - 0.5, contraste)
     }
 }
@@ -197,6 +202,20 @@ mod testes {
         let pdf = crate::DocumentoPdf::de_bytes(&pdf.serializar().unwrap(), None).unwrap();
         assert!(perto(caixa(&pdf), [0.0, 13.75, 50.0, 26.25]), "{:?}", caixa(&pdf));
         assert!(matches!(pdf.objetos(1).unwrap()[0].tipo, crate::TipoObjeto::Imagem { largura: 4, altura: 1 }));
+    }
+
+    #[test]
+    fn escaneado_invertido_continua_invertido_ao_ajustar() {
+        let mut pdf = pdf_com("q 50 0 0 40 300 500 cm /Im1 Do Q");
+        let im = pdf.documento.objects.iter().find(|(_, o)| o.as_stream().is_ok_and(|s| s.dict.get(b"Subtype").and_then(lopdf::Object::as_name).ok() == Some(b"Image"))).map(|(k, _)| *k).unwrap();
+        let decode = |p: &crate::DocumentoPdf| -> Vec<f32> { p.documento.get_object(im).unwrap().as_stream().unwrap().dict.get(b"Decode").unwrap().as_array().unwrap().iter().map(|o| o.as_float().unwrap()).collect() };
+        pdf.documento.get_object_mut(im).unwrap().as_stream_mut().unwrap().dict.set("Decode", vec![1.into(), 0.into()]);
+        assert_eq!(pdf.ajuste_da_imagem(1, 0), (0.0, 1.0), "o painel começa do normal, não de contraste −1");
+        pdf.ajustar_imagem(1, 0, 0.1, 1.2).unwrap();
+        let d = decode(&pdf);
+        assert!(d[0] > d[1], "continua invertido: {d:?}");
+        pdf.ajustar_imagem(1, 0, 0.0, 1.0).unwrap();
+        assert_eq!(decode(&pdf), [1.0, 0.0], "\"Original\" volta ao invertido do arquivo");
     }
 
     #[test]
