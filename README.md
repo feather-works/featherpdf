@@ -2,7 +2,7 @@
 
 [![Discord](https://img.shields.io/badge/Discord-Maragon.Dev-5865F2?logo=discord&logoColor=white)](https://discord.gg/b4Epb4eSSH)
 
-**The PDF editor of the FeatherWorks suite · version 0.2.0**
+**The PDF editor of the FeatherWorks suite · version 0.3.0**
 
 The interface is in English, Portuguese and Spanish: it follows the system language, and Settings ▸ Language changes it on the spot.
 
@@ -20,6 +20,23 @@ The interface is in English, Portuguese and Spanish: it follows the system langu
 
 Every version and the `SHA256SUMS` are on the [releases page](https://github.com/feather-works/featherpdf/releases). FeatherPDF is also on [SourceForge](https://sourceforge.net/projects/featherpdf/).
 
+### New in 0.3.0
+
+- **Quick marks:** *Fill and sign ▸ Quick marks* puts a check, cross, dot or today's date with one click per box; the tool stays on for the next box.
+- **Getting around:** Ctrl+G jumps to a page number; Alt+← / Alt+→ go back and forward between jumps (links, bookmarks, search); Alt+↓ / Alt+↑ go to the next / previous page with a comment; clicking a bookmark, a contents link or a named destination scrolls to that spot on the page, not just to the page.
+- **Views:** *Page by page* (one page on screen, the mouse wheel turns pages) and *Two with cover* (page 1 alone, then 2-3, 4-5, like a book).
+- **Tabs:** Ctrl+Shift+T reopens the last closed tab, Ctrl+Shift+Tab goes to the previous one, and *Settings ▸ Documents ▸ Reopen tabs* (off by default) brings back the PDFs that were open when FeatherPDF was closed. *Menu ▸ Open the file's folder*.
+- **Pages:** *Reverse order* (scans fed last-to-first) and *Select blank pages* (scanned blanks too, to check and delete); batch workflows also remove scanned blank pages. Right-click a page ▸ *Copy page as an image*.
+- **Fonts:** the *Font* list in the Edit tab also has the computer's OpenType (.otf) fonts, embedded like the TrueType ones.
+- **Read aloud:** Brazilian voice, whole paragraphs instead of PDF lines, goes on to the next page by itself, and prefers RHVoice when it is installed.
+- **Safer redaction:** a box drawn over text in Helvetica, Arial, Times or Courier with no width table (bank slips, statements) now really removes the text; search and *Find CPF* also look inside letterheads, stamps and imported pages; the redacted text also leaves the document properties (Author, Creator…) and comment authors; redacting a text selection covers the real letters.
+- **Passwords and signatures:** removing or changing a protected PDF's restrictions asks for the owner password; PDF/A export of a password-protected file is refused (it came out without the password); batch workflows keep a file's restrictions; typed passwords never show in the F12 console.
+- **Saving:** Ctrl+S no longer overwrites a file another program or window changed after it was opened; extracting pages, copies and exports refuse a file open in a tab; *Embed fonts* now counts as a change to save; *Compress* in place leaves the original when the result is not smaller.
+- **Forms:** *Flatten* keeps filled-in values that had no drawing (forms filled by websites, pypdf, pdftk); same-name checkboxes (M / F) mark only the clicked one; filling a form also updates what Acrobat shows in LiveCycle (XFA) forms; fields follow their rotation, alignment and comb boxes; merging two copies of a form keeps each total adding its own fields; importing data reads Excel's CSV with accents.
+- **Editing:** editing text in a Word or LaTeX PDF no longer drops letters the embedded font lacks (they go in Helvetica); a line with a bold, colored or raised word in the middle is not flattened silently; *Bring to front / Send to back* keeps a line's color; brightness/contrast keeps inverted scans as they were.
+- **Comments:** editing a comment shows the new text in Acrobat too; deleting one removes all its replies; a text box grows to fit its text.
+- **PDF/A, merging and compression:** PDF/A keeps filled-in values, drops hidden fields instead of showing them and keeps Keywords and Creator; merging keeps the other file's layers (a hidden layer stays hidden) and form settings; transparency in images stays sharp after *Compress*.
+
 ### New in 0.2.0
 
 - **Accessibility check:** Optimize ▸ *Accessibility* (or *Screen reader* in Preflight) lists what a screen reader needs and the PDF lacks: tags, language, title, real text (not scanned), alternate text for figures, descriptions for fields and links, tab order and bookmarks, with the pages of each problem.
@@ -30,14 +47,14 @@ Every version and the `SHA256SUMS` are on the [releases page](https://github.com
 - **Forms and signing:** *Print ▸ Form ▸ Fields only* prints just the filled-in values, to fill a form already on paper; *List box* field (options in view); *Button* field that clears the form or prints (it works in Acrobat too); field *Mask* for any format (9 digit, A letter, O letter or digit, X any), also understood by Acrobat; *Initial every page* puts your signature, small, in the bottom-right corner of each page.
 - **Scans:** OCR, *Convert ▸ Straighten* and batch workflows level a crooked scan (up to 6°, text layer included); *Remove specks* erases loose scanner dots (full stops and i dots stay). Clean background, clean notebook and remove specks only touch full-page scans, never charts or logos.
 - **Reading:** reading mode keeps A−/A+ and Dark page at hand, *Flowing text* shows the page text as paragraphs at any size (reflow), and *Read aloud* has the system voice read the page (speech-dispatcher or espeak-ng on Linux, `say` on macOS, the Windows voice on Windows).
-- **Bookmarks and attachments:** the Bookmarks panel can build the whole outline from the headings (each bookmark points at its heading, and clicking a bookmark, or a contents link inside the PDF, scrolls to that spot on the page); the Attachments panel also lists files inside paperclip comments, and *Comment ▸ Attachment* adds one; a PDF attachment opens in a new tab.
+- **Bookmarks and attachments:** the Bookmarks panel can build the whole outline from the headings (each bookmark points at its heading); the Attachments panel also lists files inside paperclip comments, and *Comment ▸ Attachment* adds one; a PDF attachment opens in a new tab.
 - **Forms:** fields can be nudged, duplicated and deleted from the Rules and Tab panel.
 - **Tags:** *Create tags* also marks headings (by text size), bulleted and numbered lists, and form fields.
 - **Compress and PDF/A:** cleanup also removes editor private data and alternate images; colour scans with no real colour are stored in grayscale (blue ink and stamps stay in colour; a switch in the Compress window turns it off); old LZW streams become Flate. *Convert ▸ PDF/A* also makes PDF/A-3b (keeps attachments, such as an invoice XML) and embeds missing fonts from your computer first.
 - **Search, compare and versions:** *Variations* in the search bar (Ctrl+F) finds plural, feminine and conjugated forms; *Compare* shows replaced text as one *Changed* card with before and after, and *Report PDF…* saves every change with its page; *Versions ▸ Compare* shows what changed since a signed version in one step, also in password-protected files.
 - **Security and signatures:** the password window sets *Edit the content*, *Insert, rotate and delete pages* and screen-reader access separately; the signature check shows the signer certificate's validity and warns when it has expired.
 - **Text found in more PDFs:** files whose fonts are stored once for all pages (common in older generators) showed no text to search, copy or export, and object editing missed their fonts and images; they now work, and redaction also replaces the images under the box in them.
-- **More:** Document properties (Ctrl+D) show the XMP metadata; redaction color (black, white, gray) and ready codes (Personal data, Confidential, Classified); *Remove* takes off the watermark FeatherPDF added; *Bates numbering* block in batch workflows, continuing from file to file across a folder, a *Suffix* field in the Bates window (PROC-000001-A), and *Remove Bates numbering* there takes it off (page numbers stay); *Page boxes ▸ Sheet (MediaBox)* trims or adds paper. *Booklet order* (Pages tab) arranges the pages for a folded booklet: print 2 per sheet, double-sided on the short edge. *Pages ▸ Background* paints a light colour beneath the chosen pages (applying again changes it; Remove takes it off). The watermark can also be an image (a logo, centred and translucent) and can go *behind the content*, so the text stays crisp on top. Applying a watermark again updates the one already there. The *Font* list in the Edit tab now also has the computer's OpenType (.otf) fonts, embedded in the PDF like the TrueType ones, and the list opens wide enough to read long names. *Settings ▸ Documents ▸ Reopen tabs* (off by default) brings back the PDFs that were open when FeatherPDF was closed.
+- **More:** Document properties (Ctrl+D) show the XMP metadata; redaction color (black, white, gray) and ready codes (Personal data, Confidential, Classified); *Remove* takes off the watermark FeatherPDF added; *Bates numbering* block in batch workflows, continuing from file to file across a folder, a *Suffix* field in the Bates window (PROC-000001-A), and *Remove Bates numbering* there takes it off (page numbers stay); *Page boxes ▸ Sheet (MediaBox)* trims or adds paper. *Booklet order* (Pages tab) arranges the pages for a folded booklet: print 2 per sheet, double-sided on the short edge. *Pages ▸ Background* paints a light colour beneath the chosen pages (applying again changes it; Remove takes it off). The watermark can also be an image (a logo, centred and translucent) and can go *behind the content*, so the text stays crisp on top. Applying a watermark again updates the one already there.
 
 ### New in 0.1.11
 
