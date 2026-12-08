@@ -37,6 +37,7 @@ impl DocumentoPdf {
     /// Funde as anotações na página (com `formularios`, também os campos, e o formulário deixa de existir).
     /// Devolve quantas viraram desenho.
     pub fn achatar_anotacoes(&mut self, formularios: bool) -> Result<usize, String> {
+        if formularios { self.aparencias_antes_de_achatar()?; }
         let mut total = 0;
         let mut achatou_campo = false;
         for pagina in 1..=self.total_paginas() {
@@ -92,6 +93,23 @@ impl DocumentoPdf {
         Ok(total)
     }
 
+    /// Campo de texto ou lista com valor e sem /AP (pypdf, pdftk, sites gravam só o /V), ou com /NeedAppearances:
+    /// sem desenhar antes, o achatar o perdia sem aviso (o formulário sai junto). Sem como desenhar, recusa.
+    fn aparencias_antes_de_achatar(&mut self) -> Result<(), String> {
+        let refazer_todas = self.documento.catalog().ok().and_then(|c| c.get(b"AcroForm").ok())
+            .and_then(|a| match a { Object::Reference(r) => self.documento.get_dictionary(*r).ok(), Object::Dictionary(d) => Some(d), _ => None })
+            .and_then(|a| a.get(b"NeedAppearances").ok()).and_then(|n| n.as_bool().ok()).unwrap_or(false);
+        let todos = self.campos();
+        for c in todos.iter().filter(|c| matches!(c.tipo, crate::TipoCampo::Texto { .. } | crate::TipoCampo::Lista { .. }) && !c.valor.is_empty()) {
+            let sem_ap = self.documento.get_dictionary(c.widget).is_ok_and(|d| !d.has(b"AP"));
+            if !sem_ap && !refazer_todas { continue; }
+            if let Err(e) = self.gravar_valor_em(c, &c.valor, &todos) {
+                if sem_ap { return Err(format!("Não achatei: o campo “{}” não tem desenho e o valor dele não se desenha ({e}).", c.nome)); }
+            }
+        }
+        Ok(())
+    }
+
     /// A aparência normal: o stream de /AP /N, ou o do estado /AS (caixa marcada ou não).
     fn aparencia_normal(&self, d: &Dictionary) -> Option<ObjectId> {
         let ap = match d.get(b"AP").ok()? {
@@ -125,6 +143,24 @@ mod testes {
         assert!(relido.anotacoes().is_empty());
         let conteudo = relido.documento.get_page_content(*relido.documento.get_pages().get(&1).unwrap());
         assert!(String::from_utf8_lossy(&conteudo).contains(" Do Q"));
+    }
+
+    #[test]
+    fn campo_so_com_o_valor_entra_na_pagina_ao_achatar() {
+        let mut pdf = crate::testes::pdf_teste();
+        pdf.criar_campo(1, [100.0, 700.0, 250.0, 720.0], &crate::CampoNovo::Texto, "Nome").unwrap();
+        let c = pdf.campos().remove(0);
+        // Como o pypdf grava: só o /V, sem desenho.
+        pdf.documento.get_dictionary_mut(c.campo).unwrap().set("V", lopdf::text_string("Maria Souza"));
+        pdf.documento.get_dictionary_mut(c.widget).unwrap().remove(b"AP");
+        assert_eq!(pdf.achatar_anotacoes(true).unwrap(), 1);
+        assert!(pdf.campos().is_empty());
+        let bytes = pdf.serializar().unwrap();
+        let relido = DocumentoPdf::de_bytes(&bytes, None).unwrap();
+        let fluxos: Vec<String> = relido.documento.objects.values().filter_map(|o| o.as_stream().ok())
+            .map(|s| String::from_utf8_lossy(&s.decompressed_content().unwrap_or_else(|_| s.content.clone())).into_owned()).collect();
+        // "Maria Souza" em hexadecimal, desenhado pela página.
+        assert!(fluxos.iter().any(|f| f.contains("<4D6172696120536F757A61> Tj")) && fluxos.iter().any(|f| f.contains(" Do Q")), "{fluxos:?}");
     }
 
     #[test]

@@ -331,7 +331,7 @@ impl DocumentoPdf {
     }
 
     /// O mesmo, com a lista de campos já lida (`todos`), para quem grava muitos de uma vez.
-    fn gravar_valor_em(&mut self, c: &Campo, valor: &str, todos: &[Campo]) -> Result<(), String> {
+    pub(crate) fn gravar_valor_em(&mut self, c: &Campo, valor: &str, todos: &[Campo]) -> Result<(), String> {
         let faltam: String = valor.chars().filter(|&ch| ch != '\n' && win_ansi(ch).is_none()).collect();
         if !faltam.is_empty() { return Err(format!("A Helvetica do formulário não tem: {faltam}")); }
         match c.tipo {
@@ -358,7 +358,7 @@ impl DocumentoPdf {
                 let estado = if ligar { c.ligado.as_bytes().to_vec() } else { b"Off".to_vec() };
                 self.documento.get_dictionary_mut(c.campo).map_err(|e| e.to_string())?.set("V", Object::Name(estado.clone()));
                 for w in todos.iter().filter(|x| x.campo == c.campo) {
-                    let as_ = if ligar && w.widget == c.widget || (ligar && c.tipo == TipoCampo::Caixa) { w.ligado.as_bytes().to_vec() } else { b"Off".to_vec() };
+                    let as_ = if ligar && w.widget == c.widget || (ligar && c.tipo == TipoCampo::Caixa && w.ligado == c.ligado) { w.ligado.as_bytes().to_vec() } else { b"Off".to_vec() };
                     self.documento.get_dictionary_mut(w.widget).map_err(|e| e.to_string())?.set("AS", Object::Name(as_));
                 }
             }
@@ -860,6 +860,21 @@ mod testes {
         assert_eq!(pdf.resolver_array(af.get(b"Fields").unwrap()).unwrap().len(), 1, "o grupo saiu do /Fields");
     }
     use crate::objetos::testes::pdf_com;
+
+    #[test]
+    fn caixas_de_mesmo_nome_e_valores_diferentes_marcam_so_uma() {
+        let mut pdf = crate::testes::pdf_teste();
+        pdf.criar_campo(1, [100.0, 600.0, 112.0, 612.0], &CampoNovo::Opcao, "Sexo").unwrap();
+        pdf.criar_campo(1, [130.0, 600.0, 142.0, 612.0], &CampoNovo::Opcao, "Sexo").unwrap();
+        // Sem a marca de rádio: duas caixas de marcar com o mesmo nome (M e F), como o Acrobat faz.
+        let grupo = pdf.campos()[0].campo;
+        pdf.documento.get_dictionary_mut(grupo).unwrap().set("Ff", 0);
+        let caixas = pdf.campos();
+        assert!(caixas.iter().all(|c| c.tipo == TipoCampo::Caixa) && caixas[0].ligado != caixas[1].ligado);
+        pdf.preencher(&caixas[1], "x").unwrap();
+        let marcadas: Vec<bool> = pdf.campos().iter().map(|c| c.marcada).collect();
+        assert_eq!(marcadas, [false, true]);
+    }
 
     #[test]
     fn lista_grava_o_valor_de_exportacao() {
