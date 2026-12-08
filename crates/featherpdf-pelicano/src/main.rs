@@ -359,6 +359,8 @@ pub enum Msg {
     Focar(String),
 }
 
+fn data_do_arquivo(p: &std::path::Path) -> Option<std::time::SystemTime> { std::fs::metadata(p).ok()?.modified().ok() }
+
 /// Documento aberto: a estrutura editável (lopdf) e a vista desenhável (Hayro).
 pub struct Aberto {
     /// Único por documento aberto: a resposta de um diálogo só vale para o documento que o abriu.
@@ -505,6 +507,8 @@ pub struct App {
     /// Submenu "Página N ›" aberto no menu da seleção.
     pub contexto_sub: bool,
     pedido_senha: Option<desbloquear::PedidoSenha>,
+    /// Data do arquivo de cada documento (pelo id) quando foi aberto ou salvo aqui: o Ctrl+S confere antes de gravar.
+    datas: HashMap<u64, std::time::SystemTime>,
     propriedades: Option<propriedades::Janela>,
     preflight: preflight::Preflight,
     regras: regras_campos::RegrasUi,
@@ -661,6 +665,7 @@ impl App {
             contexto: None,
             contexto_sub: false,
             pedido_senha: None,
+            datas: HashMap::new(),
             propriedades: None,
             preflight: Default::default(),
             regras: Default::default(),
@@ -1449,7 +1454,9 @@ impl App {
     fn entrar_sem_registro(&mut self, pdf: DocumentoPdf, vis: Visualizador, giro_vista: i64) -> Task<Msg> {
         let tamanhos = vis.tamanhos();
         self.status = trf!("{} página(s)", tamanhos.len());
-        self.aberto = Some(Aberto { id: novo_id(), pdf, vis, tamanhos, giro_vista, voltar: Vec::new(), avancar: Vec::new() });
+        let id = novo_id();
+        if let Some(t) = pdf.origem().and_then(data_do_arquivo) { self.datas.insert(id, t); }
+        self.aberto = Some(Aberto { id, pdf, vis, tamanhos, giro_vista, voltar: Vec::new(), avancar: Vec::new() });
         // Outro documento: o texto guardado e a voz eram do anterior.
         self.texto_da_pagina.0 = 0;
         self.voz.parar();
@@ -1537,6 +1544,11 @@ impl App {
         if !a.pdf.modificado() { self.status = tr("Nada para salvar.").into(); return Task::none(); }
         let (id, origem) = (a.id, a.pdf.origem().map(PathBuf::from));
         let Some(d) = origem else { return self.escolher_destino() };
+        // Outro programa (ou outra janela) gravou o arquivo depois: gravar por cima apagaria o que ele fez.
+        if self.datas.get(&id).is_some_and(|t| data_do_arquivo(&d).is_some_and(|agora| agora != *t)) {
+            self.status = tr("O arquivo mudou no disco depois que foi aberto aqui (outro programa ou janela): salve com outro nome para não apagar essa mudança.").into();
+            return self.escolher_destino();
+        }
         if !ja { return self.gravar_em_segundo_plano(d, true); }
         if let Err((_, e)) = original_sem_assinatura(&d) { self.status = e; return self.escolher_destino(); }
         self.salvar_ja = true;
@@ -1787,6 +1799,7 @@ impl App {
                 let assinado = a.pdf.modificado() && assinar::tem_assinatura(&a.pdf);
                 self.status = match featherpdf_io::salvar_como(&mut a.pdf, &destino) {
                     Ok(()) => {
+                        if let Some(t) = data_do_arquivo(&destino) { self.datas.insert(a.id, t); }
                         // O arquivo salvo reabre girado como a aba está.
                         self.recentes.registrar(&destino, a.pdf.total_paginas());
                         self.recentes.lembrar_giro(&destino, a.giro_vista);
@@ -1806,6 +1819,7 @@ impl App {
                 match r {
                     Ok(()) => {
                         if let Some(p) = self.documento_mut(id) { p.gravado_em(destino.clone()); }
+                        if let Some(t) = data_do_arquivo(&destino) { self.datas.insert(id, t); }
                         // Editado durante a gravação: a cópia fica até o próximo tique trazer a nova.
                         if !self.documento_mut(id).is_some_and(|p| p.modificado()) { recuperacao::apagar(id); }
                         if !self.algum_alterado_alem(None) { recuperacao::apagar_recolhidas(); }
@@ -3049,6 +3063,28 @@ mod testes {
         assert!(c.exists(), "gravou antes de fechar");
         assert!(app.aberto.is_none() && app.perguntar_fechar.is_none());
         let _ = std::fs::remove_file(&c);
+    }
+
+    #[test]
+    fn ctrl_s_nao_grava_por_cima_de_arquivo_mudado_por_fora() {
+        let (mut app, _) = App::novo();
+        let c = temporario("mudado-por-fora");
+        abrir_de(&mut app, &c);
+        // Dois Ctrl+S seguidos: a data gravada pelo próprio app não conta como mudança.
+        for _ in 0..2 {
+            let _ = app.update(Msg::Pag(organizar::Pag::Duplicar));
+            let _ = app.update(Msg::Salvar);
+            assert!(!app.aberto.as_ref().unwrap().pdf.modificado(), "{}", app.status);
+        }
+        // Outro programa grava o arquivo (com outra data).
+        let de_fora = std::fs::read(&c).unwrap();
+        std::fs::write(&c, &de_fora).unwrap();
+        std::fs::File::options().write(true).open(&c).unwrap().set_modified(std::time::SystemTime::now() + std::time::Duration::from_secs(5)).unwrap();
+        let _ = app.update(Msg::Pag(organizar::Pag::Duplicar));
+        let _ = app.update(Msg::Salvar);
+        assert!(app.status.starts_with("O arquivo mudou no disco"), "{}", app.status);
+        assert!(app.aberto.as_ref().unwrap().pdf.modificado());
+        assert_eq!(std::fs::read(&c).unwrap(), de_fora, "não gravou por cima");
     }
 
     #[test]

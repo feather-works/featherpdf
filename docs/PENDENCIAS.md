@@ -112,7 +112,8 @@ Ficam (achados das revisões, não corrigidos):
   sem diferenciar maiúsculas. Ficam: rótulos de página, destinos nomeados e nomes de campo.
   ✅ ActualText em tag cujo /Pg só está no pai (herdado) agora sai. Caminho vetorial só sai com ≥25% sob a caixa. Seleção → tarja usa largura igual por letra.
 - ✅ Senha digitada (certificado, abrir, Proteger) não vai mais ao console F12. Fica: validação da assinatura só lê a última revisão.
-- Gravações de lote não conferem outras abas; duas janelas no mesmo arquivo: a última gravação vence (sem conferir data do arquivo).
+- ✅ Ctrl+S confere a data do arquivo (guardada ao abrir e ao salvar): mudado por outro programa ou janela, não grava por cima,
+  avisa e pede outro nome. Limite: em FAT/exFAT a data tem 2 s; mudança de fora dentro desse tempo passa. Fica: gravações de lote não conferem outras abas.
 - PDF com senha não tem cópia de recuperação (perda total numa queda).
 
 A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` no código):
