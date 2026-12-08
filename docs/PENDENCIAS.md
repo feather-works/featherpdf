@@ -92,6 +92,24 @@ de uma queda ela não volta junto com as cópias de recuperação). Documento nu
 com quebra de linha não volta. **Conferir no app em 11–12/12**: o teste de tela foi interrompido (o usuário usava o computador);
 só os testes de unidade e a conta das traduções passaram. Também: a página onde parou já volta pelos recentes.
 
+Auditoria de 08/12 (três revisões independentes: salvar, tarja/sanitizar, assinatura/senha), corrigido com teste:
+- Embutir fontes não marcava o documento como alterado (Ctrl+S "Nada para salvar", fechar sem perguntar): o `editar` marca sempre.
+- Extrair páginas, cópia para a web, cópia protegida/comprimida, Exportar e o resumo dos comentários recusam um arquivo aberto numa aba.
+- PDF/A de documento aberto com senha saía sem senha (o lopdf tira o /Encrypt do trailer ao abrir): agora impede.
+- Fluxos em lote tiravam as restrições de um PDF só com restrições (`bytes_para_gravar`).
+- Helvetica/Arial/Times/Courier sem /Widths usam as larguras reais (`metricas14.rs`, das AFM do hayro): a tarja marcada à mão
+  sobre boleto/extrato do FPDF não apagava nada, e seleção/objetos saíam deslocados.
+- Sanitizar ▸ Camadas ocultas: imagem/grupo inteiro numa camada oculta vira grupo vazio; o que fica (conteúdo dentro de grupo,
+  anotação, página ilegível) é avisado em vez de "já estava limpo".
+Ficam (achados das revisões, não corrigidos):
+- **Decidir**: "Tirar a senha" e trocar restrições não pedem a senha de dono; PDF só com restrições perde-as num clique.
+- Busca/Achar CPF não olha dentro de Form XObjects (a tarja à mão sobre eles apaga); letras posicionadas uma a uma com Tm não viram linha.
+- Tarja: Autor/Creator do Info e outros lugares (rótulos, destinos, autor de comentários) guardam o nome; "Também tirar metadados" vem desligado.
+  ActualText em tag cujo /Pg só está no pai fica. Caminho vetorial só sai com ≥25% sob a caixa. Seleção → tarja usa largura igual por letra.
+- Senha do certificado pode aparecer no console F12 (mensagem lenta é registrada com o Debug); validação só lê a última revisão.
+- Gravações de lote não conferem outras abas; duas janelas no mesmo arquivo: a última gravação vence (sem conferir data do arquivo).
+- PDF com senha não tem cópia de recuperação (perda total numa queda).
+
 A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` no código):
 - Criar tags: sem tabelas nem artefatos (títulos e listas entraram em 02/12); traços e Form XObject ficam fora (o PDF/UA reclama).
 - ✅ Espaço entre linhas e rubrica seguem o /Rotate da página (corrigido no mesmo dia, com teste de página a 90°).
