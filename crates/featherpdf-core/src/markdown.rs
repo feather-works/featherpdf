@@ -8,7 +8,7 @@ use crate::fluxo::{BlocoFluxo, PaginaFluxo};
 fn escapar(t: &str) -> String {
     let mut s = String::with_capacity(t.len());
     for c in t.chars() {
-        if matches!(c, '\\' | '*' | '_' | '`' | '[' | ']' | '#' | '|' | '<' | '>') { s.push('\\'); }
+        if matches!(c, '\\' | '*' | '_' | '`' | '[' | ']' | '#' | '|' | '<' | '>' | '&') { s.push('\\'); }
         s.push(c);
     }
     s
@@ -22,7 +22,16 @@ fn trechos(v: &[(String, bool)]) -> String {
         if *negrito && !meio.is_empty() { s += &format!("**{}**", escapar(meio)); } else { s += &escapar(meio); }
         s.push_str(&t[t.len() - fim..]);
     }
-    s.trim().to_string()
+    inicio_sem_lista(s.trim())
+}
+
+/// "- x", "+ x", "1. x" e "1) x" no começo viram lista no Markdown; "===" vira título: o sinal ganha a barra.
+fn inicio_sem_lista(t: &str) -> String {
+    let digitos = t.chars().take_while(char::is_ascii_digit).count();
+    let depois = t[digitos..].chars().next();
+    if t.starts_with("- ") || t.starts_with("+ ") || t.starts_with('=') { format!("\\{t}") }
+    else if digitos > 0 && matches!(depois, Some('.' | ')')) && t[digitos + 1..].starts_with(' ') { format!("{}\\{}", &t[..digitos], &t[digitos..]) }
+    else { t.to_string() }
 }
 
 /// Tamanho de letra do corpo: o mais comum entre os parágrafos (pesado pelo comprimento).
@@ -89,6 +98,16 @@ mod testes {
 
     fn par(t: &str, negrito: bool, tamanho: f32) -> BlocoFluxo {
         BlocoFluxo::Paragrafo { trechos: vec![(t.into(), negrito)], tamanho, centro: false, recuo: 0.0, primeira: 0.0 }
+    }
+
+    #[test]
+    fn texto_que_parece_lista_ou_entidade_fica_texto() {
+        use super::*;
+        let t = |x: &str| trechos(&[(x.to_string(), false)]);
+        assert_eq!(t("1. Item"), "1\\. Item");
+        assert_eq!(t("- x"), "\\- x");
+        assert_eq!(t("2026 foi bom"), "2026 foi bom");
+        assert_eq!(t("A &lt; B"), "A \\&lt; B");
     }
 
     #[test]

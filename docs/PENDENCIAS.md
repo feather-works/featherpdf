@@ -134,6 +134,16 @@ Ficam (achados da revisão, não corrigidos):
   /DA (nos campos sem o próprio), /NeedAppearances, /CO e /SigFlags. ✅ Juntar e duplicar tiram o /StructParents das páginas que chegam e das cópias (ficam sem tags, em vez de com as de outra página).
 - ✅ XFDF exportado grava o valor de exportação da lista ("BR"), não o texto mostrado ("Brasil").
 
+Auditoria de 08/12, terceira rodada (compressão e exportação), corrigido com teste:
+- PDF/A redesenha os campos que pediam (/NeedAppearances; valor preenchido saía vazio) e tira anotações e campos escondidos
+  (seção condicional, carimbo oculto) em vez de mostrá-los; mantém Palavras-chave e Criador no Info e no XMP.
+- Comprimir por cima recusa quando o resultado não fica menor (o original fica como estava).
+- Máscara de transparência (/SMask) não vira JPEG; imagem com máscara /Matte não é reduzida sozinha.
+- Cópia para a web (linearizar) mantém o /Info escrito direto no trailer.
+- Markdown: & e "1. ", "- ", "+ " no começo da linha não viram entidade nem lista.
+Ficam: PDF/A tira as chaves próprias do Info e troca o XMP inteiro (uma fatura Factur-X/ZUGFeRD em PDF/A-3 perde o esquema
+fx: e deixa de ser reconhecida como fatura eletrônica: juntar o XMP antigo ao novo depois da 1.0).
+
 A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` no código):
 - Criar tags: sem tabelas nem artefatos (títulos e listas entraram em 02/12); traços e Form XObject ficam fora (o PDF/UA reclama).
 - ✅ Espaço entre linhas e rubrica seguem o /Rotate da página (corrigido no mesmo dia, com teste de página a 90°).
