@@ -182,6 +182,8 @@ impl DocumentoPdf {
                 // shortcut: a cópia sai sem anotações (um campo de formulário não pode ter
                 // dois donos); copiar comentários e links junto quando a aba Comentar existir.
                 copia.remove(b"Annots");
+                // O número dela no /ParentTree é o da original: o leitor de tela leria as tags da outra.
+                copia.remove(b"StructParents");
                 ordem.push(self.documento.add_object(copia));
             }
         }
@@ -248,6 +250,15 @@ impl DocumentoPdf {
         self.documento.max_id = doc.max_id;
         // O catálogo e a raiz do outro ficam soltos; o `serializar` os descarta.
         self.documento.objects.extend(doc.objects);
+        // A árvore de tags do outro fica solta com o catálogo dele: os números de /StructParents das páginas
+        // que chegam apontariam para o /ParentTree deste, e o leitor de tela leria a estrutura errada.
+        for &pg in &novas {
+            let anotacoes = self.lista_anotacoes(pg);
+            if let Ok(d) = self.documento.get_dictionary_mut(pg) { d.remove(b"StructParents"); }
+            for a in anotacoes.iter().filter_map(|a| a.as_reference().ok()) {
+                if let Ok(d) = self.documento.get_dictionary_mut(a) { d.remove(b"StructParent"); }
+            }
+        }
         let p = posicao as usize - 1;
         ids.splice(p..p, novas);
         self.definir_ordem(&ids)?;
@@ -935,6 +946,21 @@ mod testes {
         pdf.girar_paginas(&[1], 90).unwrap();
         let bytes = pdf.serializar().unwrap();
         assert_eq!(DocumentoPdf::de_bytes(&bytes, None).unwrap().total_paginas(), 1);
+    }
+
+    #[test]
+    fn juntar_e_duplicar_tiram_o_numero_da_arvore_de_tags() {
+        let com_tags = || {
+            let mut p = pdf_teste();
+            let id = p.id_pagina(1).unwrap();
+            p.documento.get_dictionary_mut(id).unwrap().set("StructParents", 0);
+            p
+        };
+        let mut a = com_tags();
+        a.inserir_pdf(com_tags(), 2).unwrap();
+        a.duplicar_paginas(&[1]).unwrap();
+        let tem = |p: &DocumentoPdf, n: u32| p.documento.get_dictionary(p.id_pagina(n).unwrap()).unwrap().has(b"StructParents");
+        assert_eq!((tem(&a, 1), tem(&a, 2), tem(&a, 3)), (true, false, false), "a original fica; a cópia e a que chegou saem");
     }
 
     #[test]

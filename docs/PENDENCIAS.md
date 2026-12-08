@@ -131,7 +131,7 @@ Ficam (achados da revisão, não corrigidos):
 - ✅ A aparência do campo segue /MK /R (giro, com /Matrix), /Q (centralizado, à direita) e comb (uma letra por caixinha).
   **Conferir no app em 11–12/12** um formulário do Acrobat em página girada.
 - ✅ Juntar leva as camadas (/OCProperties: lista, desligadas, ordem do painel) e do formulário que entra /DR (fontes que faltam),
-  /DA (nos campos sem o próprio), /NeedAppearances, /CO e /SigFlags. Fica: /StructParents colide ao juntar e duplicar páginas com tags.
+  /DA (nos campos sem o próprio), /NeedAppearances, /CO e /SigFlags. ✅ Juntar e duplicar tiram o /StructParents das páginas que chegam e das cópias (ficam sem tags, em vez de com as de outra página).
 - ✅ XFDF exportado grava o valor de exportação da lista ("BR"), não o texto mostrado ("Brasil").
 
 A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` no código):
