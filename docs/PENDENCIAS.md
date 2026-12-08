@@ -579,6 +579,26 @@ Corrigido neste dia:
 
 Medido em 16/11 (abaixo); falta ver as telas novas rodando.
 
+## Medição de 08/12/2026 — a mesma de 16/11, com a versão de hoje (depois da auditoria)
+
+Mesmos PDFs (manual de 134 p., planta A1 de 5 p., manual juntado 8× com o pdfunite = 1072 p., 92 MB), release,
+um por vez, com outro build (feathersheet) rodando junto em parte do tempo (carga ~3).
+
+| Etapa | Manual 134 p. | Planta A1 5 p. | 1072 páginas |
+|---|---|---|---|
+| Abrir | 19 ms · 45 MB | 69 ms · 71 MB (pico 115) | 189 ms · 184 MB (pico 261) |
+| Rolar tudo a 100% | 1,4 s · 188 MB | 2,5 s · 313 MB | 12,2 s · 544 MB |
+| Rolar tudo a 200% | 1,8 s · 272 MB | — | 19,4 s · 556 MB |
+| Miniaturas de todas | 0,43 s | 1,9 s | 6,0 s (232 guardadas) |
+| Buscar "de" | 49 ms (812) | 119 ms | 1,1 s (6496) |
+| Salvar como | 25 ms (pico 294) | 76 ms (pico 380) | 235 ms (pico 791) |
+| Juntar duas cópias | 37 ms (pico 312) | 24 ms (pico 429) | 0,44 s (pico 953) |
+| **Fechar: agora** | **33 MB** (era 28) | **27 MB** (era 25) | **45 MB** (era 31) |
+
+Igual ou melhor que em 16/11 em quase tudo (rolar a 200% caiu de 30 s para 19 s nas 1072 páginas; abrir +5 MB).
+Fica: depois de fechar sobram 2–14 MB a mais que em 16/11 (no de 1072 páginas, 45 MB contra 31): ver o que
+guarda isso (cache de fontes do sistema, lista de abas, monitor?) se crescer em sessões longas.
+
 ## Medição de 16/11/2026 — memória e tempo (issues #2 e #3)
 
 `FEATHERPDF_MEDIR=arquivo.pdf cargo test --release -p featherpdf-pelicano medir_sessao -- --ignored --nocapture`
