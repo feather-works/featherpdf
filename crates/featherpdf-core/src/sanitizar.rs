@@ -216,8 +216,9 @@ impl DocumentoPdf {
             if n > 0 { relatorio.push(format!("{n} comentário(s) e marcação(ões).")); }
         }
         if op.camadas_ocultas {
-            let (camadas, blocos) = self.tirar_camadas_ocultas(&ids)?;
+            let (camadas, blocos, ficaram) = self.tirar_camadas_ocultas(&ids)?;
             if camadas > 0 { relatorio.push(format!("{camadas} camada(s) oculta(s), com {blocos} trecho(s) de conteúdo.")); }
+            if ficaram > 0 { relatorio.push(format!("{ficaram} camada(s) oculta(s) ficaram no arquivo: o conteúdo delas está dentro de grupos, anotações ou de uma página que não li.")); }
         }
         self.modificado = true;
         Ok(relatorio)
@@ -354,11 +355,21 @@ impl DocumentoPdf {
     }
 
     /// Camadas desligadas na configuração padrão: o conteúdo marcado com elas sai das
-    /// páginas (BDC /OC … EMC) e a camada sai da lista. Devolve (camadas, trechos).
-    fn tirar_camadas_ocultas(&mut self, ids: &[ObjectId]) -> Result<(usize, usize), String> {
+    /// páginas (BDC /OC … EMC) e a camada sai da lista. Devolve (camadas, trechos, camadas que ficaram).
+    fn tirar_camadas_ocultas(&mut self, ids: &[ObjectId]) -> Result<(usize, usize, usize), String> {
         let ocultas: HashSet<ObjectId> = self.camadas().into_iter().filter(|c| !c.visivel).map(|c| c.id).collect();
-        if ocultas.is_empty() { return Ok((0, 0)); }
+        if ocultas.is_empty() { return Ok((0, 0, 0)); }
         let (mut blocos, mut presas) = (0, HashSet::new());
+        // Imagem ou grupo inteiro numa camada oculta: vira um grupo vazio (as páginas continuam a citá-lo).
+        let inteiros: Vec<ObjectId> = self.documento.objects.iter().filter_map(|(&id, o)| {
+            let r = o.as_stream().ok()?.dict.get(b"OC").ok()?.as_reference().ok()?;
+            self.camada_oculta(r, &ocultas).map(|_| id)
+        }).collect();
+        for id in inteiros {
+            blocos += 1;
+            let vazio = lopdf::Stream::new(lopdf::dictionary! { "Type" => "XObject", "Subtype" => "Form", "BBox" => vec![0.into(), 0.into(), 0.into(), 0.into()] }, Vec::new());
+            self.documento.objects.insert(id, Object::Stream(vazio));
+        }
         for &id in ids {
             // Nome da propriedade nos recursos da página → camada.
             let nomes: std::collections::HashMap<Vec<u8>, ObjectId> = self.documento.get_dictionary(id).ok()
@@ -392,8 +403,9 @@ impl DocumentoPdf {
         // Tira das listas só as camadas cujo conteúdo saiu: as que ficaram em grupos, anotações
         // ou OCMD (ou em página ilegível) continuam ocultas; sem a camada, o leitor as mostraria.
         presas.extend(self.camadas_fora_das_paginas());
+        let ficaram = ocultas.intersection(&presas).count();
         let ocultas: HashSet<ObjectId> = ocultas.difference(&presas).copied().collect();
-        if ocultas.is_empty() { return Ok((0, blocos)); }
+        if ocultas.is_empty() { return Ok((0, blocos, ficaram)); }
         let props = self.documento.catalog().ok().and_then(|c| c.get(b"OCProperties").ok()).cloned();
         let limpar = |v: &Object| -> Object {
             match v { Object::Array(a) => Object::Array(a.iter().filter(|o| !o.as_reference().is_ok_and(|r| ocultas.contains(&r))).cloned().collect()), o => o.clone() }
@@ -416,7 +428,7 @@ impl DocumentoPdf {
             }
             _ => {}
         }
-        Ok((ocultas.len(), blocos))
+        Ok((ocultas.len(), blocos, ficaram))
     }
 }
 
@@ -549,10 +561,28 @@ mod testes {
         let rec = pdf.documento.get_dictionary_mut(id).unwrap().get_mut(b"Resources").unwrap().as_dict_mut().unwrap();
         rec.set("Properties", dictionary! { "Oc1" => Object::Reference(g) });
         rec.get_mut(b"XObject").unwrap().as_dict_mut().unwrap().set("Fm1", fm);
-        pdf.sanitizar(OpcoesLimpeza::default()).unwrap();
-        // O conteúdo dentro do grupo não saiu: a camada tem de continuar na lista, desligada.
+        let r = pdf.sanitizar(OpcoesLimpeza::default()).unwrap();
+        // O conteúdo dentro do grupo não saiu: a camada tem de continuar na lista, desligada, e o relatório avisa.
         assert!(pdf.camadas().iter().any(|c| c.id == g && !c.visivel));
+        assert!(r.iter().any(|l| l.starts_with("1 camada(s) oculta(s) ficaram")), "{r:?}");
         assert!(!pdf.texto_pagina(1).unwrap().contains("Segredo"));
+    }
+
+    #[test]
+    fn imagem_numa_camada_oculta_sai_do_arquivo() {
+        let mut pdf = pdf_com("BT /F1 12 Tf 72 500 Td (Fica) Tj ET q 9 0 0 9 0 0 cm /Im1 Do Q");
+        let g = pdf.documento.add_object(dictionary! { "Type" => "OCG", "Name" => Object::string_literal("R") });
+        pdf.documento.catalog_mut().unwrap().set("OCProperties", dictionary! {
+            "OCGs" => vec![Object::Reference(g)], "D" => dictionary! { "OFF" => vec![Object::Reference(g)] } });
+        let im = pdf.documento.add_object(lopdf::Stream::new(dictionary! { "Type" => "XObject", "Subtype" => "Image", "Width" => 1, "Height" => 1,
+            "ColorSpace" => "DeviceGray", "BitsPerComponent" => 8, "OC" => Object::Reference(g) }, b"X".to_vec()));
+        let id = pdf.id_pagina(1).unwrap();
+        pdf.documento.get_dictionary_mut(id).unwrap().get_mut(b"Resources").unwrap().as_dict_mut().unwrap()
+            .get_mut(b"XObject").unwrap().as_dict_mut().unwrap().set("Im1", im);
+        let r = pdf.sanitizar(OpcoesLimpeza::default()).unwrap();
+        assert!(pdf.documento.get_object(im).unwrap().as_stream().unwrap().content.is_empty());
+        assert!(r.iter().any(|l| l.starts_with("1 camada(s) oculta(s), com 1 trecho")), "{r:?}");
+        assert!(pdf.camadas().is_empty() && pdf.texto_pagina(1).unwrap().contains("Fica"));
     }
 
     #[test]
