@@ -273,7 +273,8 @@ impl DocumentoPdf {
         let mut v = Vec::new();
         let mut item = |regra, situacao, detalhe: String| v.push(ItemPdfa { regra, situacao, detalhe });
 
-        let criptografado = doc.trailer.has(b"Encrypt");
+        // O lopdf tira o /Encrypt do trailer ao abrir: sem o tem_senha, o PDF/A sairia sem senha e sem aviso.
+        let criptografado = doc.trailer.has(b"Encrypt") || self.tem_senha();
         item("Sem senha nem criptografia", if criptografado { Situacao::Impede } else { Situacao::Ok },
             if criptografado { "Tire a proteção em Proteger antes.".into() } else { String::new() });
 
@@ -469,6 +470,15 @@ mod testes {
         assert_eq!(data_iso("D:20261019143000-03'00'").as_deref(), Some("2026-10-19T14:30:00-03:00"));
         assert_eq!(data_iso("D:2026").as_deref(), Some("2026-01-01T00:00:00Z"));
         assert_eq!(data_iso("lixo"), None);
+    }
+
+    #[test]
+    fn documento_aberto_com_senha_impede() {
+        let p = crate::otimizar::Protecao { senha_abrir: "abre".into(), limitar: None, aes256: true };
+        let bytes = crate::testes::pdf_teste().protegido(&p).unwrap();
+        let aberto = DocumentoPdf::de_bytes_com_senha(&bytes, None, Some("abre")).unwrap();
+        let item = aberto.verificar_pdfa().into_iter().find(|i| i.regra == "Sem senha nem criptografia").unwrap();
+        assert!(item.situacao == Situacao::Impede);
     }
 
     #[test]
