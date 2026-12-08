@@ -40,6 +40,7 @@ impl App {
             }
             Cp::Destino(_, _, None) => {}
             Cp::Destino(doc, _, Some(_)) if Some(doc) != self.id_aberto() => self.status = crate::idioma::tr("O documento mudou: a cópia não foi gerada.").into(),
+            Cp::Destino(_, _, Some(destino)) if self.recusar_aberto(&destino) => {}
             Cp::Destino(_, c, Some(destino)) => if let Some(a) = &self.aberto {
                 let pdf = a.pdf.clone();
                 self.status = trf!("Gerando {}…", destino.display());

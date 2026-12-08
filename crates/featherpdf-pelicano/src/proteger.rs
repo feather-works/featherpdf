@@ -266,6 +266,7 @@ impl App {
                 }, |d| Msg::Prot(Pr::Destino(d)));
             }
             Pr::Destino(None) => {}
+            Pr::Destino(Some((destino, _))) if self.recusar_aberto(&destino) => {}
             Pr::Destino(Some((destino, bytes))) => {
                 match featherpdf_io::gravar_pdf(&destino, &bytes) {
                     Ok(()) => {

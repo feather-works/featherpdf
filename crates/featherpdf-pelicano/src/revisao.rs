@@ -145,14 +145,10 @@ impl App {
                 }, |d| Msg::Rev(Rv::ResumoPara(d)));
             }
             Rv::ResumoPara(None) => {}
+            Rv::ResumoPara(Some(destino)) if self.recusar_aberto(&destino) => {}
             Rv::ResumoPara(Some(destino)) => {
                 let Some(a) = self.aberto.as_ref() else { return Task::none() };
                 let texto = resumo(&nome_do_doc(&self.nome_documento()), &a.pdf.anotacoes());
-                // Destino igual ao arquivo aberto apagaria o documento: recusa.
-                if a.pdf.origem().is_some_and(|o| o == destino) {
-                    self.status = tr("Escolha outro nome: o resumo não pode ficar por cima do documento aberto.").into();
-                    return Task::none();
-                }
                 let feito = featherpdf_io::criar_a4().and_then(|mut pdf| {
                     pdf.escrever_texto_corrido(&texto)?;
                     pdf.serializar()

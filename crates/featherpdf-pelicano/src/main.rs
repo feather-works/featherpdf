@@ -845,6 +845,13 @@ impl App {
         self.guias.iter().position(|g| g.as_ref().is_some_and(|g| mesma(&g.aberto)))
     }
 
+    /// Gravar um arquivo novo por cima de um aberto numa aba (até a da frente) apagaria o que se grava ou o documento.
+    pub(crate) fn recusar_aberto(&mut self, destino: &std::path::Path) -> bool {
+        let aberto = self.aba_do_arquivo(destino).is_some();
+        if aberto { self.status = tr("Esse arquivo está aberto numa aba: feche-a ou escolha outro nome.").into(); }
+        aberto
+    }
+
     fn ir_para_aba(&mut self, i: usize) -> Task<Msg> {
         if i == self.ativa || i >= self.guias.len() { return Task::none(); }
         let Some(g) = self.guias[i].take() else { return Task::none() };
@@ -1019,6 +1026,8 @@ impl App {
                 // Quem troca o documento inteiro (cópia feita em fundo) traz o arquivo de quando copiou:
                 // depois de um "Salvar como" no meio, o Ctrl+S gravaria por cima do original.
                 if let Some(o) = origem { a.pdf.gravado_em(o); }
+                // Nem toda função do core marca (Embutir fontes não marcava: Ctrl+S dizia "Nada para salvar").
+                a.pdf.marcar_modificado();
                 self.ultima_edicao_ok = true;
                 self.objetos.clear();
                 self.selecao_texto = None;

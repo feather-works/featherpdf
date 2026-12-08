@@ -233,6 +233,7 @@ impl App {
             // Outro documento veio para a frente com o diálogo aberto: não exporta o errado.
             Ex::Destino(pedido, Some(_)) if pedido != doc => self.status = tr("O documento mudou: nada foi exportado. Exporte de novo.").into(),
             Ex::Destino(_, Some(destino)) => {
+                if self.recusar_aberto(&destino) { return Task::none(); }
                 let Some(a) = &self.aberto else { return Task::none() };
                 let (pdf, vis) = (a.pdf.clone(), a.vis.clone());
                 let e = &mut self.exportar;

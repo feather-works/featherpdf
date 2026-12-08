@@ -325,6 +325,7 @@ impl App {
                         .map(|h| h.path().to_path_buf())
                 }, |d| Msg::Pag(Pag::ExtrairPara(d)));
             }
+            Pag::ExtrairPara(Some(destino)) if self.recusar_aberto(&destino) => {}
             Pag::ExtrairPara(Some(destino)) => if let Some(a) = &self.aberto {
                 let alvo = self.alvo();
                 match a.pdf.extrair_para_gravar(&alvo).and_then(|b| featherpdf_io::gravar_pdf(&destino, &b)) {
