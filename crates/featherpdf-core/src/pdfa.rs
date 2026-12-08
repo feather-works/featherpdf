@@ -344,12 +344,33 @@ impl DocumentoPdf {
     /// Converte para PDF/A-2b se nada impedir; `icc` é o perfil sRGB da intenção de saída.
     pub fn converter_pdfa(&mut self, icc: &[u8]) -> Result<(), String> { self.converter_pdfa_parte(icc, 2) }
 
+    /// Anotação e campo escondidos (Hidden, NoView; seção condicional de formulário, carimbo oculto): o PDF/A
+    /// pede todas visíveis e imprimíveis, e mostrá-las cobriria o resto da página. Saem do arquivo.
+    fn tirar_escondidas(&mut self) {
+        let mut campos = HashSet::new();
+        for (_, pg) in self.documento.get_pages() {
+            let lista = self.lista_anotacoes(pg);
+            let escondida = |o: &Object| o.as_reference().ok().and_then(|r| self.documento.get_dictionary(r).ok())
+                .is_some_and(|d| nome(d, b"Subtype") != Some(b"Popup") && d.get(b"F").and_then(Object::as_i64).unwrap_or(0) & 0b100010 != 0);
+            let (sai, fica): (Vec<Object>, Vec<Object>) = lista.into_iter().partition(escondida);
+            if sai.is_empty() { continue; }
+            for r in sai.iter().filter_map(|o| o.as_reference().ok()) {
+                if self.documento.get_dictionary(r).ok().and_then(|d| nome(d, b"Subtype")) == Some(b"Widget") { campos.insert(r); }
+            }
+            if let Ok(d) = self.documento.get_dictionary_mut(pg) { d.set("Annots", fica); }
+        }
+        if !campos.is_empty() { self.tirar_campos(&campos); }
+    }
+
     /// Converte para PDF/A-2b (`parte` 2: os anexos saem) ou PDF/A-3b (3: os anexos ficam, descritos).
     pub fn converter_pdfa_parte(&mut self, icc: &[u8], parte: u8) -> Result<(), String> {
         let parte = if parte == 3 { 3 } else { 2 };
         if let Some(i) = self.verificar_pdfa_parte(parte).into_iter().find(|i| i.situacao == Situacao::Impede) {
             return Err(format!("{}: {}", i.regra, i.detalhe));
         }
+        // O PDF/A tira o /NeedAppearances: campo preenchido por site ou pdftk (só o /V) sairia vazio.
+        self.aparencias_antes_de_achatar()?;
+        self.tirar_escondidas();
         let doc = &mut self.documento;
         if doc.version.as_str() > "1.7" { doc.version = "1.7".into(); }
 
@@ -479,6 +500,24 @@ mod testes {
         let aberto = DocumentoPdf::de_bytes_com_senha(&bytes, None, Some("abre")).unwrap();
         let item = aberto.verificar_pdfa().into_iter().find(|i| i.regra == "Sem senha nem criptografia").unwrap();
         assert!(item.situacao == Situacao::Impede);
+    }
+
+    #[test]
+    fn escondidas_saem_em_vez_de_aparecer() {
+        let mut pdf = crate::testes::pdf_teste();
+        pdf.criar_campo(1, [100.0, 700.0, 250.0, 720.0], &crate::CampoNovo::Texto, "Visivel").unwrap();
+        pdf.criar_campo(1, [100.0, 600.0, 250.0, 620.0], &crate::CampoNovo::Texto, "Condicional").unwrap();
+        let cond = pdf.campos().into_iter().find(|c| c.nome == "Condicional").unwrap();
+        pdf.documento.get_dictionary_mut(cond.widget).unwrap().set("F", 2);
+        let id = pdf.id_pagina(1).unwrap();
+        let carimbo = pdf.documento.add_object(dictionary! { "Type" => "Annot", "Subtype" => "Stamp", "F" => 32, "Rect" => vec![0.into(); 4] });
+        let mut lista = pdf.lista_anotacoes(id);
+        lista.push(carimbo.into());
+        pdf.documento.get_dictionary_mut(id).unwrap().set("Annots", lista);
+        pdf.tirar_escondidas();
+        let nomes: Vec<String> = pdf.campos().into_iter().map(|c| c.nome).collect();
+        assert_eq!(nomes, ["Visivel"]);
+        assert_eq!(pdf.lista_anotacoes(id).len(), 1, "o carimbo escondido e o campo condicional saem");
     }
 
     #[test]

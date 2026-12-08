@@ -95,7 +95,7 @@ impl DocumentoPdf {
 
     /// Campo de texto ou lista com valor e sem /AP (pypdf, pdftk, sites gravam só o /V), ou com /NeedAppearances:
     /// sem desenhar antes, o achatar o perdia sem aviso (o formulário sai junto). Sem como desenhar, recusa.
-    fn aparencias_antes_de_achatar(&mut self) -> Result<(), String> {
+    pub(crate) fn aparencias_antes_de_achatar(&mut self) -> Result<(), String> {
         let refazer_todas = self.documento.catalog().ok().and_then(|c| c.get(b"AcroForm").ok())
             .and_then(|a| match a { Object::Reference(r) => self.documento.get_dictionary(*r).ok(), Object::Dictionary(d) => Some(d), _ => None })
             .and_then(|a| a.get(b"NeedAppearances").ok()).and_then(|n| n.as_bool().ok()).unwrap_or(false);
