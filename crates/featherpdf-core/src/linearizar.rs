@@ -70,6 +70,8 @@ impl DocumentoPdf {
     pub fn linearizado(&self) -> Result<Vec<u8>, String> {
         if self.tem_senha() { return Err("Tire a senha antes (Proteger → Senha): o PDF linearizado sai sem cifra.".into()); }
         let mut doc = self.documento.clone();
+        // /Info escrito direto no trailer: vira objeto, para entrar na numeração (só a referência é gravada).
+        if let Ok(Object::Dictionary(info)) = doc.trailer.get(b"Info").cloned() { let r = doc.add_object(info); doc.trailer.set("Info", r); }
         crate::podar(&mut doc);
         let raiz = doc.trailer.get(b"Root").and_then(Object::as_reference).map_err(|_| "PDF sem catálogo.")?;
         let paginas: Vec<ObjectId> = crate::paginas_unicas(&doc);
@@ -208,6 +210,17 @@ impl DocumentoPdf {
 #[cfg(test)]
 mod testes {
     use crate::DocumentoPdf;
+    use lopdf::Object;
+
+    #[test]
+    fn info_direto_no_trailer_continua() {
+        let mut pdf = crate::testes::pdf_teste();
+        pdf.documento.trailer.set("Info", lopdf::dictionary! { "Title" => Object::string_literal("Relatorio anual") });
+        let bytes = pdf.linearizado().unwrap();
+        let lido = DocumentoPdf::de_bytes(&bytes, None).unwrap();
+        let info = lido.documento.trailer.get(b"Info").and_then(Object::as_reference).unwrap();
+        assert_eq!(lido.documento.get_dictionary(info).unwrap().get(b"Title").unwrap().as_str().unwrap(), b"Relatorio anual");
+    }
 
     #[test]
     fn primeira_pagina_vem_antes_e_o_arquivo_abre() {

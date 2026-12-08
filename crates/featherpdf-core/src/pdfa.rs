@@ -428,6 +428,8 @@ impl DocumentoPdf {
         let info = info_id.and_then(|id| doc.get_dictionary(id).ok()).cloned().unwrap_or_default();
         let campo = |k: &[u8]| info.get(k).ok().and_then(texto_pdf).filter(|t| !t.trim().is_empty());
         let (titulo, autor, assunto) = (campo(b"Title"), campo(b"Author"), campo(b"Subject"));
+        // Palavras-chave e programa de origem também passam (antes saíam do PDF/A sem aviso).
+        let (chaves, criador) = (campo(b"Keywords"), campo(b"Creator"));
         let criado = campo(b"CreationDate").and_then(|d| data_iso(&d).map(|iso| (d, iso)));
         let agora_pdf = crate::anotacoes::data_pdf();
         let agora_iso = data_iso(&agora_pdf).unwrap_or_default();
@@ -437,6 +439,8 @@ impl DocumentoPdf {
         if let Some(t) = &titulo { novo.set("Title", Object::string_literal(t.as_str())); extra += &format!("<dc:title><rdf:Alt><rdf:li xml:lang=\"x-default\">{}</rdf:li></rdf:Alt></dc:title>", xml(t)); }
         if let Some(t) = &autor { novo.set("Author", Object::string_literal(t.as_str())); extra += &format!("<dc:creator><rdf:Seq><rdf:li>{}</rdf:li></rdf:Seq></dc:creator>", xml(t)); }
         if let Some(t) = &assunto { novo.set("Subject", Object::string_literal(t.as_str())); extra += &format!("<dc:description><rdf:Alt><rdf:li xml:lang=\"x-default\">{}</rdf:li></rdf:Alt></dc:description>", xml(t)); }
+        if let Some(t) = &chaves { novo.set("Keywords", Object::string_literal(t.as_str())); extra += &format!("<pdf:Keywords>{}</pdf:Keywords>", xml(t)); }
+        if let Some(t) = &criador { novo.set("Creator", Object::string_literal(t.as_str())); extra += &format!("<xmp:CreatorTool>{}</xmp:CreatorTool>", xml(t)); }
         if let Some((pdf, iso)) = &criado { novo.set("CreationDate", Object::string_literal(pdf.as_str())); extra += &format!("<xmp:CreateDate>{iso}</xmp:CreateDate>"); }
         novo.set("ModDate", Object::string_literal(agora_pdf.as_str()));
         novo.set("Producer", Object::string_literal(produtor));
@@ -531,10 +535,13 @@ mod testes {
         assert!(pdf.converter_pdfa(b"icc").is_err());
         // Mesmo texto só invisível (camada do OCR): passa e ganha XMP, perfil e ID.
         com_texto(&mut ocr, 3);
+        let info = ocr.documento.add_object(dictionary! { "Keywords" => Object::string_literal("contrato; 2026"), "Creator" => Object::string_literal("Writer") });
+        ocr.documento.trailer.set("Info", info);
         ocr.converter_pdfa(b"icc").unwrap();
         let bytes = ocr.serializar().unwrap();
         let texto = String::from_utf8_lossy(&bytes);
         assert!(texto.contains("<pdfaid:part>2</pdfaid:part>") && texto.contains("GTS_PDFA1"));
+        assert!(texto.contains("<pdf:Keywords>contrato; 2026</pdf:Keywords>") && texto.contains("<xmp:CreatorTool>Writer</xmp:CreatorTool>"));
         let lido = DocumentoPdf::de_bytes(&bytes, None).unwrap();
         assert!(lido.documento.trailer.has(b"ID") && lido.documento.version.as_str() <= "1.7");
     }
