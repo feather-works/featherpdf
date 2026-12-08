@@ -87,6 +87,8 @@ impl DocumentoPdf {
         }
         let d = self.documento.get_dictionary_mut(alvo).map_err(|e| e.to_string())?;
         if texto.is_empty() { d.remove(b"Contents"); } else { d.set("Contents", lopdf::text_string(texto)); }
+        // O texto formatado (/RC, do Acrobat) é o que ele mostra: ficava o antigo e a edição parecia perdida.
+        d.remove(b"RC");
         d.set("M", agora_pdf());
         if let Some((ap, da)) = refeito {
             if let Some(ap) = ap { d.set("AP", ap); }
@@ -370,7 +372,12 @@ mod testes {
         pdf.anotar(1, &AnotacaoNova::Nota { ponto: (300.0, 700.0), texto: "Antes".into() }, "Ana").unwrap();
         pdf.anotar(1, &AnotacaoNova::CaixaTexto { caixa: [72.0, 500.0, 300.0, 560.0], texto: "Velho".into() }, "Ana").unwrap();
         pdf.responder(1, 0, "Resposta", "Bia").unwrap();
+        // Nota vinda do Acrobat: o texto formatado (/RC) repete o texto e é o que ele mostra.
+        let pg = pdf.id_pagina(1).unwrap();
+        let nota = pdf.lista_anotacoes(pg)[0].as_reference().unwrap();
+        pdf.documento.get_dictionary_mut(nota).unwrap().set("RC", Object::string_literal("<body><p>Antes</p></body>"));
         pdf.editar_comentario(1, 0, "Depois").unwrap();
+        assert!(!pdf.documento.get_dictionary(nota).unwrap().has(b"RC"), "o /RC antigo sai");
         pdf.editar_comentario(1, 1, "Caixa nova").unwrap();
         assert!(pdf.editar_comentario(1, 1, "  ").is_err(), "caixa de texto vazia");
         assert!(pdf.editar_comentario(1, 9, "x").is_err());
