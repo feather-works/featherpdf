@@ -278,7 +278,16 @@ impl DocumentoPdf {
     }
 
     fn aparencia_texto(&mut self, c: &Campo, valor: &str, da: &str) -> ObjectId {
+        // /MK /R: campo girado (página a 90°, o Acrobat grava /R 90): o texto corre no lado girado e a
+        // /Matrix leva ao retângulo. /Q: alinhamento (no widget, no campo ou no formulário). Comb: uma letra por caixinha.
+        let num = |id: ObjectId, k: &[u8]| self.documento.get_dictionary(id).ok().and_then(|d| d.get(k).ok()).and_then(|o| o.as_i64().ok());
+        let giro = self.documento.get_dictionary(c.widget).ok().and_then(|d| d.get(b"MK").ok()).and_then(|o| self.dict(o))
+            .and_then(|mk| mk.get(b"R").ok().and_then(|r| r.as_i64().ok())).unwrap_or(0).rem_euclid(360);
+        let alinhar = num(c.widget, b"Q").or_else(|| num(c.campo, b"Q"))
+            .or_else(|| self.acroform().and_then(|af| af.get(b"Q").ok().and_then(|q| q.as_i64().ok()))).unwrap_or(0);
+        let comb = num(c.campo, b"Ff").is_some_and(|f| f & (1 << 24) != 0);
         let (l, a) = (c.caixa[2] - c.caixa[0], c.caixa[3] - c.caixa[1]);
+        let (l, a) = if giro == 90 || giro == 270 { (a, l) } else { (l, a) };
         let multilinha = matches!(c.tipo, TipoCampo::Texto { multilinha: true });
         let t = match tamanho_do_da(da) { t if t > 0.0 => t, _ if multilinha => 10.0, _ => (a * 0.65).clamp(4.0, 12.0) };
         let mut conteudo = String::from("/Tx BMC q BT /Helv ");
@@ -296,16 +305,31 @@ impl DocumentoPdf {
             v
         } else { vec![valor.replace('\n', " ")] };
         let mut y = if multilinha { a - 2.0 - t * 0.85 } else { (a - t * 0.7) / 2.0 };
-        for linha in linhas {
-            if y < -t { break; }
-            conteudo += &format!("1 0 0 1 2 {y:.2} Tm {} Tj\n", hexa(&linha));
-            y -= t * 1.15;
+        match c.limite.filter(|&n| comb && !multilinha && n > 0) {
+            Some(n) => {
+                let celula = l / n as f32;
+                for (i, ch) in linhas[0].chars().take(n).enumerate() {
+                    let letra = ch.to_string();
+                    let x = i as f32 * celula + (celula - largura_texto(&letra, FontePdf::Helvetica, t)) / 2.0;
+                    conteudo += &format!("1 0 0 1 {x:.2} {y:.2} Tm {} Tj\n", hexa(&letra));
+                }
+            }
+            None => for linha in linhas {
+                if y < -t { break; }
+                let w = largura_texto(&linha, FontePdf::Helvetica, t);
+                let x = match alinhar { 1 => (l - w) / 2.0, 2 => l - 2.0 - w, _ => 2.0 };
+                conteudo += &format!("1 0 0 1 {x:.2} {y:.2} Tm {} Tj\n", hexa(&linha));
+                y -= t * 1.15;
+            },
         }
         conteudo += "ET Q EMC";
-        self.documento.add_object(Stream::new(dictionary! {
+        let mut dic = dictionary! {
             "Type" => "XObject", "Subtype" => "Form", "BBox" => retangulo([0.0, 0.0, l, a]),
             "Resources" => dictionary! { "Font" => dictionary! { "Helv" => DocumentoPdf::fonte_helvetica(false) } },
-        }, conteudo.into_bytes()))
+        };
+        let matriz: Option<[f32; 6]> = match giro { 90 => Some([0.0, 1.0, -1.0, 0.0, a, 0.0]), 180 => Some([-1.0, 0.0, 0.0, -1.0, l, a]), 270 => Some([0.0, -1.0, 1.0, 0.0, 0.0, l]), _ => None };
+        if let Some(m) = matriz { dic.set("Matrix", m.iter().map(|&x| Object::Real(x)).collect::<Vec<_>>()); }
+        self.documento.add_object(Stream::new(dic, conteudo.into_bytes()))
     }
 
     /// Grava o valor do campo: texto e lista recebem o texto; caixa e opção
@@ -868,6 +892,37 @@ mod testes {
         assert_eq!(pdf.resolver_array(af.get(b"Fields").unwrap()).unwrap().len(), 1, "o grupo saiu do /Fields");
     }
     use crate::objetos::testes::pdf_com;
+
+    #[test]
+    fn aparencia_segue_giro_alinhamento_e_comb() {
+        let mut pdf = crate::testes::pdf_teste();
+        for (n, y) in [("Girado", 700.0), ("Meio", 650.0), ("Cpf", 600.0)] {
+            pdf.criar_campo(1, [100.0, y, 200.0, y + 20.0], &CampoNovo::Texto, n).unwrap();
+        }
+        let campo = |p: &DocumentoPdf, n: &str| p.campos().into_iter().find(|c| c.nome == n).unwrap();
+        let g = campo(&pdf, "Girado");
+        pdf.documento.get_dictionary_mut(g.widget).unwrap().set("MK", dictionary! { "R" => 90 });
+        let m = campo(&pdf, "Meio");
+        pdf.documento.get_dictionary_mut(m.campo).unwrap().set("Q", 1);
+        let c = campo(&pdf, "Cpf");
+        pdf.documento.get_dictionary_mut(c.campo).unwrap().set("Ff", 1 << 24);
+        pdf.documento.get_dictionary_mut(c.campo).unwrap().set("MaxLen", 4);
+        for (n, v) in [("Girado", "ab"), ("Meio", "ab"), ("Cpf", "1234")] { let x = campo(&pdf, n); pdf.preencher(&x, v).unwrap(); }
+        let ap = |p: &DocumentoPdf, n: &str| {
+            let w = campo(p, n).widget;
+            let r = p.documento.get_dictionary(w).unwrap().get(b"AP").unwrap().as_dict().unwrap().get(b"N").unwrap().as_reference().unwrap();
+            let s = p.documento.get_object(r).unwrap().as_stream().unwrap().clone();
+            (s.dict, String::from_utf8_lossy(&s.content).into_owned())
+        };
+        let (d, _) = ap(&pdf, "Girado");
+        assert_eq!(d.get(b"BBox").unwrap().as_array().unwrap()[2].as_float().unwrap(), 20.0, "lado girado");
+        assert!(d.has(b"Matrix"));
+        let (_, meio) = ap(&pdf, "Meio");
+        let x: f32 = meio.split("1 0 0 1 ").nth(1).unwrap().split(' ').next().unwrap().parse().unwrap();
+        assert!(x > 30.0, "centralizado: {meio}");
+        let (_, cpf) = ap(&pdf, "Cpf");
+        assert_eq!(cpf.matches(" Tj").count(), 4, "uma letra por caixinha: {cpf}");
+    }
 
     #[test]
     fn preencher_tira_o_xfa_com_os_valores_velhos() {
