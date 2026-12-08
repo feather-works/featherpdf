@@ -126,7 +126,8 @@ Auditoria de 08/12, segunda rodada (páginas e formulários), corrigido com test
 - Importar dados de CSV do Excel em português (Windows-1252) estragava os acentos e recusava tudo (`texto_de_planilha`).
 Ficam (achados da revisão, não corrigidos):
 - Mover/inverter páginas deixa o XFA (no Acrobat os campos podem sair na página errada; não testado).
-- Juntar duas cópias de formulário com cálculo: "Total 2" continua somando "Preço" e "Frete" da primeira.
+- ✅ Juntar duas cópias de formulário com conta: a conta feita no FeatherPDF passa a usar os nomes novos ("Total 2" soma "Preço 2").
+  Fica: conta escrita só em JavaScript por outro programa (sem a nossa marca) continua com os nomes velhos.
 - A aparência do campo ignora /MK /R (página a 90°: texto de lado), /Q (centralizado) e comb (caixinhas de CPF).
 - ✅ Juntar leva as camadas (/OCProperties: lista, desligadas, ordem do painel). Fica: não leva /DR, /DA, /NeedAppearances, /CO e
   /SigFlags do formulário que entra; /StructParents colide ao juntar e duplicar páginas com tags.

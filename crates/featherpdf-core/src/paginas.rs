@@ -242,6 +242,7 @@ impl DocumentoPdf {
         }
         let padrao = oc.and_then(|o| o.get(b"D").ok()).and_then(resolver).and_then(|o| o.as_dict().ok());
         let (camadas, desligadas) = (lista(&doc, oc, b"OCGs"), lista(&doc, padrao, b"OFF"));
+        let chegaram: HashSet<ObjectId> = doc.objects.keys().copied().collect();
         self.documento.max_id = doc.max_id;
         // O catálogo e a raiz do outro ficam soltos; o `serializar` os descarta.
         self.documento.objects.extend(doc.objects);
@@ -260,14 +261,24 @@ impl DocumentoPdf {
             let nome = |doc: &lopdf::Document, o: &Object| o.as_reference().ok().and_then(|r| doc.get_dictionary(r).ok())
                 .and_then(|d| d.get(b"T").ok()).and_then(|t| lopdf::decode_text_string(t).ok());
             let mut usados: std::collections::HashSet<String> = todos.iter().filter_map(|o| nome(&self.documento, o)).collect();
+            let mut trocados = std::collections::HashMap::new();
             for c in &campos {
                 let (Some(t), Ok(r)) = (nome(&self.documento, c), c.as_reference()) else { continue };
-                let livre = if usados.contains(&t) { (2..).map(|n| format!("{t} {n}")).find(|n| !usados.contains(n)).unwrap_or_default() } else { t };
+                let livre = if usados.contains(&t) { (2..).map(|n| format!("{t} {n}")).find(|n| !usados.contains(n)).unwrap_or_default() } else { t.clone() };
                 if let Ok(d) = self.documento.get_dictionary_mut(r) { d.set("T", lopdf::text_string(&livre)); }
+                if livre != t { trocados.insert(t, livre.clone()); }
                 usados.insert(livre);
             }
             todos.extend(campos);
             self.documento.get_dictionary_mut(af).map_err(erro)?.set("Fields", todos);
+            // A conta do "Total 2" que chegou somava "Preço" e "Frete" da primeira cópia: passa a usar os nomes novos.
+            if !trocados.is_empty() {
+                for c in self.campos().into_iter().filter(|c| chegaram.contains(&c.campo)) {
+                    let Some(k) = &c.calculo else { continue };
+                    let novo = k.renomear(&trocados);
+                    if &novo != k { self.definir_regras(&c, c.regra.clone(), Some(novo), c.limite)?; }
+                }
+            }
         }
         Ok(n)
     }
@@ -891,6 +902,32 @@ mod testes {
         pdf.girar_paginas(&[1], 90).unwrap();
         let bytes = pdf.serializar().unwrap();
         assert_eq!(DocumentoPdf::de_bytes(&bytes, None).unwrap().total_paginas(), 1);
+    }
+
+    #[test]
+    fn juntar_duas_copias_com_conta_cada_total_soma_os_seus() {
+        use crate::{Calculo, CampoNovo, OpCalculo};
+        let nota = || {
+            let mut p = pdf_teste();
+            for (i, n) in ["Preço", "Frete", "Total", "Dobro"].iter().enumerate() {
+                p.criar_campo(1, [100.0, 700.0 - 30.0 * i as f32, 250.0, 720.0 - 30.0 * i as f32], &CampoNovo::Texto, n).unwrap();
+            }
+            let campo = |p: &DocumentoPdf, n: &str| p.campos().into_iter().find(|c| c.nome == n).unwrap();
+            let total = campo(&p, "Total");
+            p.definir_regras(&total, None, Some(Calculo::Simples(OpCalculo::Soma, vec!["Preço".into(), "Frete".into()])), None).unwrap();
+            let dobro = campo(&p, "Dobro");
+            p.definir_regras(&dobro, None, Some(Calculo::Formula("[Preço] * 2".into())), None).unwrap();
+            p
+        };
+        let mut a = nota();
+        a.inserir_pdf(nota(), 2).unwrap();
+        let valor = |a: &DocumentoPdf, n: &str| a.campos().into_iter().find(|c| c.nome == n).unwrap().valor;
+        for (n, v) in [("Preço", "1"), ("Frete", "1"), ("Preço 2", "10"), ("Frete 2", "5")] {
+            let c = a.campos().into_iter().find(|c| c.nome == n).unwrap();
+            a.preencher(&c, v).unwrap();
+        }
+        assert_eq!((valor(&a, "Total"), valor(&a, "Total 2")), ("2".to_string(), "15".to_string()));
+        assert_eq!((valor(&a, "Dobro"), valor(&a, "Dobro 2")), ("2".to_string(), "20".to_string()));
     }
 
     #[test]

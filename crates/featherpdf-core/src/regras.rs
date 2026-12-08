@@ -279,6 +279,22 @@ impl Calculo {
         }
     }
 
+    /// A mesma conta com os nomes trocados por `mapa` (os que não estão nele ficam).
+    pub(crate) fn renomear(&self, mapa: &std::collections::HashMap<String, String>) -> Calculo {
+        let novo = |n: &str| mapa.get(n).cloned().unwrap_or_else(|| n.to_string());
+        match self {
+            Calculo::Simples(op, v) => Calculo::Simples(*op, v.iter().map(|n| novo(n)).collect()),
+            Calculo::Formula(f) => match pecas(f) {
+                Ok(p) => Calculo::Formula(p.into_iter().map(|p| match p {
+                    Peca::Num(x) => x.to_string(),
+                    Peca::Nome(n) => format!("[{}]", novo(&n)),
+                    Peca::Op(o) => o.to_string(),
+                }).collect::<Vec<_>>().join(" ")),
+                Err(_) => self.clone(),
+            },
+        }
+    }
+
     fn chave(&self) -> String {
         match self {
             Calculo::Simples(op, v) => format!("{}:{}", op.af(), v.join("|")),
