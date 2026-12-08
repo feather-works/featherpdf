@@ -117,6 +117,49 @@ pub(crate) fn texto_do_fluxo(doc: &Document, o: &Object) -> Vec<u8> {
     }
 }
 
+/// O texto de um Form XObject (e dos grupos dentro dele, até 8 níveis), linha por escrita: a busca da
+/// tarja não via um CPF no timbre, carimbo ou página importada. `None` se o conteúdo não se lê.
+pub(crate) fn texto_de_forma(doc: &Document, xid: ObjectId, nivel: u8) -> Option<String> {
+    let Ok(Object::Stream(s)) = doc.get_object(xid) else { return Some(String::new()) };
+    if nivel > 8 || s.dict.get(b"Subtype").and_then(Object::as_name).ok() != Some(b"Form") { return Some(String::new()); }
+    let bytes = s.decompressed_content_with_limit(crate::TETO_FLUXO).unwrap_or_else(|_| s.content.clone());
+    let ops = normalizar(decodificar(&bytes).ok()?.operations);
+    fn dic_de<'a>(doc: &'a Document, o: Option<&'a Object>) -> Option<&'a Dictionary> {
+        match o? { Object::Reference(r) => doc.get_dictionary(*r).ok(), Object::Dictionary(d) => Some(d), _ => None }
+    }
+    let dic = |o| dic_de(doc, o);
+    let recursos = dic(s.dict.get(b"Resources").ok());
+    let lista = |k: &[u8]| recursos.and_then(|r| dic(r.get(k).ok()));
+    let (fontes, xobjetos) = (lista(b"Font"), lista(b"XObject"));
+    let mut texto = String::new();
+    let mut fonte: Option<(&Dictionary, Option<Dictionary>)> = None;
+    for op in &ops {
+        match op.operator.as_str() {
+            "Tf" => fonte = op.operands.first().and_then(|n| n.as_name().ok()).and_then(|n| dic(fontes?.get(n).ok()))
+                .map(|d| (d, copia_para_codificar(d))),
+            "Tj" | "TJ" => {
+                let Some((d, copia)) = &fonte else { continue };
+                let f = Fonte::ler(doc, d, copia.as_ref().unwrap_or(d));
+                let itens: Vec<&Object> = match op.operands.first() { Some(Object::Array(v)) => v.iter().collect(), Some(o) => vec![o], None => vec![] };
+                for i in itens {
+                    match i {
+                        Object::String(b, _) => texto.push_str(&f.texto(b)),
+                        o if o.as_float().is_ok_and(|n| n < -180.0) => texto.push(' '),
+                        _ => {}
+                    }
+                }
+            }
+            "BT" | "T*" => texto.push('\n'),
+            "Td" | "TD" if op.operands.get(1).and_then(|n| n.as_float().ok()).is_some_and(|y| y != 0.0) => texto.push('\n'),
+            "Do" => if let Some(id) = op.operands.first().and_then(|n| n.as_name().ok()).and_then(|n| xobjetos?.get(n).ok()?.as_reference().ok()) {
+                texto.push_str(&texto_de_forma(doc, id, nivel + 1)?);
+            },
+            _ => {}
+        }
+    }
+    Some(texto)
+}
+
 /// Separa os nossos trechos do resto do /Contents; `None` quando não há nenhum (ou eles não estão
 /// nas pontas como o FeatherPDF os põe), e aí a página inteira é editada como antes.
 pub(crate) fn separar_nossos(doc: &Document, id: ObjectId) -> Option<(Fora, Vec<ObjectId>)> {

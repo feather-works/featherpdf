@@ -187,8 +187,18 @@ impl DocumentoPdf {
                     achados.push(Achado { pagina, texto: t[i..f].iter().collect(), caixa, tipo });
                 }
             }
-            // O texto de comentários (nota, caixa de texto) não está no conteúdo da página: a caixa é a da anotação.
             let Ok(id) = self.id_pagina(pagina) else { continue };
+            // Texto dentro de um grupo (timbre, carimbo, página importada): a caixa é a do grupo, que a tarja tira inteiro.
+            let xobjetos = self.recursos(id).1;
+            for (o, l) in a.objetos.iter().zip(&a.lugares).filter(|(o, _)| o.tipo == crate::TipoObjeto::Grupo) {
+                let Some(xid) = a.ops.get(l.insercao).and_then(|op| op.operands.first()).and_then(|n| n.as_name().ok()).and_then(|n| xobjetos.get(n)) else { continue };
+                let Some(texto) = crate::objetos::texto_de_forma(&self.documento, *xid, 0) else { ilegiveis.push(pagina); continue };
+                for linha in texto.lines() {
+                    let t: Vec<char> = linha.chars().collect();
+                    for (i, f, tipo) in trechos(&t, busca, padroes) { achados.push(Achado { pagina, texto: t[i..f].iter().collect(), caixa: o.caixa, tipo }); }
+                }
+            }
+            // O texto de comentários (nota, caixa de texto) não está no conteúdo da página: a caixa é a da anotação.
             for o in self.lista_anotacoes(id) {
                 let d = match &o { Object::Reference(r) => self.documento.get_dictionary(*r).ok(), Object::Dictionary(d) => Some(d), _ => None };
                 let Some(d) = d else { continue };
@@ -202,6 +212,7 @@ impl DocumentoPdf {
             let t: Vec<char> = c.valor.chars().collect();
             for (i, f, tipo) in trechos(&t, busca, padroes) { achados.push(Achado { pagina: c.pagina, texto: t[i..f].iter().collect(), caixa: c.caixa, tipo }); }
         }
+        ilegiveis.dedup();
         (achados, ilegiveis)
     }
 
@@ -778,6 +789,24 @@ mod testes {
         pdf.tarjar(&[(1, [60.0, 690.0, 200.0, 720.0])], "", &|_, _| None).unwrap();
         assert!(!pdf.documento.objects.values().any(tem), "o segredo ficou no arquivo");
         assert!(pdf.lista_anotacoes(id).is_empty());
+    }
+
+    #[test]
+    fn busca_acha_cpf_e_nome_dentro_de_grupo() {
+        let mut pdf = pdf_com("q /Fx Do Q");
+        let id = pdf.id_pagina(1).unwrap();
+        let fonte = pdf.documento.get_dictionary(id).unwrap().get(b"Resources").unwrap().as_dict().unwrap().get(b"Font").unwrap().clone();
+        let dentro = pdf.documento.add_object(Stream::new(dictionary! { "Type" => "XObject", "Subtype" => "Form", "BBox" => vec![0.into(), 0.into(), 50.into(), 50.into()],
+            "Resources" => dictionary! { "Font" => fonte.clone() } }, b"BT /F1 9 Tf 0 0 Td (Maria Souza) Tj ET".to_vec()));
+        let grupo = pdf.documento.add_object(Stream::new(dictionary! { "Type" => "XObject", "Subtype" => "Form", "BBox" => vec![60.into(), 690.into(), 200.into(), 720.into()],
+            "Resources" => dictionary! { "Font" => fonte, "XObject" => dictionary! { "In" => dentro } } },
+            b"BT /F1 9 Tf 60 700 Td (CPF 123.456) Tj (.789-09) Tj ET /In Do".to_vec()));
+        pdf.documento.get_dictionary_mut(id).unwrap().get_mut(b"Resources").unwrap().as_dict_mut().unwrap().set("XObject", dictionary! { "Fx" => grupo });
+        let (achados, ilegiveis) = pdf.achar_para_tarja("maria souza", &[Padrao::Cpf]);
+        assert!(ilegiveis.is_empty());
+        let textos: Vec<&str> = achados.iter().map(|a| a.texto.as_str()).collect();
+        assert_eq!(textos, ["123.456.789-09", "Maria Souza"], "{achados:?}");
+        assert_eq!(achados[0].caixa, [60.0, 690.0, 200.0, 720.0]);
     }
 
     #[test]

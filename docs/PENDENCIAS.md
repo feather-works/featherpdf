@@ -105,7 +105,9 @@ Auditoria de 08/12 (três revisões independentes: salvar, tarja/sanitizar, assi
   `dono_libera`): campo na janela Senha e permissões, só quando o arquivo não foi aberto com ela. **Conferir no app em 11–12/12.**
   Fica: as outras saídas (exportar texto/imagens, imprimir) não seguem as permissões do arquivo.
 Ficam (achados das revisões, não corrigidos):
-- Busca/Achar CPF não olha dentro de Form XObjects (a tarja à mão sobre eles apaga); letras posicionadas uma a uma com Tm não viram linha.
+- ✅ Busca/Achar CPF olha dentro de Form XObjects (timbre, carimbo, página importada; grupos dentro de grupos até 8 níveis): o
+  achado vale pela caixa do grupo inteiro, que a tarja tira inteiro (página importada como grupo fica toda preta: a pessoa
+  desmarca na lista). Fica: letras posicionadas uma a uma com Tm não viram linha na página.
 - ✅ Tarja: o texto tarjado sai do Info inteiro (Autor, Criador, chaves próprias), do autor e do texto dos comentários e dos títulos,
   sem diferenciar maiúsculas. Ficam: rótulos de página, destinos nomeados e nomes de campo.
   ✅ ActualText em tag cujo /Pg só está no pai (herdado) agora sai. Caminho vetorial só sai com ≥25% sob a caixa. Seleção → tarja usa largura igual por letra.
