@@ -1588,7 +1588,12 @@ impl App {
 
     fn atualizar(&mut self, msg: Msg) -> Task<Msg> {
         let (status_antes, trabalho_antes, inicio) = (self.status.clone(), self.trabalho_em_curso(), Instant::now());
-        let nome = monitor::nome_curto(&msg);
+        // Mensagem lenta vai para o console (F12) com o Debug: o texto de uma senha digitada fica de fora.
+        let nome = match &msg {
+            Msg::Senha(desbloquear::Sb::Texto(_)) | Msg::Prot(proteger::Pr::Campo(..))
+            | Msg::Assin(assinar::As::Campo(assinar::Campo::Senha, _)) => "(senha)".to_string(),
+            m => monitor::nome_curto(m),
+        };
         // Só a chamada de fora anota: as de dentro (Salvar → Destino) já contam no tempo dela.
         self.monitor.profundidade += 1;
         let tarefa = self.update_interno(msg);

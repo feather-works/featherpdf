@@ -108,7 +108,7 @@ Ficam (achados das revisões, não corrigidos):
 - Busca/Achar CPF não olha dentro de Form XObjects (a tarja à mão sobre eles apaga); letras posicionadas uma a uma com Tm não viram linha.
 - Tarja: Autor/Creator do Info e outros lugares (rótulos, destinos, autor de comentários) guardam o nome; "Também tirar metadados" vem desligado.
   ActualText em tag cujo /Pg só está no pai fica. Caminho vetorial só sai com ≥25% sob a caixa. Seleção → tarja usa largura igual por letra.
-- Senha do certificado pode aparecer no console F12 (mensagem lenta é registrada com o Debug); validação só lê a última revisão.
+- ✅ Senha digitada (certificado, abrir, Proteger) não vai mais ao console F12. Fica: validação da assinatura só lê a última revisão.
 - Gravações de lote não conferem outras abas; duas janelas no mesmo arquivo: a última gravação vence (sem conferir data do arquivo).
 - PDF com senha não tem cópia de recuperação (perda total numa queda).
 
