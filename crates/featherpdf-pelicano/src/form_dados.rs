@@ -25,7 +25,7 @@ impl App {
             Fd::ExportarPara(None) | Fd::ImportarDe(None) => {}
             Fd::ImportarDe(Some(origem)) => {
                 let lido = std::fs::read(&origem).map_err(|e| trf!("Não consegui ler {}: {e}", origem.display()))
-                    .map(|b| String::from_utf8_lossy(&b).into_owned())
+                    .map(|b| featherpdf_core::texto_de_planilha(&b))
                     .and_then(|t| if origem.extension().is_some_and(|e| e.eq_ignore_ascii_case("json")) {
                         featherpdf_core::ler_json_formulario(&t)
                     } else { featherpdf_core::ler_csv_formulario(&t) });

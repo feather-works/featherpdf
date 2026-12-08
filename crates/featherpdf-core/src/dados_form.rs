@@ -104,6 +104,20 @@ fn celulas(linha: &str, sep: char) -> Vec<String> {
     v.into_iter().map(|c| c.trim().to_string()).collect()
 }
 
+/// O texto de um CSV ou JSON: UTF-8 (com ou sem BOM) ou, se não for, Windows-1252, o que o Excel em
+/// português grava ("Cartão" lido como UTF-8 virava "Cart�o" e a importação inteira era recusada).
+pub fn texto_de_planilha(bytes: &[u8]) -> String {
+    let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
+    if let Ok(t) = std::str::from_utf8(bytes) { return t.to_string(); }
+    // 0x80–0x9F do Windows-1252 (0 = sem letra); o resto é igual ao Latin-1.
+    const ALTO: [u16; 32] = [0x20AC, 0, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0, 0x017D, 0,
+        0, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0, 0x017E, 0x0178];
+    bytes.iter().map(|&b| match b {
+        0x80..=0x9F => char::from_u32(ALTO[(b - 0x80) as usize] as u32).filter(|&c| c != '\0').unwrap_or('\u{FFFD}'),
+        b => b as char,
+    }).collect()
+}
+
 /// CSV para (campo, valor): cabeçalho com os nomes e a primeira linha de dados; ou duas
 /// colunas "Campo;Valor", um campo por linha. Aceita `;` (Excel em português) ou `,`.
 pub fn ler_csv_formulario(texto: &str) -> Result<Vec<(String, String)>, String> {
@@ -201,6 +215,8 @@ mod testes {
         assert_eq!(ler_json_formulario(&pdf.formulario_json()).unwrap()[0].1, "Ana \"A\" Lima");
         // CSV horizontal (cabeçalho + dados) e vertical (Campo;Valor).
         assert_eq!(ler_csv_formulario("Nome;Aceito\n\"Bia; B\";não\n").unwrap(), [("Nome".into(), "Bia; B".into()), ("Aceito".into(), "não".into())]);
+        assert_eq!(texto_de_planilha(b"Nome;Cart\xE3o \x80 5\n"), "Nome;Cartão € 5\n");
+        assert_eq!(texto_de_planilha("\u{FEFF}Nome;João".as_bytes()), "Nome;João");
         assert_eq!(ler_csv_formulario("Campo,Valor\nNome,Caio\n").unwrap(), [("Nome".to_string(), "Caio".to_string())]);
         pdf.importar_dados(&ler_csv_formulario("Nome;Aceito\nBia;não").unwrap()).unwrap();
         assert!(pdf.formulario_json().contains(r#""Aceito": false"#));

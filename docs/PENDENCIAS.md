@@ -118,6 +118,20 @@ Ficam (achados das revisões, não corrigidos):
 - ✅ PDF só com restrições tem cópia de recuperação (cifrada como o original, volta com as restrições). Fica: com senha de abrir,
   continua sem cópia (perda total numa queda); fazer exige pedir a senha no meio da recuperação.
 
+Auditoria de 08/12, segunda rodada (páginas e formulários), corrigido com teste:
+- Achatar perdia sem aviso campo de texto/lista só com o /V (pypdf, pdftk, sites): agora desenha antes; sem como desenhar, recusa.
+  Com /NeedAppearances refaz o desenho dos campos com valor. Fica: caixa de marcar sem /AP continua sem desenho.
+- Caixas de marcar com o mesmo nome e valores diferentes (M/F): marcar uma marcava as duas.
+- Preencher tira o XFA (cópia em XML do LiveCycle) que mostrava no Acrobat os valores velhos.
+- Importar dados de CSV do Excel em português (Windows-1252) estragava os acentos e recusava tudo (`texto_de_planilha`).
+Ficam (achados da revisão, não corrigidos):
+- Mover/inverter páginas deixa o XFA (no Acrobat os campos podem sair na página errada; não testado).
+- Juntar duas cópias de formulário com cálculo: "Total 2" continua somando "Preço" e "Frete" da primeira.
+- A aparência do campo ignora /MK /R (página a 90°: texto de lado), /Q (centralizado) e comb (caixinhas de CPF).
+- Juntar não leva /OCProperties (camada desligada aparece em outros leitores), nem /DR, /DA, /NeedAppearances, /CO e
+  /SigFlags do formulário que entra; /StructParents colide ao juntar e duplicar páginas com tags.
+- XFDF exportado grava o texto mostrado da lista ("Brasil") e não o valor de exportação ("BR").
+
 A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` no código):
 - Criar tags: sem tabelas nem artefatos (títulos e listas entraram em 02/12); traços e Form XObject ficam fora (o PDF/UA reclama).
 - ✅ Espaço entre linhas e rubrica seguem o /Rotate da página (corrigido no mesmo dia, com teste de página a 90°).

@@ -82,7 +82,7 @@ pub use divisao::Parte;
 pub use sanitizar::OpcoesLimpeza;
 pub use markdown::markdown;
 pub use caixas::CaixaPagina;
-pub use dados_form::{ler_csv_formulario, ler_json_formulario};
+pub use dados_form::{ler_csv_formulario, ler_json_formulario, texto_de_planilha};
 pub use paginas::{ler_intervalos, FormatoNumero, Numeracao, PosicaoNumero};
 pub use tarja::{Achado, ApagarPixels, Padrao};
 pub use tabela::{CelulaGrade, GradePagina, ImagemGrade};
