@@ -56,9 +56,9 @@ pub fn mandar_para_aberta(caminho: &Path) -> bool {
 /// Passa a escutar os pedidos das próximas instâncias (falhar aqui só desliga o recurso).
 pub fn escutar() {
     let Some(destino) = arquivo() else { return };
-    // Antes de gravar a nossa porta por cima: a que está lá ainda atende? (conectar e fechar; a outra lê uma linha vazia e ignora)
-    let viva = std::fs::read_to_string(&destino).ok().and_then(|t| t.split_whitespace().next()?.parse::<u16>().ok())
-        .is_some_and(|porta| TcpStream::connect_timeout(&SocketAddr::from((Ipv4Addr::LOCALHOST, porta)), Duration::from_millis(300)).is_ok());
+    // Antes de gravar a nossa porta por cima: a que está lá ainda é um FeatherPDF? (senha e caminho vazio: ela
+    // responde "ok" e não abre nada; outro programa que pegou a porta não sabe responder)
+    let viva = std::fs::read_to_string(&destino).ok().is_some_and(|t| responde(&t));
     OUTRA.store(viva, std::sync::atomic::Ordering::Relaxed);
     // A primeira segue dona do instancia.txt (duplo clique vai para ela); gravar por cima e apagar ao sair
     // deixaria uma terceira janela sem achar ninguém, reabrindo as mesmas abas.
@@ -84,6 +84,21 @@ pub fn escutar() {
             if let Some(c) = ler_pedido(conexao, &senha) { let _ = tx.unbounded_send(c); }
         }
     });
+}
+
+/// `porta senha` (o instancia.txt) atende como FeatherPDF.
+fn responde(linha: &str) -> bool {
+    let mut partes = linha.split_whitespace();
+    let (Some(porta), Some(senha)) = (partes.next().and_then(|p| p.parse::<u16>().ok()), partes.next()) else { return false };
+    let conversa = || -> std::io::Result<bool> {
+        let mut c = TcpStream::connect_timeout(&SocketAddr::from((Ipv4Addr::LOCALHOST, porta)), Duration::from_millis(300))?;
+        c.set_read_timeout(Some(Duration::from_millis(500)))?;
+        write!(c, "{senha}\n\n")?;
+        let mut r = String::new();
+        BufReader::new(c).read_line(&mut r)?;
+        Ok(r.trim() == "ok")
+    };
+    conversa().unwrap_or(false)
 }
 
 /// Ao sair: apaga `instancia.txt` se ainda é o desta instância. Sem isso a senha ficava no disco
@@ -150,5 +165,14 @@ mod testes {
         assert_eq!(ler_pedido(ouvinte.accept().unwrap().0, "abc"), None);
         assert_eq!(errado.join().unwrap().trim(), "");
         assert_ne!(senha_aleatoria(), senha_aleatoria());
+        // A conferência da janela nova: senha certa e caminho vazio respondem "ok"; porta de outro programa, não.
+        let viva = std::thread::spawn(move || responde(&format!("{porta} abc")));
+        assert_eq!(ler_pedido(ouvinte.accept().unwrap().0, "abc"), None);
+        assert!(viva.join().unwrap());
+        let outro = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let p2 = outro.local_addr().unwrap().port();
+        let t = std::thread::spawn(move || { let _ = outro.accept(); });
+        assert!(!responde(&format!("{p2} abc")));
+        t.join().unwrap();
     }
 }
