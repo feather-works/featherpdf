@@ -391,7 +391,7 @@ impl DocumentoPdf {
         Ok(())
     }
 
-    fn acroform_mut(&mut self) -> Option<&mut Dictionary> {
+    pub(crate) fn acroform_mut(&mut self) -> Option<&mut Dictionary> {
         let alvo = match self.documento.catalog().ok()?.get(b"AcroForm").ok()? { Object::Reference(r) => Some(*r), _ => None };
         match alvo {
             Some(r) => self.documento.get_dictionary_mut(r).ok(),

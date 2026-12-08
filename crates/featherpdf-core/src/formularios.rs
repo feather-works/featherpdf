@@ -144,6 +144,13 @@ impl DocumentoPdf {
         }
     }
 
+    /// O XFA (LiveCycle) guarda os valores de novo, em XML: depois de preencher aqui, o Acrobat mostraria os
+    /// velhos. Sem ele o leitor usa o AcroForm, que tem os novos.
+    fn tirar_xfa(&mut self) {
+        if let Some(af) = self.acroform_mut() { af.remove(b"XFA"); }
+        if let Ok(c) = self.documento.catalog_mut() { c.remove(b"NeedsRendering"); }
+    }
+
     /// O /DA do widget, ou o padrão do /AcroForm.
     fn da_do_widget(&self, widget: ObjectId) -> String {
         let texto = |o: &Object| o.as_str().ok().map(|s| String::from_utf8_lossy(s).into_owned());
@@ -364,6 +371,7 @@ impl DocumentoPdf {
             }
             TipoCampo::Assinatura | TipoCampo::Botao => return Err("Esse campo não guarda valor.".into()),
         }
+        self.tirar_xfa();
         self.modificado = true;
         Ok(())
     }
@@ -860,6 +868,16 @@ mod testes {
         assert_eq!(pdf.resolver_array(af.get(b"Fields").unwrap()).unwrap().len(), 1, "o grupo saiu do /Fields");
     }
     use crate::objetos::testes::pdf_com;
+
+    #[test]
+    fn preencher_tira_o_xfa_com_os_valores_velhos() {
+        let mut pdf = crate::testes::pdf_teste();
+        pdf.criar_campo(1, [100.0, 700.0, 250.0, 720.0], &CampoNovo::Texto, "Nome").unwrap();
+        pdf.acroform_mut().unwrap().set("XFA", Object::string_literal("<Nome>velho</Nome>"));
+        let c = pdf.campos().remove(0);
+        pdf.preencher(&c, "novo").unwrap();
+        assert!(!pdf.acroform().unwrap().has(b"XFA"));
+    }
 
     #[test]
     fn caixas_de_mesmo_nome_e_valores_diferentes_marcam_so_uma() {
