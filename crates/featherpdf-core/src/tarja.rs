@@ -466,12 +466,20 @@ impl DocumentoPdf {
     pub fn tarjar_titulos(&mut self, textos: &[String]) -> usize {
         let textos: Vec<&String> = textos.iter().filter(|t| !t.trim().is_empty()).collect();
         if textos.is_empty() { return 0; }
+        // O Info inteiro (Autor, Criador e chaves próprias) e, nos comentários, o autor e o texto: o nome tarjado seguia lá.
+        let info = self.documento.trailer.get(b"Info").and_then(Object::as_reference).ok();
         let mut n = 0;
-        for o in self.documento.objects.values_mut() {
+        for (id, o) in self.documento.objects.iter_mut() {
             let Ok(d) = o.as_dict_mut() else { continue };
-            for k in [&b"Title"[..], b"Subject", b"Keywords"] {
-                let Some(antes) = d.get(k).ok().and_then(|t| lopdf::decode_text_string(t).ok()) else { continue };
-                let depois = textos.iter().fold(antes.clone(), |t, x| t.replace(x.as_str(), &"█".repeat(x.chars().count())));
+            let comentario = d.get(b"Subtype").is_ok() && d.has(b"Rect");
+            let chaves: Vec<Vec<u8>> = if Some(*id) == info { d.iter().map(|(k, _)| k.clone()).collect() } else {
+                let mut v: Vec<Vec<u8>> = [&b"Title"[..], b"Subject", b"Keywords", b"Author", b"Creator"].map(<[u8]>::to_vec).to_vec();
+                if comentario { v.extend([b"T".to_vec(), b"Contents".to_vec()]); }
+                v
+            };
+            for k in chaves {
+                let Some(antes) = d.get(&k).ok().filter(|t| t.as_str().is_ok()).and_then(|t| lopdf::decode_text_string(t).ok()) else { continue };
+                let depois = textos.iter().fold(antes.clone(), |t, x| riscar(&t, x));
                 if depois != antes { d.set(k, lopdf::text_string(&depois)); n += 1; }
             }
         }
@@ -495,6 +503,21 @@ impl DocumentoPdf {
         tirar_anexos(&mut self.documento);
         self.modificado = true;
     }
+}
+
+/// `texto` com cada ocorrência de `x` (sem diferenciar maiúsculas) trocada por █, uma por letra.
+fn riscar(texto: &str, x: &str) -> String {
+    let (t, x): (Vec<char>, Vec<char>) = (texto.chars().collect(), x.chars().collect());
+    let igual = |a: char, b: char| a.to_lowercase().eq(b.to_lowercase());
+    let mut saida = String::with_capacity(texto.len());
+    let mut i = 0;
+    while i < t.len() {
+        if i + x.len() <= t.len() && t[i..i + x.len()].iter().zip(&x).all(|(&a, &b)| igual(a, b)) {
+            saida.extend(std::iter::repeat_n('█', x.len()));
+            i += x.len();
+        } else { saida.push(t[i]); i += 1; }
+    }
+    saida
 }
 
 #[cfg(test)]
@@ -796,6 +819,16 @@ mod testes {
         pdf.documento.catalog_mut().unwrap().set("Metadata", xmp);
         assert_eq!(pdf.tarjar_titulos(&["123.456.789-09".into()]), 1);
         assert!(!pdf.documento.catalog().unwrap().has(b"Metadata"));
+        // Info inteiro e o autor dos comentários, sem diferenciar maiúsculas.
+        let mut pdf = pdf_com("BT /F1 12 Tf 72 700 Td (oi) Tj ET");
+        let info = pdf.documento.add_object(dictionary! { "Author" => lopdf::text_string("Joao Silva"), "Cliente" => lopdf::text_string("JOAO SILVA ltda") });
+        pdf.documento.trailer.set("Info", info);
+        let nota = pdf.documento.add_object(dictionary! { "Type" => "Annot", "Subtype" => "Text", "Rect" => vec![0.into(); 4], "T" => lopdf::text_string("joão? não: joao silva") });
+        assert_eq!(pdf.tarjar_titulos(&["Joao Silva".into()]), 3);
+        let ler = |id, k: &[u8]| lopdf::decode_text_string(pdf.documento.get_dictionary(id).unwrap().get(k).unwrap()).unwrap();
+        assert_eq!(ler(info, b"Author"), "██████████");
+        assert_eq!(ler(info, b"Cliente"), "██████████ ltda");
+        assert_eq!(ler(nota, b"T"), "joão? não: ██████████");
     }
 
     #[test]
