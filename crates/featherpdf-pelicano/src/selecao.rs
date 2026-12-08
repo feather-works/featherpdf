@@ -139,11 +139,14 @@ impl App {
 
     /// O texto selecionado (linhas da mesma fileira separadas por espaço, fileiras por quebra de linha)
     /// e uma caixa por linha tocada, no espaço da página.
-    pub fn selecionado(&self) -> Option<(u32, String, Vec<[f32; 4]>)> {
+    pub fn selecionado(&self) -> Option<(u32, String, Vec<[f32; 4]>)> { self.selecionado_com_trechos().map(|(n, t, c, _)| (n, t, c)) }
+
+    /// Como `selecionado`, mais o texto de cada caixa (a tarja troca a caixa aproximada pela das letras).
+    pub fn selecionado_com_trechos(&self) -> Option<(u32, String, Vec<[f32; 4]>, Vec<String>)> {
         let (n, de, ate) = self.selecao_texto?;
         let (indices, linhas) = self.linhas_em_ordem(n)?;
         let o = self.objetos.get(&n)?;
-        let (mut saida, mut caixas) = (String::new(), vec![]);
+        let (mut saida, mut caixas, mut partes) = (String::new(), vec![], vec![]);
         let mut anterior = None;
         for (i, a, b) in trechos(&linhas, de, ate) {
             let ob = o.lista.get(indices[i])?;
@@ -154,12 +157,14 @@ impl App {
                 None => {}
             }
             anterior = Some(linhas[i].fileira);
-            saida.extend(texto.trim_end().chars().skip(a).take(b - a));
+            let parte: String = texto.trim_end().chars().skip(a).take(b - a).collect();
+            saida.push_str(&parte);
+            partes.push(parte);
             let [x0, y0, x1, y1] = ob.caixa;
             let k = (x1 - x0) / linhas[i].letras.max(1) as f32;
             caixas.push([x0 + a as f32 * k, y0, x0 + b as f32 * k, y1]);
         }
-        (!saida.is_empty()).then_some((n, saida, caixas))
+        (!saida.is_empty()).then_some((n, saida, caixas, partes))
     }
 
     pub fn update_selecao(&mut self, m: Sel) -> Task<Msg> {
@@ -175,7 +180,10 @@ impl App {
                 return self.anotar(pagina, AnotacaoNova::Marcacao { tipo, caixas, texto }, tr("Marcado. Ctrl+Z desfaz."));
             }
             Sel::Tarjar => {
-                let Some((pagina, texto, caixas)) = self.selecionado() else { return Task::none() };
+                let Some((pagina, texto, caixas, partes)) = self.selecionado_com_trechos() else { return Task::none() };
+                let pedidos: Vec<([f32; 4], String)> = caixas.iter().copied().zip(partes).collect();
+                let certas = self.aberto.as_ref().map(|a| a.pdf.caixas_dos_trechos(pagina, &pedidos)).unwrap_or_default();
+                let caixas: Vec<[f32; 4]> = caixas.iter().enumerate().map(|(i, c)| certas.get(i).copied().flatten().unwrap_or(*c)).collect();
                 self.selecao_texto = None;
                 self.tarjar_selecao(pagina, caixas, texto);
             }

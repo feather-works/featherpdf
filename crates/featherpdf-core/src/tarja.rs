@@ -165,23 +165,45 @@ fn retangulo(doc: &lopdf::Document, o: Option<&Object>) -> Option<[f32; 4]> {
     (v.len() == 4).then(|| [v[0].min(v[2]), v[1].min(v[3]), v[0].max(v[2]), v[1].max(v[3])])
 }
 
+/// Cada linha de texto da página letra a letra, com a caixa de cada uma (o espaço do recuo não tem caixa).
+fn linhas_com_caixas(a: &crate::objetos::Analise) -> Vec<(Vec<char>, Vec<Option<[f32; 4]>>)> {
+    a.lugares.iter().filter(|l| !l.escritas.is_empty()).map(|lugar| {
+        let (mut t, mut caixas): (Vec<char>, Vec<Option<[f32; 4]>>) = (Vec::new(), Vec::new());
+        for item in lugar.escritas.iter().filter_map(|i| a.letras.get(i)).flatten() {
+            match item {
+                ItemTj::Glifo { texto, caixa, .. } => for c in texto.chars() { t.push(c); caixas.push(Some(*caixa)); },
+                ItemTj::Recuo(n) if n.as_float().unwrap_or(0.0) < -180.0 && t.last() != Some(&' ') => { t.push(' '); caixas.push(None); }
+                ItemTj::Recuo(_) => {}
+            }
+        }
+        (t, caixas)
+    }).collect()
+}
+
 impl DocumentoPdf {
+    /// A caixa das letras de cada (linha, trecho) selecionado na página: a seleção de texto dá a mesma
+    /// largura a todas as letras, e "iiii MMMM" deixava M de fora da tarja. `None` onde não acha.
+    pub fn caixas_dos_trechos(&self, pagina: u32, trechos: &[([f32; 4], String)]) -> Vec<Option<[f32; 4]>> {
+        let Ok(a) = self.analisar_inteira(pagina, true) else { return vec![None; trechos.len()] };
+        let linhas = linhas_com_caixas(&a);
+        trechos.iter().map(|(linha, trecho)| {
+            let busca: Vec<char> = trecho.trim().chars().collect();
+            if busca.is_empty() { return None; }
+            let toca = |c: &[f32; 4]| c[0] < linha[2] && c[2] > linha[0] && c[1] < linha[3] && c[3] > linha[1];
+            linhas.iter().filter(|(_, c)| c.iter().flatten().any(toca)).find_map(|(t, caixas)| {
+                let i = t.windows(busca.len()).position(|w| w == busca.as_slice())?;
+                caixas[i..i + busca.len()].iter().flatten().fold(None, |acc, c| Some(unir(acc, *c)))
+            })
+        }).collect()
+    }
+
     /// Trechos com `busca` (sem diferenciar maiúscula) e com os `padroes`, em todas as páginas, e as
     /// páginas cujo conteúdo não deu para ler (o que estiver nelas não foi procurado).
     pub fn achar_para_tarja(&self, busca: &str, padroes: &[Padrao]) -> (Vec<Achado>, Vec<u32>) {
         let (mut achados, mut ilegiveis) = (Vec::new(), Vec::new());
         for pagina in 1..=self.total_paginas() {
             let Ok(a) = self.analisar_inteira(pagina, true) else { ilegiveis.push(pagina); continue };
-            for lugar in a.lugares.iter().filter(|l| !l.escritas.is_empty()) {
-                // A linha letra a letra, com a caixa de cada uma (o espaço do recuo não tem caixa).
-                let (mut t, mut caixas): (Vec<char>, Vec<Option<[f32; 4]>>) = (Vec::new(), Vec::new());
-                for item in lugar.escritas.iter().filter_map(|i| a.letras.get(i)).flatten() {
-                    match item {
-                        ItemTj::Glifo { texto, caixa, .. } => for c in texto.chars() { t.push(c); caixas.push(Some(*caixa)); },
-                        ItemTj::Recuo(n) if n.as_float().unwrap_or(0.0) < -180.0 && t.last() != Some(&' ') => { t.push(' '); caixas.push(None); }
-                        ItemTj::Recuo(_) => {}
-                    }
-                }
+            for (t, caixas) in linhas_com_caixas(&a) {
                 for (i, f, tipo) in trechos(&t, busca, padroes) {
                     let Some(caixa) = caixas[i..f].iter().flatten().fold(None, |acc, c| Some(unir(acc, *c))) else { continue };
                     achados.push(Achado { pagina, texto: t[i..f].iter().collect(), caixa, tipo });
@@ -922,6 +944,20 @@ mod testes {
         let texto = pdf.texto_pagina(1).unwrap();
         assert!(!texto.contains("SECRET") && !texto.contains("ECRE"), "{texto}");
         assert!(texto.contains("MMMM"), "{texto}");
+    }
+
+    #[test]
+    fn caixa_do_trecho_selecionado_segue_a_largura_das_letras() {
+        let mut pdf = pdf_com("BT /F1 12 Tf 72 700 Td (iiiiiiiiii MMMM) Tj ET");
+        let linha = pdf.objetos(1).unwrap()[0].caixa;
+        // A seleção dá largura igual às 15 letras: "MMMM" começaria em 11/15 da linha.
+        let k = (linha[2] - linha[0]) / 15.0;
+        let aproximada = [linha[0] + 11.0 * k, linha[1], linha[2], linha[3]];
+        let certa = pdf.caixas_dos_trechos(1, &[(aproximada, "MMMM".into())])[0].unwrap();
+        assert!(certa[0] < aproximada[0], "{certa:?} {aproximada:?}");
+        pdf.tarjar(&[(1, certa)], "", &|_, _| None).unwrap();
+        let texto = pdf.texto_pagina(1).unwrap();
+        assert!(!texto.contains('M') && texto.contains("iiii"), "{texto}");
     }
 
     #[test]
