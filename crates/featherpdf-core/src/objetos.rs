@@ -8,7 +8,7 @@
 //! então as linhas seguintes não andam junto.
 //! Texto dentro de Form XObject não é aberto: o grupo inteiro é um objeto.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use lopdf::content::{Content, Operation};
 use lopdf::{Dictionary, Document, Encoding, Object, ObjectId, Stream};
@@ -1135,8 +1135,19 @@ impl DocumentoPdf {
             let copia = copia_para_codificar(dict);
             let fonte = Fonte::ler(&self.documento, dict, copia.as_ref().unwrap_or(dict));
             let formato = if fonte.dois_bytes { lopdf::StringFormat::Hexadecimal } else { lopdf::StringFormat::Literal };
+            // Fonte recortada ("ABCDEF+Calibri", Word, pdfTeX): só tem o desenho das letras já usadas. Uma letra
+            // nova passava pela codificação e sumia na página; só vale a que já aparece nesta fonte na página.
+            let recortada = dict.get(b"BaseFont").and_then(Object::as_name).is_ok_and(|n| n.len() > 7 && n[6] == b'+' && n[..6].iter().all(u8::is_ascii_uppercase));
+            let passo = if fonte.dois_bytes { 2 } else { 1 };
+            let usadas: HashSet<Vec<u8>> = if recortada {
+                self.analisar_inteira(pagina, true).map(|a| a.lugares.iter().filter(|l| l.fonte == lugar.fonte)
+                    .flat_map(|l| l.escritas.iter().filter_map(|i| a.letras.get(i)).flatten().cloned().collect::<Vec<_>>())
+                    .filter_map(|it| match it { ItemTj::Glifo { bytes, .. } => Some(bytes), _ => None }).collect()).unwrap_or_default()
+            } else { HashSet::new() };
             let bytes = fonte.codificacao.as_ref().map(|cod| (Document::encode_text(cod, novo), cod))
-                .filter(|(b, cod)| Document::decode_text(cod, b).ok().as_deref() == Some(novo)).map(|(b, _)| (b, formato));
+                .filter(|(b, cod)| Document::decode_text(cod, b).ok().as_deref() == Some(novo))
+                .filter(|(b, _)| !recortada || b.chunks(passo).all(|c| usadas.contains(c)))
+                .map(|(b, _)| (b, formato));
             (bytes, fonte.nome.clone())
         };
         let primeira = lugar.escritas[0];
@@ -1170,6 +1181,18 @@ pub(crate) mod testes {
     use lopdf::dictionary;
 
     /// Página com duas linhas em Helvetica e uma imagem 2×2.
+    #[test]
+    fn letra_que_a_fonte_recortada_nao_tem_vai_em_helvetica() {
+        let mut pdf = pdf_com("BT /F1 12 Tf 100 700 Td (Total) Tj ET");
+        let id = pdf.id_pagina(1).unwrap();
+        let f1 = pdf.recursos(id).0.get(&b"F1".to_vec()).map(|d| (*d).clone()).unwrap();
+        let fid = pdf.documento.objects.iter().find(|(_, o)| o.as_dict().ok() == Some(&f1)).map(|(k, _)| *k).unwrap();
+        pdf.documento.get_dictionary_mut(fid).unwrap().set("BaseFont", "ABCDEF+Helvetica");
+        assert!(!pdf.editar_texto(1, 0, "Tota").unwrap(), "letras já usadas ficam na fonte do PDF");
+        assert!(pdf.editar_texto(1, 0, "Zebra").unwrap(), "Z, e, b não estão no recorte: Helvetica");
+        assert!(pdf.texto_pagina(1).unwrap().contains("Zebra"));
+    }
+
     #[test]
     fn conteudo_com_nul_no_fim_continua_legivel() {
         assert_eq!(pdf_com("BT /F1 12 Tf 72 700 Td (oi) Tj ET\0\0\x1a\x0c").objetos(1).unwrap().len(), 1);
