@@ -829,6 +829,16 @@ mod testes {
     }
 
     #[test]
+    fn tarja_a_mao_acha_as_letras_da_helvetica_sem_widths() {
+        // 20 "M" (833) + espaço (278) em Helvetica 12: SECRET desenhado de x≈275,3 a ≈323,9 (a 500/1000 ficaria em 198–234).
+        let mut pdf = pdf_com("BT /F1 12 Tf 72 700 Td (MMMMMMMMMMMMMMMMMMMM SECRET) Tj ET");
+        pdf.tarjar(&[(1, [276.0, 690.0, 323.0, 712.0])], "", &|_, _| None).unwrap();
+        let texto = pdf.texto_pagina(1).unwrap();
+        assert!(!texto.contains("SECRET") && !texto.contains("ECRE"), "{texto}");
+        assert!(texto.contains("MMMM"), "{texto}");
+    }
+
+    #[test]
     fn tarja_tira_letra_coberta_pela_metade() {
         let mut pdf = pdf_com("BT /F1 12 Tf 72 700 Td (CPF 123.456.789-09) Tj ET");
         let nove = pdf.achar_para_tarja("09", &[]).0[0].caixa;

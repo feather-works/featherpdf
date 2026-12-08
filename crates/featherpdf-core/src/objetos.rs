@@ -289,6 +289,18 @@ impl<'a> Fonte<'a> {
             let falta = dict.get(b"FontDescriptor").ok().and_then(resolver).and_then(|o| o.as_dict().ok())
                 .and_then(|d| d.get(b"MissingWidth").ok()).map(numero);
             if let Some(m) = falta { padrao = m; }
+            // Fonte padrão sem /Widths (FPDF/TCPDF: boletos, extratos): sem as larguras reais a tarja errava o
+            // lugar das letras e não apagava nada. shortcut: tabela WinAnsi; /Differences e MacRoman acima de 127 saem aproximados.
+            if larguras.is_empty() && falta.is_none() {
+                let n: String = nome.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect();
+                let estilo = n.contains("bold") as usize + 2 * (n.contains("italic") || n.contains("oblique")) as usize;
+                let tabela = if n.contains("helvetica") || n.starts_with("arial") { Some(estilo) }
+                    else if n.starts_with("times") { Some(4 + estilo) } else { None };
+                if n.starts_with("courier") { padrao = 600.0; }
+                if let Some(t) = tabela {
+                    for (k, &w) in crate::metricas14::LARGURAS[t].iter().enumerate() { if w > 0 { larguras.insert(32 + k as u32, w as f32); } }
+                }
+            }
             // Type3 mede no espaço do glifo; a /FontMatrix leva aos milésimos que as outras usam.
             let tipo3 = dict.get(b"Subtype").and_then(Object::as_name).is_ok_and(|s| s == b"Type3");
             let matriz = dict.get(b"FontMatrix").ok().and_then(resolver).and_then(|o| o.as_array().ok()).and_then(|m| m.first()).map(numero);
@@ -1220,8 +1232,8 @@ pub(crate) mod testes {
         assert_eq!(textos(&pdf), ["Ola mundo", "Segunda linha"]);
         let TipoObjeto::Texto { fonte, tamanho, .. } = &obj[0].tipo else { panic!() };
         assert_eq!((fonte.as_str(), *tamanho), ("Helvetica", 12.0));
-        // "Ola mundo" em Helvetica 12 sem /Widths: 9 letras × 6 pt.
-        assert!((obj[0].caixa[0] - 100.0).abs() < 0.01 && (obj[0].caixa[2] - 154.0).abs() < 0.01);
+        // "Ola mundo" em Helvetica 12 sem /Widths: larguras da Helvetica (AFM), 4891/1000 × 12 pt.
+        assert!((obj[0].caixa[0] - 100.0).abs() < 0.01 && (obj[0].caixa[2] - 158.692).abs() < 0.01, "{:?}", obj[0].caixa);
         assert!(obj[1].caixa[1] < 680.0 && obj[1].caixa[3] > 680.0);
         assert_eq!(obj[2].tipo, TipoObjeto::Imagem { largura: 2, altura: 2 });
         assert_eq!(obj[2].caixa, [300.0, 500.0, 350.0, 540.0]);

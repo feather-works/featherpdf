@@ -33,6 +33,7 @@ mod medida;
 mod modelos;
 mod modo_escuro;
 mod navegacao;
+mod metricas14;
 mod objetos;
 mod ordem;
 mod paragrafos;
