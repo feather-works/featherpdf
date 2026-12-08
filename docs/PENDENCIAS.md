@@ -144,6 +144,19 @@ Auditoria de 08/12, terceira rodada (compressão e exportação), corrigido com 
 Ficam: PDF/A tira as chaves próprias do Info e troca o XMP inteiro (uma fatura Factur-X/ZUGFeRD em PDF/A-3 perde o esquema
 fx: e deixa de ser reconhecida como fatura eletrônica: juntar o XMP antigo ao novo depois da 1.0).
 
+Auditoria de 08/12, quarta rodada (edição de conteúdo e comentários), corrigido com teste:
+- Editar texto em fonte recortada ("ABCDEF+Calibri"): letra nunca usada nessa fonte na página vai em Helvetica (sumia).
+- Editar linha com negrito, cor ou expoente no meio: recusa com aviso (o estilo sumia). Vale também para Substituir e
+  refluxo: uma linha mista desfaz a operação inteira com a mensagem.
+- Editar comentário tira o /RC antigo (o Acrobat mostrava o texto velho).
+- Apagar comentário leva respostas em cadeia e os balões delas.
+- Brilho/contraste mantém o escaneado invertido (/Decode [1 0]) invertido.
+- Trazer para frente/mandar para trás: a linha leva a cor, a fonte e o espaçamento dela.
+- Caixa de texto cresce para baixo até caber o texto e recusa letra que a Helvetica não desenha.
+Ficam: comentários em página com /Rotate 90/180/270 saem de lado (caixa de texto, carimbo, nota) e sublinhado/riscado
+seguem o eixo x da página; imagem dentro de recorte compartilhado pode perder o recorte ao reordenar (suspeita).
+Conferir no app em 11–12/12: editar texto num PDF do Word (fonte recortada) e uma linha com palavra em negrito.
+
 A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` no código):
 - Criar tags: sem tabelas nem artefatos (títulos e listas entraram em 02/12); traços e Form XObject ficam fora (o PDF/UA reclama).
 - ✅ Espaço entre linhas e rubrica seguem o /Rotate da página (corrigido no mesmo dia, com teste de página a 90°).

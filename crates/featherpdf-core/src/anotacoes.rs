@@ -226,6 +226,14 @@ impl DocumentoPdf {
             }
             AnotacaoNova::CaixaTexto { caixa: c, texto } => {
                 let tamanho = 11.0;
+                // Letra que a Helvetica não tem saía "?" na página, sem aviso.
+                if let Some(ch) = texto.chars().find(|&ch| ch != '\n' && win_ansi(ch).is_none()) {
+                    return Err(format!("A caixa de texto só desenha letras do português e do inglês; “{ch}” não entra."));
+                }
+                // O que não cabia sumia da página (só ficava no /Contents): a caixa cresce para baixo até caber.
+                let linhas = quebrar(texto, c[2] - c[0] - 8.0, tamanho, FontePdf::Helvetica).len() as f32;
+                let altura = 6.0 + tamanho * 0.8 + (linhas - 1.0).max(0.0) * tamanho * 1.2 + 4.0;
+                let c = &if c[3] - c[1] < altura { [c[0], (c[3] - altura).max(0.0), c[2], c[3]] } else { *c };
                 d.set("Subtype", "FreeText");
                 d.set("Contents", texto_pdf(texto));
                 d.set("DA", Object::string_literal(format!("/Helv {tamanho} Tf 0 g")));

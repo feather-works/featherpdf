@@ -83,16 +83,18 @@ impl DocumentoPdf {
             let nova = lista.pop().and_then(|o| o.as_reference().ok()).ok_or("Falha ao refazer a caixa.")?;
             self.documento.get_dictionary_mut(id).map_err(|e| e.to_string())?.set("Annots", lista);
             let n = self.documento.objects.remove(&nova).and_then(|o| o.as_dict().ok().cloned()).ok_or("Falha ao refazer a caixa.")?;
-            refeito = Some((n.get(b"AP").cloned().ok(), n.get(b"DA").cloned().ok()));
+            refeito = Some((n.get(b"AP").cloned().ok(), n.get(b"DA").cloned().ok(), n.get(b"Rect").cloned().ok()));
         }
         let d = self.documento.get_dictionary_mut(alvo).map_err(|e| e.to_string())?;
         if texto.is_empty() { d.remove(b"Contents"); } else { d.set("Contents", lopdf::text_string(texto)); }
         // O texto formatado (/RC, do Acrobat) é o que ele mostra: ficava o antigo e a edição parecia perdida.
         d.remove(b"RC");
         d.set("M", agora_pdf());
-        if let Some((ap, da)) = refeito {
+        if let Some((ap, da, rect)) = refeito {
             if let Some(ap) = ap { d.set("AP", ap); }
             if let Some(da) = da { d.set("DA", da); }
+            // Texto mais longo: a caixa refeita cresceu para baixo.
+            if let Some(rect) = rect { d.set("Rect", rect); }
         }
         Ok(())
     }
@@ -364,6 +366,19 @@ mod testes {
         pdf.apagar_anotacao(1, 4).unwrap();
         pdf.apagar_anotacao(1, 0).unwrap();
         assert!(pdf.anotacoes().is_empty());
+    }
+
+    #[test]
+    fn caixa_de_texto_cresce_para_caber_e_recusa_letra_que_nao_desenha() {
+        let mut pdf = pdf_com("BT /F1 12 Tf 72 700 Td (Texto) Tj ET");
+        let longo = "linha comprida de comentario ".repeat(12);
+        pdf.anotar(1, &AnotacaoNova::CaixaTexto { caixa: [72.0, 500.0, 252.0, 550.0], texto: longo.clone() }, "Ana").unwrap();
+        let pg = pdf.id_pagina(1).unwrap();
+        let caixa = pdf.lista_anotacoes(pg)[0].as_reference().unwrap();
+        let rect: Vec<f32> = pdf.documento.get_dictionary(caixa).unwrap().get(b"Rect").unwrap().as_array().unwrap().iter().map(|o| o.as_float().unwrap()).collect();
+        assert!(rect[1] < 500.0 && rect[3] == 550.0, "cresceu para baixo: {rect:?}");
+        let err = pdf.anotar(1, &AnotacaoNova::CaixaTexto { caixa: [72.0, 300.0, 252.0, 350.0], texto: "seta →".into() }, "Ana").unwrap_err();
+        assert!(err.contains("“→”"), "{err}");
     }
 
     #[test]
