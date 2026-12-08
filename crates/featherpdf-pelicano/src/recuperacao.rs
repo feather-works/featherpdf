@@ -91,8 +91,9 @@ pub(crate) fn gravar_em(pasta: &Path, docs: Vec<(u64, DocumentoPdf)>) -> Result<
     let mut erro = None;
     let mut falhou: Vec<String> = Vec::new();
     for (id, pdf) in docs {
-        // shortcut: PDF com senha fica sem cópia (sem a senha ela exporia o conteúdo; com ela, reabrir pede a senha); fazer se pedirem.
-        if pdf.tem_senha() { continue; }
+        // A cópia sai cifrada como o original (bytes_para_gravar). PDF só com restrições reabre sem senha e tem cópia.
+        // shortcut: com senha de abrir fica sem cópia (reabrir pediria a senha no meio da recuperação); fazer se pedirem.
+        if pdf.senha_de_abrir().is_some_and(|s| !s.is_empty()) { continue; }
         // Nome de arquivo tem teto de 255 bytes: o do documento entra cortado (sem partir uma letra).
         let mut original = nome_do(&pdf);
         while original.len() > 180 { original.pop(); }
@@ -224,6 +225,28 @@ mod testes {
         drop(pastas);
         assert!(caiu.join("3-relatorio.pdf").exists(), "lida, a cópia fica até a nova existir");
         drop(trava_viva);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn so_com_restricoes_tem_copia_cifrada_e_com_senha_de_abrir_nao() {
+        let base = std::env::temp_dir().join(format!("featherpdf-recuperacao-senha-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let pasta = base.join("1-caiu");
+        std::fs::create_dir_all(&pasta).unwrap();
+        drop(File::create(pasta.join(TRAVA)).unwrap());
+        let perm = featherpdf_core::Permissoes { imprimir: false, alta_qualidade: false, copiar: false, preencher: false, comentar: false, editar: false, montar: false, leitor_de_tela: true };
+        let proteger = |abrir: &str| {
+            let p = featherpdf_core::Protecao { senha_abrir: abrir.into(), limitar: Some((perm, "dono".into())), aes256: true };
+            let b = pdf_de_teste().protegido(&p).unwrap();
+            DocumentoPdf::de_bytes_com_senha(&b, Some(PathBuf::from("/tmp/x.pdf")), (!abrir.is_empty()).then_some(abrir)).unwrap()
+        };
+        gravar_em(&pasta, vec![(1, proteger("")), (2, proteger("abre"))]).unwrap();
+        assert!(!pasta.join("2-x.pdf").exists(), "com senha de abrir não grava cópia");
+        let (docs, pastas, perdidas) = recolher_de(&base);
+        assert_eq!((docs.len(), perdidas), (1, 0));
+        assert!(docs[0].tem_senha() && !docs[0].dono_libera(""), "a cópia volta com as restrições");
+        drop(pastas);
         let _ = std::fs::remove_dir_all(&base);
     }
 
