@@ -1127,6 +1127,15 @@ impl DocumentoPdf {
         Self::validar_indices(&analise, &[objeto])?;
         let lugar = analise.lugares[objeto].clone();
         if lugar.escritas.is_empty() { return Err("Esse objeto não é texto.".into()); }
+        // A linha vira uma escrita só, na fonte e cor do começo: negrito, cor de link ou nota em expoente no meio
+        // sumiriam sem aviso.
+        let (de, ate) = (lugar.escritas[0], *lugar.escritas.last().unwrap_or(&lugar.escritas[0]));
+        let tamanho_tf = |o: &Operation| o.operands.get(1).map(numero);
+        let antes = analise.ops[..de].iter().rev().find(|o| o.operator == "Tf").and_then(tamanho_tf);
+        if analise.ops[de..=ate].iter().any(|o| matches!(o.operator.as_str(), "Ts" | "rg" | "g" | "k" | "sc" | "scn" | "cs" | "gs")
+            || (o.operator == "Tf" && (o.operands.first().and_then(|n| n.as_name().ok()) != Some(lugar.fonte.as_slice()) || tamanho_tf(o) != antes))) {
+            return Err("Esta linha mistura estilos (negrito, cor ou expoente no meio): editá-la apagaria o estilo. Troque a palavra com o texto novo (Inserir) ou edite em outro programa.".into());
+        }
         let id = self.id_pagina(pagina)?;
         // Na fonte original: os bytes, se ela tem todas as letras (vai e volta igual).
         let (na_original, nome_fonte) = {
@@ -1181,6 +1190,14 @@ pub(crate) mod testes {
     use lopdf::dictionary;
 
     /// Página com duas linhas em Helvetica e uma imagem 2×2.
+    #[test]
+    fn editar_linha_com_negrito_no_meio_recusa() {
+        let mut pdf = pdf_com("BT /F1 12 Tf 100 700 Td (Total: ) Tj 1 0 0 rg (R$ 10) Tj 0 g ( pago) Tj ET");
+        let err = pdf.editar_texto(1, 0, "Total: R$ 20 pago").unwrap_err();
+        assert!(err.contains("mistura estilos"), "{err}");
+        assert!(pdf.texto_pagina(1).unwrap().contains("R$ 10"), "nada mudou");
+    }
+
     #[test]
     fn letra_que_a_fonte_recortada_nao_tem_vai_em_helvetica() {
         let mut pdf = pdf_com("BT /F1 12 Tf 100 700 Td (Total) Tj ET");
