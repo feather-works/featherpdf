@@ -128,7 +128,7 @@ Ficam (achados da revisão, não corrigidos):
 - Mover/inverter páginas deixa o XFA (no Acrobat os campos podem sair na página errada; não testado).
 - Juntar duas cópias de formulário com cálculo: "Total 2" continua somando "Preço" e "Frete" da primeira.
 - A aparência do campo ignora /MK /R (página a 90°: texto de lado), /Q (centralizado) e comb (caixinhas de CPF).
-- Juntar não leva /OCProperties (camada desligada aparece em outros leitores), nem /DR, /DA, /NeedAppearances, /CO e
+- ✅ Juntar leva as camadas (/OCProperties: lista, desligadas, ordem do painel). Fica: não leva /DR, /DA, /NeedAppearances, /CO e
   /SigFlags do formulário que entra; /StructParents colide ao juntar e duplicar páginas com tags.
 - XFDF exportado grava o texto mostrado da lista ("Brasil") e não o valor de exportação ("BR").
 

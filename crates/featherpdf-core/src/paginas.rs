@@ -233,6 +233,15 @@ impl DocumentoPdf {
         let campos: Vec<Object> = doc.catalog().ok().and_then(|c| c.get(b"AcroForm").ok()).and_then(resolver)
             .and_then(|af| af.as_dict().ok()?.get(b"Fields").ok()).and_then(resolver)
             .and_then(|f| f.as_array().ok()).map(|v| v.iter().filter(|x| x.as_reference().is_ok()).cloned().collect()).unwrap_or_default();
+        // As camadas do outro também moram no catálogo dele: sem levá-las, a camada desligada (um gabarito)
+        // aparece nos outros leitores.
+        let oc = doc.catalog().ok().and_then(|c| c.get(b"OCProperties").ok()).and_then(resolver).and_then(|o| o.as_dict().ok());
+        fn lista(doc: &lopdf::Document, d: Option<&Dictionary>, k: &[u8]) -> Vec<Object> {
+            d.and_then(|d| d.get(k).ok()).and_then(|o| match o { Object::Reference(r) => doc.get_object(*r).ok(), o => Some(o) })
+                .and_then(|o| o.as_array().ok()).cloned().unwrap_or_default()
+        }
+        let padrao = oc.and_then(|o| o.get(b"D").ok()).and_then(resolver).and_then(|o| o.as_dict().ok());
+        let (camadas, desligadas) = (lista(&doc, oc, b"OCGs"), lista(&doc, padrao, b"OFF"));
         self.documento.max_id = doc.max_id;
         // O catálogo e a raiz do outro ficam soltos; o `serializar` os descarta.
         self.documento.objects.extend(doc.objects);
@@ -241,6 +250,7 @@ impl DocumentoPdf {
         self.definir_ordem(&ids)?;
         // O sumário do outro (que ficou solto com o catálogo dele) entra no fim deste.
         self.pendurar_marcadores_juntados();
+        self.juntar_camadas(&camadas, &desligadas)?;
         if !campos.is_empty() {
             let af = self.garantir_acroform()?;
             let d = self.documento.get_dictionary(af).map_err(erro)?;
@@ -260,6 +270,34 @@ impl DocumentoPdf {
             self.documento.get_dictionary_mut(af).map_err(erro)?.set("Fields", todos);
         }
         Ok(n)
+    }
+
+    /// Põe as camadas (`camadas`, com `desligadas` desligadas) de um PDF juntado no /OCProperties deste.
+    fn juntar_camadas(&mut self, camadas: &[Object], desligadas: &[Object]) -> Result<(), String> {
+        if camadas.is_empty() { return Ok(()); }
+        let resolver = |doc: &lopdf::Document, o: &Object| -> Option<Object> { match o { Object::Reference(r) => doc.get_object(*r).ok().cloned(), o => Some(o.clone()) } };
+        let atual = self.documento.catalog().map_err(erro)?.get(b"OCProperties").ok().cloned();
+        let (dono, mut props) = match atual {
+            Some(Object::Reference(r)) => (Some(r), self.documento.get_dictionary(r).map_err(erro)?.clone()),
+            Some(Object::Dictionary(d)) => (None, d),
+            _ => (None, Dictionary::new()),
+        };
+        let mut padrao = props.get(b"D").ok().and_then(|o| resolver(&self.documento, o)).and_then(|o| o.as_dict().ok().cloned()).unwrap_or_default();
+        let somar = |d: &mut Dictionary, k: &str, mais: &[Object], doc: &lopdf::Document| {
+            let mut v = d.get(k.as_bytes()).ok().and_then(|o| resolver(doc, o)).and_then(|o| o.as_array().ok().cloned()).unwrap_or_default();
+            v.extend(mais.iter().cloned());
+            d.set(k, v);
+        };
+        somar(&mut props, "OCGs", camadas, &self.documento);
+        somar(&mut padrao, "OFF", desligadas, &self.documento);
+        // Com /Order, o painel só lista o que está nela.
+        if padrao.has(b"Order") { somar(&mut padrao, "Order", camadas, &self.documento); }
+        props.set("D", padrao);
+        match dono {
+            Some(r) => { self.documento.objects.insert(r, Object::Dictionary(props)); }
+            None => self.documento.catalog_mut().map_err(erro)?.set("OCProperties", props),
+        }
+        Ok(())
     }
 
     /// Um PDF novo só com as páginas escolhidas, na ordem do documento.
@@ -853,6 +891,26 @@ mod testes {
         pdf.girar_paginas(&[1], 90).unwrap();
         let bytes = pdf.serializar().unwrap();
         assert_eq!(DocumentoPdf::de_bytes(&bytes, None).unwrap().total_paginas(), 1);
+    }
+
+    #[test]
+    fn juntar_leva_as_camadas_e_o_gabarito_continua_desligado() {
+        let camada = |pdf: &mut DocumentoPdf, nome: &str, desligada: bool| {
+            let g = pdf.documento.add_object(dictionary! { "Type" => "OCG", "Name" => Object::string_literal(nome) });
+            let off: Vec<Object> = if desligada { vec![g.into()] } else { vec![] };
+            pdf.documento.catalog_mut().unwrap().set("OCProperties", dictionary! { "OCGs" => vec![Object::from(g)], "D" => dictionary! { "OFF" => off } });
+            // Usada na página, para não sair como objeto sem uso.
+            let id = pdf.id_pagina(1).unwrap();
+            pdf.documento.get_dictionary_mut(id).unwrap().get_mut(b"Resources").unwrap().as_dict_mut().unwrap().set("Properties", dictionary! { "MC0" => g });
+        };
+        let (mut a, mut b) = (pdf_teste(), pdf_teste());
+        camada(&mut a, "Texto", false);
+        camada(&mut b, "Gabarito", true);
+        a.inserir_pdf(b, 2).unwrap();
+        let relido = DocumentoPdf::de_bytes(&a.serializar().unwrap(), None).unwrap();
+        let mut c: Vec<(String, bool)> = relido.camadas().into_iter().map(|c| (c.nome, c.visivel)).collect();
+        c.sort();
+        assert_eq!(c, [("Gabarito".to_string(), false), ("Texto".to_string(), true)]);
     }
 
     #[test]
