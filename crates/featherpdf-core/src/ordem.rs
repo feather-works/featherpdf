@@ -76,10 +76,14 @@ impl DocumentoPdf {
                 remover.extend(inicio..fim);
             } else {
                 // Texto: a matriz da linha já inclui a CTM, então vai como Tm com a CTM limpa.
-                bloco.extend(estado_em(&analise.ops, l.insercao).operacoes());
+                // O estado na primeira escrita: o Word põe a cor e o gs da linha depois do Tm (no insercao a
+                // linha azul ia preta). Entre os pedaços, as trocas de fonte, posição e cor vão junto.
+                let (de, ate) = (l.escritas[0], *l.escritas.last().unwrap_or(&l.escritas[0]));
+                bloco.extend(estado_em(&analise.ops, de).operacoes());
                 bloco.push(Operation::new("BT", vec![]));
                 bloco.push(Operation::new("Tm", l.matriz.iter().map(|&v| Object::Real(v)).collect()));
-                bloco.extend(l.escritas.iter().map(|&i| analise.ops[i].clone()));
+                const ESTADO: [&str; 16] = ["Tf", "Tc", "Tw", "Tz", "TL", "Ts", "Tr", "Td", "TD", "rg", "g", "k", "sc", "scn", "cs", "gs"];
+                bloco.extend((de..=ate).filter(|i| l.escritas.contains(i) || ESTADO.contains(&analise.ops[*i].operator.as_str())).map(|i| analise.ops[i].clone()));
                 bloco.push(Operation::new("ET", vec![]));
                 remover.extend(l.escritas.iter().copied());
             }
@@ -106,6 +110,18 @@ impl DocumentoPdf {
 mod testes {
     use crate::objetos::testes::pdf_com;
     use crate::TipoObjeto;
+
+    #[test]
+    fn linha_azul_do_word_vai_para_tras_ainda_azul() {
+        let mut pdf = pdf_com("BT /F1 12 Tf 1 0 0 1 100 700 Tm 0 0 1 rg (Azul) Tj ET 0 g BT /F1 12 Tf 1 0 0 1 100 600 Tm (Preto) Tj ET");
+        pdf.reordenar_objetos(1, &[1], false).unwrap();
+        pdf.reordenar_objetos(1, &[1], false).unwrap();
+        let conteudo = String::from_utf8_lossy(&pdf.documento.get_page_content(*pdf.documento.get_pages().get(&1).unwrap())).into_owned();
+        // Antes do "Azul", a última cor de preenchimento é a azul.
+        let azul = conteudo.find("(Azul)").unwrap();
+        let cor = conteudo[..azul].rfind(" rg").map(|i| &conteudo[..i]).and_then(|c| c.rsplit(['\n', 'q']).next()).unwrap_or("");
+        assert!(cor.trim_end().ends_with("0 0 1"), "{conteudo}");
+    }
 
     #[test]
     fn retangulo_vermelho_vai_para_a_frente_com_a_cor() {
