@@ -101,8 +101,10 @@ Auditoria de 08/12 (três revisões independentes: salvar, tarja/sanitizar, assi
   sobre boleto/extrato do FPDF não apagava nada, e seleção/objetos saíam deslocados.
 - Sanitizar ▸ Camadas ocultas: imagem/grupo inteiro numa camada oculta vira grupo vazio; o que fica (conteúdo dentro de grupo,
   anotação, página ilegível) é avisado em vez de "já estava limpo".
+- "Tirar a senha" e "Proteger e salvar cópia" num arquivo com restrições pedem a senha do dono (decidido pelo usuário em 08/12;
+  `dono_libera`): campo na janela Senha e permissões, só quando o arquivo não foi aberto com ela. **Conferir no app em 11–12/12.**
+  Fica: as outras saídas (exportar texto/imagens, imprimir) não seguem as permissões do arquivo.
 Ficam (achados das revisões, não corrigidos):
-- **Decidir**: "Tirar a senha" e trocar restrições não pedem a senha de dono; PDF só com restrições perde-as num clique.
 - Busca/Achar CPF não olha dentro de Form XObjects (a tarja à mão sobre eles apaga); letras posicionadas uma a uma com Tm não viram linha.
 - Tarja: Autor/Creator do Info e outros lugares (rótulos, destinos, autor de comentários) guardam o nome; "Também tirar metadados" vem desligado.
   ActualText em tag cujo /Pg só está no pai fica. Caminho vetorial só sai com ≥25% sob a caixa. Seleção → tarja usa largura igual por letra.

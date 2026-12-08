@@ -225,6 +225,21 @@ impl DocumentoPdf {
         self.modificado = true;
     }
 
+    /// Pode tirar ou trocar a proteção: sem restrições, aberto com a senha do dono, ou `senha` é a do dono.
+    /// Sem isso, quem tem só a senha de abrir (ou nenhuma, num PDF só com restrições) tirava as restrições num clique.
+    pub fn dono_libera(&self, senha: &str) -> bool {
+        use lopdf::Permissions as P;
+        let Some(estado) = &self.documento.encryption_state else { return true };
+        if estado.permissions().contains(P::all()) { return true; }
+        // O lopdf tira o /Encrypt ao abrir: um documento mínimo com ele e o /ID confere a senha.
+        let Ok(dic) = estado.encode() else { return false };
+        let mut d = Document::with_version("1.7");
+        if let Ok(id) = self.documento.trailer.get(b"ID") { d.trailer.set("ID", id.clone()); }
+        let r = d.add_object(dic);
+        d.trailer.set("Encrypt", Object::Reference(r));
+        [Some(senha), self.senha_de_abrir(), Some("")].into_iter().flatten().any(|s| d.authenticate_owner_password(s).is_ok())
+    }
+
     /// A cópia salva sai sem senha nem restrições (quem abriu com a senha pode).
     pub fn tirar_senha(&mut self) {
         if self.documento.encryption_state.take().is_some() { self.modificado = true; }

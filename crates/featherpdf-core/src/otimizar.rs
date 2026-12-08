@@ -815,6 +815,26 @@ mod testes {
     }
 
     #[test]
+    fn so_a_senha_do_dono_libera_a_protecao() {
+        let pdf = exemplo();
+        assert!(pdf.dono_libera(""), "sem proteção");
+        for aes256 in [true, false] {
+            let perm = Permissoes { imprimir: true, alta_qualidade: false, copiar: false, preencher: true, comentar: false, editar: false, montar: true, leitor_de_tela: false };
+            // Só restrições: abre sem senha, mas tirar pede a do dono.
+            let so = pdf.protegido(&Protecao { senha_abrir: String::new(), limitar: Some((perm, "dono".into())), aes256 }).unwrap();
+            let aberto = DocumentoPdf::de_bytes(&so, None).unwrap();
+            assert!(!aberto.dono_libera("") && !aberto.dono_libera("outra") && aberto.dono_libera("dono"), "aes256={aes256}");
+            // Aberto com a senha do dono: libera sem perguntar.
+            let com = pdf.protegido(&Protecao { senha_abrir: "abre".into(), limitar: Some((perm, "dono".into())), aes256 }).unwrap();
+            assert!(!DocumentoPdf::de_bytes_com_senha(&com, None, Some("abre")).unwrap().dono_libera(""));
+            assert!(DocumentoPdf::de_bytes_com_senha(&com, None, Some("dono")).unwrap().dono_libera(""));
+        }
+        // Senha de abrir sem restrições: quem abre pode tirar.
+        let livre = pdf.protegido(&Protecao { senha_abrir: "abre".into(), limitar: None, aes256: true }).unwrap();
+        assert!(DocumentoPdf::de_bytes_com_senha(&livre, None, Some("abre")).unwrap().dono_libera(""));
+    }
+
+    #[test]
     fn limpar_fundo_so_mexe_na_imagem_da_pagina_inteira() {
         let mut pdf = crate::testes::pdf_teste();
         let px = |n: u32| crate::ImagemNova::Pixels { largura: n, altura: n, rgb: vec![200; (n * n * 3) as usize], alfa: None };

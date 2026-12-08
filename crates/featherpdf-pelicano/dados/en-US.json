@@ -1,4 +1,6 @@
 {
+ "Digite a senha do dono deste arquivo: sem ela as restrições não saem nem mudam.": "Enter this file's owner password: without it the restrictions are not removed or changed.",
+ "Senha do dono deste arquivo": "Owner password of this file",
  " (atual)": " (current)",
  " As marcas de tarja foram descartadas (o documento mudou); marque de novo.": " The redaction marks were discarded (the document changed); mark again.",
  " Ctrl+Z desfaz.": " Ctrl+Z undoes.",

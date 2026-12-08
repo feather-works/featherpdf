@@ -52,6 +52,8 @@ pub struct Senha {
     limitar: bool,
     perm: Permissoes,
     dono: String,
+    /// Senha do dono do arquivo aberto, para tirar ou trocar restrições que já estão nele.
+    dono_atual: String,
     aes256: bool,
     /// A cifragem roda fora da janela; enquanto isso o botão não aceita outro clique.
     cifrando: bool,
@@ -61,7 +63,7 @@ pub struct Senha {
 pub enum Janela { Comprimir(Comprimir), Senha(Senha) }
 
 #[derive(Debug, Clone, Copy)]
-pub enum Campo { Senha, Repetir, Dono }
+pub enum Campo { Senha, Repetir, Dono, DonoAtual }
 
 #[derive(Debug, Clone, Copy)]
 pub enum Marca { Limpar, Anexos, Cinza, Copia, VerPeso, Abrir, Limitar, Imprimir, AltaQualidade, Copiar, Preencher, Comentar, Editar, Montar, Leitor, Aes256 }
@@ -151,13 +153,15 @@ impl App {
                 self.protecao = Some(Janela::Senha(Senha {
                     abrir: true, senha: String::new(), repetir: String::new(), limitar: false,
                     perm: Permissoes { imprimir: true, alta_qualidade: true, copiar: false, preencher: true, comentar: false, editar: false, montar: false, leitor_de_tela: true },
-                    dono: String::new(), aes256: true, cifrando: false,
+                    dono: String::new(), dono_atual: String::new(), aes256: true, cifrando: false,
                 }));
                 return crate::focar(id_senha());
             },
             Pr::Fechar => self.protecao = None,
             // Passo de desfazer: sem ele, o Ctrl+Z de uma edição anterior trazia a senha de volta.
             Pr::TirarSenha => {
+                let dono = match &self.protecao { Some(Janela::Senha(s)) => s.dono_atual.clone(), _ => String::new() };
+                if self.aberto.as_ref().is_some_and(|a| !a.pdf.dono_libera(&dono)) { self.status = tr(SEM_DONO).into(); return Task::none(); }
                 self.protecao = None;
                 return self.editar(|pdf| { pdf.tirar_senha(); Ok(tr("A senha sai do arquivo quando você salvar (Ctrl+S).").into()) });
             }
@@ -196,7 +200,7 @@ impl App {
                 if reestimar { return self.estimar(); }
             }
             Pr::Campo(campo, t) => if let Some(Janela::Senha(s)) = &mut self.protecao {
-                match campo { Campo::Senha => s.senha = t, Campo::Repetir => s.repetir = t, Campo::Dono => s.dono = t }
+                match campo { Campo::Senha => s.senha = t, Campo::Repetir => s.repetir = t, Campo::Dono => s.dono = t, Campo::DonoAtual => s.dono_atual = t }
             },
             Pr::Confirmar => {
                 let (Some(a), Some(j)) = (&self.aberto, &self.protecao) else { return Task::none() };
@@ -219,6 +223,8 @@ impl App {
                     Janela::Senha(s) => {
                         if s.cifrando { return Task::none(); }
                         let Some(p) = protecao_valida(s) else { return Task::none() };
+                        // A cópia nova troca as restrições do arquivo: também pede a senha do dono.
+                        if !a.pdf.dono_libera(&s.dono_atual) { self.status = tr(SEM_DONO).into(); return Task::none(); }
                         let pdf = a.pdf.clone();
                         if let Some(Janela::Senha(s)) = &mut self.protecao { s.cifrando = true; }
                         self.status = tr("Protegendo…").into();
@@ -293,7 +299,7 @@ impl App {
     pub fn com_protecao<'a>(&'a self, base: Element<'a, Msg>) -> Element<'a, Msg> {
         match &self.protecao {
             Some(Janela::Comprimir(c)) => self.dialogo_comprimir(c).sobre(base),
-            Some(Janela::Senha(s)) => dialogo_senha(s, self.aberto.as_ref().and_then(|a| a.pdf.seguranca())).sobre(base),
+            Some(Janela::Senha(s)) => dialogo_senha(s, self.aberto.as_ref().and_then(|a| a.pdf.seguranca()), self.aberto.as_ref().is_some_and(|a| !a.pdf.dono_libera(""))).sobre(base),
             None => crate::inicio::sem_camada(base),
         }
     }
@@ -383,6 +389,8 @@ impl App {
 
 pub fn id_senha() -> &'static str { "senha-abrir" }
 
+const SEM_DONO: &str = "Digite a senha do dono deste arquivo: sem ela as restrições não saem nem mudam.";
+
 /// O que vai para o motor, ou `None` enquanto falta algo.
 fn protecao_valida(s: &Senha) -> Option<Protecao> {
     let abrir_ok = !s.abrir || (!s.senha.is_empty() && s.senha == s.repetir);
@@ -395,7 +403,8 @@ fn protecao_valida(s: &Senha) -> Option<Protecao> {
     })
 }
 
-fn dialogo_senha(s: &Senha, seguranca: Option<String>) -> Dialogo<'_, Msg> {
+/// `pede_dono`: o arquivo tem restrições e não foi aberto com a senha do dono.
+fn dialogo_senha(s: &Senha, seguranca: Option<String>, pede_dono: bool) -> Dialogo<'_, Msg> {
     let muted = tema::COR_TEXTO_MUTED();
     let marca = |rotulo: &'static str, v: bool, m: Marca| checkbox(rotulo, v).on_toggle(move |v| Msg::Prot(Pr::Marcar(m, v))).size(16).text_size(13);
     let campo = |dica: &'static str, valor: &str, c: Campo| text_input(dica, valor.to_owned()).secure(true)
@@ -407,6 +416,7 @@ fn dialogo_senha(s: &Senha, seguranca: Option<String>) -> Dialogo<'_, Msg> {
             column![
                 text(tr("Este PDF já tem senha ou restrições, e elas continuam ao salvar.")).size(13),
                 text(seguranca).size(12).color(muted),
+                Element::from(column(pede_dono.then(|| campo(tr("Senha do dono deste arquivo"), &s.dono_atual, Campo::DonoAtual).into()))),
             ].spacing(2).width(Length::FILL),
             button(text(tr("Tirar a senha")).size(13)).padding([5, 12]).style(tema::estilo_botao_secundario).on_press(Msg::Prot(Pr::TirarSenha)),
         ].spacing(10).align_y(Align::Center)).padding([8, 10]).style(|_| Style {

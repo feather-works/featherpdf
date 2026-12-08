@@ -3181,6 +3181,21 @@ mod testes {
     }
 
     #[test]
+    fn tirar_restricoes_pede_a_senha_do_dono() {
+        let mut app = com_a4();
+        let perm = featherpdf_core::Permissoes { imprimir: false, alta_qualidade: false, copiar: false, preencher: false, comentar: false, editar: false, montar: false, leitor_de_tela: true };
+        let p = featherpdf_core::Protecao { senha_abrir: String::new(), limitar: Some((perm, "dono".into())), aes256: true };
+        let bytes = app.aberto.as_ref().unwrap().pdf.protegido(&p).unwrap();
+        app.aberto.as_mut().unwrap().pdf = DocumentoPdf::de_bytes(&bytes, None).unwrap();
+        let _ = app.update(Msg::Prot(proteger::Pr::AbrirSenha));
+        let _ = app.update(Msg::Prot(proteger::Pr::TirarSenha));
+        assert!(app.historico.is_empty() && app.aberto.as_ref().unwrap().pdf.tem_senha(), "sem a senha do dono nada sai");
+        let _ = app.update(Msg::Prot(proteger::Pr::Campo(proteger::Campo::DonoAtual, "dono".into())));
+        let _ = app.update(Msg::Prot(proteger::Pr::TirarSenha));
+        assert!(!app.aberto.as_ref().unwrap().pdf.tem_senha());
+    }
+
+    #[test]
     fn destino_de_outra_aba_e_ignorado() {
         let mut app = com_a4();
         let primeiro = app.id_aberto().unwrap();
