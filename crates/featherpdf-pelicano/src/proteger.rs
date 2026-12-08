@@ -244,6 +244,11 @@ impl App {
                 self.parou(rotulo);
                 self.status = e;
             }
+            // Por cima do original só se ficou menor: cifrado sem fluxos de objetos, ou JPEG refeito, pode crescer.
+            Pr::Pronto(Ok(bytes), Some(destino), rotulo, _) if std::fs::metadata(&destino).is_ok_and(|m| bytes.len() as u64 >= m.len()) => {
+                self.parou(rotulo);
+                self.status = tr("Comprimido não ficou menor: o original ficou como estava.").into();
+            }
             Pr::Pronto(Ok(bytes), Some(destino), _, _) => {
                 self.status = match featherpdf_io::gravar_pdf(&destino, &bytes) {
                     Ok(()) => {

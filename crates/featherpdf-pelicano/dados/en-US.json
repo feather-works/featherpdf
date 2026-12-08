@@ -1,4 +1,5 @@
 {
+ "Comprimido não ficou menor: o original ficou como estava.": "Compressed file was not smaller: the original was left as it was.",
  "O arquivo mudou no disco depois que foi aberto aqui (outro programa ou janela): salve com outro nome para não apagar essa mudança.": "The file changed on disk after it was opened here (another program or window): save with another name so that change is not lost.",
  "Digite a senha do dono deste arquivo: sem ela as restrições não saem nem mudam.": "Enter this file's owner password: without it the restrictions are not removed or changed.",
  "Senha do dono deste arquivo": "Owner password of this file",

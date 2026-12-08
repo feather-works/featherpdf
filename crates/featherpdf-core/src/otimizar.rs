@@ -439,8 +439,14 @@ fn reduzir_imagens(doc: &mut Document, dpi: f32, qualidade: u8, reamostrar: Ream
     let pagina = doc.get_pages().into_values().filter_map(|id| doc.get_dictionary(id).ok()?.get(b"MediaBox").ok().and_then(matriz_4))
         .map(|c| (c[2] - c[0]).abs().max((c[3] - c[1]).abs())).fold(0.0f32, f32::max).max(612.0);
     let ids: Vec<ObjectId> = doc.objects.iter().filter(|(_, o)| eh_imagem(o)).map(|(id, _)| *id).collect();
+    // A máscara de transparência (/SMask) de outra imagem não vira JPEG (borda com halo); com /Matte, a
+    // máscara e a imagem têm de ter o mesmo tamanho, e reduzir uma só as descasaria.
+    let smask = |id: ObjectId| doc.get_object(id).and_then(Object::as_stream).ok().and_then(|s| s.dict.get(b"SMask").ok()?.as_reference().ok());
+    let mascaras: HashSet<ObjectId> = ids.iter().filter_map(|&id| smask(id)).collect();
+    let com_matte: HashSet<ObjectId> = ids.iter().copied().filter(|&id| smask(id).and_then(|m| doc.get_object(m).and_then(Object::as_stream).ok()).is_some_and(|m| m.dict.has(b"Matte"))).collect();
     let mut trocadas = 0;
     for id in ids {
+        if mascaras.contains(&id) || com_matte.contains(&id) { continue; }
         let Some((w, h, componentes, jpeg, dados)) = ler_imagem(doc, id) else { continue };
         // Imagem que não aparece em lugar nenhum (ou só em padrão/anotação): só regrava, sem reduzir.
         let alvo = exibidas.get(&id).map(|&(l, a)| ((l / 72.0 * dpi).max(a / 72.0 * dpi / h as f32 * w as f32)) as u32);
@@ -741,6 +747,20 @@ mod testes {
         let cena = feather_draw::Cena::nova(595.0, 842.0);
         let bytes = feather_io::Registro::padrao().gravar("pdf", &feather_io::Documento::Desenho(cena)).unwrap();
         DocumentoPdf::de_bytes(&bytes, None).unwrap()
+    }
+
+    #[test]
+    fn mascara_de_transparencia_nao_vira_jpeg() {
+        use lopdf::{dictionary, Stream};
+        let mut doc = Document::with_version("1.5");
+        let cinza = |dic: lopdf::Dictionary| Stream::new(dic, vec![128u8; 64 * 64]);
+        let mascara = doc.add_object(cinza(dictionary! { "Type" => "XObject", "Subtype" => "Image", "Width" => 64, "Height" => 64, "ColorSpace" => "DeviceGray", "BitsPerComponent" => 8 }));
+        let foto = doc.add_object(cinza(dictionary! { "Type" => "XObject", "Subtype" => "Image", "Width" => 64, "Height" => 64, "ColorSpace" => "DeviceGray", "BitsPerComponent" => 8, "SMask" => mascara }));
+        // Um "JPEG" de 4 bytes: tudo o que for oferecido fica 10% menor e é trocado.
+        let trocadas = reduzir_imagens(&mut doc, 150.0, 80, &|i: ImagemCrua<'_>, _, _| Some((vec![0xFF, 0xD8, 0xFF, 0xD9], i.largura, i.altura)));
+        assert_eq!(trocadas, 1);
+        let filtro = |id| doc.get_object(id).unwrap().as_stream().unwrap().dict.get(b"Filter").ok().cloned();
+        assert!(filtro(foto).is_some() && filtro(mascara).is_none(), "a foto vira JPEG, a máscara não");
     }
 
     #[test]

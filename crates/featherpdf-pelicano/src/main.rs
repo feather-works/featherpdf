@@ -3066,6 +3066,20 @@ mod testes {
     }
 
     #[test]
+    fn comprimir_por_cima_maior_deixa_o_original() {
+        let (mut app, _) = App::novo();
+        let c = temporario("comprimir-maior");
+        abrir_de(&mut app, &c);
+        std::fs::write(&c, featherpdf_io::criar_a4().unwrap().serializar().unwrap()).unwrap();
+        let antes = std::fs::read(&c).unwrap();
+        let _ = app.update(Msg::Prot(proteger::Pr::AbrirComprimir));
+        let maior = [antes.clone(), vec![b' '; 100]].concat();
+        let _ = app.update(Msg::Prot(proteger::Pr::Pronto(Ok(maior), Some(c.clone()), "comprimido", None)));
+        assert_eq!(std::fs::read(&c).unwrap(), antes);
+        assert!(app.status.starts_with("Comprimido não ficou menor"), "{}", app.status);
+    }
+
+    #[test]
     fn ctrl_s_nao_grava_por_cima_de_arquivo_mudado_por_fora() {
         let (mut app, _) = App::novo();
         let c = temporario("mudado-por-fora");
