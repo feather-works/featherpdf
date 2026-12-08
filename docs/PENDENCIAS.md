@@ -111,7 +111,7 @@ Ficam (achados das revisões, não corrigidos):
 - ✅ Tarja: o texto tarjado sai do Info inteiro (Autor, Criador, chaves próprias), do autor e do texto dos comentários e dos títulos,
   sem diferenciar maiúsculas. Ficam: rótulos de página, destinos nomeados e nomes de campo.
   ✅ Seleção → tarja usa as caixas reais das letras (`caixas_dos_trechos`; antes, largura igual por letra deixava letra larga de fora).
-  ✅ ActualText em tag cujo /Pg só está no pai (herdado) agora sai. Caminho vetorial só sai com ≥25% sob a caixa..
+  ✅ ActualText em tag cujo /Pg só está no pai (herdado) agora sai. Caminho vetorial só sai com ≥25% sob a caixa.
 - ✅ Senha digitada (certificado, abrir, Proteger) não vai mais ao console F12. Fica: validação da assinatura só lê a última revisão.
 - ✅ Ctrl+S confere a data do arquivo (guardada ao abrir e ao salvar): mudado por outro programa ou janela, não grava por cima,
   avisa e pede outro nome. Limite: em FAT/exFAT a data tem 2 s; mudança de fora dentro desse tempo passa. Fica: gravações de lote não conferem outras abas.
