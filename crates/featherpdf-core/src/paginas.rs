@@ -243,6 +243,8 @@ impl DocumentoPdf {
         let padrao = oc.and_then(|o| o.get(b"D").ok()).and_then(resolver).and_then(|o| o.as_dict().ok());
         let (camadas, desligadas) = (lista(&doc, oc, b"OCGs"), lista(&doc, padrao, b"OFF"));
         let chegaram: HashSet<ObjectId> = doc.objects.keys().copied().collect();
+        // O resto do formulário do outro: fontes (/DR), letra padrão (/DA), ordem das contas (/CO)…
+        let form_dele: Option<Dictionary> = doc.catalog().ok().and_then(|c| c.get(b"AcroForm").ok()).and_then(resolver).and_then(|o| o.as_dict().ok()).cloned();
         self.documento.max_id = doc.max_id;
         // O catálogo e a raiz do outro ficam soltos; o `serializar` os descarta.
         self.documento.objects.extend(doc.objects);
@@ -269,8 +271,39 @@ impl DocumentoPdf {
                 if livre != t { trocados.insert(t, livre.clone()); }
                 usados.insert(livre);
             }
+            // Campo sem /DA herdava o do formulário dele ("/Helv 9 Tf"): fica com ele, e não com o deste.
+            if let Some(da) = form_dele.as_ref().and_then(|f| f.get(b"DA").ok()).cloned() {
+                for c in campos.iter().filter_map(|c| c.as_reference().ok()) {
+                    if let Ok(d) = self.documento.get_dictionary_mut(c) { if !d.has(b"DA") { d.set("DA", da.clone()); } }
+                }
+            }
             todos.extend(campos);
-            self.documento.get_dictionary_mut(af).map_err(erro)?.set("Fields", todos);
+            let resolver_dic = |doc: &lopdf::Document, o: Option<&Object>| -> Dictionary { match o {
+                Some(Object::Reference(r)) => doc.get_dictionary(*r).cloned().unwrap_or_default(),
+                Some(Object::Dictionary(d)) => d.clone(), _ => Dictionary::new() } };
+            let mut meu = self.documento.get_dictionary(af).map_err(erro)?.clone();
+            meu.set("Fields", todos);
+            if let Some(dele) = &form_dele {
+                // /DR: as fontes que faltam aqui (o mesmo nome fica com a daqui).
+                let mut dr = resolver_dic(&self.documento, meu.get(b"DR").ok());
+                let dr_dele = resolver_dic(&self.documento, dele.get(b"DR").ok());
+                for (k, v) in dr_dele.iter() {
+                    let mut grupo = resolver_dic(&self.documento, dr.get(k).ok());
+                    for (n, f) in resolver_dic(&self.documento, Some(v)).iter() { if !grupo.has(n) { grupo.set(n.clone(), f.clone()); } }
+                    dr.set(k.clone(), grupo);
+                }
+                if !dr.is_empty() { meu.set("DR", dr); }
+                if dele.get(b"NeedAppearances").and_then(Object::as_bool).unwrap_or(false) { meu.set("NeedAppearances", true); }
+                let bandeiras = |d: &Dictionary| d.get(b"SigFlags").and_then(Object::as_i64).unwrap_or(0);
+                if bandeiras(dele) != 0 { meu.set("SigFlags", bandeiras(&meu) | bandeiras(dele)); }
+                let lista = |doc: &lopdf::Document, o: Option<&Object>| -> Vec<Object> { match o {
+                    Some(Object::Reference(r)) => doc.get_object(*r).ok().and_then(|x| x.as_array().ok().cloned()).unwrap_or_default(),
+                    Some(Object::Array(v)) => v.clone(), _ => vec![] } };
+                let mut co = lista(&self.documento, meu.get(b"CO").ok());
+                co.extend(lista(&self.documento, dele.get(b"CO").ok()));
+                if !co.is_empty() { meu.set("CO", co); }
+            }
+            self.documento.objects.insert(af, Object::Dictionary(meu));
             // A conta do "Total 2" que chegou somava "Preço" e "Frete" da primeira cópia: passa a usar os nomes novos.
             if !trocados.is_empty() {
                 for c in self.campos().into_iter().filter(|c| chegaram.contains(&c.campo)) {
@@ -902,6 +935,29 @@ mod testes {
         pdf.girar_paginas(&[1], 90).unwrap();
         let bytes = pdf.serializar().unwrap();
         assert_eq!(DocumentoPdf::de_bytes(&bytes, None).unwrap().total_paginas(), 1);
+    }
+
+    #[test]
+    fn juntar_leva_letra_fontes_e_ordem_das_contas_do_formulario() {
+        let mut a = pdf_teste();
+        let mut b = pdf_teste();
+        b.criar_campo(1, [100.0, 700.0, 250.0, 720.0], &crate::CampoNovo::Texto, "Nome").unwrap();
+        let nome = b.campos().remove(0).campo;
+        b.documento.get_dictionary_mut(nome).unwrap().remove(b"DA");
+        let af = b.acroform_mut().unwrap();
+        af.set("DA", Object::string_literal("/Helv 9 Tf 0 g"));
+        af.set("NeedAppearances", true);
+        af.set("CO", vec![Object::Reference(nome)]);
+        af.set("DR", dictionary! { "Font" => dictionary! { "ZaDb" => dictionary! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "ZapfDingbats" } } });
+        a.inserir_pdf(b, 2).unwrap();
+        let af = a.acroform().unwrap();
+        assert!(af.get(b"NeedAppearances").unwrap().as_bool().unwrap());
+        let fontes = match af.get(b"DR").unwrap() { Object::Dictionary(d) => d.clone(), Object::Reference(r) => a.documento.get_dictionary(*r).unwrap().clone(), _ => panic!() };
+        let fontes = match fontes.get(b"Font").unwrap() { Object::Dictionary(d) => d.clone(), Object::Reference(r) => a.documento.get_dictionary(*r).unwrap().clone(), _ => panic!() };
+        assert!(fontes.has(b"ZaDb"), "{fontes:?}");
+        let campo = a.campos().remove(0);
+        assert_eq!(a.documento.get_dictionary(campo.campo).unwrap().get(b"DA").unwrap().as_str().unwrap(), b"/Helv 9 Tf 0 g");
+        assert_eq!(af.get(b"CO").unwrap().as_array().unwrap(), &vec![Object::Reference(campo.campo)]);
     }
 
     #[test]
