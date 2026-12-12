@@ -49,8 +49,8 @@ pub fn abrir_com_senha(caminho: &Path, senha: Option<&str>) -> Result<DocumentoP
     if tamanho > politica_gravacao().max_bytes_arquivo {
         return Err("Erro ao ler PDF: o arquivo passa do tamanho máximo (2 GB).".into());
     }
-    // SAFETY: só leitura, e o mapa some ao fim desta função; o risco é outro programa truncar o
-    // arquivo durante a leitura (ver o shortcut de `Visualizador::do_arquivo`).
+    // SAFETY: só leitura, e o mapa some ao fim desta função.
+    // shortcut: outro programa truncando o arquivo justo durante a leitura ainda dá SIGBUS; copiar como `Visualizador::do_arquivo` se aparecer.
     let mapa = unsafe { memmap2::Mmap::map(&arquivo) }.map_err(|e| format!("Erro ao ler PDF: {e}"))?;
     let bytes: &[u8] = &mapa;
     // Como o Acrobat: o %PDF- pode vir depois de lixo (boleto e nota baixados de sistema antigo).
@@ -573,21 +573,15 @@ impl Visualizador {
         (Self { pdf: celula, giro: 0 }, recebe)
     }
 
-    /// Lê o arquivo direto do disco, mapeado na memória: sem a segunda cópia de ~50 MB que
-    /// `novo(pdf.serializar())` fazia ao abrir. `None` se o hayro não ler o arquivo como está
-    /// (cifrado, quebrado) ou contar outras páginas: aí vale a cópia regravada pelo lopdf.
-    // shortcut: outro programa truncando o arquivo enquanto está aberto derruba o app (SIGBUS); salvar
-    // por cima com rename (como o FeatherPDF faz) é seguro. Copiar para a memória se isso aparecer.
+    /// Lê o arquivo direto do disco: sem a segunda cópia de ~50 MB que `novo(pdf.serializar())`
+    /// fazia ao abrir. `None` se o hayro não ler o arquivo como está (cifrado, quebrado) ou contar
+    /// outras páginas: aí vale a cópia regravada pelo lopdf.
     pub fn do_arquivo(caminho: &Path, paginas: u32) -> Option<Self> {
-        // shortcut: no Windows o arquivo mapeado não pode ser substituído pelo rename do Ctrl+S (dá erro ao salvar por cima); lá a vista lê da memória. Mapear de novo se o Windows ganhar a troca com o arquivo aberto.
-        if cfg!(windows) { return None; }
-        // Pendrive ou HD externo arrancado com o PDF aberto derrubaria o app (SIGBUS) no próximo desenho:
-        // lá a vista lê da memória.
-        if ["/run/media/", "/media/", "/mnt/"].iter().any(|r| caminho.starts_with(r)) { return None; }
-        let arquivo = std::fs::File::open(caminho).ok()?;
-        // SAFETY: só leitura; o risco é o arquivo mudar de tamanho por fora (ver shortcut acima).
-        let mapa = unsafe { memmap2::Mmap::map(&arquivo) }.ok()?;
-        let pdf = hayro::hayro_syntax::Pdf::new(std::sync::Arc::new(mapa)).ok()?;
+        // Copiado, não mapeado: o PDF regerado no mesmo lugar por outro programa (LaTeX, Typst, um
+        // script) muda de tamanho e o mapa derrubava o app (SIGBUS); o mesmo valia para pendrive
+        // arrancado e para o rename do Ctrl+S no Windows.
+        let bytes = std::fs::read(caminho).ok()?;
+        let pdf = hayro::hayro_syntax::Pdf::new(std::sync::Arc::new(bytes)).ok()?;
         (pdf.pages().len() as u32 == paginas).then(|| Self::pronto(std::sync::Arc::new(pdf)))
     }
 
@@ -1249,12 +1243,15 @@ pub(crate) mod testes {
     }
 
     #[test]
-    #[cfg(not(windows))]
     fn desenha_lendo_o_arquivo_do_disco() {
         let destino = std::env::temp_dir().join(format!("featherpdf-teste-mapa-{}.pdf", std::process::id()));
         std::fs::write(&destino, criar_a4().unwrap().serializar().unwrap()).unwrap();
-        let v = Visualizador::do_arquivo(&destino, 1).expect("lê o PDF mapeado");
+        let v = Visualizador::do_arquivo(&destino, 1).expect("lê o PDF do disco");
         assert!(v.desenhar(1, 0.5).is_ok());
+        // Outro programa regerando o PDF no mesmo lugar: com o arquivo mapeado, isto era SIGBUS.
+        std::fs::File::options().write(true).open(&destino).unwrap().set_len(0).unwrap();
+        assert!(v.desenhar(1, 0.5).is_ok());
+        std::fs::write(&destino, criar_a4().unwrap().serializar().unwrap()).unwrap();
         assert!(Visualizador::do_arquivo(&destino, 2).is_none(), "outra contagem de páginas cai na cópia regravada");
         let _ = std::fs::remove_file(&destino);
     }
