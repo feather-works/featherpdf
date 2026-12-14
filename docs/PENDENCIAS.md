@@ -1,5 +1,14 @@
 # Pendências do FeatherPDF
 
+## Auditoria de 14/12 (código do dia), corrigido com teste
+
+- PDF/A: bloco do XMP antigo só fica se declarar ele mesmo os prefixos que usa e não usar dc/xmp/pdf/pdfaid (prefixo
+  declarado só na raiz deixava XML inválido e dc:title repetido).
+- Destinos: ao gravar na árvore /Names (tarja, criar, trocar, apagar), link com /Dest em nome PDF vira texto (leitor estrito o perdia).
+- Comentário novo e de outro programa usam o mesmo desenho (`aparencia_pelo_tipo`); seta (/LE) de outro programa ganha ponta;
+  ícone da nota encolhe em /Rect pequeno; retângulo e elipse com o traço por dentro do /Rect.
+- Botão de opção sem /AP nem /AS ganha um estado por botão (com "Yes" em todos, o /V ligava o grupo inteiro).
+
 ## Intensivão rumo à 1.0 — 01/12/2026 (recursos; congelamento em 08/12)
 
 Meta combinada: FeatherPDF 1.0 até 14/12. Recursos até 07/12; de 08 a 10/12 auditoria e correções; 11–12/12

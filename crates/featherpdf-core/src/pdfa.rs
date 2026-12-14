@@ -20,11 +20,33 @@ const ACOES_PROIBIDAS: &[&[u8]] = &[b"Launch", b"Sound", b"Movie", b"ResetForm",
 
 fn nome<'a>(d: &'a Dictionary, k: &[u8]) -> Option<&'a [u8]> { d.get(k).and_then(Object::as_name).ok() }
 
+/// Os prefixos de nome que o trecho de XML usa (em `<pre:` e em atributos ` pre:x=`) e os que ele declara
+/// (`xmlns:pre=`). Ficam de fora os da própria sintaxe: rdf, xml, x e xmlns.
+fn prefixos(xml: &str) -> (HashSet<String>, HashSet<String>) {
+    let (mut usados, mut declarados) = (HashSet::new(), HashSet::new());
+    let b = xml.as_bytes();
+    let letra = |c: u8| c.is_ascii_alphanumeric() || c == b'_' || c == b'-' || c == b'.';
+    for i in 0..b.len() {
+        if !matches!(b[i], b'<' | b' ' | b'\t' | b'\n' | b'\r' | b'/') { continue; }
+        let inicio = i + 1;
+        let mut j = inicio;
+        while j < b.len() && letra(b[j]) { j += 1; }
+        if j == inicio || j + 1 >= b.len() || b[j] != b':' || !b[j + 1].is_ascii_alphabetic() { continue; }
+        let nome = &xml[inicio..j];
+        if nome == "xmlns" {
+            let mut k = j + 1;
+            while k < b.len() && letra(b[k]) { k += 1; }
+            declarados.insert(xml[j + 1..k].to_string());
+        } else if !matches!(nome, "rdf" | "xml" | "x") { usados.insert(nome.to_string()); }
+    }
+    (usados, declarados)
+}
+
 /// Os blocos rdf:Description do XMP antigo sem nenhum dos esquemas que o PDF/A reescreve (dc, xmp, pdf, pdfaid): a
 /// fatura Factur-X/ZUGFeRD (fx:) e a declaração do esquema dela (pdfaExtension) ficam; sem elas deixava de ser fatura.
 // shortcut: bloco que mistura um esquema nosso com outro sai inteiro; separar as propriedades se aparecer relato.
 fn descricoes_de_fora(xmp: &str) -> String {
-    const NOSSOS: [&str; 4] = ["xmlns:dc=", "xmlns:xmp=", "xmlns:pdf=", "xmlns:pdfaid="];
+    const NOSSOS: [&str; 4] = ["dc", "xmp", "pdf", "pdfaid"];
     const FECHA: &str = "</rdf:Description>";
     let mut saida = String::new();
     let mut resto = xmp;
@@ -50,8 +72,10 @@ fn descricoes_de_fora(xmp: &str) -> String {
             }
         }
         let Some(fim) = fim else { break };
-        let abertura = &bloco[..bloco.find('>').unwrap_or(0)];
-        if !NOSSOS.iter().any(|n| abertura.contains(n)) { saida += &bloco[..fim]; }
+        // Fica só o bloco que não usa nenhum esquema nosso e declara ele mesmo os prefixos que usa (com o prefixo
+        // declarado só na raiz, o bloco solto no XMP novo seria XML inválido).
+        let (usados, declarados) = prefixos(&bloco[..fim]);
+        if usados.iter().all(|u| !NOSSOS.contains(&u.as_str()) && declarados.contains(u)) { saida += &bloco[..fim]; }
         resto = &bloco[fim..];
     }
     saida
@@ -542,6 +566,12 @@ mod testes {
         let fora = descricoes_de_fora(xmp);
         assert!(!fora.contains("velho") && fora.contains("<x>dentro</x></rdf:Description></rdf:li>") && fora.ends_with("fx:DocumentType=\"INVOICE\"/>"), "{fora}");
         assert_eq!(fora.matches("<rdf:Description").count(), 3);
+        // Prefixo declarado só na raiz: o bloco sai (solto no XMP novo seria XML inválido), também o dc repetido.
+        let raiz = concat!("<rdf:RDF xmlns:dc=\"d\" xmlns:fx=\"f\"><rdf:Description rdf:about=\"\"><dc:title>t</dc:title></rdf:Description>",
+            "<rdf:Description rdf:about=\"\" fx:DocumentType=\"INVOICE\"/></rdf:RDF>");
+        assert_eq!(descricoes_de_fora(raiz), "");
+        // O esquema próprio com uma propriedade dc no meio: sai (o dc ficaria duas vezes).
+        assert_eq!(descricoes_de_fora("<rdf:Description xmlns:fx=\"f\" xmlns:dc=\"d\"><fx:A>1</fx:A><dc:title>t</dc:title></rdf:Description>"), "");
         let mut pdf = crate::testes::pdf_teste();
         let m = pdf.documento.add_object(Stream::new(dictionary! { "Type" => "Metadata" }, xmp.as_bytes().to_vec()));
         pdf.documento.catalog_mut().unwrap().set("Metadata", m);

@@ -210,12 +210,13 @@ impl DocumentoPdf {
         let ligado = d.get(b"AP").ok().and_then(|ap| self.dict(ap)).and_then(|ap| ap.get(b"N").ok().and_then(|n| self.dict(n)))
             .and_then(|n| n.iter().map(|(k, _)| k.clone()).find(|k| k != b"Off"))
             .map(|k| String::from_utf8_lossy(&k).into_owned());
-        // Sem /AP o nome do estado ligado vem do /AS ou, na caixa, do /V ("On" do pypdf); senão, "Yes".
+        // Sem /AP o nome do estado ligado vem do /AS ou, na caixa, do /V ("On" do pypdf); senão, "Yes" na caixa e um
+        // nome por botão na opção (com "Yes" em todos, o /V do grupo ligava todos num leitor que decide pelo /V).
         let ligado = ligado.or_else(|| {
             let do_v = (tipo == TipoCampo::Caixa).then(|| v.as_ref().and_then(|(_, o)| o.as_name().ok())).flatten();
             [d.get(b"AS").and_then(Object::as_name).ok(), do_v].into_iter().flatten().find(|n| *n != b"Off")
                 .map(|n| String::from_utf8_lossy(n).into_owned())
-        }).unwrap_or_else(|| "Yes".into());
+        }).unwrap_or_else(|| if tipo == TipoCampo::Opcao { format!("Opcao{}", id.0) } else { "Yes".into() });
         let (campo, mut valor) = match &v {
             Some((dono, o)) => (*dono, match o {
                 Object::Name(n) => String::from_utf8_lossy(n).into_owned(),

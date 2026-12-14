@@ -192,6 +192,16 @@ mod testes {
         let w = pdf.documento.get_dictionary(c.widget).unwrap();
         assert!(w.has(b"AP"));
         assert!(pdf.campos()[0].marcada);
+        // Dois botões de opção sem desenho nem /AS: cada um com o seu estado, e marcar um não liga o outro.
+        let mut pdf = crate::testes::pdf_teste();
+        pdf.criar_campo(1, [100.0, 650.0, 115.0, 665.0], &crate::CampoNovo::Opcao, "Sexo").unwrap();
+        pdf.criar_campo(1, [130.0, 650.0, 145.0, 665.0], &crate::CampoNovo::Opcao, "Sexo").unwrap();
+        for c in pdf.campos() { let w = pdf.documento.get_dictionary_mut(c.widget).unwrap(); w.remove(b"AP"); w.remove(b"AS"); }
+        let campos = pdf.campos();
+        assert_ne!(campos[0].ligado, campos[1].ligado);
+        pdf.preencher(&campos[1], "x").unwrap();
+        let depois = pdf.campos();
+        assert!(!depois[0].marcada && depois[1].marcada);
     }
 
     #[test]

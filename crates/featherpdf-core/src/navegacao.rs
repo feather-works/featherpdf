@@ -83,6 +83,25 @@ fn tirar_marcas_de_juntar(doc: &mut lopdf::Document) {
 }
 
 /// Nome de destino para mostrar: UTF-16 com BOM, senão UTF-8 (como gravamos), senão PDFDocEncoding.
+/// Troca o nome do destino nos /Dest (link, marcador) e nos /D das ações GoTo, também dentro de outros
+/// dicionários (a /A de um link, a /Next de uma ação). O GoToR aponta para outro arquivo: fica.
+pub(crate) fn trocar_destino(o: &mut Object, trocas: &HashMap<Vec<u8>, Vec<u8>>) {
+    match o {
+        Object::Dictionary(d) => {
+            let goto = d.get(b"S").and_then(Object::as_name).ok() == Some(b"GoTo");
+            for (k, v) in d.iter_mut() {
+                let nome = match v { Object::String(s, _) | Object::Name(s) => trocas.get(s), _ => None };
+                match nome {
+                    Some(novo) if k == b"Dest" || (k == b"D" && goto) => *v = Object::String(novo.clone(), lopdf::StringFormat::Hexadecimal),
+                    _ => trocar_destino(v, trocas),
+                }
+            }
+        }
+        Object::Array(a) => for x in a { trocar_destino(x, trocas) },
+        _ => {}
+    }
+}
+
 pub(crate) fn nome_legivel(nome: &[u8]) -> String {
     let texto = || lopdf::decode_text_string(&Object::String(nome.to_vec(), lopdf::StringFormat::Literal)).ok();
     if nome.starts_with(&[0xFE, 0xFF]) { if let Some(t) = texto() { return t; } }
@@ -715,8 +734,12 @@ impl DocumentoPdf {
     pub(crate) fn mudar_destinos(&mut self, f: impl FnOnce(&mut Vec<(Vec<u8>, Object)>) -> Result<(), String>) -> Result<(), String> {
         let mut pares = self.pares_destinos();
         f(&mut pares)?;
+        // O /Dests do catálogo sai e tudo vai para a árvore, que é por texto: link escrito com nome PDF (/Dest /sec1),
+        // que pela norma só procura no /Dests, passa a texto com os mesmos bytes (senão leitor estrito o perdia).
+        let mesmos: HashMap<Vec<u8>, Vec<u8>> = pares.iter().map(|(k, _)| (k.clone(), k.clone())).collect();
         self.gravar_arvore("Dests", pares.into_iter().map(|(k, v)| (Object::String(k, lopdf::StringFormat::Literal), v)).collect())?;
         self.documento.catalog_mut().map_err(|e| e.to_string())?.remove(b"Dests");
+        for o in self.documento.objects.values_mut() { trocar_destino(o, &mesmos); }
         Ok(())
     }
 

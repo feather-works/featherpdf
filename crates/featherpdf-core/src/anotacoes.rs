@@ -108,7 +108,23 @@ fn caixa_por(c: [f32; 4], f: impl Fn((f32, f32)) -> (f32, f32)) -> [f32; 4] {
         .fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |k, (x, y)| [k[0].min(x), k[1].min(y), k[2].max(x), k[3].max(y)])
 }
 
-/// O desenho de um comentário sem /AP, no espaço da página: conteúdo, recursos e a caixa (o /Rect).
+/// Põe o /Rect `c` no comentário e faz a aparência pelo dicionário (`aparencia_pelo_tipo`).
+fn desenho(pdf: &mut DocumentoPdf, d: &mut Dictionary, c: [f32; 4]) -> Result<([f32; 4], ObjectId), String> {
+    d.set("Rect", retangulo(c));
+    let (conteudo, recursos, caixa) = aparencia_pelo_tipo(d).ok_or("Não consegui desenhar o comentário.")?;
+    Ok((caixa, pdf.aparencia(caixa, conteudo, recursos)))
+}
+
+/// A caixa de cada quadrilátero do /QuadPoints (oito números por trecho marcado).
+fn caixas_dos_quadros(n: &[f32]) -> Vec<[f32; 4]> {
+    n.as_chunks::<8>().0.iter().map(|q| {
+        let (xs, ys) = ([q[0], q[2], q[4], q[6]], [q[1], q[3], q[5], q[7]]);
+        [xs.iter().copied().fold(f32::MAX, f32::min), ys.iter().copied().fold(f32::MAX, f32::min), xs.iter().copied().fold(f32::MIN, f32::max), ys.iter().copied().fold(f32::MIN, f32::max)]
+    }).collect()
+}
+
+/// O desenho de um comentário pelo dicionário dele (tipo, /Rect, /C, /IC, /BS, pontos), no espaço da página:
+/// conteúdo, recursos e a caixa (o /Rect). Serve ao comentário novo e ao de outro programa que veio sem /AP.
 fn aparencia_pelo_tipo(d: &Dictionary) -> Option<(String, Dictionary, [f32; 4])> {
     let numeros = |k: &[u8]| -> Vec<f32> { d.get(k).and_then(Object::as_array).map(|v| v.iter().filter_map(|x| x.as_float().ok()).collect()).unwrap_or_default() };
     let r = numeros(b"Rect");
@@ -130,19 +146,14 @@ fn aparencia_pelo_tipo(d: &Dictionary) -> Option<(String, Dictionary, [f32; 4])>
         for (i, (x, y)) in p.iter().enumerate() { s += &format!("{x:.2} {y:.2} {} ", if i == 0 { "m" } else { "l" }); }
         s
     };
-    let quadros = || -> Vec<[f32; 4]> {
-        numeros(b"QuadPoints").as_chunks::<8>().0.iter().map(|q| {
-            let (xs, ys) = ([q[0], q[2], q[4], q[6]], [q[1], q[3], q[5], q[7]]);
-            [xs.iter().copied().fold(f32::MAX, f32::min), ys.iter().copied().fold(f32::MAX, f32::min), xs.iter().copied().fold(f32::MIN, f32::max), ys.iter().copied().fold(f32::MIN, f32::max)]
-        }).collect()
-    };
     let (l, bx, rx, t) = (caixa[0] + w / 2.0, caixa[1] + w / 2.0, caixa[2] - w / 2.0, caixa[3] - w / 2.0);
     let mut recursos = Dictionary::new();
     let conteudo = match tipo {
         b"Text" => {
-            let (x, y) = (caixa[0], caixa[3]);
-            format!("{} rg 0.45 0.35 0 RG 1 w {:.2} {:.2} 18 16 re B 0.3 0.25 0 RG 0.8 w {:.2} {:.2} m {:.2} {:.2} l {:.2} {:.2} m {:.2} {:.2} l S",
-                cor(tinta), x + 1.0, y - 17.0, x + 4.0, y - 5.0, x + 15.0, y - 5.0, x + 4.0, y - 9.0, x + 15.0, y - 9.0)
+            // O ícone tem 20 pt; num /Rect menor ele encolhe junto (cortado pela borda, ficava pela metade).
+            let f = ((caixa[2] - caixa[0]).min(caixa[3] - caixa[1]) / 20.0).clamp(0.05, 1.0);
+            format!("q {f:.3} 0 0 {f:.3} {:.2} {:.2} cm {} rg 0.45 0.35 0 RG 1 w 1 3 18 16 re B 0.3 0.25 0 RG 0.8 w 4 15 m 15 15 l 4 11.5 m 15 11.5 l 4 8 m 11 8 l S Q",
+                caixa[0], caixa[3] - 20.0 * f, cor(tinta))
         }
         b"Square" => format!("{traco}{}{l:.2} {bx:.2} {:.2} {:.2} re {fecha}", fundo.unwrap_or_default(), rx - l, t - bx),
         b"Circle" => {
@@ -152,7 +163,25 @@ fn aparencia_pelo_tipo(d: &Dictionary) -> Option<(String, Dictionary, [f32; 4])>
                 cx + ex, cx + ex, cy + k * ey, cx + k * ex, cy + ey, cy + ey, cx - k * ex, cy + ey, cx - ex, cy + k * ey, cx - ex,
                 cx - ex, cy - k * ey, cx - k * ex, cy - ey, cy - ey, cx + k * ex, cy - ey, cx + ex, cy - k * ey, cx + ex)
         }
-        b"Line" => { let p = pontos(b"L"); if p.len() < 2 { return None; } format!("{traco}{}S", linha(&p[..2])) }
+        b"Line" => {
+            let p = pontos(b"L");
+            if p.len() < 2 { return None; }
+            let mut s = format!("{traco}{}S", linha(&p[..2]));
+            // Ponta de seta (/LE, começo e fim): as duas abas a 25° da linha.
+            let pontas: Vec<Vec<u8>> = d.get(b"LE").and_then(Object::as_array).map(|v| v.iter().map(|n| n.as_name().map(<[u8]>::to_vec).unwrap_or_default()).collect()).unwrap_or_default();
+            let ponta = (w * 5.0).max(6.0);
+            for (i, (de, ate)) in [(p[1], p[0]), (p[0], p[1])].into_iter().enumerate() {
+                if !matches!(pontas.get(i).map(Vec::as_slice), Some(b"OpenArrow" | b"ClosedArrow")) { continue; }
+                let (dx, dy) = (ate.0 - de.0, ate.1 - de.1);
+                let comp = dx.hypot(dy);
+                if comp < 0.01 { continue; }
+                let (ux, uy, cs, sn) = (dx / comp, dy / comp, 25f32.to_radians().cos(), 25f32.to_radians().sin());
+                let aba = |k: f32| (ate.0 - ponta * (ux * cs - k * uy * sn), ate.1 - ponta * (uy * cs + k * ux * sn));
+                let ((ax, ay), (bx2, by2)) = (aba(1.0), aba(-1.0));
+                s += &format!("\n{ax:.2} {ay:.2} m {:.2} {:.2} l {bx2:.2} {by2:.2} l S", ate.0, ate.1);
+            }
+            s
+        }
         b"PolyLine" => { let p = pontos(b"Vertices"); if p.len() < 2 { return None; } format!("{traco}{}S", linha(&p)) }
         b"Polygon" => { let p = pontos(b"Vertices"); if p.len() < 3 { return None; } format!("{traco}{}{}h {fecha}", fundo.unwrap_or_default(), linha(&p)) }
         b"Ink" => {
@@ -162,7 +191,7 @@ fn aparencia_pelo_tipo(d: &Dictionary) -> Option<(String, Dictionary, [f32; 4])>
             tracos.iter().filter(|t| t.len() > 1).fold(traco, |s, t| s + &linha(t) + "S\n")
         }
         b"Highlight" | b"Underline" | b"StrikeOut" | b"Squiggly" => {
-            let qs = quadros();
+            let qs = caixas_dos_quadros(&numeros(b"QuadPoints"));
             if qs.is_empty() { return None; }
             if tipo == b"Highlight" { recursos.set("ExtGState", dictionary! { "G0" => dictionary! { "Type" => "ExtGState", "BM" => "Multiply" } }); }
             qs.iter().map(|q| {
@@ -345,15 +374,11 @@ impl DocumentoPdf {
         let girada = giro != 0 && matches!(nova, AnotacaoNova::Nota { .. } | AnotacaoNova::CaixaTexto { .. } | AnotacaoNova::Carimbo { .. });
         let (caixa, ap) = match nova {
             AnotacaoNova::Nota { ponto: (x, y), texto } => {
-                let c = [*x, y - 20.0, x + 20.0, *y];
                 d.set("Subtype", "Text");
                 d.set("Name", "Comment");
                 d.set("Contents", texto_pdf(texto));
                 d.set("C", AMARELO.iter().map(|&v| v.into()).collect::<Vec<Object>>());
-                let conteudo = format!("{} rg 0.45 0.35 0 RG 1 w {:.2} {:.2} 18 16 re B 0 g {} \n0.3 0.25 0 RG 0.8 w {:.2} {:.2} m {:.2} {:.2} l {:.2} {:.2} m {:.2} {:.2} l {:.2} {:.2} m {:.2} {:.2} l S",
-                    cor(AMARELO), x + 1.0, y - 17.0, "",
-                    x + 4.0, y - 5.0, x + 15.0, y - 5.0, x + 4.0, y - 8.5, x + 15.0, y - 8.5, x + 4.0, y - 12.0, x + 11.0, y - 12.0);
-                (c, self.aparencia(c, conteudo, Dictionary::new()))
+                desenho(self, &mut d, [*x, y - 20.0, x + 20.0, *y])?
             }
             AnotacaoNova::CaixaTexto { caixa: c, texto } => {
                 let tamanho = 11.0;
@@ -394,21 +419,7 @@ impl DocumentoPdf {
                 if !texto.is_empty() { d.set("Contents", texto_pdf(texto)); }
                 d.set("C", tinta.iter().map(|&v| v.into()).collect::<Vec<Object>>());
                 d.set("QuadPoints", caixas.iter().flat_map(|q| [q[0], q[3], q[2], q[3], q[0], q[1], q[2], q[1]]).map(Object::from).collect::<Vec<Object>>());
-                let mut conteudo = String::new();
-                let mut rec = Dictionary::new();
-                for q in &caixas {
-                    let alto = q[3] - q[1];
-                    conteudo += &match tipo {
-                        Marcacao::Destacar => format!("/G0 gs {} rg {:.2} {:.2} {:.2} {:.2} re f\n", cor(tinta), q[0], q[1], q[2] - q[0], alto),
-                        Marcacao::Sublinhar => format!("{} RG {:.2} w {:.2} {:.2} m {:.2} {:.2} l S\n", cor(tinta), (alto * 0.07).max(0.6), q[0], q[1] + alto * 0.12, q[2], q[1] + alto * 0.12),
-                        Marcacao::Riscar => format!("{} RG {:.2} w {:.2} {:.2} m {:.2} {:.2} l S\n", cor(tinta), (alto * 0.07).max(0.6), q[0], q[1] + alto * 0.5, q[2], q[1] + alto * 0.5),
-                        Marcacao::Ondulado => ondas(tinta, *q),
-                    };
-                }
-                if *tipo == Marcacao::Destacar {
-                    rec.set("ExtGState", dictionary! { "G0" => dictionary! { "Type" => "ExtGState", "BM" => "Multiply" } });
-                }
-                (c, self.aparencia(c, conteudo, rec))
+                desenho(self, &mut d, c)?
             }
             AnotacaoNova::Tinta { tracos } => {
                 let pontos: Vec<(f32, f32)> = tracos.iter().flatten().copied().collect();
@@ -420,57 +431,27 @@ impl DocumentoPdf {
                 d.set("C", AZUL.iter().map(|&v| v.into()).collect::<Vec<Object>>());
                 d.set("BS", dictionary! { "W" => 1.5 });
                 d.set("InkList", tracos.iter().map(|t| Object::Array(t.iter().flat_map(|p| [p.0.into(), p.1.into()]).collect())).collect::<Vec<Object>>());
-                let mut conteudo = format!("{} RG 1.5 w 1 J 1 j\n", cor(AZUL));
-                for t in tracos.iter().filter(|t| !t.is_empty()) {
-                    conteudo += &format!("{:.2} {:.2} m\n", t[0].0, t[0].1);
-                    for p in &t[1..] { conteudo += &format!("{:.2} {:.2} l\n", p.0, p.1); }
-                    conteudo += "S\n";
-                }
-                (c, self.aparencia(c, conteudo, Dictionary::new()))
+                desenho(self, &mut d, c)?
             }
             AnotacaoNova::Forma { tipo, de, ate } => {
                 let ((x0, y0), (x1, y1)) = (*de, *ate);
-                let (dx, dy) = (x1 - x0, y1 - y0);
-                let comprimento = dx.hypot(dy);
-                if comprimento < 3.0 { return Err("Arraste para desenhar a forma.".into()); }
-                let (w, ponta) = (2.0, 10.0);
-                // Folga para a espessura e, na seta, para a ponta.
-                let m = w + if *tipo == FormaComentario::Seta { ponta } else { 0.0 };
+                if (x1 - x0).hypot(y1 - y0) < 3.0 { return Err("Arraste para desenhar a forma.".into()); }
+                let w = 2.0;
+                // O contorno fica por dentro do /Rect (meia espessura); a linha precisa de folga para a ponta da seta.
+                let m = match tipo { FormaComentario::Linha => w, FormaComentario::Seta => w + 10.0, _ => w / 2.0 };
                 let c = [x0.min(x1) - m, y0.min(y1) - m, x0.max(x1) + m, y0.max(y1) + m];
                 d.set("C", VERMELHO.iter().map(|&v| v.into()).collect::<Vec<Object>>());
                 d.set("BS", dictionary! { "W" => w });
-                let mut conteudo = format!("{} RG {w} w 1 J 1 j\n", cor(VERMELHO));
-                let (l, b, r, t) = (x0.min(x1), y0.min(y1), x0.max(x1), y0.max(y1));
                 match tipo {
-                    FormaComentario::Retangulo => {
-                        d.set("Subtype", "Square");
-                        conteudo += &format!("{l:.2} {b:.2} {:.2} {:.2} re S", r - l, t - b);
-                    }
-                    FormaComentario::Elipse => {
-                        d.set("Subtype", "Circle");
-                        // Quatro Béziers (k = 0,5523 do raio) em volta do centro.
-                        let (cx, cy, rx, ry, k) = ((l + r) / 2.0, (b + t) / 2.0, (r - l) / 2.0, (t - b) / 2.0, 0.5523);
-                        conteudo += &format!("{:.2} {cy:.2} m {:.2} {:.2} {:.2} {:.2} {cx:.2} {:.2} c {:.2} {:.2} {:.2} {:.2} {:.2} {cy:.2} c \
-                            {:.2} {:.2} {:.2} {:.2} {cx:.2} {:.2} c {:.2} {:.2} {:.2} {:.2} {:.2} {cy:.2} c S",
-                            cx + rx, cx + rx, cy + k * ry, cx + k * rx, cy + ry, cy + ry, cx - k * rx, cy + ry, cx - rx, cy + k * ry, cx - rx,
-                            cx - rx, cy - k * ry, cx - k * rx, cy - ry, cy - ry, cx + k * rx, cy - ry, cx + rx, cy - k * ry, cx + rx);
-                    }
+                    FormaComentario::Retangulo => d.set("Subtype", "Square"),
+                    FormaComentario::Elipse => d.set("Subtype", "Circle"),
                     FormaComentario::Linha | FormaComentario::Seta => {
                         d.set("Subtype", "Line");
                         d.set("L", vec![x0.into(), y0.into(), x1.into(), y1.into()]);
-                        conteudo += &format!("{x0:.2} {y0:.2} m {x1:.2} {y1:.2} l S");
-                        if *tipo == FormaComentario::Seta {
-                            d.set("LE", vec![Object::Name(b"None".to_vec()), Object::Name(b"OpenArrow".to_vec())]);
-                            // As duas abas da ponta, a 25° da linha, voltando de `ate`.
-                            let (ux, uy) = (dx / comprimento, dy / comprimento);
-                            let (cs, sn) = (25f32.to_radians().cos(), 25f32.to_radians().sin());
-                            let aba = |s: f32| (x1 - ponta * (ux * cs - s * uy * sn), y1 - ponta * (uy * cs + s * ux * sn));
-                            let ((ax, ay), (bx, by)) = (aba(1.0), aba(-1.0));
-                            conteudo += &format!("\n{ax:.2} {ay:.2} m {x1:.2} {y1:.2} l {bx:.2} {by:.2} l S");
-                        }
+                        if *tipo == FormaComentario::Seta { d.set("LE", vec![Object::Name(b"None".to_vec()), Object::Name(b"OpenArrow".to_vec())]); }
                     }
                 }
-                (c, self.aparencia(c, conteudo, Dictionary::new()))
+                desenho(self, &mut d, c)?
             }
             AnotacaoNova::Poligono { pontos, fechado, nuvem } => {
                 // O ponto de fechar (igual ao primeiro) sai: /Polygon já se fecha sozinho.
@@ -486,15 +467,11 @@ impl DocumentoPdf {
                 d.set("C", VERMELHO.iter().map(|&v| v.into()).collect::<Vec<Object>>());
                 d.set("BS", dictionary! { "W" => w });
                 d.set("Vertices", pontos.iter().flat_map(|p| [p.0.into(), p.1.into()]).collect::<Vec<Object>>());
-                let mut conteudo = format!("{} RG {w} w 1 J 1 j\n{:.2} {:.2} m", cor(VERMELHO), pontos[0].0, pontos[0].1);
-                if *nuvem && *fechado {
+                if !(*nuvem && *fechado) { desenho(self, &mut d, c)? } else {
                     d.set("BE", dictionary! { "S" => "C", "I" => 1 });
-                    conteudo += &arcos_de_nuvem(&pontos, raio);
-                } else {
-                    for p in &pontos[1..] { conteudo += &format!(" {:.2} {:.2} l", p.0, p.1); }
+                    let conteudo = format!("{} RG {w} w 1 J 1 j\n{:.2} {:.2} m{} s", cor(VERMELHO), pontos[0].0, pontos[0].1, arcos_de_nuvem(&pontos, raio));
+                    (c, self.aparencia(c, conteudo, Dictionary::new()))
                 }
-                conteudo += if *fechado { " s" } else { " S" };
-                (c, self.aparencia(c, conteudo, Dictionary::new()))
             }
             AnotacaoNova::Carimbo { caixa: c, titulo, detalhe } => {
                 let tinta = cor_do_carimbo(titulo);
@@ -561,10 +538,7 @@ impl DocumentoPdf {
             .filter(|d| d.get(b"Subtype").and_then(Object::as_name).ok() == Some(sub))
             .flat_map(|d| {
                 let n: Vec<f32> = d.get(b"QuadPoints").and_then(Object::as_array).map(|v| v.iter().filter_map(|x| x.as_float().ok()).collect()).unwrap_or_default();
-                n.chunks_exact(8).map(|q| {
-                    let (xs, ys) = ([q[0], q[2], q[4], q[6]], [q[1], q[3], q[5], q[7]]);
-                    [xs.iter().copied().fold(f32::MAX, f32::min), ys.iter().copied().fold(f32::MAX, f32::min), xs.iter().copied().fold(f32::MIN, f32::max), ys.iter().copied().fold(f32::MIN, f32::max)]
-                }).collect::<Vec<_>>()
+                caixas_dos_quadros(&n)
             }).collect()
     }
 
@@ -785,7 +759,7 @@ mod testes {
         let mut pdf = DocumentoPdf::de_bytes(&pdf.serializar().unwrap(), None).unwrap();
         let a = pdf.anotacoes();
         assert_eq!(a.iter().map(|a| a.tipo).collect::<Vec<_>>(), ["Retângulo", "Elipse", "Linha", "Linha"]);
-        assert_eq!(a[1].caixa, [98.0, 248.0, 202.0, 302.0], "caixa em ordem mesmo arrastando para trás, com a folga do traço");
+        assert_eq!(a[1].caixa, [99.0, 249.0, 201.0, 301.0], "caixa em ordem mesmo arrastando para trás, com meia espessura de folga (o traço fica por dentro)");
         assert!(a[3].caixa[3] >= 400.0 + 10.0, "a seta tem folga para a ponta");
         pdf.anotar(1, &AnotacaoNova::Poligono { pontos: vec![(10.0, 10.0), (60.0, 10.0), (35.0, 50.0), (10.0, 10.0)], fechado: true, nuvem: false }, "").unwrap();
         pdf.anotar(1, &AnotacaoNova::Poligono { pontos: vec![(10.0, 100.0), (60.0, 120.0), (90.0, 100.0)], fechado: false, nuvem: false }, "").unwrap();

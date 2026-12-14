@@ -570,7 +570,7 @@ impl DocumentoPdf {
             if trocas.is_empty() { Err(String::new()) } else { Ok(()) }
         });
         if !trocas.is_empty() {
-            for o in self.documento.objects.values_mut() { trocar_destino(o, &trocas); }
+            for o in self.documento.objects.values_mut() { crate::navegacao::trocar_destino(o, &trocas); }
             n += trocas.len();
         }
         n
@@ -585,25 +585,6 @@ impl DocumentoPdf {
 }
 
 /// `texto` com cada ocorrência de `x` (sem diferenciar maiúsculas) trocada por █, uma por letra.
-/// Troca o nome do destino nos /Dest (link, marcador) e nos /D das ações GoTo, também dentro de outros
-/// dicionários (a /A de um link, a /Next de uma ação). O GoToR aponta para outro arquivo: fica.
-fn trocar_destino(o: &mut Object, trocas: &std::collections::HashMap<Vec<u8>, Vec<u8>>) {
-    match o {
-        Object::Dictionary(d) => {
-            let goto = d.get(b"S").and_then(Object::as_name).ok() == Some(b"GoTo");
-            for (k, v) in d.iter_mut() {
-                let nome = match v { Object::String(s, _) | Object::Name(s) => trocas.get(s), _ => None };
-                match nome {
-                    Some(novo) if k == b"Dest" || (k == b"D" && goto) => *v = Object::String(novo.clone(), lopdf::StringFormat::Hexadecimal),
-                    _ => trocar_destino(v, trocas),
-                }
-            }
-        }
-        Object::Array(a) => for x in a { trocar_destino(x, trocas) },
-        _ => {}
-    }
-}
-
 fn riscar(texto: &str, x: &str) -> String {
     let (t, x): (Vec<char>, Vec<char>) = (texto.chars().collect(), x.chars().collect());
     let igual = |a: char, b: char| a.to_lowercase().eq(b.to_lowercase());
@@ -970,6 +951,7 @@ mod testes {
         let link = pdf.documento.add_object(dictionary! { "Subtype" => "Link", "Dest" => Object::Name(b"Laudo de Joao Silva".to_vec()) });
         let acao = pdf.documento.add_object(dictionary! { "A" => dictionary! { "S" => "GoTo", "D" => Object::string_literal("Laudo de Joao Silva") } });
         let fora = pdf.documento.add_object(dictionary! { "A" => dictionary! { "S" => "GoToR", "D" => Object::string_literal("Laudo de Joao Silva") } });
+        let outro = pdf.documento.add_object(dictionary! { "Subtype" => "Link", "Dest" => Object::Name(b"outro".to_vec()) });
         assert_eq!(pdf.tarjar_titulos(&["joão silva".into(), "Joao Silva".into()]), 2);
         assert_eq!(pdf.rotulos_paginas(), ["██████████-1"]);
         let nomes: Vec<String> = pdf.destinos_nomeados().into_iter().map(|d| d.nome).collect();
@@ -979,6 +961,8 @@ mod testes {
         let d = |id| pdf.documento.get_dictionary(id).unwrap().get(b"A").unwrap().as_dict().unwrap().get(b"D").unwrap().clone();
         assert_eq!(novo(&d(acao)), "Laudo de ██████████");
         assert_eq!(novo(&d(fora)), "Laudo de Joao Silva", "o GoToR é de outro arquivo");
+        // O /Dests do catálogo foi para a árvore (por texto): o link escrito com nome PDF vira texto e continua achando.
+        assert_eq!(pdf.documento.get_dictionary(outro).unwrap().get(b"Dest").unwrap(), &Object::String(b"outro".to_vec(), lopdf::StringFormat::Hexadecimal));
         assert!(DocumentoPdf::de_bytes(&pdf.serializar().unwrap(), None).is_ok());
     }
 
