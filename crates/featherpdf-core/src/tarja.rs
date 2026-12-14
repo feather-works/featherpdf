@@ -515,7 +515,8 @@ impl DocumentoPdf {
         let mut n = 0;
         for (id, o) in self.documento.objects.iter_mut() {
             let Ok(d) = o.as_dict_mut() else { continue };
-            let comentario = d.get(b"Subtype").is_ok() && d.has(b"Rect");
+            // O /T do widget é o nome do campo: vai em `tarjar_nomes_de_campo`, que não deixa dois iguais.
+            let comentario = d.get(b"Subtype").is_ok_and(|s| s.as_name().is_ok_and(|s| s != b"Widget")) && d.has(b"Rect");
             let chaves: Vec<Vec<u8>> = if Some(*id) == info { d.iter().map(|(k, _)| k.clone()).collect() } else {
                 let mut v: Vec<Vec<u8>> = [&b"Title"[..], b"Subject", b"Keywords", b"Author", b"Creator"].map(<[u8]>::to_vec).to_vec();
                 if comentario { v.extend([b"T".to_vec(), b"Contents".to_vec()]); }
@@ -528,6 +529,7 @@ impl DocumentoPdf {
             }
         }
         n += self.tarjar_rotulos_e_destinos(&textos);
+        n += self.tarjar_nomes_de_campo(&textos);
         // O XMP do catálogo repete o título (dc:title) e é o que o navegador mostra: sai junto, também
         // quando só ele tem o texto (PDF 2.0 sem Info).
         let xmp = self.xmp_do_catalogo();
@@ -572,6 +574,38 @@ impl DocumentoPdf {
         if !trocas.is_empty() {
             for o in self.documento.objects.values_mut() { crate::navegacao::trocar_destino(o, &trocas); }
             n += trocas.len();
+        }
+        n
+    }
+
+    /// O nome do campo (/T, o leitor mostra) e a dica (/TU) também guardam texto. Nome que, riscado, ficaria igual
+    /// ao de um irmão ganha um número: dois campos com o mesmo nome viram um só valor.
+    fn tarjar_nomes_de_campo(&mut self, textos: &[&String]) -> usize {
+        let riscado = |t: &str| textos.iter().fold(t.to_string(), |t, x| riscar(&t, x));
+        let ler = |d: &Dictionary, k: &[u8]| d.get(k).ok().filter(|t| t.as_str().is_ok()).and_then(|t| lopdf::decode_text_string(t).ok());
+        let pai = |d: &Dictionary| d.get(b"Parent").and_then(Object::as_reference).ok();
+        // Campo: tem /T e (/FT, /Kids ou /Parent); comentário com /T é o autor, já tratado acima.
+        let campos: Vec<ObjectId> = self.documento.objects.iter()
+            .filter_map(|(id, o)| o.as_dict().ok().filter(|d| d.has(b"T") && (d.has(b"FT") || d.has(b"Kids") || d.has(b"Parent")) && !(d.has(b"Rect") && d.get(b"Subtype").is_ok_and(|s| s.as_name().is_ok_and(|s| s != b"Widget")))).map(|_| *id))
+            .collect();
+        let mut usados: std::collections::HashSet<(Option<ObjectId>, String)> = campos.iter()
+            .filter_map(|id| self.documento.get_dictionary(*id).ok().and_then(|d| Some((pai(d), ler(d, b"T")?)))).collect();
+        let mut n = 0;
+        for id in campos {
+            let Ok(d) = self.documento.get_dictionary_mut(id) else { continue };
+            if let Some(dica) = ler(d, b"TU") {
+                let nova = riscado(&dica);
+                if nova != dica { d.set("TU", lopdf::text_string(&nova)); n += 1; }
+            }
+            let Some(nome) = ler(d, b"T") else { continue };
+            let depois = riscado(&nome);
+            if depois == nome { continue; }
+            let p = pai(d);
+            let novo = (1..).map(|i| if i == 1 { depois.clone() } else { format!("{depois} {i}") })
+                .find(|t| !usados.contains(&(p, t.clone()))).unwrap_or_default();
+            usados.insert((p, novo.clone()));
+            d.set("T", lopdf::text_string(&novo));
+            n += 1;
         }
         n
     }
@@ -939,6 +973,22 @@ mod testes {
         assert_eq!(ler(info, b"Author"), "██████████");
         assert_eq!(ler(info, b"Cliente"), "██████████ ltda");
         assert_eq!(ler(nota, b"T"), "joão? não: ██████████");
+    }
+
+    #[test]
+    fn tarjar_titulos_tira_o_texto_do_nome_dos_campos() {
+        let mut pdf = pdf_com("BT /F1 12 Tf 72 700 Td (texto) Tj ET");
+        for (y, nome) in [(400.0, "CPF de João"), (300.0, "CPF de ████"), (200.0, "Fica")] {
+            pdf.criar_campo(1, [100.0, y, 250.0, y + 20.0], &crate::CampoNovo::Texto, nome).unwrap();
+        }
+        let id = pdf.documento.objects.iter().find(|(_, o)| o.as_dict().is_ok_and(|d| d.get(b"T").ok().and_then(|t| lopdf::decode_text_string(t).ok()).as_deref() == Some("Fica"))).map(|(id, _)| *id).unwrap();
+        pdf.documento.get_dictionary_mut(id).unwrap().set("TU", lopdf::text_string("Assinatura de João"));
+        assert!(pdf.tarjar_titulos(&["João".into()]) >= 2);
+        let mut nomes: Vec<String> = pdf.campos().into_iter().map(|c| c.nome).collect();
+        nomes.sort();
+        assert_eq!(nomes, ["CPF de ████", "CPF de ████ 2", "Fica"]);
+        let tu = pdf.documento.get_dictionary(id).unwrap().get(b"TU").ok().and_then(|t| lopdf::decode_text_string(t).ok()).unwrap();
+        assert!(!tu.contains("João"), "{tu}");
     }
 
     #[test]

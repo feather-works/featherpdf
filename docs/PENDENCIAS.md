@@ -119,7 +119,7 @@ Ficam (achados das revisões, não corrigidos):
   desmarca na lista). Fica: letras posicionadas uma a uma com Tm não viram linha na página.
 - ✅ Tarja: o texto tarjado sai do Info inteiro (Autor, Criador, chaves próprias), do autor e do texto dos comentários e dos títulos,
   sem diferenciar maiúsculas. ✅ (14/12) Também do prefixo dos rótulos de página e do nome dos destinos nomeados (links,
-  marcadores e ações GoTo que usam o nome são renomeados junto; GoToR fica). Fica: nomes de campo.
+  marcadores e ações GoTo que usam o nome são renomeados junto; GoToR fica). ✅ (14/12) Também do nome (/T) e da dica (/TU) dos campos; nome que ficaria igual ao de um irmão ganha um número.
   ✅ Seleção → tarja usa as caixas reais das letras (`caixas_dos_trechos`; antes, largura igual por letra deixava letra larga de fora).
   ✅ ActualText em tag cujo /Pg só está no pai (herdado) agora sai. Caminho vetorial só sai com ≥25% sob a caixa.
 - ✅ Senha digitada (certificado, abrir, Proteger) não vai mais ao console F12. Fica: validação da assinatura só lê a última revisão.
