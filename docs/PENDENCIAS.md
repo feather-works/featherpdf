@@ -153,8 +153,9 @@ Auditoria de 08/12, quarta rodada (edição de conteúdo e comentários), corrig
 - Brilho/contraste mantém o escaneado invertido (/Decode [1 0]) invertido.
 - Trazer para frente/mandar para trás: a linha leva a cor, a fonte e o espaçamento dela.
 - Caixa de texto cresce para baixo até caber o texto e recusa letra que a Helvetica não desenha.
-Ficam: comentários em página com /Rotate 90/180/270 saem de lado (caixa de texto, carimbo, nota) e sublinhado/riscado
-seguem o eixo x da página; imagem dentro de recorte compartilhado pode perder o recorte ao reordenar (suspeita).
+✅ (14/12) Caixa de texto, carimbo e nota em página com /Rotate 90/180/270 saem de pé na tela (aparência desenhada na vista,
+/Matrix leva à página; conferido no poppler nos quatro giros). Ficam: sublinhado/riscado e o ^ do Inserir
+seguem o eixo x da página (certo para texto deitado na página; texto desenhado girado pede o sentido da letra); imagem dentro de recorte compartilhado pode perder o recorte ao reordenar (suspeita).
 Conferir no app em 11–12/12: editar texto num PDF do Word (fonte recortada) e uma linha com palavra em negrito.
 
 A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` no código):

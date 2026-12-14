@@ -91,6 +91,23 @@ pub fn cor_do_carimbo(titulo: &str) -> [f32; 3] {
 
 pub(crate) fn retangulo(c: [f32; 4]) -> Object { c.iter().map(|&v| v.into()).collect::<Vec<Object>>().into() }
 
+/// Da página para a vista: a página como aparece na tela com /Rotate `giro` (horário). x vai para a direita da
+/// tela e y para cima.
+fn para_vista(giro: i64, (x, y): (f32, f32)) -> (f32, f32) {
+    match giro { 90 => (y, -x), 180 => (-x, -y), 270 => (-y, x), _ => (x, y) }
+}
+
+/// A volta de `para_vista`, como /Matrix da aparência desenhada na vista.
+fn matriz_da_vista(giro: i64) -> [f32; 6] {
+    match giro { 90 => [0.0, 1.0, -1.0, 0.0, 0.0, 0.0], 180 => [-1.0, 0.0, 0.0, -1.0, 0.0, 0.0], 270 => [0.0, -1.0, 1.0, 0.0, 0.0, 0.0], _ => [1.0, 0.0, 0.0, 1.0, 0.0, 0.0] }
+}
+
+/// A caixa que cobre os quatro cantos de `c` passados por `f`.
+fn caixa_por(c: [f32; 4], f: impl Fn((f32, f32)) -> (f32, f32)) -> [f32; 4] {
+    [(c[0], c[1]), (c[2], c[1]), (c[0], c[3]), (c[2], c[3])].into_iter().map(f)
+        .fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |k, (x, y)| [k[0].min(x), k[1].min(y), k[2].max(x), k[3].max(y)])
+}
+
 /// Texto em hexa WinAnsi (letra fora vira `?`).
 pub(crate) fn hexa(t: &str) -> String {
     let b: String = t.chars().map(|c| win_ansi(c).unwrap_or(b'?')).map(|b| format!("{b:02X}")).collect();
@@ -212,6 +229,23 @@ impl DocumentoPdf {
         let mut d = dictionary! { "Type" => "Annot", "M" => Object::string_literal(data_pdf()), "F" => 4 };
         if !autor.is_empty() { d.set("T", lopdf::text_string(autor)); }
         let texto_pdf = lopdf::text_string;
+        // Nota, caixa de texto e carimbo têm letra: numa página com /Rotate eles são desenhados na vista (de pé na
+        // tela) e a /Matrix da aparência os leva para a página. O resto segue o texto ou o traço da página.
+        let (caixa_pagina, giro) = self.geometria(pagina)?;
+        let giro = if giro % 90 == 0 { giro } else { 0 };
+        let vista = |p| para_vista(giro, p);
+        let na_vista;
+        let nova = match nova {
+            _ if giro == 0 => nova,
+            AnotacaoNova::Nota { ponto, texto } => { na_vista = AnotacaoNova::Nota { ponto: vista(*ponto), texto: texto.clone() }; &na_vista }
+            AnotacaoNova::CaixaTexto { caixa, texto } => { na_vista = AnotacaoNova::CaixaTexto { caixa: caixa_por(*caixa, vista), texto: texto.clone() }; &na_vista }
+            AnotacaoNova::Carimbo { caixa, titulo, detalhe } => {
+                na_vista = AnotacaoNova::Carimbo { caixa: caixa_por(*caixa, vista), titulo: titulo.clone(), detalhe: detalhe.clone() };
+                &na_vista
+            }
+            _ => nova,
+        };
+        let girada = giro != 0 && matches!(nova, AnotacaoNova::Nota { .. } | AnotacaoNova::CaixaTexto { .. } | AnotacaoNova::Carimbo { .. });
         let (caixa, ap) = match nova {
             AnotacaoNova::Nota { ponto: (x, y), texto } => {
                 let c = [*x, y - 20.0, x + 20.0, *y];
@@ -233,7 +267,9 @@ impl DocumentoPdf {
                 // O que não cabia sumia da página (só ficava no /Contents): a caixa cresce para baixo até caber.
                 let linhas = quebrar(texto, c[2] - c[0] - 8.0, tamanho, FontePdf::Helvetica).len() as f32;
                 let altura = 6.0 + tamanho * 0.8 + (linhas - 1.0).max(0.0) * tamanho * 1.2 + 4.0;
-                let c = &if c[3] - c[1] < altura { [c[0], (c[3] - altura).max(0.0), c[2], c[3]] } else { *c };
+                // O pé da página (na vista, se girada) é o limite.
+                let pe = if girada { caixa_por(caixa_pagina, vista)[1] } else { caixa_pagina[1] };
+                let c = &if c[3] - c[1] < altura { [c[0], (c[3] - altura).max(pe), c[2], c[3]] } else { *c };
                 d.set("Subtype", "FreeText");
                 d.set("Contents", texto_pdf(texto));
                 d.set("DA", Object::string_literal(format!("/Helv {tamanho} Tf 0 g")));
@@ -387,6 +423,11 @@ impl DocumentoPdf {
                 (*c, self.aparencia(*c, conteudo, rec))
             }
         };
+        let caixa = if girada {
+            let m = matriz_da_vista(giro);
+            if let Ok(f) = self.documento.get_object_mut(ap).and_then(Object::as_stream_mut) { f.dict.set("Matrix", m.iter().map(|&v| v.into()).collect::<Vec<Object>>()); }
+            caixa_por(caixa, |(u, v)| (m[0] * u + m[2] * v, m[1] * u + m[3] * v))
+        } else { caixa };
         d.set("Rect", retangulo(caixa));
         d.set("P", Object::Reference(id));
         d.set("AP", dictionary! { "N" => Object::Reference(ap) });
@@ -537,6 +578,35 @@ mod testes {
         pdf.apagar_anotacao(1, 1).unwrap();
         assert_eq!(pdf.anotacoes().len(), 2);
         assert!(data_pdf().starts_with("D:20"));
+    }
+
+    #[test]
+    fn comentario_com_letra_fica_de_pe_em_pagina_girada() {
+        let mut pdf = pdf_com("q Q");
+        let pg = pdf.id_pagina(1).unwrap();
+        pdf.documento.get_dictionary_mut(pg).unwrap().set("Rotate", 90);
+        let caixa = [300.0, 400.0, 450.0, 450.0];
+        pdf.anotar(1, &AnotacaoNova::Carimbo { caixa, titulo: "Aprovado".into(), detalhe: String::new() }, "").unwrap();
+        pdf.anotar(1, &AnotacaoNova::CaixaTexto { caixa, texto: "oi".into() }, "").unwrap();
+        // Destaque segue o texto da página: sem giro na aparência.
+        pdf.anotar(1, &AnotacaoNova::Forma { tipo: FormaComentario::Retangulo, de: (10.0, 10.0), ate: (60.0, 60.0) }, "").unwrap();
+        let pdf = DocumentoPdf::de_bytes(&pdf.serializar().unwrap(), None).unwrap();
+        let lista = pdf.lista_anotacoes(pdf.id_pagina(1).unwrap());
+        let num = |o: &Object| o.as_float().unwrap();
+        for (i, girada) in [(0, true), (1, true), (2, false)] {
+            let d = pdf.documento.get_dictionary(lista[i].as_reference().unwrap()).unwrap();
+            let ap = d.get(b"AP").unwrap().as_dict().unwrap().get(b"N").unwrap().as_reference().unwrap();
+            let f = pdf.documento.get_object(ap).unwrap().as_stream().unwrap();
+            assert_eq!(f.dict.has(b"Matrix"), girada);
+            if !girada { continue; }
+            let m: Vec<f32> = f.dict.get(b"Matrix").unwrap().as_array().unwrap().iter().map(num).collect();
+            assert_eq!(m, [0.0, 1.0, -1.0, 0.0, 0.0, 0.0]);
+            // A caixa (na vista: 50 de largura, 150 de altura) volta pela /Matrix ao lugar escolhido na página.
+            let r: Vec<f32> = d.get(b"Rect").unwrap().as_array().unwrap().iter().map(num).collect();
+            let b: Vec<f32> = f.dict.get(b"BBox").unwrap().as_array().unwrap().iter().map(num).collect();
+            assert_eq!((b[2] - b[0], b[3] - b[1]), (50.0, 150.0));
+            assert_eq!(r, caixa);
+        }
     }
 
     #[test]
