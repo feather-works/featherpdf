@@ -162,8 +162,13 @@ impl DocumentoPdf {
         mapa.insert(de, TrechoRotulo { inicio: de, estilo, prefixo: prefixo.to_string(), primeiro });
         // A página 1 sem trecho: o PDF pede a chave 0; o nome dela continua "1", "2"….
         mapa.entry(1).or_insert(TrechoRotulo { inicio: 1, estilo: EstiloRotulo::Decimal, prefixo: String::new(), primeiro: 1 });
+        self.gravar_trechos(mapa.values())
+    }
+
+    /// Grava os trechos (em ordem de `inicio`) como a /PageLabels do catálogo.
+    pub(crate) fn gravar_trechos<'a>(&mut self, trechos: impl Iterator<Item = &'a TrechoRotulo>) -> Result<(), String> {
         let mut nums = Vec::new();
-        for t in mapa.values() {
+        for t in trechos {
             let mut d = Dictionary::new();
             d.set("Type", "PageLabel");
             if let Some(s) = t.estilo.nome_pdf() { d.set("S", Object::Name(s.to_vec())); }

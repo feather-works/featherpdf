@@ -83,7 +83,7 @@ fn tirar_marcas_de_juntar(doc: &mut lopdf::Document) {
 }
 
 /// Nome de destino para mostrar: UTF-16 com BOM, senão UTF-8 (como gravamos), senão PDFDocEncoding.
-fn nome_legivel(nome: &[u8]) -> String {
+pub(crate) fn nome_legivel(nome: &[u8]) -> String {
     let texto = || lopdf::decode_text_string(&Object::String(nome.to_vec(), lopdf::StringFormat::Literal)).ok();
     if nome.starts_with(&[0xFE, 0xFF]) { if let Some(t) = texto() { return t; } }
     String::from_utf8(nome.to_vec()).ok().or_else(texto).unwrap_or_else(|| String::from_utf8_lossy(nome).into_owned())
@@ -712,7 +712,7 @@ impl DocumentoPdf {
     }
 
     /// Muda os destinos e grava tudo na árvore /Names /Dests (o /Dests do catálogo sai, já incluído).
-    fn mudar_destinos(&mut self, f: impl FnOnce(&mut Vec<(Vec<u8>, Object)>) -> Result<(), String>) -> Result<(), String> {
+    pub(crate) fn mudar_destinos(&mut self, f: impl FnOnce(&mut Vec<(Vec<u8>, Object)>) -> Result<(), String>) -> Result<(), String> {
         let mut pares = self.pares_destinos();
         f(&mut pares)?;
         self.gravar_arvore("Dests", pares.into_iter().map(|(k, v)| (Object::String(k, lopdf::StringFormat::Literal), v)).collect())?;

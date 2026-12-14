@@ -527,6 +527,7 @@ impl DocumentoPdf {
                 if depois != antes { d.set(k, lopdf::text_string(&depois)); n += 1; }
             }
         }
+        n += self.tarjar_rotulos_e_destinos(&textos);
         // O XMP do catálogo repete o título (dc:title) e é o que o navegador mostra: sai junto, também
         // quando só ele tem o texto (PDF 2.0 sem Info).
         let xmp = self.xmp_do_catalogo();
@@ -541,6 +542,40 @@ impl DocumentoPdf {
         n
     }
 
+    /// O prefixo dos rótulos de página ("Anexo João Silva – 1") e o nome dos destinos nomeados (o leitor mostra
+    /// os dois) também guardam texto. O destino renomeado leva junto os links, marcadores e ações que o usam.
+    fn tarjar_rotulos_e_destinos(&mut self, textos: &[&String]) -> usize {
+        let riscado = |t: &str| textos.iter().fold(t.to_string(), |t, x| riscar(&t, x));
+        let mut trechos = self.trechos_rotulos();
+        let mut n = 0;
+        for t in &mut trechos {
+            let novo = riscado(&t.prefixo);
+            if novo != t.prefixo { t.prefixo = novo; n += 1; }
+        }
+        if n > 0 && self.gravar_trechos(trechos.iter()).is_err() { n = 0; }
+        let mut trocas: std::collections::HashMap<Vec<u8>, Vec<u8>> = std::collections::HashMap::new();
+        let _ = self.mudar_destinos(|pares| {
+            let mut usados: std::collections::HashSet<Vec<u8>> = pares.iter().map(|(k, _)| k.clone()).collect();
+            for (k, _) in pares.iter_mut() {
+                let antes = crate::navegacao::nome_legivel(k);
+                let depois = riscado(&antes);
+                if depois == antes { continue; }
+                // Dois nomes que viram o mesmo depois de riscados ganham um número.
+                let novo = (1..).map(|i| if i == 1 { depois.clone() } else { format!("{depois} {i}") })
+                    .map(|t| lopdf::text_string(&t).as_str().map(<[u8]>::to_vec).unwrap_or_default())
+                    .find(|b| !usados.contains(b)).unwrap_or_default();
+                usados.insert(novo.clone());
+                trocas.insert(std::mem::replace(k, novo.clone()), novo);
+            }
+            if trocas.is_empty() { Err(String::new()) } else { Ok(()) }
+        });
+        if !trocas.is_empty() {
+            for o in self.documento.objects.values_mut() { trocar_destino(o, &trocas); }
+            n += trocas.len();
+        }
+        n
+    }
+
     pub fn limpar_metadados(&mut self) {
         // O mesmo do Limpar e sanitizar: sem isso o XMP e o EXIF das fotos (autor, GPS) ficavam no PDF tarjado.
         self.tirar_metadados();
@@ -550,6 +585,25 @@ impl DocumentoPdf {
 }
 
 /// `texto` com cada ocorrência de `x` (sem diferenciar maiúsculas) trocada por █, uma por letra.
+/// Troca o nome do destino nos /Dest (link, marcador) e nos /D das ações GoTo, também dentro de outros
+/// dicionários (a /A de um link, a /Next de uma ação). O GoToR aponta para outro arquivo: fica.
+fn trocar_destino(o: &mut Object, trocas: &std::collections::HashMap<Vec<u8>, Vec<u8>>) {
+    match o {
+        Object::Dictionary(d) => {
+            let goto = d.get(b"S").and_then(Object::as_name).ok() == Some(b"GoTo");
+            for (k, v) in d.iter_mut() {
+                let nome = match v { Object::String(s, _) | Object::Name(s) => trocas.get(s), _ => None };
+                match nome {
+                    Some(novo) if k == b"Dest" || (k == b"D" && goto) => *v = Object::String(novo.clone(), lopdf::StringFormat::Hexadecimal),
+                    _ => trocar_destino(v, trocas),
+                }
+            }
+        }
+        Object::Array(a) => for x in a { trocar_destino(x, trocas) },
+        _ => {}
+    }
+}
+
 fn riscar(texto: &str, x: &str) -> String {
     let (t, x): (Vec<char>, Vec<char>) = (texto.chars().collect(), x.chars().collect());
     let igual = |a: char, b: char| a.to_lowercase().eq(b.to_lowercase());
@@ -904,6 +958,28 @@ mod testes {
         assert_eq!(ler(info, b"Author"), "██████████");
         assert_eq!(ler(info, b"Cliente"), "██████████ ltda");
         assert_eq!(ler(nota, b"T"), "joão? não: ██████████");
+    }
+
+    #[test]
+    fn tarjar_titulos_tira_o_texto_dos_rotulos_e_destinos() {
+        let mut pdf = pdf_com("BT /F1 12 Tf 72 700 Td (oi) Tj ET");
+        let pg = pdf.id_pagina(1).unwrap();
+        pdf.numerar_logico(1, 1, crate::EstiloRotulo::Decimal, "Joao Silva-", 1).unwrap();
+        let destino = || Object::Array(vec![Object::Reference(pg), "Fit".into()]);
+        pdf.documento.catalog_mut().unwrap().set("Dests", dictionary! { "Laudo de Joao Silva" => destino(), "outro" => destino() });
+        let link = pdf.documento.add_object(dictionary! { "Subtype" => "Link", "Dest" => Object::Name(b"Laudo de Joao Silva".to_vec()) });
+        let acao = pdf.documento.add_object(dictionary! { "A" => dictionary! { "S" => "GoTo", "D" => Object::string_literal("Laudo de Joao Silva") } });
+        let fora = pdf.documento.add_object(dictionary! { "A" => dictionary! { "S" => "GoToR", "D" => Object::string_literal("Laudo de Joao Silva") } });
+        assert_eq!(pdf.tarjar_titulos(&["joão silva".into(), "Joao Silva".into()]), 2);
+        assert_eq!(pdf.rotulos_paginas(), ["██████████-1"]);
+        let nomes: Vec<String> = pdf.destinos_nomeados().into_iter().map(|d| d.nome).collect();
+        assert_eq!(nomes, ["outro", "Laudo de ██████████"]);
+        let novo = |o: &Object| crate::navegacao::nome_legivel(o.as_str().unwrap());
+        assert_eq!(novo(pdf.documento.get_dictionary(link).unwrap().get(b"Dest").unwrap()), "Laudo de ██████████");
+        let d = |id| pdf.documento.get_dictionary(id).unwrap().get(b"A").unwrap().as_dict().unwrap().get(b"D").unwrap().clone();
+        assert_eq!(novo(&d(acao)), "Laudo de ██████████");
+        assert_eq!(novo(&d(fora)), "Laudo de Joao Silva", "o GoToR é de outro arquivo");
+        assert!(DocumentoPdf::de_bytes(&pdf.serializar().unwrap(), None).is_ok());
     }
 
     #[test]
