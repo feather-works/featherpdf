@@ -107,6 +107,10 @@ impl DocumentoPdf {
                 if sem_ap { return Err(format!("Não achatei: o campo “{}” não tem desenho e o valor dele não se desenha ({e}).", c.nome)); }
             }
         }
+        // Caixa ou opção marcada sem /AP: o gravar desenha a marca (e as outras opções do grupo).
+        for c in todos.iter().filter(|c| matches!(c.tipo, crate::TipoCampo::Caixa | crate::TipoCampo::Opcao) && c.marcada) {
+            if self.documento.get_dictionary(c.widget).is_ok_and(|d| !d.has(b"AP")) { self.gravar_valor_em(c, &c.ligado, &todos)?; }
+        }
         Ok(())
     }
 
@@ -161,6 +165,33 @@ mod testes {
             .map(|s| String::from_utf8_lossy(&s.decompressed_content().unwrap_or_else(|_| s.content.clone())).into_owned()).collect();
         // "Maria Souza" em hexadecimal, desenhado pela página.
         assert!(fluxos.iter().any(|f| f.contains("<4D6172696120536F757A61> Tj")) && fluxos.iter().any(|f| f.contains(" Do Q")), "{fluxos:?}");
+    }
+
+    #[test]
+    fn caixa_de_marcar_sem_desenho_ganha_a_marca() {
+        // Como o pypdf grava: /V e /AS /On, sem /AP.
+        let sem_ap = |marcar: bool| {
+            let mut pdf = crate::testes::pdf_teste();
+            pdf.criar_campo(1, [100.0, 650.0, 115.0, 665.0], &crate::CampoNovo::Caixa, "Aceito").unwrap();
+            let c = pdf.campos().remove(0);
+            let estado = if marcar { "On" } else { "Off" };
+            pdf.documento.get_dictionary_mut(c.campo).unwrap().set("V", estado);
+            let w = pdf.documento.get_dictionary_mut(c.widget).unwrap();
+            w.remove(b"AP");
+            w.set("AS", estado);
+            pdf
+        };
+        let mut pdf = sem_ap(true);
+        let c = pdf.campos().remove(0);
+        assert!(c.marcada && c.ligado == "On");
+        assert_eq!(pdf.achatar_anotacoes(true).unwrap(), 1, "a marca entra na página");
+        // Marcar uma sem desenho desenha a marca.
+        let mut pdf = sem_ap(false);
+        let c = pdf.campos().remove(0);
+        pdf.preencher(&c, "x").unwrap();
+        let w = pdf.documento.get_dictionary(c.widget).unwrap();
+        assert!(w.has(b"AP"));
+        assert!(pdf.campos()[0].marcada);
     }
 
     #[test]

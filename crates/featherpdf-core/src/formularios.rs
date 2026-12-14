@@ -209,7 +209,13 @@ impl DocumentoPdf {
         };
         let ligado = d.get(b"AP").ok().and_then(|ap| self.dict(ap)).and_then(|ap| ap.get(b"N").ok().and_then(|n| self.dict(n)))
             .and_then(|n| n.iter().map(|(k, _)| k.clone()).find(|k| k != b"Off"))
-            .map(|k| String::from_utf8_lossy(&k).into_owned()).unwrap_or_else(|| "Yes".into());
+            .map(|k| String::from_utf8_lossy(&k).into_owned());
+        // Sem /AP o nome do estado ligado vem do /AS ou, na caixa, do /V ("On" do pypdf); senão, "Yes".
+        let ligado = ligado.or_else(|| {
+            let do_v = (tipo == TipoCampo::Caixa).then(|| v.as_ref().and_then(|(_, o)| o.as_name().ok())).flatten();
+            [d.get(b"AS").and_then(Object::as_name).ok(), do_v].into_iter().flatten().find(|n| *n != b"Off")
+                .map(|n| String::from_utf8_lossy(n).into_owned())
+        }).unwrap_or_else(|| "Yes".into());
         let (campo, mut valor) = match &v {
             Some((dono, o)) => (*dono, match o {
                 Object::Name(n) => String::from_utf8_lossy(n).into_owned(),
@@ -389,6 +395,7 @@ impl DocumentoPdf {
                 let estado = if ligar { c.ligado.as_bytes().to_vec() } else { b"Off".to_vec() };
                 self.documento.get_dictionary_mut(c.campo).map_err(|e| e.to_string())?.set("V", Object::Name(estado.clone()));
                 for w in todos.iter().filter(|x| x.campo == c.campo) {
+                    self.garantir_ap_marca(w);
                     let as_ = if ligar && w.widget == c.widget || (ligar && c.tipo == TipoCampo::Caixa && w.ligado == c.ligado) { w.ligado.as_bytes().to_vec() } else { b"Off".to_vec() };
                     self.documento.get_dictionary_mut(w.widget).map_err(|e| e.to_string())?.set("AS", Object::Name(as_));
                 }
@@ -749,6 +756,17 @@ impl DocumentoPdf {
     }
 
     /// Aparências ligada e desligada da caixa (✓) ou da opção (bolinha).
+    /// Caixa ou opção sem /AP (pypdf, pdftk, sites): sem desenho, marcar não aparecia e o achatar a perdia.
+    fn garantir_ap_marca(&mut self, w: &Campo) {
+        if self.documento.get_dictionary(w.widget).is_ok_and(|d| d.has(b"AP")) { return; }
+        let (l, a) = (w.caixa[2] - w.caixa[0], w.caixa[3] - w.caixa[1]);
+        if l < 2.0 || a < 2.0 { return; }
+        let (on, off) = self.aparencias_marca(l, a, w.tipo == TipoCampo::Opcao);
+        if let Ok(d) = self.documento.get_dictionary_mut(w.widget) {
+            d.set("AP", dictionary! { "N" => dictionary! { w.ligado.as_str() => on, "Off" => off } });
+        }
+    }
+
     fn aparencias_marca(&mut self, l: f32, a: f32, redonda: bool) -> (ObjectId, ObjectId) {
         let (cx, cy, r) = (l / 2.0, a / 2.0, l.min(a) / 2.0 - 0.8);
         let k = 0.5523 * r;

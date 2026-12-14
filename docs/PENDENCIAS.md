@@ -121,7 +121,7 @@ Ficam (achados das revisões, não corrigidos):
 
 Auditoria de 08/12, segunda rodada (páginas e formulários), corrigido com teste:
 - Achatar perdia sem aviso campo de texto/lista só com o /V (pypdf, pdftk, sites): agora desenha antes; sem como desenhar, recusa.
-  Com /NeedAppearances refaz o desenho dos campos com valor. Fica: caixa de marcar sem /AP continua sem desenho.
+  Com /NeedAppearances refaz o desenho dos campos com valor. ✅ (14/12) Caixa de marcar/opção sem /AP ganha a marca ao marcar e ao achatar (o estado ligado vem do /AS ou /V, "On" do pypdf).
 - Caixas de marcar com o mesmo nome e valores diferentes (M/F): marcar uma marcava as duas.
 - Preencher tira o XFA (cópia em XML do LiveCycle) que mostrava no Acrobat os valores velhos.
 - Importar dados de CSV do Excel em português (Windows-1252) estragava os acentos e recusava tudo (`texto_de_planilha`).
