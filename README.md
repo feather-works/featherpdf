@@ -2,7 +2,7 @@
 
 [![Discord](https://img.shields.io/badge/Discord-Maragon.Dev-5865F2?logo=discord&logoColor=white)](https://discord.gg/b4Epb4eSSH)
 
-**The PDF editor of the FeatherWorks suite · version 0.3.0**
+**The PDF editor of the FeatherWorks suite · version 0.3.1**
 
 The interface is in English, Portuguese and Spanish: it follows the system language, and Settings ▸ Language changes it on the spot.
 
@@ -19,6 +19,16 @@ The interface is in English, Portuguese and Spanish: it follows the system langu
 | **Linux** (any distribution) | [featherpdf-linux-x86_64.tar.gz](https://github.com/feather-works/featherpdf/releases/latest/download/featherpdf-linux-x86_64.tar.gz) | extract it and run `./instalar.sh` |
 
 Every version and the `SHA256SUMS` are on the [releases page](https://github.com/feather-works/featherpdf/releases). FeatherPDF is also on [SourceForge](https://sourceforge.net/projects/featherpdf/).
+
+### New in 0.3.1
+
+- **Text editing:** the editing box now uses the line's own font (or one with the same measurements), so the letters no longer change when you click to edit; a rotated line that would need a computer font is refused with a clear message instead of being laid flat.
+- **Comments from other programs:** comments saved without a drawing (Okular, pdf-lib, scripts) now show up instead of staying invisible: shapes, lines and arrows, ink, highlights, text boxes, notes, insert marks, stamps and attachments. A *Not approved* stamp is red, not green.
+- **Rotated pages:** text boxes, stamps and notes stand upright on a rotated page.
+- **Safer redaction:** the redacted text also leaves page labels, named destinations (links keep working) and form field names and tooltips.
+- **Forms:** a checkbox or radio button with no drawing gets its mark when checked or flattened, and checking one radio button no longer turns on the whole group in other readers; moving, deleting or inserting pages drops the LiveCycle (XFA) copy, so Acrobat no longer shows fields on the wrong page.
+- **Files:** batch workflows (Split included) refuse to overwrite a PDF open in a tab; a PDF regenerated in place by LaTeX/Typst or on a removed USB stick no longer crashes the viewer; old 40-bit protected PDFs no longer report restrictions they cannot have.
+- **PDF/A:** an e-invoice (Factur-X / ZUGFeRD) stays an invoice after PDF/A conversion, and the metadata stays valid.
 
 ### New in 0.3.0
 
