@@ -84,8 +84,9 @@ const AZUL: [f32; 3] = [0.1, 0.35, 0.85];
 /// Cor do carimbo pelo sentido do texto: verde (aprovado, pago), vermelho (reprovado), azul.
 pub fn cor_do_carimbo(titulo: &str) -> [f32; 3] {
     let t = titulo.to_lowercase();
-    if ["aprov", "pago", "conferido", "ok"].iter().any(|p| t.contains(p)) { [0.13, 0.55, 0.25] }
-    else if ["reprov", "confiden", "cancel", "urgente", "não"].iter().any(|p| t.contains(p)) { VERMELHO }
+    // O vermelho primeiro: "Não aprovado" e "Not approved" têm "aprov"/"approv" dentro.
+    if ["reprov", "confiden", "cancel", "urgente", "não", "not ", "rejeit", "reject", "void", "expired", "secret"].iter().any(|p| t.contains(p)) { VERMELHO }
+    else if ["aprov", "approv", "pago", "paid", "conferido", "ok"].iter().any(|p| t.contains(p)) { [0.13, 0.55, 0.25] }
     else { AZUL }
 }
 
@@ -115,6 +116,26 @@ fn desenho(pdf: &mut DocumentoPdf, d: &mut Dictionary, c: [f32; 4]) -> Result<([
     Ok((caixa, pdf.aparencia(caixa, conteudo, recursos)))
 }
 
+/// O carimbo: moldura dupla, o título em maiúsculas no meio e, se houver, o detalhe (nome, data) embaixo.
+fn desenho_carimbo(c: [f32; 4], titulo: &str, detalhe: &str, tinta: [f32; 3]) -> (String, Dictionary) {
+    let (l, a) = (c[2] - c[0], c[3] - c[1]);
+    let tem_detalhe = !detalhe.trim().is_empty();
+    let titulo_m = titulo.to_uppercase();
+    let largura_t = largura_texto(&titulo_m, FontePdf::Negrito, 1.0).max(0.1);
+    let t = ((l - 12.0) / largura_t).min(a * if tem_detalhe { 0.5 } else { 0.7 }).max(4.0);
+    let base_t = if tem_detalhe { c[1] + a * 0.42 } else { c[1] + (a - t * 0.72) / 2.0 };
+    let mut conteudo = format!("{} RG {} rg 2 w {:.2} {:.2} {:.2} {:.2} re S\n1 w {:.2} {:.2} {:.2} {:.2} re S\nBT /F1 {t:.2} Tf 1 0 0 1 {:.2} {:.2} Tm {} Tj ET\n",
+        cor(tinta), cor(tinta), c[0] + 1.0, c[1] + 1.0, l - 2.0, a - 2.0, c[0] + 4.0, c[1] + 4.0, l - 8.0, a - 8.0,
+        c[0] + (l - largura_t * t) / 2.0, base_t, hexa(&titulo_m));
+    if tem_detalhe {
+        let td = (a * 0.16).clamp(4.0, 10.0);
+        let ld = largura_texto(detalhe, FontePdf::Helvetica, td);
+        conteudo += &format!("BT /F2 {td:.2} Tf 1 0 0 1 {:.2} {:.2} Tm {} Tj ET\n", c[0] + ((l - ld) / 2.0).max(6.0), c[1] + a * 0.18, hexa(detalhe));
+    }
+    let rec = dictionary! { "Font" => dictionary! { "F1" => DocumentoPdf::fonte_helvetica(true), "F2" => DocumentoPdf::fonte_helvetica(false) } };
+    (conteudo, rec)
+}
+
 /// A caixa de cada quadrilátero do /QuadPoints (oito números por trecho marcado).
 fn caixas_dos_quadros(n: &[f32]) -> Vec<[f32; 4]> {
     n.as_chunks::<8>().0.iter().map(|q| {
@@ -133,7 +154,7 @@ fn aparencia_pelo_tipo(d: &Dictionary) -> Option<(String, Dictionary, [f32; 4])>
     if !caixa.iter().all(|v| v.is_finite()) { return None; }
     let rgb = |k: &[u8]| match numeros(k)[..] { [g] => Some([g; 3]), [r, g, b] => Some([r, g, b]), [c, m, y, k] => Some([(1.0 - c) * (1.0 - k), (1.0 - m) * (1.0 - k), (1.0 - y) * (1.0 - k)]), _ => None };
     let tipo = d.get(b"Subtype").and_then(Object::as_name).ok()?;
-    let tinta = rgb(b"C").unwrap_or(match tipo { b"Text" | b"Highlight" => AMARELO, b"Underline" => AZUL, _ => VERMELHO });
+    let tinta = rgb(b"C").unwrap_or(match tipo { b"Text" | b"Highlight" => AMARELO, b"Underline" => AZUL, b"Caret" => [0.1, 0.35, 0.85], _ => VERMELHO });
     let w = d.get(b"BS").ok().and_then(|bs| bs.as_dict().ok()).and_then(|bs| bs.get(b"W").ok()).and_then(|w| w.as_float().ok())
         .or_else(|| numeros(b"Border").get(2).copied()).unwrap_or(1.0).clamp(0.0, 50.0);
     let traco = format!("{} RG {w:.2} w 1 J 1 j\n", cor(tinta));
@@ -204,6 +225,26 @@ fn aparencia_pelo_tipo(d: &Dictionary) -> Option<(String, Dictionary, [f32; 4])>
                     _ => ondas(tinta, *q),
                 }
             }).collect()
+        }
+        b"Caret" => format!("{} rg {:.2} {:.2} m {:.2} {:.2} l {:.2} {:.2} l f", cor(tinta), caixa[0], caixa[1], (caixa[0] + caixa[2]) / 2.0, caixa[3], caixa[2], caixa[1]),
+        b"FileAttachment" | b"Sound" => {
+            // O clipe do `anexar_em_comentario` (16 × 24) ou um alto-falante, encolhidos para caber no /Rect.
+            let f = ((caixa[2] - caixa[0]) / 16.0).min((caixa[3] - caixa[1]) / 24.0).clamp(0.05, 2.0);
+            let icone = if tipo == b"Sound" { "0.25 0.25 0.3 rg 2 9 m 6 9 l 12 4 l 12 20 l 6 15 l 2 15 l h f" }
+                else { "0.25 0.25 0.3 RG 1.6 w 1 J 1 j 5 4 m 5 18 l 5 22.5 11 22.5 11 18 c 11 7 l 11 4.5 8 4.5 8 7 c 8 16 l S" };
+            format!("q {f:.3} 0 0 {f:.3} {:.2} {:.2} cm {icone} Q", caixa[0], caixa[1])
+        }
+        b"Stamp" => {
+            // O título vem do /Name ("NotApproved" → "NOT APPROVED"; os nossos já vêm sem espaço).
+            let nome = d.get(b"Name").and_then(Object::as_name).map(|n| String::from_utf8_lossy(n).into_owned()).unwrap_or_else(|_| "Draft".into());
+            let mut titulo = String::new();
+            for (i, ch) in nome.chars().enumerate() {
+                if i > 0 && ch.is_uppercase() && !titulo.ends_with(' ') { titulo.push(' '); }
+                titulo.push(ch);
+            }
+            let (conteudo, rec) = desenho_carimbo(caixa, &titulo, "", rgb(b"C").unwrap_or(cor_do_carimbo(&titulo)));
+            recursos = rec;
+            conteudo
         }
         b"FreeText" => {
             let texto = d.get(b"Contents").ok().and_then(|t| lopdf::decode_text_string(t).ok()).unwrap_or_default();
@@ -479,21 +520,7 @@ impl DocumentoPdf {
                 d.set("Name", lopdf::Object::Name(titulo.replace(' ', "").into_bytes()));
                 d.set("Contents", texto_pdf(format!("{titulo} {detalhe}").trim()));
                 d.set("C", tinta.iter().map(|&v| v.into()).collect::<Vec<Object>>());
-                let (l, a) = (c[2] - c[0], c[3] - c[1]);
-                let tem_detalhe = !detalhe.trim().is_empty();
-                let titulo_m = titulo.to_uppercase();
-                let largura_t = largura_texto(&titulo_m, FontePdf::Negrito, 1.0).max(0.1);
-                let t = ((l - 12.0) / largura_t).min(a * if tem_detalhe { 0.5 } else { 0.7 }).max(4.0);
-                let base_t = if tem_detalhe { c[1] + a * 0.42 } else { c[1] + (a - t * 0.72) / 2.0 };
-                let mut conteudo = format!("{} RG {} rg 2 w {:.2} {:.2} {:.2} {:.2} re S\n1 w {:.2} {:.2} {:.2} {:.2} re S\nBT /F1 {t:.2} Tf 1 0 0 1 {:.2} {:.2} Tm {} Tj ET\n",
-                    cor(tinta), cor(tinta), c[0] + 1.0, c[1] + 1.0, l - 2.0, a - 2.0, c[0] + 4.0, c[1] + 4.0, l - 8.0, a - 8.0,
-                    c[0] + (l - largura_t * t) / 2.0, base_t, hexa(&titulo_m));
-                if tem_detalhe {
-                    let td = (a * 0.16).clamp(4.0, 10.0);
-                    let ld = largura_texto(detalhe, FontePdf::Helvetica, td);
-                    conteudo += &format!("BT /F2 {td:.2} Tf 1 0 0 1 {:.2} {:.2} Tm {} Tj ET\n", c[0] + ((l - ld) / 2.0).max(6.0), c[1] + a * 0.18, hexa(detalhe));
-                }
-                let rec = dictionary! { "Font" => dictionary! { "F1" => Self::fonte_helvetica(true), "F2" => Self::fonte_helvetica(false) } };
+                let (conteudo, rec) = desenho_carimbo(*c, titulo, detalhe, tinta);
                 (*c, self.aparencia(*c, conteudo, rec))
             }
         };
@@ -718,12 +745,15 @@ mod testes {
             dictionary! { "Subtype" => "StrikeOut", "Rect" => n(&[72.0, 695.0, 150.0, 715.0]), "QuadPoints" => n(&[72.0, 715.0, 150.0, 715.0, 72.0, 695.0, 150.0, 695.0]) },
             dictionary! { "Subtype" => "FreeText", "Rect" => n(&[300.0, 250.0, 500.0, 350.0]), "DA" => Object::string_literal("/Helv 12 Tf 0 0 1 rg"), "C" => n(&[0.9, 0.95, 1.0]), "Contents" => lopdf::text_string("Comentário de outro programa, sem desenho") },
             dictionary! { "Subtype" => "Text", "Rect" => n(&[450.0, 680.0, 470.0, 700.0]), "Contents" => Object::string_literal("nota") },
+            dictionary! { "Subtype" => "Caret", "Rect" => n(&[250.0, 690.0, 258.0, 700.0]) },
+            dictionary! { "Subtype" => "Stamp", "Rect" => n(&[350.0, 100.0, 550.0, 160.0]), "Name" => "NotApproved" },
+            dictionary! { "Subtype" => "FileAttachment", "Rect" => n(&[520.0, 700.0, 536.0, 724.0]) },
             dictionary! { "Subtype" => "Link", "Rect" => n(&[0.0, 0.0, 9.0, 9.0]) },
         ];
         let ids: Vec<Object> = sem_ap.into_iter().map(|mut d| { d.set("Type", "Annot"); pdf.documento.add_object(d).into() }).collect();
         pdf.documento.get_dictionary_mut(pg).unwrap().set("Annots", ids.clone());
         pdf.modificado = false;
-        assert_eq!(pdf.desenhar_comentarios_sem_aparencia(), 9, "o link fica sem");
+        assert_eq!(pdf.desenhar_comentarios_sem_aparencia(), 12, "o link fica sem");
         assert!(!pdf.modificado, "abrir não pede para salvar");
         assert_eq!(pdf.desenhar_comentarios_sem_aparencia(), 0, "uma vez só");
         if let Ok(destino) = std::env::var("FEATHERPDF_AMOSTRA") { std::fs::write(destino, pdf.serializar().unwrap()).unwrap(); }
@@ -734,6 +764,16 @@ mod testes {
         assinado.documento.get_dictionary_mut(pg).unwrap().set("Annots", vec![Object::Reference(a)]);
         assinado.documento.add_object(dictionary! { "Type" => "Sig", "ByteRange" => n(&[0.0, 1.0, 2.0, 3.0]) });
         assert_eq!(assinado.desenhar_comentarios_sem_aparencia(), 0);
+    }
+
+    #[test]
+    fn cor_do_carimbo_pelo_titulo() {
+        let verde = [0.13, 0.55, 0.25];
+        assert_eq!(cor_do_carimbo("Aprovado"), verde);
+        assert_eq!(cor_do_carimbo("Approved"), verde);
+        assert_eq!(cor_do_carimbo("Não aprovado"), VERMELHO);
+        assert_eq!(cor_do_carimbo("Not Approved"), VERMELHO);
+        assert_eq!(cor_do_carimbo("Rascunho"), AZUL);
     }
 
     #[test]
