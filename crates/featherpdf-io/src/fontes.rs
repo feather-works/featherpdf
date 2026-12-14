@@ -22,12 +22,20 @@ pub(crate) fn ler_nome(base: &str) -> (String, bool, bool) {
     (f, negrito, italico)
 }
 
+/// Para a caixa de edição na tela: as famílias a tentar (a do /BaseFont, depois as de mesmas medidas), negrito e itálico.
+pub fn familias_parecidas(base: &str) -> (Vec<String>, bool, bool) {
+    let (familia, negrito, italico) = ler_nome(base);
+    (candidatas(&familia), negrito, italico)
+}
+
 /// Famílias a tentar, a primeira é a própria; depois as de mesmas medidas.
 fn candidatas(familia: &str) -> Vec<String> {
     let f = familia.to_lowercase();
     let parecidas: &[&str] = if f.starts_with("times") { &["Times New Roman", "Liberation Serif", "Tinos", "DejaVu Serif"] }
         else if f.starts_with("courier") { &["Courier New", "Liberation Mono", "Cousine", "DejaVu Sans Mono"] }
         else if f.starts_with("helvetica") || f.starts_with("arial") { &["Arial", "Liberation Sans", "Arimo", "DejaVu Sans"] }
+        else if f.starts_with("calibri") { &["Carlito", "Liberation Sans", "DejaVu Sans"] }
+        else if f.starts_with("cambria") { &["Caladea", "Liberation Serif", "DejaVu Serif"] }
         else { &["Liberation Sans", "DejaVu Sans"] };
     std::iter::once(familia.to_string()).chain(parecidas.iter().map(|s| s.to_string())).collect()
 }

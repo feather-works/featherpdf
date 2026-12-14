@@ -439,14 +439,22 @@ impl App {
                 // A caixa da linha vai de -0,22 a +0,78 do corpo (objetos.rs): a altura dela é o tamanho da letra.
                 let tamanho = r.height.clamp(6.0, 200.0);
                 // Mesma família e peso da fonte da linha, sobre a cor do papel em volta dela.
-                let nome = match o.lista.get(ed.objeto).map(|ob| &ob.tipo) { Some(TipoObjeto::Texto { fonte, .. }) => fonte.to_lowercase(), _ => String::new() };
-                let fonte = Font {
+                let base = match o.lista.get(ed.objeto).map(|ob| &ob.tipo) { Some(TipoObjeto::Texto { fonte, .. }) => fonte.clone(), _ => String::new() };
+                let nome = base.to_lowercase();
+                // A família do PDF (ou uma de mesmas medidas) instalada: com a da janela a letra mudava ao entrar na edição.
+                let (familias, negrito, italico) = featherpdf_io::familias_parecidas(&base);
+                let instalada = familias.iter().find_map(|f| pelicano::system_fonts().iter().copied().find(|s| s.eq_ignore_ascii_case(f)));
+                let generica = Font {
                     family: if nome.contains("courier") || nome.contains("mono") { Some("monospace") }
                         else if nome.contains("times") || nome.contains("serif") && !nome.contains("sans") || nome.contains("georgia") { Some("serif") }
                         else { None },
                     weight: if nome.contains("semibold") || nome.contains("demi") || nome.contains("medium") { 600 }
                         else if nome.contains("bold") || nome.contains("black") || nome.contains("heavy") { 700 } else { 400 },
                     italic: nome.contains("italic") || nome.contains("oblique"),
+                };
+                let fonte = match instalada {
+                    Some(f) => Font { family: Some(f), weight: if negrito { 700 } else { 400 }, italic: italico },
+                    None => generica,
                 };
                 let fundo = self.cor_do_papel(n, *r).unwrap_or(Color::WHITE);
                 // A cor da tinta sai do próprio desenho: a caixa fica igual ao texto, só com o cursor.
