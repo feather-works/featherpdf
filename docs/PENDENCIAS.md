@@ -125,7 +125,7 @@ Ficam (achados das revisões, não corrigidos):
 - ✅ Senha digitada (certificado, abrir, Proteger) não vai mais ao console F12. Fica: validação da assinatura só lê a última revisão.
 - ✅ Ctrl+S confere a data do arquivo (guardada ao abrir e ao salvar): mudado por outro programa ou janela, não grava por cima,
   avisa e pede outro nome. Limite: em FAT/exFAT a data tem 2 s; mudança de fora dentro desse tempo passa. ✅ (14/12) Os fluxos em lote recusam gravar por cima de um
-  arquivo aberto numa aba (Dividir e PNG, com " - página N", não conferem).
+  arquivo aberto numa aba, também nas partes do Dividir (conferidas todas antes de gravar a primeira).
 - ✅ PDF só com restrições tem cópia de recuperação (cifrada como o original, volta com as restrições). Fica: com senha de abrir,
   continua sem cópia (perda total numa queda); fazer exige pedir a senha no meio da recuperação. (Revisto em 14/12: reabrir pela fila
   da senha deixaria a origem na pasta de recuperação; precisa de um caminho próprio e teste na tela.)

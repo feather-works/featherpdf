@@ -897,7 +897,7 @@ fn processar(mut pdf: DocumentoPdf, passos: &[Passo], nome: &str, bates: &mut Op
 }
 
 /// Grava o resultado de um arquivo no formato da saída; devolve quantos arquivos saíram.
-fn gravar_saida(modo: Modo, nome: &str, bytes: Vec<u8>, saida: &Caminho, finais: &Finais) -> Result<usize, String> {
+fn gravar_saida(modo: Modo, nome: &str, bytes: Vec<u8>, saida: &Caminho, finais: &Finais, abertos: &std::collections::HashSet<PathBuf>) -> Result<usize, String> {
     let base = Caminho::new(nome).file_stem().map_or_else(|| nome.to_string(), |s| s.to_string_lossy().into_owned());
     let mut relato = Vec::new();
     match modo {
@@ -907,6 +907,11 @@ fn gravar_saida(modo: Modo, nome: &str, bytes: Vec<u8>, saida: &Caminho, finais:
         }
         Modo::Dividir => {
             let pdf = DocumentoPdf::de_bytes(&bytes, None)?;
+            // Todas conferidas antes de gravar a primeira: parar no meio deixaria metade das páginas.
+            let destinos: Vec<PathBuf> = (1..=pdf.total_paginas()).map(|n| saida.join(format!("{base} - página {n}.pdf"))).collect();
+            if destinos.iter().any(|d| std::fs::canonicalize(d).is_ok_and(|d| abertos.contains(&d))) {
+                return Err(tr("gravaria por cima de um arquivo aberto numa aba; feche-a ou escolha outra pasta de saída").into());
+            }
             for n in 1..=pdf.total_paginas() {
                 featherpdf_io::gravar_pdf(&saida.join(format!("{base} - página {n}.pdf")), &finais.aplicar(pdf.extrair_para_gravar(&[n])?, &mut relato)?)?;
             }
@@ -976,7 +981,7 @@ fn rodar(trabalho: Vec<(String, Fonte)>, passos: &[Passo], modo: Modo, saida: &C
         };
         // O Bates só avança com o arquivo gravado: um que falha não deixa buraco na sequência.
         let mut tentativa = bates;
-        match pdf.and_then(|pdf| processar(pdf, passos, &nome, &mut tentativa)).and_then(|(bytes, _)| gravar_saida(modo, &nome, bytes, saida, &finais)) {
+        match pdf.and_then(|pdf| processar(pdf, passos, &nome, &mut tentativa)).and_then(|(bytes, _)| gravar_saida(modo, &nome, bytes, saida, &finais, &abertos)) {
             Ok(n) => { ok += 1; arquivos += n; bates = tentativa; }
             Err(e) => falhas.push(format!("{nome}: {e}")),
         }
@@ -1093,6 +1098,11 @@ mod testes {
         let (pasta, original) = lote("dividir");
         let um = || vec![("contrato.pdf".to_string(), Fonte::Arquivo(original.clone()))];
         let r = rodar(um(), &[], Modo::Dividir, &pasta.join("partes"), &[]).unwrap();
+        // Uma das partes aberta numa aba: nenhuma é gravada de novo.
+        let parte = std::fs::read_dir(pasta.join("partes")).unwrap().flatten().map(|e| e.path()).next().unwrap();
+        let antes = std::fs::read(&parte).unwrap();
+        assert!(rodar(um(), &[], Modo::Dividir, &pasta.join("partes"), &[parte.clone()]).unwrap().starts_with("0 de 1"));
+        assert_eq!(std::fs::read(&parte).unwrap(), antes);
         assert!(r.contains("(2 arquivo(s))"), "{r}");
         assert!(pasta.join("partes/contrato - página 1.pdf").exists() && pasta.join("partes/contrato - página 2.pdf").exists());
         let r = rodar(um(), &[], Modo::Png, &pasta.join("png"), &[]).unwrap();

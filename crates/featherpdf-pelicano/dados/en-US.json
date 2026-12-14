@@ -1670,6 +1670,7 @@
  "{nome}: fotos a {dpi:.0} dpi\nqualidade {q}": "{nome}: photos at {dpi:.0} dpi\nquality {q}",
  "{nome}: gravaria por cima de um arquivo de entrada; escolha outra pasta de saída": "{nome}: would overwrite an input file; choose another output folder",
  "{nome}: gravaria por cima de um arquivo aberto numa aba; feche-a ou escolha outra pasta de saída": "{nome}: would overwrite a file open in a tab; close it or choose another output folder",
+ "gravaria por cima de um arquivo aberto numa aba; feche-a ou escolha outra pasta de saída": "would overwrite a file open in a tab; close it or choose another output folder",
  "Essa linha está girada e a letra nova só entra com uma fonte do computador, que a deixaria deitada. Escreva sem essa letra.": "This line is rotated and the new letter only fits with a computer font, which would lay it flat. Write it without that letter.",
  "{novas} trecho(s) marcado(s) para tarjar. Aplicar no painel Tarjar.": "{novas} passage(s) marked for redaction. Apply in the Redact panel.",
  "{n} campo(s) criados. Confira na página; Ctrl+Z desfaz.": "{n} field(s) created. Check the page; Ctrl+Z undoes.",
