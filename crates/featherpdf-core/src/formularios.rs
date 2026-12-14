@@ -146,7 +146,7 @@ impl DocumentoPdf {
 
     /// O XFA (LiveCycle) guarda os valores de novo, em XML: depois de preencher aqui, o Acrobat mostraria os
     /// velhos. Sem ele o leitor usa o AcroForm, que tem os novos.
-    fn tirar_xfa(&mut self) {
+    pub(crate) fn tirar_xfa(&mut self) {
         if let Some(af) = self.acroform_mut() { af.remove(b"XFA"); }
         if let Ok(c) = self.documento.catalog_mut() { c.remove(b"NeedsRendering"); }
     }

@@ -77,6 +77,8 @@ impl DocumentoPdf {
         d.set("Count", ids.len() as i64);
         self.modificado = true;
         if let Some(r) = rotulos { self.remapear_rotulos(&antes, &r)?; }
+        // O XFA prende os campos à página pela posição: com a ordem nova, o Acrobat os poria na página errada.
+        if antes != ids { self.tirar_xfa(); }
         Ok(())
     }
 
@@ -737,6 +739,16 @@ mod testes {
         assert_eq!(largura(&pdf), [antes[2], antes[1], antes[0], antes[3]]);
         assert!(pdf.inverter_ordem(&[2]).is_err() && pdf.inverter_ordem(&[1, 9]).is_err());
         assert!(crate::DocumentoPdf::de_bytes(&pdf.serializar().unwrap(), None).is_ok());
+    }
+
+    #[test]
+    fn mudar_a_ordem_tira_o_xfa() {
+        let mut pdf = quatro();
+        pdf.documento.catalog_mut().unwrap().set("AcroForm", dictionary! { "Fields" => Vec::<Object>::new(), "XFA" => Object::string_literal("<x/>") });
+        pdf.girar_paginas(&[1], 90).unwrap();
+        assert!(pdf.acroform().unwrap().has(b"XFA"), "girar não muda a ordem");
+        pdf.mover_paginas(&[1], 4).unwrap();
+        assert!(!pdf.acroform().unwrap().has(b"XFA"));
     }
 
     #[test]

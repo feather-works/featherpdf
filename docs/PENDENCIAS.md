@@ -125,7 +125,7 @@ Auditoria de 08/12, segunda rodada (páginas e formulários), corrigido com test
 - Preencher tira o XFA (cópia em XML do LiveCycle) que mostrava no Acrobat os valores velhos.
 - Importar dados de CSV do Excel em português (Windows-1252) estragava os acentos e recusava tudo (`texto_de_planilha`).
 Ficam (achados da revisão, não corrigidos):
-- Mover/inverter páginas deixa o XFA (no Acrobat os campos podem sair na página errada; não testado).
+- ✅ (14/12) Mover/inverter/excluir/duplicar/inserir páginas tira o XFA (o Acrobat usa o AcroForm, que segue as páginas). Girar mantém.
 - ✅ Juntar duas cópias de formulário com conta: a conta feita no FeatherPDF passa a usar os nomes novos ("Total 2" soma "Preço 2").
   Fica: conta escrita só em JavaScript por outro programa (sem a nossa marca) continua com os nomes velhos.
 - ✅ A aparência do campo segue /MK /R (giro, com /Matrix), /Q (centralizado, à direita) e comb (uma letra por caixinha).
