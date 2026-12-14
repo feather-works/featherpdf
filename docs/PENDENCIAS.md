@@ -115,9 +115,11 @@ Ficam (achados das revisões, não corrigidos):
   ✅ ActualText em tag cujo /Pg só está no pai (herdado) agora sai. Caminho vetorial só sai com ≥25% sob a caixa.
 - ✅ Senha digitada (certificado, abrir, Proteger) não vai mais ao console F12. Fica: validação da assinatura só lê a última revisão.
 - ✅ Ctrl+S confere a data do arquivo (guardada ao abrir e ao salvar): mudado por outro programa ou janela, não grava por cima,
-  avisa e pede outro nome. Limite: em FAT/exFAT a data tem 2 s; mudança de fora dentro desse tempo passa. Fica: gravações de lote não conferem outras abas.
+  avisa e pede outro nome. Limite: em FAT/exFAT a data tem 2 s; mudança de fora dentro desse tempo passa. ✅ (14/12) Os fluxos em lote recusam gravar por cima de um
+  arquivo aberto numa aba (Dividir e PNG, com " - página N", não conferem).
 - ✅ PDF só com restrições tem cópia de recuperação (cifrada como o original, volta com as restrições). Fica: com senha de abrir,
-  continua sem cópia (perda total numa queda); fazer exige pedir a senha no meio da recuperação.
+  continua sem cópia (perda total numa queda); fazer exige pedir a senha no meio da recuperação. (Revisto em 14/12: reabrir pela fila
+  da senha deixaria a origem na pasta de recuperação; precisa de um caminho próprio e teste na tela.)
 
 Auditoria de 08/12, segunda rodada (páginas e formulários), corrigido com teste:
 - Achatar perdia sem aviso campo de texto/lista só com o /V (pypdf, pdftk, sites): agora desenha antes; sem como desenhar, recusa.

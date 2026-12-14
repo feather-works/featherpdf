@@ -431,10 +431,12 @@ impl App {
                     },
                 };
                 if trabalho.is_empty() { self.fluxos.resultado = Some(Err(tr("Nenhum PDF ou imagem na entrada.").into())); return Task::none(); }
+                let abertos: Vec<PathBuf> = self.aberto.iter().map(|a| &a.pdf).chain(self.guias.iter().flatten().map(|g| &g.aberto.pdf))
+                    .filter_map(|pdf| pdf.origem()).map(PathBuf::from).collect();
                 self.fluxos.rodando = true;
                 self.fluxos.resultado = None;
                 return Task::perform(async move {
-                    tokio::task::spawn_blocking(move || rodar(trabalho, &passos, modo, &saida)).await.unwrap_or_else(|e| Err(e.to_string()))
+                    tokio::task::spawn_blocking(move || rodar(trabalho, &passos, modo, &saida, &abertos)).await.unwrap_or_else(|e| Err(e.to_string()))
                 }, |r| Msg::Fluxos(Fx::Feito(r)));
             }
             Fx::Feito(r) => { f.rodando = false; f.resultado = Some(r); }
@@ -938,7 +940,8 @@ fn gravar_saida(modo: Modo, nome: &str, bytes: Vec<u8>, saida: &Caminho, finais:
     }
 }
 
-fn rodar(trabalho: Vec<(String, Fonte)>, passos: &[Passo], modo: Modo, saida: &Caminho) -> Result<String, String> {
+/// `abertos`: os arquivos das abas (um documento aberto com edição por salvar seria apagado ao gravar por cima).
+fn rodar(trabalho: Vec<(String, Fonte)>, passos: &[Passo], modo: Modo, saida: &Caminho, abertos: &[PathBuf]) -> Result<String, String> {
     let finais = Finais::de(passos)?;
     std::fs::create_dir_all(saida).map_err(|e| e.to_string())?;
     let mut arquivos = 0;
@@ -951,13 +954,19 @@ fn rodar(trabalho: Vec<(String, Fonte)>, passos: &[Passo], modo: Modo, saida: &C
         Fonte::Juntar(v) => v.clone(),
         Fonte::Pdf(pdf) => pdf.origem().map(Caminho::to_path_buf).into_iter().collect(),
     }).filter_map(|p| std::fs::canonicalize(p).ok()).collect();
+    let abertos: std::collections::HashSet<PathBuf> = abertos.iter().filter_map(|p| std::fs::canonicalize(p).ok()).collect();
     let mut bates = None;
     for (nome, fonte) in trabalho {
         // A saída tem o nome da entrada com a extensão do modo (a foto sai como PDF); Dividir e PNG
         // acrescentam " - página N", que não cai numa entrada.
         let ext = match modo { Modo::PorArquivo | Modo::Juntar => Some("pdf"), Modo::Word => Some("docx"), Modo::Planilha => Some("xlsx"), Modo::Dividir | Modo::Png => None };
-        if ext.and_then(|e| std::fs::canonicalize(saida.join(Caminho::new(&nome).with_extension(e))).ok()).is_some_and(|d| entradas.contains(&d)) {
+        let destino = ext.and_then(|e| std::fs::canonicalize(saida.join(Caminho::new(&nome).with_extension(e))).ok());
+        if destino.as_ref().is_some_and(|d| entradas.contains(d)) {
             falhas.push(trf!("{nome}: gravaria por cima de um arquivo de entrada; escolha outra pasta de saída"));
+            continue;
+        }
+        if destino.as_ref().is_some_and(|d| abertos.contains(d)) {
+            falhas.push(trf!("{nome}: gravaria por cima de um arquivo aberto numa aba; feche-a ou escolha outra pasta de saída"));
             continue;
         }
         let pdf = match fonte {
@@ -1004,14 +1013,20 @@ mod testes {
         std::fs::write(&original, pdf.serializar().unwrap()).unwrap();
         let antes = std::fs::read(&original).unwrap();
         let passos = [Passo::Bloco(Bloco::Girar { graus: 90, quais: 0 }), Passo::Bloco(Bloco::TarjarPadroes([true; 6]))];
-        let r = rodar(vec![("a.pdf".into(), Fonte::Arquivo(original.clone()))], &passos, Modo::PorArquivo, &pasta.join("processados")).unwrap();
+        let r = rodar(vec![("a.pdf".into(), Fonte::Arquivo(original.clone()))], &passos, Modo::PorArquivo, &pasta.join("processados"), &[]).unwrap();
         assert!(r.starts_with("1 de 1"), "{r}");
         assert_eq!(std::fs::read(&original).unwrap(), antes);
         let pronto = featherpdf_io::abrir(&pasta.join("processados/a.pdf")).unwrap();
         assert!(!pronto.texto_pagina(1).unwrap().contains("123"));
         // Saída igual à entrada: recusa em vez de gravar por cima.
-        let r = rodar(vec![("a.pdf".into(), Fonte::Arquivo(original.clone()))], &passos, Modo::PorArquivo, &pasta).unwrap();
+        let r = rodar(vec![("a.pdf".into(), Fonte::Arquivo(original.clone()))], &passos, Modo::PorArquivo, &pasta, &[]).unwrap();
         assert!(r.starts_with("0 de 1"), "{r}");
+        // Saída por cima de um PDF aberto numa aba: recusa também.
+        let aberto = pasta.join("processados/a.pdf");
+        let antes = std::fs::read(&aberto).unwrap();
+        let r = rodar(vec![("a.pdf".into(), Fonte::Arquivo(original.clone()))], &passos, Modo::PorArquivo, &pasta.join("processados"), &[aberto.clone()]).unwrap();
+        assert!(r.starts_with("0 de 1") && r.contains("aba"), "{r}");
+        assert_eq!(std::fs::read(&aberto).unwrap(), antes);
         let _ = std::fs::remove_dir_all(&pasta);
     }
 
@@ -1033,7 +1048,7 @@ mod testes {
     fn senha_exige_senha_para_abrir() {
         let (pasta, original) = lote("senha");
         let passos = [Passo::Senha("s3gredo".into())];
-        let r = rodar(vec![("contrato.pdf".into(), Fonte::Arquivo(original))], &passos, Modo::PorArquivo, &pasta.join("ok")).unwrap();
+        let r = rodar(vec![("contrato.pdf".into(), Fonte::Arquivo(original))], &passos, Modo::PorArquivo, &pasta.join("ok"), &[]).unwrap();
         assert!(r.starts_with("1 de 1"), "{r}");
         let pronto = pasta.join("ok/contrato.pdf");
         assert!(featherpdf_io::abrir(&pronto).is_err(), "abriu sem senha");
@@ -1049,7 +1064,7 @@ mod testes {
         let mut passos = vec![Passo::Assinar { certificado: Some(cert), senha: "teste".into() }, Passo::Bloco(Bloco::Comprimir(1))];
         assert!(finais_no_fim(&mut passos), "a assinatura devia ir para o fim");
         assert!(matches!(passos.last(), Some(Passo::Assinar { .. })));
-        let r = rodar(vec![("contrato.pdf".into(), Fonte::Arquivo(original))], &passos, Modo::PorArquivo, &pasta.join("ok")).unwrap();
+        let r = rodar(vec![("contrato.pdf".into(), Fonte::Arquivo(original))], &passos, Modo::PorArquivo, &pasta.join("ok"), &[]).unwrap();
         assert!(r.starts_with("1 de 1"), "{r}");
         let lidas = featherpdf_core::assinatura::verificar_assinaturas(&std::fs::read(pasta.join("ok/contrato.pdf")).unwrap()).unwrap();
         assert!(lidas.len() == 1 && lidas[0].valida() && lidas[0].cobre_tudo, "{lidas:?}");
@@ -1077,10 +1092,10 @@ mod testes {
     fn divide_e_exporta_png() {
         let (pasta, original) = lote("dividir");
         let um = || vec![("contrato.pdf".to_string(), Fonte::Arquivo(original.clone()))];
-        let r = rodar(um(), &[], Modo::Dividir, &pasta.join("partes")).unwrap();
+        let r = rodar(um(), &[], Modo::Dividir, &pasta.join("partes"), &[]).unwrap();
         assert!(r.contains("(2 arquivo(s))"), "{r}");
         assert!(pasta.join("partes/contrato - página 1.pdf").exists() && pasta.join("partes/contrato - página 2.pdf").exists());
-        let r = rodar(um(), &[], Modo::Png, &pasta.join("png")).unwrap();
+        let r = rodar(um(), &[], Modo::Png, &pasta.join("png"), &[]).unwrap();
         assert!(r.contains("(2 arquivo(s))"), "{r}");
         let png = std::fs::read(pasta.join("png/contrato - página 2.png")).unwrap();
         assert!(png.starts_with(b"\x89PNG"));

@@ -1669,6 +1669,8 @@
  "{nome} — fotos a {dpi:.0} dpi, qualidade {q}": "{nome} — fotos a {dpi:.0} ppp, calidad {q}",
  "{nome}: fotos a {dpi:.0} dpi\nqualidade {q}": "{nome}: fotos a {dpi:.0} ppp\ncalidad {q}",
  "{nome}: gravaria por cima de um arquivo de entrada; escolha outra pasta de saída": "{nome}: sobrescribiría un archivo de entrada; elija otra carpeta de salida",
+ "{nome}: gravaria por cima de um arquivo aberto numa aba; feche-a ou escolha outra pasta de saída": "{nome}: sobrescribiría un archivo abierto en una pestaña; ciérrela o elija otra carpeta de salida",
+ "Essa linha está girada e a letra nova só entra com uma fonte do computador, que a deixaria deitada. Escreva sem essa letra.": "Esta línea está girada y la letra nueva solo entra con una fuente del equipo, que la dejaría horizontal. Escriba sin esa letra.",
  "{novas} trecho(s) marcado(s) para tarjar. Aplicar no painel Tarjar.": "{novas} fragmento(s) marcado(s) para censurar. Aplicar en el panel Censurar.",
  "{n} campo(s) criados. Confira na página; Ctrl+Z desfaz.": "{n} campo(s) creados. Revise la página; Ctrl+Z deshace.",
  "{n} campo(s) esvaziados. Ctrl+Z desfaz.": "{n} campo(s) vaciados. Ctrl+Z deshace.",
