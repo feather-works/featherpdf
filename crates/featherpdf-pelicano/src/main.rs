@@ -1388,10 +1388,12 @@ impl App {
                 // As etapas vão ao Console do F12, como o "[abrir]" do FeatherSheet.
                 let inicio = Instant::now();
                 // Uma imagem PNG/JPG abre como PDF novo de uma página (TIFF: uma por página do arquivo); um .txt, como texto corrido.
-                let pdf = if juntar::vira_pdf(&caminho) { juntar::documento_de_arquivo(&caminho)? }
+                let mut pdf = if juntar::vira_pdf(&caminho) { juntar::documento_de_arquivo(&caminho)? }
                     else { featherpdf_io::abrir_com_senha(&caminho, senha.as_deref())? };
+                // Comentário sem desenho (/AP) ganha um; aí a tela desenha a partir do documento, não do arquivo.
+                let desenhados = pdf.desenhar_comentarios_sem_aparencia();
                 let ler = inicio.elapsed();
-                let mapeado = (!juntar::vira_pdf(&caminho)).then(|| Visualizador::do_arquivo(&caminho, pdf.total_paginas())).flatten();
+                let mapeado = (!juntar::vira_pdf(&caminho) && desenhados == 0).then(|| Visualizador::do_arquivo(&caminho, pdf.total_paginas())).flatten();
                 let vis = match mapeado { Some(v) => v, None => Visualizador::novo(pdf.serializar()?)? };
                 let serializar = inicio.elapsed() - ler;
                 monitor::anotar(format!("[abrir] {} páginas em {} · ler a estrutura {} · serializar {} · preparar o desenho {}",

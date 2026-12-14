@@ -108,6 +108,103 @@ fn caixa_por(c: [f32; 4], f: impl Fn((f32, f32)) -> (f32, f32)) -> [f32; 4] {
         .fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |k, (x, y)| [k[0].min(x), k[1].min(y), k[2].max(x), k[3].max(y)])
 }
 
+/// O desenho de um comentário sem /AP, no espaço da página: conteúdo, recursos e a caixa (o /Rect).
+fn aparencia_pelo_tipo(d: &Dictionary) -> Option<(String, Dictionary, [f32; 4])> {
+    let numeros = |k: &[u8]| -> Vec<f32> { d.get(k).and_then(Object::as_array).map(|v| v.iter().filter_map(|x| x.as_float().ok()).collect()).unwrap_or_default() };
+    let r = numeros(b"Rect");
+    let [a, b, c, e] = r[..] else { return None };
+    let caixa = [a.min(c), b.min(e), a.max(c), b.max(e)];
+    if !caixa.iter().all(|v| v.is_finite()) { return None; }
+    let rgb = |k: &[u8]| match numeros(k)[..] { [g] => Some([g; 3]), [r, g, b] => Some([r, g, b]), [c, m, y, k] => Some([(1.0 - c) * (1.0 - k), (1.0 - m) * (1.0 - k), (1.0 - y) * (1.0 - k)]), _ => None };
+    let tipo = d.get(b"Subtype").and_then(Object::as_name).ok()?;
+    let tinta = rgb(b"C").unwrap_or(match tipo { b"Text" | b"Highlight" => AMARELO, b"Underline" => AZUL, _ => VERMELHO });
+    let w = d.get(b"BS").ok().and_then(|bs| bs.as_dict().ok()).and_then(|bs| bs.get(b"W").ok()).and_then(|w| w.as_float().ok())
+        .or_else(|| numeros(b"Border").get(2).copied()).unwrap_or(1.0).clamp(0.0, 50.0);
+    let traco = format!("{} RG {w:.2} w 1 J 1 j\n", cor(tinta));
+    // Preenchimento (/IC) de quadrado, círculo e polígono; sem ele só o contorno.
+    let fundo = rgb(b"IC").map(|f| format!("{} rg ", cor(f)));
+    let fecha = if fundo.is_some() { "B" } else { "S" };
+    let pontos = |k: &[u8]| -> Vec<(f32, f32)> { numeros(k).as_chunks::<2>().0.iter().map(|p| (p[0], p[1])).collect() };
+    let linha = |p: &[(f32, f32)]| -> String {
+        let mut s = String::new();
+        for (i, (x, y)) in p.iter().enumerate() { s += &format!("{x:.2} {y:.2} {} ", if i == 0 { "m" } else { "l" }); }
+        s
+    };
+    let quadros = || -> Vec<[f32; 4]> {
+        numeros(b"QuadPoints").as_chunks::<8>().0.iter().map(|q| {
+            let (xs, ys) = ([q[0], q[2], q[4], q[6]], [q[1], q[3], q[5], q[7]]);
+            [xs.iter().copied().fold(f32::MAX, f32::min), ys.iter().copied().fold(f32::MAX, f32::min), xs.iter().copied().fold(f32::MIN, f32::max), ys.iter().copied().fold(f32::MIN, f32::max)]
+        }).collect()
+    };
+    let (l, bx, rx, t) = (caixa[0] + w / 2.0, caixa[1] + w / 2.0, caixa[2] - w / 2.0, caixa[3] - w / 2.0);
+    let mut recursos = Dictionary::new();
+    let conteudo = match tipo {
+        b"Text" => {
+            let (x, y) = (caixa[0], caixa[3]);
+            format!("{} rg 0.45 0.35 0 RG 1 w {:.2} {:.2} 18 16 re B 0.3 0.25 0 RG 0.8 w {:.2} {:.2} m {:.2} {:.2} l {:.2} {:.2} m {:.2} {:.2} l S",
+                cor(tinta), x + 1.0, y - 17.0, x + 4.0, y - 5.0, x + 15.0, y - 5.0, x + 4.0, y - 9.0, x + 15.0, y - 9.0)
+        }
+        b"Square" => format!("{traco}{}{l:.2} {bx:.2} {:.2} {:.2} re {fecha}", fundo.unwrap_or_default(), rx - l, t - bx),
+        b"Circle" => {
+            let (cx, cy, ex, ey, k) = ((l + rx) / 2.0, (bx + t) / 2.0, (rx - l) / 2.0, (t - bx) / 2.0, 0.5523);
+            format!("{traco}{}{:.2} {cy:.2} m {:.2} {:.2} {:.2} {:.2} {cx:.2} {:.2} c {:.2} {:.2} {:.2} {:.2} {:.2} {cy:.2} c \
+                {:.2} {:.2} {:.2} {:.2} {cx:.2} {:.2} c {:.2} {:.2} {:.2} {:.2} {:.2} {cy:.2} c {fecha}", fundo.unwrap_or_default(),
+                cx + ex, cx + ex, cy + k * ey, cx + k * ex, cy + ey, cy + ey, cx - k * ex, cy + ey, cx - ex, cy + k * ey, cx - ex,
+                cx - ex, cy - k * ey, cx - k * ex, cy - ey, cy - ey, cx + k * ex, cy - ey, cx + ex, cy - k * ey, cx + ex)
+        }
+        b"Line" => { let p = pontos(b"L"); if p.len() < 2 { return None; } format!("{traco}{}S", linha(&p[..2])) }
+        b"PolyLine" => { let p = pontos(b"Vertices"); if p.len() < 2 { return None; } format!("{traco}{}S", linha(&p)) }
+        b"Polygon" => { let p = pontos(b"Vertices"); if p.len() < 3 { return None; } format!("{traco}{}{}h {fecha}", fundo.unwrap_or_default(), linha(&p)) }
+        b"Ink" => {
+            let tracos: Vec<Vec<(f32, f32)>> = d.get(b"InkList").and_then(Object::as_array).map(|v| v.iter().filter_map(|t| t.as_array().ok())
+                .map(|t| t.iter().filter_map(|x| x.as_float().ok()).collect::<Vec<f32>>().as_chunks::<2>().0.iter().map(|p| (p[0], p[1])).collect()).collect()).unwrap_or_default();
+            if tracos.iter().all(|t| t.len() < 2) { return None; }
+            tracos.iter().filter(|t| t.len() > 1).fold(traco, |s, t| s + &linha(t) + "S\n")
+        }
+        b"Highlight" | b"Underline" | b"StrikeOut" | b"Squiggly" => {
+            let qs = quadros();
+            if qs.is_empty() { return None; }
+            if tipo == b"Highlight" { recursos.set("ExtGState", dictionary! { "G0" => dictionary! { "Type" => "ExtGState", "BM" => "Multiply" } }); }
+            qs.iter().map(|q| {
+                let alto = q[3] - q[1];
+                let meio = |f: f32| format!("{} RG {:.2} w {:.2} {:.2} m {:.2} {:.2} l S\n", cor(tinta), (alto * 0.07).max(0.6), q[0], q[1] + alto * f, q[2], q[1] + alto * f);
+                match tipo {
+                    b"Highlight" => format!("/G0 gs {} rg {:.2} {:.2} {:.2} {alto:.2} re f\n", cor(tinta), q[0], q[1], q[2] - q[0]),
+                    b"Underline" => meio(0.12),
+                    b"StrikeOut" => meio(0.5),
+                    _ => ondas(tinta, *q),
+                }
+            }).collect()
+        }
+        b"FreeText" => {
+            let texto = d.get(b"Contents").ok().and_then(|t| lopdf::decode_text_string(t).ok()).unwrap_or_default();
+            if texto.trim().is_empty() { return None; }
+            let da = d.get(b"DA").ok().and_then(|t| t.as_str().ok()).map(|t| String::from_utf8_lossy(t).into_owned()).unwrap_or_default();
+            let tamanho = da.split_whitespace().collect::<Vec<_>>().windows(2).find(|j| j[1] == "Tf").and_then(|j| j[0].parse::<f32>().ok())
+                .filter(|t| *t > 0.0).unwrap_or(11.0).min(72.0);
+            // A cor da letra é a do /DA ("0 0 1 rg" ou "0.5 g"); o /C da caixa de texto é o fundo.
+            let partes: Vec<&str> = da.split_whitespace().collect();
+            let letra = partes.iter().rposition(|p| *p == "rg" || *p == "g").and_then(|i| {
+                let n = if partes[i] == "rg" { 3 } else { 1 };
+                let v: Vec<f32> = partes.get(i.checked_sub(n)?..i)?.iter().filter_map(|x| x.parse().ok()).collect();
+                match v[..] { [g] => Some([g; 3]), [r, g, b] => Some([r, g, b]), _ => None }
+            }).unwrap_or([0.0; 3]);
+            recursos.set("Font", dictionary! { "Helv" => DocumentoPdf::fonte_helvetica(false) });
+            let fundo_c = rgb(b"C").map(|f| format!("{} rg {:.2} {:.2} {:.2} {:.2} re f ", cor(f), caixa[0], caixa[1], caixa[2] - caixa[0], caixa[3] - caixa[1])).unwrap_or_default();
+            let mut s = format!("{fundo_c}q {:.2} {:.2} {:.2} {:.2} re W n BT /Helv {tamanho:.2} Tf {} rg\n", caixa[0], caixa[1], caixa[2] - caixa[0], caixa[3] - caixa[1], cor(letra));
+            let mut y = caixa[3] - 2.0 - tamanho * 0.8;
+            for l in quebrar(&texto, caixa[2] - caixa[0] - 4.0, tamanho, FontePdf::Helvetica) {
+                if y < caixa[1] - tamanho { break; }
+                s += &format!("1 0 0 1 {:.2} {y:.2} Tm {} Tj\n", caixa[0] + 2.0, hexa(&l));
+                y -= tamanho * 1.2;
+            }
+            s + "ET Q"
+        }
+        _ => return None,
+    };
+    Some((conteudo, recursos, caixa))
+}
+
 /// Texto em hexa WinAnsi (letra fora vira `?`).
 pub(crate) fn hexa(t: &str) -> String {
     let b: String = t.chars().map(|c| win_ansi(c).unwrap_or(b'?')).map(|b| format!("{b:02X}")).collect();
@@ -435,6 +532,29 @@ impl DocumentoPdf {
         self.por_anotacao(id, anotacao)
     }
 
+    /// Comentários sem /AP (Okular, pdf-lib, scripts gravam só o /Rect, a cor e os pontos) ficavam invisíveis:
+    /// o desenho só aparece com a aparência. Faz uma pelo tipo, com a cor (/C, /IC) e a espessura (/BS /W), e
+    /// devolve quantas. Não marca o documento como alterado: é o desenho do que já está no arquivo. Documento
+    /// assinado fica como está (um objeto novo mudaria o que a assinatura cobre ao salvar).
+    // shortcut: anotação escrita direto na lista /Annots (sem referência) fica sem desenho; tratar se aparecer.
+    pub fn desenhar_comentarios_sem_aparencia(&mut self) -> usize {
+        let assinado = self.documento.objects.values().any(|o| o.as_dict().is_ok_and(|d| d.has(b"ByteRange")));
+        if assinado { return 0; }
+        let sem: Vec<ObjectId> = crate::paginas_numeradas(&self.documento).flat_map(|(_, p)| self.lista_anotacoes(p))
+            .filter_map(|o| o.as_reference().ok())
+            .filter(|r| self.documento.get_dictionary(*r).is_ok_and(|d| !d.has(b"AP") && d.get(b"Subtype").and_then(Object::as_name)
+                .is_ok_and(|t| tipo_de_comentario(t).is_some() && t != b"Popup")))
+            .collect();
+        let mut n = 0;
+        for id in sem {
+            let Ok(d) = self.documento.get_dictionary(id) else { continue };
+            let Some((conteudo, recursos, caixa)) = aparencia_pelo_tipo(d) else { continue };
+            let ap = self.aparencia(caixa, conteudo, recursos);
+            if let Ok(d) = self.documento.get_dictionary_mut(id) { d.set("AP", dictionary! { "N" => Object::Reference(ap) }); n += 1; }
+        }
+        n
+    }
+
     /// Caixas (dos QuadPoints) das marcas `sub` (Highlight, Underline…) que a página já tem.
     fn trechos_marcados(&self, pagina: lopdf::ObjectId, sub: &[u8]) -> Vec<[f32; 4]> {
         self.lista_anotacoes(pagina).iter().filter_map(|o| match o { Object::Reference(r) => self.documento.get_dictionary(*r).ok(), o => o.as_dict().ok() })
@@ -607,6 +727,39 @@ mod testes {
             assert_eq!((b[2] - b[0], b[3] - b[1]), (50.0, 150.0));
             assert_eq!(r, caixa);
         }
+    }
+
+    #[test]
+    fn comentario_sem_aparencia_ganha_desenho() {
+        let mut pdf = pdf_com("BT /F1 14 Tf 72 700 Td (Texto marcado aqui) Tj ET");
+        let pg = pdf.id_pagina(1).unwrap();
+        let n = |v: &[f32]| v.iter().map(|&x| x.into()).collect::<Vec<Object>>();
+        let sem_ap = [
+            dictionary! { "Subtype" => "Square", "Rect" => n(&[100.0, 500.0, 200.0, 560.0]), "C" => n(&[0.0, 0.0, 1.0]), "IC" => n(&[1.0, 1.0, 0.0]) },
+            dictionary! { "Subtype" => "Circle", "Rect" => n(&[220.0, 500.0, 320.0, 560.0]), "BS" => dictionary! { "W" => 3 } },
+            dictionary! { "Subtype" => "Line", "Rect" => n(&[100.0, 400.0, 300.0, 450.0]), "L" => n(&[100.0, 400.0, 300.0, 450.0]) },
+            dictionary! { "Subtype" => "Ink", "Rect" => n(&[350.0, 400.0, 450.0, 500.0]), "InkList" => vec![Object::Array(n(&[350.0, 400.0, 400.0, 500.0, 450.0, 400.0]))] },
+            dictionary! { "Subtype" => "Polygon", "Rect" => n(&[100.0, 250.0, 200.0, 350.0]), "Vertices" => n(&[100.0, 250.0, 200.0, 250.0, 150.0, 350.0]) },
+            dictionary! { "Subtype" => "Highlight", "Rect" => n(&[72.0, 695.0, 250.0, 715.0]), "QuadPoints" => n(&[72.0, 715.0, 250.0, 715.0, 72.0, 695.0, 250.0, 695.0]) },
+            dictionary! { "Subtype" => "StrikeOut", "Rect" => n(&[72.0, 695.0, 150.0, 715.0]), "QuadPoints" => n(&[72.0, 715.0, 150.0, 715.0, 72.0, 695.0, 150.0, 695.0]) },
+            dictionary! { "Subtype" => "FreeText", "Rect" => n(&[300.0, 250.0, 500.0, 350.0]), "DA" => Object::string_literal("/Helv 12 Tf 0 0 1 rg"), "C" => n(&[0.9, 0.95, 1.0]), "Contents" => lopdf::text_string("Comentário de outro programa, sem desenho") },
+            dictionary! { "Subtype" => "Text", "Rect" => n(&[450.0, 680.0, 470.0, 700.0]), "Contents" => Object::string_literal("nota") },
+            dictionary! { "Subtype" => "Link", "Rect" => n(&[0.0, 0.0, 9.0, 9.0]) },
+        ];
+        let ids: Vec<Object> = sem_ap.into_iter().map(|mut d| { d.set("Type", "Annot"); pdf.documento.add_object(d).into() }).collect();
+        pdf.documento.get_dictionary_mut(pg).unwrap().set("Annots", ids.clone());
+        pdf.modificado = false;
+        assert_eq!(pdf.desenhar_comentarios_sem_aparencia(), 9, "o link fica sem");
+        assert!(!pdf.modificado, "abrir não pede para salvar");
+        assert_eq!(pdf.desenhar_comentarios_sem_aparencia(), 0, "uma vez só");
+        if let Ok(destino) = std::env::var("FEATHERPDF_AMOSTRA") { std::fs::write(destino, pdf.serializar().unwrap()).unwrap(); }
+        // Assinado: nada muda.
+        let mut assinado = pdf_com("q Q");
+        let a = assinado.documento.add_object(dictionary! { "Type" => "Annot", "Subtype" => "Square", "Rect" => n(&[1.0, 1.0, 9.0, 9.0]) });
+        let pg = assinado.id_pagina(1).unwrap();
+        assinado.documento.get_dictionary_mut(pg).unwrap().set("Annots", vec![Object::Reference(a)]);
+        assinado.documento.add_object(dictionary! { "Type" => "Sig", "ByteRange" => n(&[0.0, 1.0, 2.0, 3.0]) });
+        assert_eq!(assinado.desenhar_comentarios_sem_aparencia(), 0);
     }
 
     #[test]
