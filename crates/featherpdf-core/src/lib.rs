@@ -211,7 +211,8 @@ impl DocumentoPdf {
         let negadas: Vec<&str> = [(P::PRINTABLE, "imprimir"), (P::COPYABLE, "copiar"), (P::MODIFIABLE, "alterar"),
             (P::ANNOTABLE, "comentar"), (P::FILLABLE, "preencher campos"), (P::ASSEMBLABLE, "mexer nas páginas"),
             (P::COPYABLE_FOR_ACCESSIBILITY, "leitor de tela ler o texto")]
-            .into_iter().filter(|(f, _)| !p.contains(*f)).map(|(_, n)| n).collect();
+            // Na revisão 2 os bits de preencher, páginas e leitor de tela não existem (vêm zerados): seguem comentar e alterar.
+            .into_iter().take(if e.revision() == 2 { 4 } else { 7 }).filter(|(f, _)| !p.contains(*f)).map(|(_, n)| n).collect();
         Some(if negadas.is_empty() { format!("Cifrado com {cifra}, sem restrições.") }
             else { format!("Cifrado com {cifra}; não deixa {}.", negadas.join(", ")) })
     }
@@ -230,7 +231,9 @@ impl DocumentoPdf {
     pub fn dono_libera(&self, senha: &str) -> bool {
         use lopdf::Permissions as P;
         let Some(estado) = &self.documento.encryption_state else { return true };
-        if estado.permissions().contains(P::all()) { return true; }
+        // Na revisão 2 só existem os quatro primeiros bits (os outros vêm zerados).
+        let todas = if estado.revision() == 2 { P::PRINTABLE | P::COPYABLE | P::MODIFIABLE | P::ANNOTABLE } else { P::all() };
+        if estado.permissions().contains(todas) { return true; }
         // O lopdf tira o /Encrypt ao abrir: um documento mínimo com ele e o /ID confere a senha.
         let Ok(dic) = estado.encode() else { return false };
         let mut d = Document::with_version("1.7");

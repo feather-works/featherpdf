@@ -299,7 +299,8 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
   Versões guarda de qual documento é a lista (trocar de aba com ele aberto comparava a versão de A com B); cortar a
   folha encolhe junto as outras caixas; folha com zero em tudo fica sem botão (não cria passo vazio no Ctrl+Z);
   AES-256 deixa sempre o bit do leitor de tela (ISO 32000-2). Fica: Variações ignora Maiúsculas e Acentos (a dica
-  diz); a raiz simples junta palavras próximas (casa/caso); PDF R2 antigo pode dizer "não deixa o leitor de tela" sem esse bit existir nele.
+  diz); a raiz simples junta palavras próximas (casa/caso). ✅ (14/12) PDF R2 (RC4 de 40 bits) não diz mais "não deixa preencher/mexer nas páginas/leitor de tela"
+  (bits que não existem nele) e, sem restrições, tirar a senha não pede a do dono.
 - Terceira revisão independente de 02/12 (fonte do computador, nuvem, Bates em lote), corrigida com teste: a
   linha refeita usava o tamanho cru do Tf (com "1 Tf" + "12 0 0 12 Tm", do Quartz, saía com 1 pt) e descia ~2 pt;
   agora o tamanho é a altura da caixa e a base fica no lugar. Bates em lote só avança o número com o arquivo

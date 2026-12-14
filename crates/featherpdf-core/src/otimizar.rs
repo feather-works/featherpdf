@@ -831,6 +831,17 @@ mod testes {
             assert!(DocumentoPdf::de_bytes_com_senha(&nova, None, Some("abre")).is_err());
         }
         assert!(pdf.seguranca().is_none());
+        // RC4 de 40 bits (revisão 2): os bits de preencher, páginas e leitor de tela não existem nela.
+        let mut velho = pdf.documento.clone();
+        velho.trailer.set("ID", vec![Object::string_literal("0123456789abcdef"), Object::string_literal("0123456789abcdef")]);
+        let p = lopdf::Permissions::PRINTABLE | lopdf::Permissions::COPYABLE | lopdf::Permissions::MODIFIABLE | lopdf::Permissions::ANNOTABLE;
+        let estado = lopdf::EncryptionState::try_from(lopdf::EncryptionVersion::V1 { document: &velho, owner_password: "dono", user_password: "", permissions: p }).unwrap();
+        velho.encrypt(&estado).unwrap();
+        let mut bytes = Vec::new();
+        velho.save_to(&mut bytes).unwrap();
+        let aberto = DocumentoPdf::de_bytes(&bytes, None).unwrap();
+        assert_eq!(aberto.seguranca().unwrap(), "Cifrado com RC4 antigo (fraco), sem restrições.");
+        assert!(aberto.dono_libera(""), "sem restrições: tirar a senha não pede a do dono");
         assert!(pdf.protegido(&Protecao { senha_abrir: String::new(), limitar: None, aes256: true }).is_err());
     }
 
