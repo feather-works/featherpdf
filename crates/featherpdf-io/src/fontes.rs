@@ -109,6 +109,13 @@ pub fn reescrever_com_fonte_do_sistema(pdf: &mut featherpdf_core::DocumentoPdf, 
     // põe o ponto no topo da fonte nova (ascent), então ele sobe ou desce para a base ficar no mesmo lugar.
     let [x0, y0, x1, y1] = o.caixa;
     let (_, giro) = pdf.geometria(pagina)?;
+    // O texto novo sai de pé na página como ela aparece: linha escrita girada (carimbo, eixo de gráfico) ficaria deitada.
+    if let Some(angulo) = pdf.direcao_da_linha(pagina, objeto)? {
+        let desvio = (angulo - giro as f32).rem_euclid(360.0);
+        if desvio.min(360.0 - desvio) > 10.0 {
+            return Err("Essa linha está girada e a letra nova só entra com uma fonte do computador, que a deixaria deitada. Escreva sem essa letra.".into());
+        }
+    }
     let tamanho = if matches!(giro, 90 | 270) { x1 - x0 } else { y1 - y0 };
     let d = (f.ascent / 1000.0 - 0.78) * tamanho;
     let (x, y) = match giro { 90 => (x0 - d, y0), 180 => (x1, y0 - d), 270 => (x1 + d, y1), _ => (x0, y1 + d) };
@@ -295,6 +302,12 @@ mod testes {
         assert!(matches!(depois_q.tipo, featherpdf_core::TipoObjeto::Texto { tamanho, .. } if (tamanho - 12.0).abs() < 0.1), "{:?}", depois_q.tipo);
         // A base fica no lugar: a caixa (1 em, topo a 0,78 em da base) começa onde começava.
         assert!((depois_q.caixa[1] - antes_q[1]).abs() < 0.3, "{antes_q:?} → {:?}", depois_q.caixa);
+        // Linha girada 90° (eixo de gráfico): recusa em vez de deitar; a linha fica como estava.
+        let mut girada = featherpdf_core::DocumentoPdf::de_bytes(&pdf_cru("BT /F1 12 Tf 0 1 -1 0 300 300 Tm (Seta 5) Tj ET"), None).unwrap();
+        assert!(girada.direcao_da_linha(1, 0).unwrap().is_some_and(|a| (a - 90.0).abs() < 1.0));
+        assert!(super::reescrever_com_fonte_do_sistema(&mut girada, 1, 0, "Seta → 5", [0.0; 3]).is_err());
+        assert_eq!(girada.objetos(1).unwrap().len(), 1);
+        assert!(quartz.direcao_da_linha(1, 0).unwrap().is_some_and(|a| a.min(360.0 - a) < 1.0));
         super::reescrever_com_fonte_do_sistema(&mut pdf, 1, 0, "Seta → 6 ✓", [0.0; 3]).unwrap();
         let depois = texto(&pdf);
         assert_eq!(depois.len(), 1);

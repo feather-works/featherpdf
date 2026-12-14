@@ -305,7 +305,8 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
   linha refeita usava o tamanho cru do Tf (com "1 Tf" + "12 0 0 12 Tm", do Quartz, saía com 1 pt) e descia ~2 pt;
   agora o tamanho é a altura da caixa e a base fica no lugar. Bates em lote só avança o número com o arquivo
   gravado (arquivo que falha não deixa buraco); primeiro número limitado a 6 dígitos, começa em 0 se quiser.
-  Fica: linha com Tm girado numa página sem /Rotate volta horizontal ao ser refeita; Tirar brancas depois do
+  ✅ (14/12) Linha girada (Tm/cm) que só entraria com fonte do computador: recusa com aviso em vez de voltar deitada
+  (`direcao_da_linha`). Fica: escrever a fonte nova no mesmo giro; Tirar brancas depois do
   Bates tira páginas já numeradas (a ordem é do usuário).
 - 02/12, conferência geral: suítes de core (185), io (34), ocr (4) e pelicano (102) verdes; clippy só com
   correctness/suspicious em core, io e pelicano: um aviso, `drop(tiff)` em io/lib.rs, proposital (fecha o

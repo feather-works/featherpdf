@@ -976,6 +976,20 @@ impl DocumentoPdf {
         Ok(self.analisar(pagina)?.objetos)
     }
 
+    /// Para onde a linha de texto `objeto` anda, em graus no sentido anti-horário da página (0 = deitada para a
+    /// direita), pelo centro da primeira e da última letra. `None` com uma letra só ou se não for texto.
+    pub fn direcao_da_linha(&self, pagina: u32, objeto: usize) -> Result<Option<f32>, String> {
+        let a = self.analisar_com(pagina, true)?;
+        let Some(lugar) = a.lugares.get(objeto) else { return Ok(None) };
+        let centros: Vec<(f32, f32)> = lugar.escritas.iter().filter_map(|i| a.letras.get(i)).flatten().filter_map(|it| match it {
+            ItemTj::Glifo { caixa: c, .. } => Some(((c[0] + c[2]) / 2.0, (c[1] + c[3]) / 2.0)),
+            _ => None,
+        }).collect();
+        let (Some(p), Some(u)) = (centros.first(), centros.last()) else { return Ok(None) };
+        let (dx, dy) = (u.0 - p.0, u.1 - p.1);
+        Ok((dx.hypot(dy) > 0.5).then(|| dy.atan2(dx).to_degrees().rem_euclid(360.0)))
+    }
+
     /// Traços horizontais e verticais da página (x0, y0, x1, y1, com x0 ≤ x1 e y0 ≤ y1).
     pub fn segmentos(&self, pagina: u32) -> Result<Vec<[f32; 4]>, String> {
         Ok(self.analisar(pagina)?.segmentos)
