@@ -142,8 +142,8 @@ Auditoria de 08/12, terceira rodada (compressão e exportação), corrigido com 
 - Máscara de transparência (/SMask) não vira JPEG; imagem com máscara /Matte não é reduzida sozinha.
 - Cópia para a web (linearizar) mantém o /Info escrito direto no trailer.
 - Markdown: & e "1. ", "- ", "+ " no começo da linha não viram entidade nem lista.
-Ficam: PDF/A tira as chaves próprias do Info e troca o XMP inteiro (uma fatura Factur-X/ZUGFeRD em PDF/A-3 perde o esquema
-fx: e deixa de ser reconhecida como fatura eletrônica: juntar o XMP antigo ao novo depois da 1.0).
+✅ (14/12) PDF/A mantém do XMP antigo os blocos de esquemas que não reescreve (fatura Factur-X/ZUGFeRD fx: e o pdfaExtension
+dela; `descricoes_de_fora`). Ficam: PDF/A tira as chaves próprias do Info; bloco que mistura dc/xmp/pdf com outro esquema sai inteiro.
 
 Auditoria de 08/12, quarta rodada (edição de conteúdo e comentários), corrigido com teste:
 - Editar texto em fonte recortada ("ABCDEF+Calibri"): letra nunca usada nessa fonte na página vai em Helvetica (sumia).

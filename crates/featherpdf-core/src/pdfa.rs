@@ -20,6 +20,43 @@ const ACOES_PROIBIDAS: &[&[u8]] = &[b"Launch", b"Sound", b"Movie", b"ResetForm",
 
 fn nome<'a>(d: &'a Dictionary, k: &[u8]) -> Option<&'a [u8]> { d.get(k).and_then(Object::as_name).ok() }
 
+/// Os blocos rdf:Description do XMP antigo sem nenhum dos esquemas que o PDF/A reescreve (dc, xmp, pdf, pdfaid): a
+/// fatura Factur-X/ZUGFeRD (fx:) e a declaração do esquema dela (pdfaExtension) ficam; sem elas deixava de ser fatura.
+// shortcut: bloco que mistura um esquema nosso com outro sai inteiro; separar as propriedades se aparecer relato.
+fn descricoes_de_fora(xmp: &str) -> String {
+    const NOSSOS: [&str; 4] = ["xmlns:dc=", "xmlns:xmp=", "xmlns:pdf=", "xmlns:pdfaid="];
+    const FECHA: &str = "</rdf:Description>";
+    let mut saida = String::new();
+    let mut resto = xmp;
+    while let Some(i) = resto.find("<rdf:Description") {
+        let bloco = &resto[i..];
+        // O fim do mesmo nível: um rdf:Description pode ter outros dentro (nas listas do pdfaExtension).
+        let (mut nivel, mut p, mut fim) = (0, 0, None);
+        loop {
+            let abre = bloco[p..].find("<rdf:Description").map(|x| x + p);
+            let fecha = bloco[p..].find(FECHA).map(|x| x + p);
+            match (abre, fecha) {
+                (Some(a), f) if f.is_none_or(|f| a < f) => {
+                    let Some(t) = bloco[a..].find('>').map(|t| t + a) else { break };
+                    if bloco[..t].ends_with('/') { if nivel == 0 { fim = Some(t + 1); break; } } else { nivel += 1; }
+                    p = t + 1;
+                }
+                (_, Some(f)) => {
+                    nivel -= 1;
+                    p = f + FECHA.len();
+                    if nivel == 0 { fim = Some(p); break; }
+                }
+                _ => break,
+            }
+        }
+        let Some(fim) = fim else { break };
+        let abertura = &bloco[..bloco.find('>').unwrap_or(0)];
+        if !NOSSOS.iter().any(|n| abertura.contains(n)) { saida += &bloco[..fim]; }
+        resto = &bloco[fim..];
+    }
+    saida
+}
+
 fn dicionario<'a>(doc: &'a Document, o: &'a Object) -> Option<&'a Dictionary> {
     match o { Object::Reference(id) => doc.get_dictionary(*id).ok(), o => o.as_dict().ok() }
 }
@@ -448,13 +485,17 @@ impl DocumentoPdf {
         for (_, v) in novo.iter_mut() {
             if let Some(t) = texto_pdf(v).filter(|t| !t.is_ascii()) { *v = objeto_texto(&t); }
         }
+        let de_fora = doc.catalog().ok().and_then(|c| c.get(b"Metadata").ok())
+            .and_then(|m| match m { Object::Reference(r) => doc.get_object(*r).ok(), o => Some(o) }).and_then(|o| o.as_stream().ok())
+            .map(|s| descricoes_de_fora(&String::from_utf8_lossy(&s.decompressed_content_with_limit(crate::TETO_FLUXO).unwrap_or_else(|_| s.content.clone()))))
+            .unwrap_or_default();
         let xmp = format!(concat!(
             "<?xpacket begin=\"\u{feff}\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?><x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">",
             "<rdf:Description rdf:about=\"\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\" ",
             "xmlns:pdf=\"http://ns.adobe.com/pdf/1.3/\" xmlns:pdfaid=\"http://www.aiim.org/pdfa/ns/id/\">",
             "<pdfaid:part>{parte}</pdfaid:part><pdfaid:conformance>B</pdfaid:conformance><pdf:Producer>{produtor}</pdf:Producer>",
-            "<xmp:ModifyDate>{agora}</xmp:ModifyDate>{extra}</rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end=\"w\"?>"),
-            produtor = produtor, agora = agora_iso, extra = extra, parte = parte);
+            "<xmp:ModifyDate>{agora}</xmp:ModifyDate>{extra}</rdf:Description>{de_fora}</rdf:RDF></x:xmpmeta><?xpacket end=\"w\"?>"),
+            produtor = produtor, agora = agora_iso, extra = extra, parte = parte, de_fora = de_fora);
         let mut fluxo = Stream::new(dictionary! { "Type" => "Metadata", "Subtype" => "XML" }, xmp.into_bytes());
         fluxo.allows_compression = false;
         let metadados = doc.add_object(fluxo);
@@ -488,6 +529,25 @@ mod testes {
         let p = doc.get_dictionary_mut(pagina).unwrap();
         p.set("Resources", dictionary! { "Font" => dictionary! { "F9" => fonte } });
         p.set("Contents", conteudo);
+    }
+
+    #[test]
+    fn fatura_factur_x_continua_fatura_no_pdfa3() {
+        let xmp = concat!("<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF>",
+            "<rdf:Description rdf:about=\"\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:title>velho</dc:title></rdf:Description>",
+            "<rdf:Description rdf:about=\"\" xmlns:pdfaExtension=\"e\"><pdfaExtension:schemas><rdf:Bag><rdf:li>",
+            "<rdf:Description><x>dentro</x></rdf:Description></rdf:li></rdf:Bag></pdfaExtension:schemas></rdf:Description>",
+            "<rdf:Description rdf:about=\"\" xmlns:fx=\"urn:factur-x\" fx:DocumentType=\"INVOICE\"/>",
+            "</rdf:RDF></x:xmpmeta>");
+        let fora = descricoes_de_fora(xmp);
+        assert!(!fora.contains("velho") && fora.contains("<x>dentro</x></rdf:Description></rdf:li>") && fora.ends_with("fx:DocumentType=\"INVOICE\"/>"), "{fora}");
+        assert_eq!(fora.matches("<rdf:Description").count(), 3);
+        let mut pdf = crate::testes::pdf_teste();
+        let m = pdf.documento.add_object(Stream::new(dictionary! { "Type" => "Metadata" }, xmp.as_bytes().to_vec()));
+        pdf.documento.catalog_mut().unwrap().set("Metadata", m);
+        pdf.converter_pdfa_parte(b"icc", 3).unwrap();
+        let novo = pdf.xmp_do_catalogo().unwrap();
+        assert!(novo.contains("fx:DocumentType=\"INVOICE\"") && novo.contains("<pdfaid:part>3</pdfaid:part>") && !novo.contains("velho"));
     }
 
     #[test]
