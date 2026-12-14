@@ -107,6 +107,8 @@ pub fn juntar_arquivos(caminhos: &[PathBuf]) -> Result<DocumentoPdf, String> {
 
 /// O resultado nasce sem origem (e modificado): Ctrl+S pede um nome em vez de gravar por cima do primeiro arquivo.
 fn com_vista(pdf: DocumentoPdf) -> Result<(DocumentoPdf, Visualizador), String> {
+    let mut pdf = pdf;
+    pdf.desenhar_comentarios_sem_aparencia();
     let bytes = pdf.serializar()?;
     Ok((DocumentoPdf::de_bytes(&bytes, None)?, Visualizador::novo(bytes)?))
 }

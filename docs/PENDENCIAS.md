@@ -167,7 +167,8 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
   de cor, paleta, ICC; a /SMask fica de fora, a foto já saía opaca) num documento à parte (`foto_do_objeto_para_ler`, com teste).
 - ✅ (14/12) Comentário sem /AP (Okular, pdf-lib, scripts) ganha desenho ao abrir, pelo tipo, cor (/C, /IC, /DA) e
   espessura (`desenhar_comentarios_sem_aparencia`); a tela desenha do documento, sem marcar como alterado. Trocar a cor
-  depois funciona. Ficam: documento assinado (não mexe), anotação escrita direto na lista /Annots, Caret/Stamp/anexo/som.
+  depois funciona. Vale também para anexo aberto numa aba e para o resultado do Juntar. Ficam: documento assinado (não mexe),
+  anotação escrita direto na lista /Annots, Caret/Stamp/anexo/som.
 - ✅ Links escritos direto em /Annots viram objeto à parte e ganham descrição (02/12, com teste).
 - Revisão independente do dia (01/12, à tarde): 4 corrigidos com teste (cor de forma preenchida virava bloco sólido;
   máscara com acento saía errada no Acrobat, agora só ASCII; letra fixa da máscara "comia" dígito; ^ do Inserir no

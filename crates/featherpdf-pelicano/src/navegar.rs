@@ -231,7 +231,12 @@ impl App {
                 let Some(a) = &self.aberto else { return Task::none() };
                 let (nome, bytes) = match a.pdf.anexo(i) { Ok(x) => x, Err(e) => { self.status = crate::idioma::tr_erro(&e); return Task::none() } };
                 if !e_pdf(&bytes) { self.status = trf!("“{nome}” não é PDF: use Salvar… e abra com o programa dele."); return Task::none(); }
-                match featherpdf_core::DocumentoPdf::de_bytes(&bytes, None).and_then(|pdf| Ok((featherpdf_io::Visualizador::novo(bytes)?, pdf))) {
+                // Comentário sem desenho ganha um (como ao abrir um arquivo); aí a tela desenha do documento.
+                let aberto = featherpdf_core::DocumentoPdf::de_bytes(&bytes, None).and_then(|mut pdf| {
+                    let bytes = if pdf.desenhar_comentarios_sem_aparencia() > 0 { pdf.serializar()? } else { bytes };
+                    Ok((featherpdf_io::Visualizador::novo(bytes)?, pdf))
+                });
+                match aberto {
                     Ok((vis, pdf)) => {
                         let t = self.nova_aba(pdf, vis);
                         self.status = trf!("Anexo “{nome}” aberto numa aba nova (Ctrl+S pede onde salvar).");
