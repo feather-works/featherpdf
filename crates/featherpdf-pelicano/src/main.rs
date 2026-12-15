@@ -308,6 +308,8 @@ pub enum Msg {
     RolagemAuto,
     /// Um quadro da rolagem automática.
     RolagemQuadro,
+    /// Um quadro da rolagem suave da roda no Página a página.
+    RodaQuadro,
     /// Muda a velocidade da rolagem automática (px/s; negativo = mais devagar).
     RolagemVelocidade(f32),
     AlternarFerramentas,
@@ -465,6 +467,8 @@ pub struct App {
     pub tamanho_mesa: std::cell::Cell<Size>,
     /// Roda somada no Página a página até dar um passo (o touchpad manda pedacinhos).
     pub roda_somada: f32,
+    /// Página a página, página maior que a tela: onde a roda manda a rolagem chegar (anda até lá em quadros, `RodaQuadro`).
+    rolagem_suave: Option<f32>,
     /// Zoom mudou e o desenho espera ele parar (`ZoomParou`).
     pub zoom_esperando: bool,
     pub status: String,
@@ -635,6 +639,7 @@ impl App {
             zoom_animado: None,
             tamanho_mesa: std::cell::Cell::new(Size::new(0.0, 0.0)),
             roda_somada: 0.0,
+            rolagem_suave: None,
             zoom_esperando: false,
             status: String::new(),
             leitor_padrao: None,
@@ -1290,6 +1295,7 @@ impl App {
         // Página a página: a mesa troca de página no lugar e a rolagem pode já estar no topo (sem Rolou que peça o desenho);
         // a posição fica anotada já, porque a roda olha se está na beira da página.
         if self.disposicao == Disposicao::PaginaAPagina {
+            self.rolagem_suave = None;
             let rolar = self.rolar_mesa(Point::new(self.rolagem_x, y));
             return Task::batch([rolar, self.pedir_visiveis()]);
         }
@@ -1310,6 +1316,8 @@ impl App {
     /// Ctrl+roda: o ponto da página embaixo do mouse fica embaixo do mouse.
     /// O zoom anda até o alvo em alguns quadros (`ZoomQuadro`), em vez de saltar 10% de uma vez.
     fn zoom_no_ponteiro(&mut self, fator: f32) -> Task<Msg> {
+        // O alvo da rolagem suave é em pixels do zoom de antes.
+        self.rolagem_suave = None;
         let alvo = (self.zoom_animado.map_or(self.zoom, |z| z.alvo) * fator).clamp(ZOOM_MIN, ZOOM_MAX);
         let ancora = match self.zoom_animado { Some(z) => Some(z.ancora), None => self.ancora_do_ponteiro() };
         let Some(ancora) = ancora else { return self.mudar_zoom(alvo) };
@@ -1493,6 +1501,7 @@ impl App {
         self.org.selecao = std::collections::BTreeSet::from([1]);
         self.org.dialogo = None;
         self.campo_pagina = None;
+        self.rolagem_suave = None;
         // Os desenhos são do documento anterior.
         self.desenhadas.clear();
         let rolar = Task::scroll_to(ID_MESA, Point::new(0.0, 0.0));
@@ -1881,11 +1890,14 @@ impl App {
             },
             Msg::RodaPagina(dy) => {
                 // Página maior que a tela: a roda rola dentro dela e só troca de página na beira (fim desce, topo sobe).
+                // A conta parte do alvo da rolagem suave: girar rápido soma os cliques em vez de perder os do meio.
                 let (topo, _, h) = self.viewport.unwrap_or((0.0, 0.0, self.tamanho_mesa.get().height));
+                let topo = self.rolagem_suave.unwrap_or(topo);
                 let fim = (self.linhas_alturas() + VAO_PAGINAS - h).max(0.0);
                 if if dy < 0.0 { topo < fim - 0.5 } else { topo > 0.5 } {
                     self.roda_somada = 0.0;
-                    return self.rolar_mesa(Point::new(self.rolagem_x, topo - dy));
+                    self.rolagem_suave = Some((topo - dy).clamp(0.0, fim));
+                    return Task::none();
                 }
                 // Troca de sentido zera a soma; um passo (~um clique da roda) troca uma página.
                 if dy * self.roda_somada < 0.0 { self.roda_somada = 0.0; }
@@ -2109,6 +2121,7 @@ impl App {
             }
             Msg::Leitura => {
                 self.leitura = !self.leitura;
+                self.campo_pagina = None;
                 if !self.leitura { self.voz.parar(); self.voz_pagina = None; }
                 // Saindo do texto corrido: a mesa vai para a página que estava sendo lida.
                 if !self.leitura && self.leitura_corrida { return self.rolar_para(self.pagina); }
@@ -2132,6 +2145,15 @@ impl App {
                 *v = (*v + d).clamp(ROLAGEM_MIN, ROLAGEM_MAX);
                 self.status = trf!("Rolagem automática: {:.0} px/s.", *v);
             },
+            Msg::RodaQuadro => {
+                let (Some(alvo), Some((topo, _, h))) = (self.rolagem_suave, self.viewport) else { self.rolagem_suave = None; return Task::none() };
+                if self.disposicao != Disposicao::PaginaAPagina { self.rolagem_suave = None; return Task::none(); }
+                let alvo = alvo.clamp(0.0, (self.linhas_alturas() + VAO_PAGINAS - h).max(0.0));
+                // Um terço do que falta por quadro: um clique da roda assenta em ~100 ms.
+                let falta = alvo - topo;
+                let y = if falta.abs() < 1.0 { self.rolagem_suave = None; alvo } else { topo + falta / 3.0 };
+                return self.rolar_mesa(Point::new(self.rolagem_x, y));
+            }
             Msg::RolagemQuadro => {
                 let (Some((v, antes)), Some((topo, _, altura))) = (self.rolagem_auto, self.viewport) else { return Task::none() };
                 let agora = Instant::now();
@@ -2150,6 +2172,7 @@ impl App {
                 if self.aberto.is_none() { return Task::none(); }
                 // shortcut: alterna a tela cheia; quem já estava em F11 sai dela ao começar.
                 let tela = Task::window(WindowCmd::ToggleFullscreen);
+                self.campo_pagina = None;
                 return match self.apresentacao.take() {
                     Some((zoom, disposicao)) => {
                         self.leitura = false;
@@ -2372,6 +2395,7 @@ impl App {
         }
         if n(N::Escape) {
             return if self.menu || self.suspenso.is_some() { self.update(Msg::Escape) }
+            else if self.leitura && self.campo_pagina.is_some() { self.campo_pagina = None; Task::none() }
             else if self.apresentacao.is_some() { self.update(Msg::Apresentar) }
             else if self.leitura { self.update(Msg::Leitura) }
             else if self.protecao.is_some() { self.update(Msg::Prot(proteger::Pr::Fechar)) }
@@ -2405,7 +2429,11 @@ impl App {
         }
         if ctrl && c("f") { return self.update(Msg::Busca(busca::Busca::Abrir(false))); }
         // Ir para a página: o número todo escolhido, digitar troca e Enter vai.
-        if ctrl && c("g") && self.aberto.is_some() { return Task::select_all(ID_CAMPO_PAGINA); }
+        if ctrl && c("g") && self.aberto.is_some() {
+            // Leitura e apresentação não têm a barra de baixo: o campo aparece no canto, vazio (Enter vazio fica onde está).
+            if self.leitura { self.campo_pagina = Some(String::new()); return focar(ID_CAMPO_PAGINA); }
+            return Task::select_all(ID_CAMPO_PAGINA);
+        }
         if ctrl && shift && c("h") { return self.update(Msg::RolagemAuto); }
         if ctrl && c("h") { return self.update(Msg::Busca(busca::Busca::Abrir(true))); }
         if (n(N::Delete) || n(N::Backspace)) && self.escolhidos.is_some() && self.editando_objetos() { return self.update(Msg::Obj(edicao::Obj::Excluir)); }
@@ -2422,6 +2450,8 @@ impl App {
             else if ctrl && c("a") && organizando { Msg::Pag(organizar::Pag::SelecionarTudo) }
             else if n(N::PageDown) { Msg::Proxima }
             else if n(N::PageUp) { Msg::Anterior }
+            else if n(N::Home) && self.aberto.is_some() && !organizando { Msg::IrPagina(1) }
+            else if n(N::End) && self.aberto.is_some() && !organizando { Msg::IrPagina(self.total_paginas()) }
             else if ctrl && c("c") && self.selecao_texto.is_some() { Msg::Selecao(selecao::Sel::Copiar) }
             else if ctrl && c("c") && self.escolhidos.is_some() && self.editando_objetos() { Msg::Obj(edicao::Obj::CopiarImagem) }
             else if ctrl && c("v") && !organizando { Msg::Ins(inserir::Ins::Colar) }
@@ -2531,6 +2561,9 @@ impl pelicano::App for App {
         // Também no meio da reabertura: `lista_de_abas` junta os que ainda não abriram.
         if self.config.reabrir_abas && !instancia::outra_aberta() {
             subs.push(Subscription::every(Duration::from_secs(60)).map(|_| Msg::GuardarAbas));
+        }
+        if self.rolagem_suave.is_some() {
+            subs.push(Subscription::every(Duration::from_millis(16)).map(|_| Msg::RodaQuadro));
         }
         if self.rolagem_auto.is_some() {
             subs.push(Subscription::every(Duration::from_millis(16)).map(|_| Msg::RolagemQuadro));
@@ -2837,8 +2870,20 @@ mod testes {
         app.viewport = Some((0.0, 800.0, 600.0));
         let fim = app.linhas_alturas() + VAO_PAGINAS - 600.0;
         let _ = app.update(Msg::RodaPagina(-48.0));
-        assert_eq!((app.pagina, app.viewport.unwrap().0), (3, 48.0));
-        let _ = app.update(Msg::RodaPagina(48.0));
+        let _ = app.update(Msg::RodaPagina(-48.0));
+        assert_eq!(app.viewport.unwrap().0, 0.0, "a rolagem suave anda nos quadros, não de uma vez");
+        let mut quadros = 0;
+        while app.rolagem_suave.is_some() {
+            let antes = app.viewport.unwrap().0;
+            let _ = app.update(Msg::RodaQuadro);
+            assert!(app.viewport.unwrap().0 - antes <= 33.0, "passos pequenos");
+            quadros += 1;
+            assert!(quadros < 30);
+        }
+        assert!(quadros > 3);
+        assert_eq!((app.pagina, app.viewport.unwrap().0), (3, 96.0), "dois cliques somam");
+        for _ in 0..2 { let _ = app.update(Msg::RodaPagina(48.0)); }
+        while app.rolagem_suave.is_some() { let _ = app.update(Msg::RodaQuadro); }
         assert_eq!((app.pagina, app.viewport.unwrap().0), (3, 0.0), "volta ao topo sem trocar");
         let _ = app.update(Msg::RodaPagina(48.0));
         assert_eq!((app.pagina, app.viewport.unwrap().0), (2, fim), "subindo, a página de antes aparece pelo fim");
@@ -2846,6 +2891,29 @@ mod testes {
         assert_eq!((app.pagina, app.viewport.unwrap().0), (3, 0.0), "descendo do fim, a seguinte aparece pelo topo");
         let _ = app.update(Msg::Disposicao(Disposicao::UmaPagina));
         assert_eq!(app.posicoes().len(), 5);
+    }
+
+    #[test]
+    fn ctrl_g_na_leitura_e_home_end() {
+        let mut app = com_a4();
+        for _ in 0..4 { let _ = app.update(Msg::Pag(organizar::Pag::InserirBranco)); }
+        let tecla = |app: &mut App, k: Key, m: Modifiers| { let _ = app.update(Msg::Teclado(WindowId::MAIN, k, m)); };
+        tecla(&mut app, Key::Named(NamedKey::End), Modifiers::empty());
+        assert_eq!(app.pagina, 5);
+        tecla(&mut app, Key::Named(NamedKey::Home), Modifiers::empty());
+        assert_eq!(app.pagina, 1);
+        let _ = app.update(Msg::Leitura);
+        tecla(&mut app, Key::Character("g".into()), Modifiers::CONTROL);
+        assert_eq!(app.campo_pagina.as_deref(), Some(""), "o campo aparece vazio no canto");
+        let _ = app.update(Msg::CampoPagina("4".into()));
+        let _ = app.update(Msg::ConfirmarPagina);
+        assert_eq!((app.pagina, app.campo_pagina.is_none()), (4, true));
+        // Esc fecha só o campo; o segundo sai da leitura.
+        tecla(&mut app, Key::Character("g".into()), Modifiers::CONTROL);
+        tecla(&mut app, Key::Named(NamedKey::Escape), Modifiers::empty());
+        assert!(app.campo_pagina.is_none() && app.leitura);
+        tecla(&mut app, Key::Named(NamedKey::Escape), Modifiers::empty());
+        assert!(!app.leitura);
     }
 
     #[test]

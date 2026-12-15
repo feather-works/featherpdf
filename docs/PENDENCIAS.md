@@ -2,7 +2,9 @@
 
 ## Para o "New in" da próxima versão
 
-- **Page by page:** the mouse wheel scrolls inside a page taller than the screen and turns the page at its bottom or top (going up, the previous page shows from its end). (15/12)
+- **Page by page:** the mouse wheel scrolls smoothly inside a page taller than the screen and turns the page at its bottom or top (going up, the previous page shows from its end). (15/12)
+- **Getting around:** Ctrl+G also works in reading mode and in presentations (a page box in the corner); Home / End go to the first / last page. (15/12)
+- **Search:** *Variations* now respects *Match case* and *Accents* when they are on. (15/12)
 
 ## Auditoria de 14/12 (código do dia), corrigido com teste
 
@@ -34,7 +36,7 @@ de uma fonte do computador com eles (sem nenhuma, aparece o erro e nada entra); 
 fluxos em lote, carimbo, marca Data e o "hoje" do calendário dos campos. A data gravada no PDF (/M, D:…Z) segue em UTC, certa.
 ✅ O ano padrão de campo de data (`formularios.rs`) também é local agora.
 Feito em 04/12 (loop): **Ctrl+G** escolhe o número da página na barra de baixo (digitar troca, Enter vai); na Ajuda (F1).
-Limite: no modo leitura e na apresentação a barra some e o Ctrl+G não faz nada (lá valem PageUp/PageDown).
+✅ (15/12) Na leitura e na apresentação (sem a barra) o Ctrl+G abre o campo da página num cartão no canto; Esc fecha só o campo.
 Feito em 04/12 (loop): **Alt+←** volta à página de antes do último salto (link, marcador, busca, Ctrl+G, miniatura;
 a página vizinha não conta), por aba, até 50; página excluída depois do salto é pulada. Limite: vai pelo número da página
 (depois de reordenar, volta para o mesmo número). **Alt+→** (04/12) vai de novo para onde o Alt+← voltou; um salto novo apaga esse caminho. Conferir no app se o sistema não fica com o Alt+←.
@@ -315,8 +317,8 @@ A conferir na auditoria (limites deixados de propósito, todos com `shortcut:` n
 - Quarta revisão independente de 02/12 (folha, Versões ▸ Comparar, permissões, Variações), corrigida: o painel
   Versões guarda de qual documento é a lista (trocar de aba com ele aberto comparava a versão de A com B); cortar a
   folha encolhe junto as outras caixas; folha com zero em tudo fica sem botão (não cria passo vazio no Ctrl+Z);
-  AES-256 deixa sempre o bit do leitor de tela (ISO 32000-2). Fica: Variações ignora Maiúsculas e Acentos (a dica
-  diz); a raiz simples junta palavras próximas (casa/caso). ✅ (14/12) PDF R2 (RC4 de 40 bits) não diz mais "não deixa preencher/mexer nas páginas/leitor de tela"
+  AES-256 deixa sempre o bit do leitor de tela (ISO 32000-2). ✅ (15/12) Variações segue Maiúsculas e Acentos
+  quando ligados (o trecho comum da palavra conta como escrito); a raiz simples junta palavras próximas (casa/caso). ✅ (14/12) PDF R2 (RC4 de 40 bits) não diz mais "não deixa preencher/mexer nas páginas/leitor de tela"
   (bits que não existem nele) e, sem restrições, tirar a senha não pede a do dono.
 - Terceira revisão independente de 02/12 (fonte do computador, nuvem, Bates em lote), corrigida com teste: a
   linha refeita usava o tamanho cru do Tf (com "1 Tf" + "12 0 0 12 Tm", do Quartz, saía com 1 pt) e descia ~2 pt;

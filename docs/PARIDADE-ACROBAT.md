@@ -789,7 +789,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Pesquisar em vários documentos. | ✅ feito | Ctrl+F ▸ Procurar numa pasta…: PDFs da pasta e subpastas, lista arquivo, página e trecho; clicar abre na página (busca.rs, 30/11) |
 | Utilizar operadores booleanos. | ❌ falta | não há no código |
 | Pesquisar palavras próximas. | ❌ falta | não há no código |
-| Pesquisar variações de palavras. | ✅ feito | Ctrl+F ▸ Variações: plural, gênero e conjugação comuns (contrato acha contratos, contratada, contratou); acentos ignorados por padrão (core objetos.rs raiz) |
+| Pesquisar variações de palavras. | ✅ feito | Ctrl+F ▸ Variações: plural, gênero e conjugação comuns (contrato acha contratos, contratada, contratou); acentos e maiúsculas ignorados por padrão, contam com Acentos/Maiúsculas ligados (core objetos.rs raiz) |
 | Criar índices de pesquisa. | ❌ falta | não há no código |
 | Pesquisar índices existentes. | ❌ falta | não há no código |
 | Salvar resultados de pesquisa. | ✅ feito | barra de busca (Ctrl+F) ▸ ícone de exportar: os achados em CSV, com página e linha (pelicano busca.rs Exportar) |

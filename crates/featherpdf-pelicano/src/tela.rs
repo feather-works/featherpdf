@@ -51,6 +51,16 @@ fn caixa(_: &Theme) -> Style {
     Style::default().background(COR_PAINEL()).border(Border::rounded(7.0).color(COR_BORDA(), 1.0))
 }
 
+/// Ctrl+G na leitura e na apresentação (sem a barra de baixo): o campo da página num cartão no canto.
+fn ir_para_pagina(app: &App) -> Option<Element<'_, Msg>> {
+    let t = app.campo_pagina.as_deref()?;
+    let campo = text_input(app.pagina.to_string(), t).id(crate::ID_CAMPO_PAGINA).on_input(Msg::CampoPagina).on_submit(Msg::ConfirmarPagina)
+        .size(13).padding([4u16, 8]).width(56.0).style(|_, _| Style::default().text_color(COR_TEXTO()));
+    Some(container(row![text(tr("Ir para a página")).size(12), container(campo).style(caixa),
+        text(format!("/ {}", app.total_paginas())).size(12).color(COR_TEXTO_MUTED())].spacing(8).align_y(Align::Center))
+        .padding([6u16, 10]).style(cartao).into())
+}
+
 fn divisoria<'a>(altura: f32) -> Element<'a, Msg> {
     container(Space::new(1.0, altura)).style(|_| Style::default().background(COR_BORDA_SUAVE())).into()
 }
@@ -74,14 +84,17 @@ pub(crate) fn texto_corrido(t: &str) -> String {
 pub fn janela(app: &App) -> Element<'_, Msg> {
     if app.aberto.is_none() { return app.view_inicio(); }
     let corpo: Element<'_, Msg> = if app.apresentacao.is_some() {
-        mesa(app)
+        match ir_para_pagina(app) {
+            Some(campo) => stack![mesa(app), container(campo).width(Length::FILL).align_x(Align::End).padding(12u16)].into(),
+            None => mesa(app),
+        }
     } else if app.leitura {
         // Leitura com o que ajuda quem enxerga pouco ou lê à noite: letra maior ou menor e página escura (inverte as cores).
         let botao = |r: &str, msg: Msg| button(text(r.to_string()).size(12)).padding([5u16, 12]).style(estilo_botao_secundario).on_press(msg);
-        let barra = row![
+        let barra = row![].spacing(6).push_maybe(ir_para_pagina(app)).push(row![
             botao("A−", Msg::ZoomMenos), botao("A+", Msg::ZoomMais),
             botao(tr(if app.modo_escuro { "Página clara" } else { "Página escura" }), Msg::ModoEscuro),
-        ].spacing(6);
+        ].spacing(6));
         let barra = barra.push(botao(tr(if app.leitura_corrida { "Página" } else { "Texto corrido" }), Msg::LeituraCorrida))
             .push(botao(tr(if app.voz.falando() { "Parar a voz" } else { "Ler em voz alta" }), Msg::Voz(!app.voz.falando())))
             .push(botao(tr("Sair da leitura (Esc)"), Msg::Leitura));

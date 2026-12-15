@@ -611,12 +611,20 @@ pub fn achar_faixas(texto: &str, busca: &str, op: OpcoesBusca) -> Vec<(usize, us
     // Variações: cada palavra do texto com a mesma raiz do termo (de uma palavra só) conta, inteira.
     if op.variacoes && b.iter().all(|c| c.is_alphanumeric()) {
         let alvo = raiz(&b);
+        // Com Maiúsculas ou Acentos ligados, o trecho em que a palavra e o termo coincidem (sem caixa nem
+        // acento) tem de coincidir também como escrito: "Contratos" não acha "contrato", "acoes" não acha "ação".
+        let norm = |p: &[char]| p.iter().map(|&c| sem_acento(c.to_lowercase().next().unwrap_or(c))).collect::<Vec<_>>();
+        let bn = norm(&b);
+        let como_escrito = |w: &[char]| {
+            let k = norm(w).iter().zip(&bn).take_while(|(x, y)| x == y).count();
+            !(op.maiusculas || op.acentos) || w[..k] == b[..k]
+        };
         let mut achados = Vec::new();
         let mut i = 0;
         while i < t.len() {
             if !t[i].is_alphanumeric() { i += 1; continue; }
             let fim = (i..t.len()).find(|&j| !t[j].is_alphanumeric()).unwrap_or(t.len());
-            if raiz(&t[i..fim]) == alvo {
+            if raiz(&t[i..fim]) == alvo && como_escrito(&t[i..fim]) {
                 achados.push((origem[i], origem.get(fim).copied().unwrap_or(total)));
             }
             i = fim;
@@ -1411,6 +1419,10 @@ pub(crate) mod testes {
         assert_eq!(achar("Ações e ação; acaso", "ação", var).len(), 2);
         assert_eq!(achar("mês e meses", "meses", var).len(), 2, "palavra curta não perde letra demais");
         assert_eq!(achar("dois contratos", "dois contratos", var).len(), 1, "termo com espaço: busca normal");
+        let var_mai = OpcoesBusca { variacoes: true, maiusculas: true, ..Default::default() };
+        assert_eq!(achar("Contratos e contratada", "contrato", var_mai), [12], "com Maiúsculas, a caixa conta");
+        let var_ac = OpcoesBusca { variacoes: true, acentos: true, ..Default::default() };
+        assert_eq!(achar("acoes e ações", "ação", var_ac), [8], "com Acentos, o acento conta");
         assert_eq!(achar("Ação e AÇÃO, ação", "ação", so(true, false)), [13]);
         assert_eq!(achar("casa casamento acasalar, Casa.", "casa", so(false, true)), [0, 25]);
         assert_eq!(achar("casa casamento", "casa", so(true, true)), [0]);
