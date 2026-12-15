@@ -1,5 +1,9 @@
 # Pendências do FeatherPDF
 
+## Para o "New in" da próxima versão
+
+- **Page by page:** the mouse wheel scrolls inside a page taller than the screen and turns the page at its bottom or top (going up, the previous page shows from its end). (15/12)
+
 ## Auditoria de 14/12 (código do dia), corrigido com teste
 
 - PDF/A: bloco do XMP antigo só fica se declarar ele mesmo os prefixos que usa e não usar dc/xmp/pdf/pdfaid (prefixo
@@ -37,7 +41,7 @@ a página vizinha não conta), por aba, até 50; página excluída depois do sal
 Feito em 04/12 (loop): erro de imagem (Ctrl+C, Inserir ▸ Imagem, assinatura de arquivo e guardada) sai numa frase clara
 (formato não lido, grande demais, arquivo ilegível, estragada) em vez do texto em inglês do crate `image` (`inserir::erro_imagem`).
 Feito em 04/12 (loop): **Página a página** (Exibir e barra de baixo): só a página atual na tela; trocar de disposição fica
-na mesma página. Com a página inteira à vista, a roda troca de página (um clique = uma; touchpad soma). Limite (`shortcut:`): página maior que a tela, a roda só rola dentro dela (PageDown passa). Fora do grupo da Página Inicial
+na mesma página. Com a página inteira à vista, a roda troca de página (um clique = uma; touchpad soma). ✅ (15/12) Página maior que a tela: a roda rola dentro dela e troca de página na beira (subindo, a anterior aparece pelo fim; com teste). Fora do grupo da Página Inicial
 (4 itens empurravam "Leitura" por cima do rótulo). Ícone `file-text` (o `file` é o desenho colorido de quebra de página).
 Feito em 04/12 (loop): Páginas ▸ **Inverter a ordem** (escolhidas trocam entre si; sem escolha, o documento todo), core
 `inverter_ordem`. Feito em 04/12 (loop): Páginas ▸ **Escolher em branco** desenha cada página a 50% e escolhe as com tinta < 0,01% (sem 5% de

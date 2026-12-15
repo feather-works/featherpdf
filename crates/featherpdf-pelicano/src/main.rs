@@ -276,7 +276,7 @@ pub enum Msg {
     Modificadores(Modifiers),
     /// Roda do mouse com Ctrl: zoom (passos, positivo aproxima).
     Roda(f32),
-    /// Roda sem Ctrl no Página a página com a página inteira na tela (`dy` em pixels, positivo sobe).
+    /// Roda sem Ctrl no Página a página com a página na largura da tela (`dy` em pixels, positivo sobe).
     RodaPagina(f32),
     /// Arquivo solto na janela: abre, ou junta na aba Páginas.
     Soltou(PathBuf),
@@ -1249,7 +1249,7 @@ impl App {
 
     /// Página no terço de cima da área visível.
     fn pagina_no_meio(&self) -> u32 {
-        // shortcut: página a página maior que a tela, a roda só rola dentro dela (passa com PageDown); cabendo, a roda troca.
+        // Página a página: a tela mostra só a atual (a roda troca na beira dela, `RodaPagina`).
         if self.disposicao == Disposicao::PaginaAPagina { return self.pagina; }
         let Some((topo, _, altura)) = self.viewport else { return self.pagina };
         let meio = topo + altura / 3.0;
@@ -1287,10 +1287,13 @@ impl App {
             if paginas.contains(&pagina) { break; }
             y += h + VAO_PAGINAS;
         }
-        let rolar = Task::scroll_to(ID_MESA, Point::new(self.rolagem_x, y));
-        // Página a página: a mesa troca de página no lugar e a rolagem pode já estar no topo (sem Rolou que peça o desenho).
-        if self.disposicao == Disposicao::PaginaAPagina { return Task::batch([rolar, self.pedir_visiveis()]); }
-        rolar
+        // Página a página: a mesa troca de página no lugar e a rolagem pode já estar no topo (sem Rolou que peça o desenho);
+        // a posição fica anotada já, porque a roda olha se está na beira da página.
+        if self.disposicao == Disposicao::PaginaAPagina {
+            let rolar = self.rolar_mesa(Point::new(self.rolagem_x, y));
+            return Task::batch([rolar, self.pedir_visiveis()]);
+        }
+        Task::scroll_to(ID_MESA, Point::new(self.rolagem_x, y))
     }
 
     /// Quantos pixels abaixo do topo da página está a altura `topo` (pontos do PDF), com uma folga em cima.
@@ -1877,13 +1880,24 @@ impl App {
                 return self.zoom_no_ponteiro(1.1f32.powf(passos));
             },
             Msg::RodaPagina(dy) => {
+                // Página maior que a tela: a roda rola dentro dela e só troca de página na beira (fim desce, topo sobe).
+                let (topo, _, h) = self.viewport.unwrap_or((0.0, 0.0, self.tamanho_mesa.get().height));
+                let fim = (self.linhas_alturas() + VAO_PAGINAS - h).max(0.0);
+                if if dy < 0.0 { topo < fim - 0.5 } else { topo > 0.5 } {
+                    self.roda_somada = 0.0;
+                    return self.rolar_mesa(Point::new(self.rolagem_x, topo - dy));
+                }
                 // Troca de sentido zera a soma; um passo (~um clique da roda) troca uma página.
                 if dy * self.roda_somada < 0.0 { self.roda_somada = 0.0; }
                 self.roda_somada += dy;
                 if self.roda_somada.abs() >= PASSO_RODA {
-                    let p = if self.roda_somada < 0.0 { self.pagina + 1 } else { self.pagina.saturating_sub(1) };
+                    let subir = self.roda_somada > 0.0;
+                    let p = if subir { self.pagina.saturating_sub(1) } else { self.pagina + 1 };
                     self.roda_somada = 0.0;
-                    return self.update_interno(Msg::IrPagina(p));
+                    let ir = self.update_interno(Msg::IrPagina(p));
+                    // Subindo, a página de antes aparece pelo fim (continua a leitura de baixo para cima).
+                    if subir && self.pagina == p { return Task::batch([ir, self.rolar_mesa(Point::new(self.rolagem_x, f32::INFINITY))]); }
+                    return ir;
                 }
             }
             Msg::BuscaRecentes(t) => self.busca_recentes = t,
@@ -2806,7 +2820,8 @@ mod testes {
         // Rolar dentro da página (viewport longe do topo) não troca de página.
         app.viewport = Some((5000.0, 800.0, 600.0));
         assert_eq!(app.pagina_no_meio(), 4);
-        // Roda: um clique (48 px) troca uma página; pedacinhos do touchpad somam; virar o sentido zera.
+        // Roda com a página inteira na tela: um clique (48 px) troca uma página; pedacinhos do touchpad somam; virar o sentido zera.
+        app.viewport = Some((0.0, 800.0, 1200.0));
         let _ = app.update(Msg::RodaPagina(-48.0));
         assert_eq!(app.pagina, 5);
         let _ = app.update(Msg::RodaPagina(-48.0));
@@ -2816,6 +2831,19 @@ mod testes {
         let _ = app.update(Msg::RodaPagina(-30.0));
         let _ = app.update(Msg::RodaPagina(30.0));
         assert_eq!(app.pagina, 4, "ida e volta pequenas não trocam");
+        // Página maior que a tela: a roda rola dentro dela; só na beira troca (descendo cai no topo, subindo no fim).
+        app.zoom = 2.0;
+        let _ = app.update(Msg::IrPagina(3));
+        app.viewport = Some((0.0, 800.0, 600.0));
+        let fim = app.linhas_alturas() + VAO_PAGINAS - 600.0;
+        let _ = app.update(Msg::RodaPagina(-48.0));
+        assert_eq!((app.pagina, app.viewport.unwrap().0), (3, 48.0));
+        let _ = app.update(Msg::RodaPagina(48.0));
+        assert_eq!((app.pagina, app.viewport.unwrap().0), (3, 0.0), "volta ao topo sem trocar");
+        let _ = app.update(Msg::RodaPagina(48.0));
+        assert_eq!((app.pagina, app.viewport.unwrap().0), (2, fim), "subindo, a página de antes aparece pelo fim");
+        let _ = app.update(Msg::RodaPagina(-48.0));
+        assert_eq!((app.pagina, app.viewport.unwrap().0), (3, 0.0), "descendo do fim, a seguinte aparece pelo topo");
         let _ = app.update(Msg::Disposicao(Disposicao::UmaPagina));
         assert_eq!(app.posicoes().len(), 5);
     }
