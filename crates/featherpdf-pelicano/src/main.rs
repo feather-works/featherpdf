@@ -2098,7 +2098,9 @@ impl App {
                     if self.org.selecao.is_empty() { self.org.selecao.insert(self.pagina); }
                     return self.pedir_miniaturas();
                 }
-                return self.rolar_para(self.pagina);
+                // Saindo da aba Páginas, as miniaturas dela saem da memória (sem o painel aberto).
+                let soltar = self.pedir_miniaturas();
+                return Task::batch([soltar, self.rolar_para(self.pagina)]);
             }
             Msg::AlternarFaixa => { self.faixa_aberta = !self.faixa_aberta; self.config.faixa = self.faixa_aberta; self.config.gravar(); }
             // A fala terminou sozinha na página que lia: vai para a próxima e continua (troca manual de página cala).
@@ -2207,7 +2209,8 @@ impl App {
             Msg::AlternarPainel(p) => {
                 self.painel = if self.painel == Some(p) { None } else { Some(p) };
                 if matches!(self.painel, Some(Painel::Marcadores | Painel::Anexos)) { self.ler_navegacao(); }
-                if self.painel == Some(Painel::Miniaturas) { return self.pedir_miniaturas(); }
+                // Abrindo, pede as miniaturas; fechando (fora da aba Páginas), solta.
+                return self.pedir_miniaturas();
             }
             Msg::Ferramenta(f) => {
                 let concluir = self.concluir_medida();
@@ -2416,6 +2419,15 @@ impl App {
             else { Task::none() };
         }
         if self.apresentacao.is_some() {
+            // Como no PowerPoint: digitar o número e Enter vai à página (o número aparece no canto; Backspace apaga, Esc desiste).
+            if !ctrl && !letra.is_empty() && letra.chars().all(|c| c.is_ascii_digit()) {
+                let t = self.campo_pagina.take().unwrap_or_default() + &letra;
+                return self.update(Msg::CampoPagina(t));
+            }
+            if let Some(t) = self.campo_pagina.as_mut() {
+                if n(N::Enter) { return self.update(Msg::ConfirmarPagina); }
+                if n(N::Backspace) { t.pop(); return Task::none(); }
+            }
             let msg = if n(N::ArrowRight) || n(N::ArrowDown) || n(N::Space) || n(N::PageDown) || n(N::Enter) { Msg::Proxima }
                 else if n(N::ArrowLeft) || n(N::ArrowUp) || n(N::PageUp) || n(N::Backspace) { Msg::Anterior }
                 else if n(N::Home) { Msg::IrPagina(1) }
@@ -2914,6 +2926,45 @@ mod testes {
         assert!(app.campo_pagina.is_none() && app.leitura);
         tecla(&mut app, Key::Named(NamedKey::Escape), Modifiers::empty());
         assert!(!app.leitura);
+    }
+
+    #[test]
+    fn apresentacao_digitar_numero_e_enter_vai_a_pagina() {
+        let mut app = com_a4();
+        for _ in 0..11 { let _ = app.update(Msg::Pag(organizar::Pag::InserirBranco)); }
+        let _ = app.update(Msg::IrPagina(1));
+        let _ = app.update(Msg::Apresentar);
+        let tecla = |app: &mut App, k: Key| { let _ = app.update(Msg::Teclado(WindowId::MAIN, k, Modifiers::empty())); };
+        for d in ["1", "2", "9"] { tecla(&mut app, Key::Character(d.into())); }
+        tecla(&mut app, Key::Named(NamedKey::Backspace));
+        assert_eq!((app.campo_pagina.as_deref(), app.pagina), (Some("12"), 1), "Backspace apaga o dígito, não volta a página");
+        tecla(&mut app, Key::Named(NamedKey::Enter));
+        assert_eq!((app.pagina, app.campo_pagina.is_none()), (12, true));
+        // Sem número digitado, Enter e Backspace seguem trocando de página.
+        tecla(&mut app, Key::Named(NamedKey::Backspace));
+        assert_eq!(app.pagina, 11);
+        tecla(&mut app, Key::Character("5".into()));
+        tecla(&mut app, Key::Named(NamedKey::Escape));
+        assert!(app.campo_pagina.is_none() && app.apresentacao.is_some(), "Esc desiste do número sem sair");
+    }
+
+    #[test]
+    fn miniaturas_saem_da_memoria_fora_da_aba_paginas() {
+        let mut app = com_a4();
+        let _ = app.update(Msg::MudarAba(Aba::Paginas));
+        assert!(app.org.pedidas.contains(&1));
+        let _ = app.update(Msg::MudarAba(Aba::Inicio));
+        assert!(app.org.miniaturas.is_empty() && app.org.pedidas.is_empty());
+        // O desenho pedido antes de sair chega depois: não volta para a memória.
+        let resultado = app.aberto.as_ref().unwrap().vis.desenhar(1, 0.2);
+        let geracao = app.geracao_fundos;
+        let _ = app.update(Msg::Pag(organizar::Pag::Miniatura { geracao, pagina: 1, resultado }));
+        assert!(app.org.miniaturas.is_empty());
+        // O painel Miniaturas pede; fechá-lo solta.
+        let _ = app.update(Msg::AlternarPainel(Painel::Miniaturas));
+        assert!(app.org.pedidas.contains(&1));
+        let _ = app.update(Msg::AlternarPainel(Painel::Miniaturas));
+        assert!(app.org.pedidas.is_empty());
     }
 
     #[test]
@@ -3481,7 +3532,9 @@ mod testes {
             topo += 900.0;
         }
         etapa(&format!("miniaturas de todas ({} na memória)", app.org.miniaturas.len()), t);
+        let t = Instant::now();
         let _ = app.update(Msg::MudarAba(Aba::Inicio));
+        etapa(&format!("sair da aba Páginas ({} miniaturas na memória)", app.org.miniaturas.len()), t);
         let t = Instant::now();
         let _ = app.update(Msg::Busca(busca::Busca::Abrir(false)));
         let _ = app.update(Msg::Busca(busca::Busca::Termo("de".into())));

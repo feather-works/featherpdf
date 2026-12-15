@@ -227,6 +227,7 @@ pub fn modelo() -> &'static Catalogo {
                         a("Próxima página", "PageDown"),
                         a("Primeira / última página", "Home / End"),
                         a("Ir para a página (também na leitura e na apresentação)", "Ctrl+G"),
+                        a("Na apresentação: ir para a página N (digite o número)", "N + Enter"),
                         a("Voltar de onde veio (link, marcador, busca)", "Alt+←"),
                         a("Ir de novo para onde voltou", "Alt+→"),
                         a("Próximo / anterior comentário", "Alt+↓ / Alt+↑"),

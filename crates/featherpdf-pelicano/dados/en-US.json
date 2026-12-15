@@ -1780,6 +1780,7 @@
  "Área: arraste um retângulo e ele passa a encher a tela (zoom por área).": "Area: drag a rectangle and it fills the screen (zoom to area).",
  "Primeira / última página": "First / last page",
  "Ir para a página (também na leitura e na apresentação)": "Go to page (also in reading mode and presentation)",
+ "Na apresentação: ir para a página N (digite o número)": "In a presentation: go to page N (type the number)",
  "Página a página (Exibir ou a barra de baixo) mostra só a página atual: a roda rola dentro dela e, chegando ao fim ou ao topo, passa para a seguinte ou a anterior; PageUp e PageDown trocam direto.": "Page by page (View or the bottom bar) shows only the current page: the mouse wheel scrolls inside it and, at its bottom or top, moves on to the next or previous page; PageUp and PageDown turn pages directly.",
  "Ângulo": "Angle",
  "Ícone inserido.": "Icon inserted.",

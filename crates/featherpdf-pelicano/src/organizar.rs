@@ -182,7 +182,8 @@ impl App {
     /// Pede as miniaturas das linhas à vista e de uma linha de cada lado.
     pub fn pedir_miniaturas(&mut self) -> Task<Msg> {
         let painel = self.painel == Some(crate::Painel::Miniaturas);
-        if self.aba != Aba::Paginas && !painel { return Task::none(); }
+        // Nem a aba Páginas nem o painel na tela: as miniaturas (até ~400, 35–140 MB) não ficam presas com o PDF aberto.
+        if self.aba != Aba::Paginas && !painel { self.org.limpar_miniaturas(); return Task::none(); }
         let Some(aberto) = &self.aberto else { return Task::none() };
         let total = aberto.tamanhos.len() as u32;
         let (inicio, fim) = if self.aba == Aba::Paginas {
@@ -275,8 +276,8 @@ impl App {
                 return self.pedir_miniaturas();
             }
             Pag::Miniatura { geracao, pagina, resultado } => {
-                if geracao != self.geracao_fundos { return Task::none(); }
-                self.org.pedidas.remove(&pagina);
+                // Pedido que já não vale (documento mudou, ou a grade e o painel fecharam no meio): fora.
+                if geracao != self.geracao_fundos || !self.org.pedidas.remove(&pagina) { return Task::none(); }
                 match resultado {
                     Ok(r) => { self.org.miniaturas.insert(pagina, imagem_rgba(r.largura, r.altura, r.rgba)); }
                     Err(e) => self.status = trf!("Página {pagina}: {e}"),

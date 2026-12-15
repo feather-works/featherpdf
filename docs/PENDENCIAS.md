@@ -5,6 +5,8 @@
 - **Page by page:** the mouse wheel scrolls smoothly inside a page taller than the screen and turns the page at its bottom or top (going up, the previous page shows from its end). (15/12)
 - **Getting around:** Ctrl+G also works in reading mode and in presentations (a page box in the corner); Home / End go to the first / last page. (15/12)
 - **Search:** *Variations* now respects *Match case* and *Accents* when they are on. (15/12)
+- **Presentations:** type a page number and press Enter to jump there, as in PowerPoint (Backspace erases a digit, Esc gives up). (15/12)
+- **Memory:** page thumbnails leave memory when neither the Pages tab nor the Thumbnails panel is on screen (120 pages: 43 → 34 MB; up to ~400 thumbnails, 35–140 MB, stayed while the PDF was open). (15/12)
 
 ## Auditoria de 14/12 (código do dia), corrigido com teste
 
@@ -621,6 +623,14 @@ um por vez, com outro build (feathersheet) rodando junto em parte do tempo (carg
 Igual ou melhor que em 16/11 em quase tudo (rolar a 200% caiu de 30 s para 19 s nas 1072 páginas; abrir +5 MB).
 Fica: depois de fechar sobram 2–14 MB a mais que em 16/11 (no de 1072 páginas, 45 MB contra 31): ver o que
 guarda isso (cache de fontes do sistema, lista de abas, monitor?) se crescer em sessões longas.
+
+## Medição de 15/12/2026 — miniaturas fora da aba Páginas (issue #2)
+
+`medir_sessao` (perfil de teste, não release) com um PDF de 120 páginas A4 de texto feito no gs (55 KB, apagado depois),
+etapa nova "sair da aba Páginas": antes, as 120 miniaturas ficavam e a memória seguia em 43 MB; agora saem e cai para
+34 MB (−9 MB, ~88 KB por miniatura em tela 1×; em tela 2× é 4×). A aba Páginas guarda até ~400 em volta da vista, que
+ficavam presas até fechar o PDF ou editar. O painel Miniaturas também solta ao fechar; desenho que chega depois de sair é
+descartado. Fica: o resto do que cresce ao rolar é do hayro/lopdf (ver 16/11).
 
 ## Medição de 16/11/2026 — memória e tempo (issues #2 e #3)
 
