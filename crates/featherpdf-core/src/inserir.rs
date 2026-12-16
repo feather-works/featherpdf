@@ -303,6 +303,16 @@ impl DocumentoPdf {
         let larguras: Vec<Object> = (32u8..=255).map(|b| {
             de_win_ansi(b).map_or(0.0, |c| largura_texto(&c.to_string(), fonte, 1000.0)).round().into()
         }).collect();
+        // Reaproveita a mesma fonte já no PDF: uma por caixa de texto fazia 9 mil fontes em 300 páginas
+        // (300 MB no lopdf e o mesmo a cada passo do Ctrl+Z).
+        // shortcut: procura em todos os objetos a cada caixa (~1 ms em 20 mil objetos); guardar o id se um lote ficar lento.
+        let nome = |d: &Dictionary, k: &[u8]| d.get(k).and_then(Object::as_name).ok().map(<[u8]>::to_vec);
+        let igual = |d: &Dictionary| nome(d, b"Type").as_deref() == Some(b"Font") && nome(d, b"Subtype").as_deref() == Some(b"Type1")
+            && nome(d, b"BaseFont").as_deref() == Some(base.as_bytes()) && nome(d, b"Encoding").as_deref() == Some(b"WinAnsiEncoding")
+            && d.get(b"FirstChar").and_then(Object::as_i64).ok() == Some(32)
+            && d.get(b"Widths").and_then(Object::as_array).is_ok_and(|w| w.len() == larguras.len()
+                && w.iter().zip(&larguras).all(|(a, b)| a.as_float().ok() == b.as_float().ok()));
+        if let Some((&id, _)) = self.documento.objects.iter().find(|(_, o)| o.as_dict().is_ok_and(igual)) { return id; }
         self.documento.add_object(dictionary! {
             "Type" => "Font", "Subtype" => "Type1", "BaseFont" => base, "Encoding" => "WinAnsiEncoding",
             "FirstChar" => 32, "LastChar" => 255, "Widths" => larguras,
@@ -580,6 +590,21 @@ mod testes {
     use super::*;
     use crate::testes::pdf_teste;
     use crate::TipoObjeto;
+
+    #[test]
+    fn caixas_de_texto_do_mesmo_estilo_usam_uma_fonte_so() {
+        let mut pdf = pdf_teste();
+        pdf.duplicar_paginas(&[1]).unwrap();
+        let fontes = |pdf: &DocumentoPdf, base: &[u8]| pdf.documento.objects.values().filter(|o| o.as_dict()
+            .is_ok_and(|d| d.get(b"BaseFont").and_then(Object::as_name).ok() == Some(base))).count();
+        let (antes, antes_negrito) = (fontes(&pdf, b"Helvetica"), fontes(&pdf, b"Helvetica-Bold"));
+        for i in 0..20 { pdf.inserir_texto(1 + i % 2, 72.0, 700.0 - 14.0 * i as f32, "Cláusula", 12.0, false, [0.0; 3]).unwrap(); }
+        assert_eq!(fontes(&pdf, b"Helvetica"), antes + 1, "20 caixas em duas páginas, uma Helvetica nova (a do arquivo não tem /Widths)");
+        pdf.inserir_texto(1, 72.0, 300.0, "Título", 12.0, true, [0.0; 3]).unwrap();
+        pdf.inserir_texto(2, 72.0, 300.0, "Título", 12.0, true, [0.0; 3]).unwrap();
+        assert_eq!(fontes(&pdf, b"Helvetica-Bold"), antes_negrito + 1, "o negrito tem a sua, também uma só");
+        for p in [1, 2] { let t = pdf.texto_pagina(p).unwrap(); assert!(t.contains("usula") && t.contains("tulo"), "página {p}: {t}"); }
+    }
 
     #[test]
     fn camada_ocr_invisivel_e_achavel() {

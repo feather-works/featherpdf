@@ -395,9 +395,20 @@ impl DocumentoPdf {
         }).collect()
     }
 
-    /// Bytes dos streams (conteúdo, imagens, fontes): quanto uma cópia do documento pesa na memória, mais ou menos.
+    /// Quanto uma cópia do documento pesa na memória, mais ou menos: os bytes dos fluxos, ~150 bytes por objeto
+    /// (número, nome, item) e ~200 a mais por dicionário. Medido (`medir_300_paginas`): estima 19 MB onde o clone
+    /// ocupa 21; contar só os fluxos dava 2 MB onde a cópia ocupava 270.
     pub fn peso_na_memoria(&self) -> usize {
-        self.documento.objects.values().map(|o| if let Object::Stream(s) = o { s.content.len() } else { 0 }).sum()
+        fn peso(o: &Object) -> usize {
+            150 + match o {
+                Object::Stream(s) => 200 + s.content.len() + s.dict.iter().map(|(k, v)| k.len() + peso(v)).sum::<usize>(),
+                Object::Dictionary(d) => 200 + d.iter().map(|(k, v)| k.len() + peso(v)).sum::<usize>(),
+                Object::Array(v) => v.iter().map(peso).sum(),
+                Object::String(t, _) | Object::Name(t) => t.len(),
+                _ => 0,
+            }
+        }
+        self.documento.objects.values().map(peso).sum()
     }
 
     /// Caixa visível da página (CropBox ou MediaBox) como (x0, y0, x1, y1).

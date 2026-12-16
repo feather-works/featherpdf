@@ -3570,20 +3570,21 @@ mod testes {
     fn medir_300_paginas() {
         alocador::configurar();
         let rss = || { alocador::devolver(); mb_do_processo("VmRSS:") as i64 };
-        // Texto corrido numa fonte só (o form feed abre cada página); `inserir_texto` linha a linha criaria uma
-        // fonte por linha e mediria isso, não o documento.
-        let texto: Vec<String> = (1..=300).map(|p| (0..30).map(|l| format!("Página {p}, linha {l}: texto corrido de contrato com cláusulas e valores.\n")).collect()).collect();
+        // Cada linha é uma caixa de texto (`inserir_texto`): antes de 16/12 cada uma criava a sua fonte.
         let mut pdf = featherpdf_io::criar_a4().unwrap();
-        pdf.escrever_texto_corrido(&texto.join("\x0c")).unwrap();
-        assert_eq!(pdf.total_paginas(), 300);
         for p in 1..=300u32 {
+            if p > 1 { pdf.inserir_em_branco(p).unwrap(); }
+            for l in 0..30 {
+                pdf.inserir_texto(p, 60.0, 780.0 - 14.0 * l as f32, &format!("Página {p}, linha {l}: texto de contrato com cláusulas e valores."), 10.0, false, [0.0; 3]).unwrap();
+            }
             // Foto 320×240 diferente em cada página, em faixas (comprime bem: o arquivo fica pequeno no disco).
             let rgb: Vec<u8> = (0..240u32).flat_map(|y| (0..320u32).flat_map(move |x| [(x / 40 * 30 + p) as u8, (y / 30 * 30) as u8, (p * 7) as u8])).collect();
             pdf.inserir_imagem(p, [60.0, 60.0, 380.0, 300.0], featherpdf_core::ImagemNova::Pixels { largura: 320, altura: 240, rgb, alfa: None }).unwrap();
         }
         let caminho = std::env::temp_dir().join(format!("featherpdf-medir-300-{}.pdf", std::process::id()));
         featherpdf_io::salvar_como(&mut pdf, &caminho).unwrap();
-        let disco = std::fs::metadata(&caminho).unwrap().len() / 1024;
+        let bytes = std::fs::read(&caminho).unwrap();
+        let (disco, fontes) = (bytes.len() / 1024, bytes.windows(9).filter(|j| j == b"/BaseFont").count());
         drop(pdf);
         let (mut app, _) = App::novo();
         let base = rss();
@@ -3608,14 +3609,14 @@ mod testes {
         for _ in 0..5 { let _ = app.update(Msg::Pag(organizar::Pag::InserirBranco)); }
         assert!(app.pode_desfazer() && app.total_paginas() == 305);
         let editado = rss() - base;
-        println!("PDF de 300 páginas ({disco} KB no disco, {peso} MB de fluxos no lopdf); MB acima do app vazio ({base} MB):");
+        println!("PDF de 300 páginas ({disco} KB no disco, {fontes} fontes, peso estimado {peso} MB); MB acima do app vazio ({base} MB):");
         println!("| Etapa | RSS | Diferença |\n|---|---|---|");
         println!("| lopdf lê o arquivo | {lopdf} | +{lopdf} |\n| hayro prepara | {} | +{hayro} |", lopdf + hayro);
         println!("| aberto no app | {aberto} | {:+} |", aberto - lopdf - hayro);
         println!("| rolado até o fim, 100% ({desenhos} desenhos guardados, {bitmaps} MB) | {rolado} | {:+} |", rolado - aberto);
         println!("| esvaziado o cache de imagens do hayro | {sem_cache} | {:+} |", sem_cache - rolado);
         println!("| 5 edições com Ctrl+Z ({} cópias no histórico) | {editado} | {:+} |", app.historico.len(), editado - sem_cache);
-        println!("Uma cópia do documento (clone do lopdf): {uma_copia:+} MB; o teto do Ctrl+Z conta {} MB por cópia (só os fluxos).",
+        println!("Uma cópia do documento (clone do lopdf): {uma_copia:+} MB; o teto do Ctrl+Z conta {} MB por cópia.",
             app.historico.iter().map(DocumentoPdf::peso_na_memoria).max().unwrap_or(0) >> 20);
         let _ = std::fs::remove_file(&caminho);
     }

@@ -12,6 +12,7 @@
 - **Damaged PDFs:** recovery also works when a stream's /Length is wrong or indirect (its data is skipped up to `endstream`). (16/12)
 - **Go to page:** Ctrl+G also takes the page's name in the logical numbering (iv, A-3), ignoring case; a plain number is still the physical page. (16/12)
 - **Presentations:** type a page number and press Enter to jump there, as in PowerPoint (Backspace erases a digit, Esc gives up). (15/12)
+- **Memory:** text boxes in the same style now share one font instead of adding one each (300 pages × 30 text boxes: 9,004 fonts → 5; each Ctrl+Z step 270 → 22 MB), and the undo limit counts the whole copy, not only images and page contents. (16/12)
 - **Memory:** page thumbnails leave memory when neither the Pages tab nor the Thumbnails panel is on screen (120 pages: 43 → 34 MB; up to ~400 thumbnails, 35–140 MB, stayed while the PDF was open). (15/12)
 
 ## Auditoria de 14/12 (código do dia), corrigido com teste
@@ -648,12 +649,23 @@ uma foto 320×240 diferente em cada; 2,6 MB no disco, apagado no fim). RSS em MB
 Leitura: com PDF normal, aberto pesa pouco (≈11 MB); o que cresce ao rolar é o cache de imagens do hayro (até 256 MB,
 liberado por `Visualizador::liberar_imagens`), e o Ctrl+Z cresce ~1× o documento por passo (até 20 passos).
 
-Achado ao montar o teste (pendente, não otimizado nesta rodada): a primeira versão escrevia linha a linha com
-`inserir_texto`, e **cada chamada cria uma fonte nova** (`fonte_estilo` em core inserir.rs: um dicionário com /Widths de 224
-números). 300 × 30 linhas = 9 004 fontes → o lopdf ocupou 304 MB para um arquivo de 13 MB, e cada passo do Ctrl+Z +270 MB
-(5 edições: +1,7 GB). Pior: o teto do Ctrl+Z (`peso_na_memoria`) só soma os fluxos e contou 2 MB por cópia, então não aparou nada.
-Fazer: reaproveitar a fonte já posta na página (ou no documento) em `fonte_estilo`, e incluir no peso uma estimativa por
-objeto (não só fluxos). Afeta quem insere muitas caixas de texto no mesmo PDF.
+✅ Corrigido em 16/12 (para a v0.3.2). Ao montar o teste apareceu: com uma caixa de texto por linha (`inserir_texto`), **cada
+chamada criava uma fonte nova** (`fonte_estilo` em core inserir.rs: um dicionário com /Widths de 224 números), e o teto do Ctrl+Z
+(`peso_na_memoria`) só somava os fluxos. Agora `fonte_estilo` reaproveita a Helvetica do mesmo estilo que já está no PDF (teste
+`caixas_de_texto_do_mesmo_estilo_usam_uma_fonte_so`) e o peso conta todos os objetos (~150 bytes cada, ~200 a mais por
+dicionário, mais os fluxos). Mesmo teste, 300 páginas × 30 caixas de texto + 1 foto por página:
+
+| | Antes | Depois |
+|---|---|---|
+| Fontes no PDF | 9 004 | 5 |
+| Arquivo | 13,5 MB | 4,1 MB |
+| lopdf lê o arquivo | +304 MB | +23 MB |
+| Uma cópia do Ctrl+Z (clone do lopdf) | +270 MB | +22 MB |
+| O teto do Ctrl+Z achava que a cópia pesava | 2 MB | 15 MB |
+| 5 edições com Ctrl+Z | +1 714 MB | +172 MB |
+
+Das +172 MB das 5 edições, ~110 MB são as 5 cópias guardadas; o resto é a vista refeita a cada edição em segundo plano (outra
+cópia, a gravação em bytes e o hayro relendo), que some quando termina.
 
 ## Robustez com PDF estragado (16/12/2026)
 
