@@ -1073,6 +1073,102 @@ pub fn dados_do_computador() -> String {
 pub(crate) mod testes {
     use super::*;
 
+    /// PDF de 2 páginas montado à mão, com a tabela xref certa. `objs` são os corpos dos objetos 1..n.
+    fn montar_pdf(objs: &[String]) -> Vec<u8> {
+        let mut b = b"%PDF-1.4\n".to_vec();
+        let mut pos = Vec::new();
+        for (i, o) in objs.iter().enumerate() {
+            pos.push(b.len());
+            b.extend(format!("{} 0 obj\n{}\nendobj\n", i + 1, o).bytes());
+        }
+        let xref = b.len();
+        b.extend(format!("xref\n0 {}\n0000000000 65535 f \n", objs.len() + 1).bytes());
+        for p in pos { b.extend(format!("{p:010} 00000 n \n").bytes()); }
+        b.extend(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", objs.len() + 1).bytes());
+        b
+    }
+
+    fn objs_base() -> Vec<String> {
+        let conteudo = "BT /F1 18 Tf 72 700 Td (Contrato de teste) Tj ET";
+        vec![
+            "<< /Type /Catalog /Pages 2 0 R >>".into(),
+            "<< /Type /Pages /Kids [3 0 R 6 0 R] /Count 2 /MediaBox [0 0 595 842] >>".into(),
+            "<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>".into(),
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".into(),
+            format!("<< /Length {} >>\nstream\n{conteudo}\nendstream", conteudo.len()),
+            "<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>".into(),
+        ]
+    }
+
+    /// Os PDFs estragados de propósito: (nome, bytes).
+    fn pdfs_estragados() -> Vec<(&'static str, Vec<u8>)> {
+        let base = montar_pdf(&objs_base());
+        let com = |i: usize, corpo: &str| { let mut o = objs_base(); o[i] = corpo.into(); montar_pdf(&o) };
+        let mut xref_errado = String::from_utf8(base.clone()).unwrap();
+        // Todos os deslocamentos da tabela 7 bytes para a frente.
+        let ini = xref_errado.find("xref\n").unwrap();
+        let tabela: String = xref_errado[ini..].lines().map(|l| match l.strip_suffix(" 00000 n ") {
+            Some(n) => format!("{:010} 00000 n \n", n.parse::<usize>().unwrap() + 7), None => format!("{l}\n") }).collect();
+        xref_errado.replace_range(ini.., &tabela);
+        let mut sem_obj5 = objs_base(); sem_obj5[4] = "null".into();
+        let mut v = vec![
+            ("truncado no meio", base[..base.len() / 2].to_vec()),
+            ("xref com deslocamento errado", xref_errado.into_bytes()),
+            ("objeto do conteúdo que falta", montar_pdf(&sem_obj5)),
+            ("Length grande demais", com(4, "<< /Length 99999 >>\nstream\nBT /F1 18 Tf 72 700 Td (Contrato) Tj ET\nendstream")),
+            ("Length curto demais", com(4, "<< /Length 3 >>\nstream\nBT /F1 18 Tf 72 700 Td (Contrato) Tj ET\nendstream")),
+            ("página sem MediaBox", com(1, "<< /Type /Pages /Kids [3 0 R 6 0 R] /Count 2 >>")),
+            ("fonte que não existe", com(3, "<< /Type /Font /Subtype /Type1 /BaseFont /NaoExisteNenhuma /FontDescriptor 99 0 R >>")),
+            ("árvore de páginas em ciclo", com(1, "<< /Type /Pages /Kids [3 0 R 2 0 R 6 0 R] /Count 2 /MediaBox [0 0 595 842] >>")),
+            ("conteúdo com lixo", com(4, "<< /Length 40 >>\nstream\n((( ]]] Tj Tj BT ET ET q Q Q Q 1 2 3 cm\nendstream")),
+            ("só o cabeçalho", b"%PDF-1.7\n".to_vec()),
+        ];
+        v.push(("sem tabela xref", base[..base.windows(4).position(|w| w == b"xref").unwrap()].to_vec()));
+        v
+    }
+
+    /// Abrir, desenhar a 1ª página, buscar e salvar um PDF estragado nunca dá pânico nem trava;
+    /// quando não dá, sai uma mensagem; o que sai ao salvar reabre com as mesmas páginas.
+    #[test]
+    fn pdf_estragado_nao_derruba_nem_trava() {
+        let pasta = std::env::temp_dir().join(format!("featherpdf-estragados-{}", std::process::id()));
+        std::fs::create_dir_all(&pasta).unwrap();
+        for (nome, bytes) in pdfs_estragados() {
+            let caminho = pasta.join(format!("{}.pdf", nome.replace(' ', "_")));
+            std::fs::write(&caminho, &bytes).unwrap();
+            let (tx, rx) = std::sync::mpsc::channel();
+            let c = caminho.clone();
+            std::thread::spawn(move || {
+                let r = std::panic::catch_unwind(|| -> Result<(bool, String), String> {
+                    let pdf = abrir(&c)?;
+                    let total = pdf.total_paginas();
+                    let vis = Visualizador::do_arquivo(&c, total).map_or_else(|| Visualizador::novo(pdf.serializar()?), Ok)?;
+                    let desenho = vis.desenhar(1, 0.3).map(|r| r.largura).map_err(|e| format!("desenho: {e}"));
+                    let texto = pdf.texto_pagina(1).map(|t| featherpdf_core::achar(&t, "contrato", Default::default()).len());
+                    let salvo = pdf.bytes_para_gravar()?;
+                    let de_novo = DocumentoPdf::de_bytes(&salvo, None).map(|d| d.total_paginas());
+                    assert_eq!(de_novo, Ok(total), "o que sai ao salvar reabre igual");
+                    Ok((pdf.reparado(), format!("{total} pág.; desenho {desenho:?}; busca {texto:?}")))
+                });
+                let _ = tx.send(r.map_err(|_| ()));
+            });
+            match rx.recv_timeout(std::time::Duration::from_secs(20)) {
+                Err(_) => panic!("{nome}: travou"),
+                Ok(Err(())) => panic!("{nome}: pânico"),
+                Ok(Ok(r)) => {
+                    println!("{nome}: {r:?}");
+                    // Cortado, tabela estragada ou páginas faltando: abre, mas marcado (Ctrl+S pede outro nome).
+                    let reparar = ["truncado no meio", "xref com deslocamento errado", "sem tabela xref", "árvore de páginas em ciclo"].contains(&nome);
+                    match r {
+                        Ok((reparado, _)) => assert_eq!(reparado, reparar, "{nome}"),
+                        Err(e) => assert!(nome == "só o cabeçalho" && e == featherpdf_core::DANIFICADO, "{nome}: {e}"),
+                    }
+                }
+            }
+        }
+        let _ = std::fs::remove_dir_all(&pasta);
+    }
+
     /// O limite de tinta: A4 vazia passa, uma linha curta de texto não.
     #[test]
     fn limite_de_tinta_separa_branca_de_uma_linha() {

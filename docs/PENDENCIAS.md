@@ -5,6 +5,8 @@
 - **Page by page:** the mouse wheel scrolls smoothly inside a page taller than the screen and turns the page at its bottom or top (going up, the previous page shows from its end). (15/12)
 - **Getting around:** Ctrl+G also works in reading mode and in presentations (a page box in the corner); Home / End go to the first / last page. (15/12)
 - **Search:** *Variations* now respects *Match case* and *Accents* when they are on. (15/12)
+- **Damaged PDFs:** a PDF cut short or with a broken object table opens recovered (the table is rebuilt, as in Acrobat); Ctrl+S then asks for another name so the original is never overwritten; one that cannot be recovered says so clearly. (16/12)
+- **Arrow keys:** ← / → turn the page in page-by-page and two-page views. (16/12)
 - **Go to page:** Ctrl+G also takes the page's name in the logical numbering (iv, A-3), ignoring case; a plain number is still the physical page. (16/12)
 - **Presentations:** type a page number and press Enter to jump there, as in PowerPoint (Backspace erases a digit, Esc gives up). (15/12)
 - **Memory:** page thumbnails leave memory when neither the Pages tab nor the Thumbnails panel is on screen (120 pages: 43 → 34 MB; up to ~400 thumbnails, 35–140 MB, stayed while the PDF was open). (15/12)
@@ -624,6 +626,17 @@ um por vez, com outro build (feathersheet) rodando junto em parte do tempo (carg
 Igual ou melhor que em 16/11 em quase tudo (rolar a 200% caiu de 30 s para 19 s nas 1072 páginas; abrir +5 MB).
 Fica: depois de fechar sobram 2–14 MB a mais que em 16/11 (no de 1072 páginas, 45 MB contra 31): ver o que
 guarda isso (cache de fontes do sistema, lista de abas, monitor?) se crescer em sessões longas.
+
+## Robustez com PDF estragado (16/12/2026)
+
+Teste `pdf_estragado_nao_derruba_nem_trava` (featherpdf-io) com 11 PDFs feitos no teste: cortado no meio, xref com
+deslocamento errado, sem tabela xref, só o cabeçalho, objeto que falta, /Length grande e curto, página sem MediaBox, fonte
+que não existe, árvore de páginas em ciclo e conteúdo com lixo. Abrir, desenhar a 1ª, buscar e salvar: nenhum pânico nem
+trava (cada um numa thread com 20 s). Antes: cortado, sem xref e xref errado não abriam ("failed parsing cross reference
+table", em inglês, ou "não possui páginas"). Agora a tabela é refeita (`reconstruir_xref`) e o documento fica `reparado`
+(também quando o /Count promete mais páginas do que se acha, como na árvore em ciclo): aviso ao abrir e o Ctrl+S (e o
+"salvar ao fechar") pede outro nome. Só o cabeçalho: mensagem clara (`DANIFICADO`). Ficam: página perdida no ciclo ou no
+corte não volta (o original fica intacto); PDF cifrado e estragado não é refeito; os Fluxos em lote abrem o recuperado sem avisar.
 
 ## Medição de 15/12/2026 — miniaturas fora da aba Páginas (issue #2)
 

@@ -95,6 +95,9 @@ pub use tabelas::{ler_valor, tabelas_da_pagina, juntar_continuacoes, tipo_provav
 /// Erro de [`DocumentoPdf::de_bytes_com_senha`] quando o PDF pede senha para abrir.
 pub const PRECISA_SENHA: &str = "Este PDF pede senha para abrir.";
 pub const SENHA_ERRADA: &str = "Senha incorreta.";
+/// O PDF não abre nem refazendo a tabela de objetos (cortado no começo, ou não é PDF por dentro).
+pub const DANIFICADO: &str = "O PDF está danificado (arquivo cortado ou com a tabela de objetos estragada) e não deu para recuperar.";
+const SEM_PAGINAS: &str = "O PDF nao possui paginas.";
 
 const MAX_TEXTO_PAGINA: usize = 32 * 1024 * 1024;
 /// Teto para descomprimir um fluxo do arquivo: um fluxo de 50 KB pode virar 8 GB (bomba de compressão).
@@ -159,6 +162,9 @@ pub struct DocumentoPdf {
     /// Nome para o documento ainda sem arquivo (o `.txt` ou a imagem de onde veio): aba e "Salvar como".
     nome_sugerido: Option<String>,
     senha: SenhaGuardada,
+    /// Abriu só refazendo a tabela de objetos, ou faltam páginas que o /Count promete (árvore em ciclo):
+    /// gravar por cima do original pode perder o que o leitor não achou.
+    reparado: bool,
 }
 
 impl DocumentoPdf {
@@ -170,7 +176,31 @@ impl DocumentoPdf {
     /// Abre com a senha de abrir (ou a do dono). PDF que pede senha e não a recebeu devolve
     /// [`PRECISA_SENHA`]; senha errada, [`SENHA_ERRADA`]. A proteção volta ao salvar
     /// ([`Self::bytes_para_gravar`]) até [`Self::tirar_senha`].
+    /// Arquivo cortado ou com a tabela xref estragada: como o Acrobat, refaz a tabela pelos "N 0 obj"
+    /// e marca [`Self::reparado`]; sem jeito, [`DANIFICADO`].
     pub fn de_bytes_com_senha(bytes: &[u8], origem: Option<PathBuf>, senha: Option<&str>) -> Result<Self, String> {
+        match Self::ler(bytes, origem.clone(), senha) {
+            Err(e) if e != PRECISA_SENHA && e != SENHA_ERRADA => {
+                let refeito = reconstruir_xref(bytes).and_then(|b| Self::ler(&b, origem, senha).ok());
+                match refeito {
+                    Some(mut d) => { d.reparado = true; Ok(d) }
+                    None => Err(if e == SEM_PAGINAS { e } else { DANIFICADO.into() }),
+                }
+            }
+            r => r.map(|mut d| {
+                // Árvore de páginas com ciclo ou filho que falta: o /Count diz mais páginas do que se acha.
+                let contagem = d.documento.catalog().ok().and_then(|c| c.get(b"Pages").ok()).and_then(|p| p.as_reference().ok())
+                    .and_then(|r| d.documento.get_dictionary(r).ok()).and_then(|p| p.get(b"Count").ok()).and_then(|c| c.as_i64().ok());
+                d.reparado = contagem.is_some_and(|c| c > d.total_paginas() as i64);
+                d
+            }),
+        }
+    }
+
+    /// Abriu só refazendo a tabela de objetos, ou com páginas faltando: Ctrl+S pede outro nome.
+    pub fn reparado(&self) -> bool { self.reparado }
+
+    fn ler(bytes: &[u8], origem: Option<PathBuf>, senha: Option<&str>) -> Result<Self, String> {
         let opcoes = senha.map_or_else(lopdf::LoadOptions::default, lopdf::LoadOptions::with_password);
         let documento = Document::load_mem_with_options(bytes, opcoes).map_err(|e| match e {
             lopdf::Error::InvalidPassword => SENHA_ERRADA.to_string(),
@@ -181,13 +211,13 @@ impl DocumentoPdf {
             return Err(if senha.is_some() { SENHA_ERRADA } else { PRECISA_SENHA }.into());
         }
         if documento.get_pages().is_empty() {
-            return Err("O PDF nao possui paginas.".into());
+            return Err(SEM_PAGINAS.into());
         }
         let modificado = origem.is_none();
         let mut documento = documento;
         normalizar_cmaps(&mut documento);
         recursos_por_referencia(&mut documento);
-        Ok(Self { documento, origem, modificado, nome_sugerido: None, senha: SenhaGuardada(senha.map(str::to_string)) })
+        Ok(Self { documento, origem, modificado, nome_sugerido: None, senha: SenhaGuardada(senha.map(str::to_string)), reparado: false })
     }
 
     pub fn origem(&self) -> Option<&Path> { self.origem.as_deref() }
@@ -313,7 +343,70 @@ impl DocumentoPdf {
     pub fn confirmar_salvo(&mut self, destino: PathBuf) {
         self.origem = Some(destino);
         self.modificado = false;
+        // O arquivo novo é o que o FeatherPDF gravou inteiro: daqui em diante o Ctrl+S grava nele.
+        self.reparado = false;
     }
+}
+
+/// Refaz a tabela xref de um PDF cortado ou com a tabela estragada: acha cada "N G obj" (vale o último
+/// de cada número, como numa atualização incremental), deixa de fora o cortado sem `endobj` e põe no
+/// fim uma tabela e um trailer novos. `None` sem objetos ou sem o catálogo.
+/// shortcut: PDF cifrado fica de fora, e objetos dentro de /ObjStm só voltam se o lopdf os achar pelo
+/// fluxo; um "N 0 obj" que por acaso apareça dentro de um fluxo binário passa por objeto (o Ctrl+S
+/// pede outro nome, então o original não se perde); fazer se aparecer um PDF assim que o Acrobat abre e o FeatherPDF não.
+fn reconstruir_xref(bytes: &[u8]) -> Option<Vec<u8>> {
+    let b = &bytes[bytes.windows(5).position(|j| j == b"%PDF-")?..];
+    if b.windows(8).any(|j| j == b"/Encrypt") { return None; }
+    let branco = |c: u8| c.is_ascii_whitespace() || c == 0;
+    // Número antes de `fim` (sem os brancos): (valor, onde começa).
+    let numero_antes = |fim: usize| -> Option<(u64, usize)> {
+        let mut i = fim;
+        while i > 0 && branco(b[i - 1]) { i -= 1; }
+        let f = i;
+        while i > 0 && b[i - 1].is_ascii_digit() { i -= 1; }
+        (i < f && f - i <= 10).then(|| std::str::from_utf8(&b[i..f]).ok()?.parse().ok().map(|n| (n, i)))?
+    };
+    let mut inicios: Vec<(usize, u32, u16)> = Vec::new();
+    for p in 1..b.len().saturating_sub(3) {
+        if &b[p..p + 3] != b"obj" || !branco(b[p - 1]) { continue; }
+        if b.get(p + 3).is_some_and(|c| c.is_ascii_alphanumeric()) { continue; }
+        let Some((g, ig)) = numero_antes(p) else { continue };
+        if ig == p || !branco(b[ig.saturating_sub(1)]) { continue; }
+        let Some((n, i)) = numero_antes(ig) else { continue };
+        if i > 0 && !(branco(b[i - 1]) || b[i - 1] == b'>' || b[i - 1] == b']') { continue; }
+        if let (Ok(n), Ok(g)) = (u32::try_from(n), u16::try_from(g)) { if n > 0 && n < 8_388_608 { inicios.push((i, n, g)); } }
+    }
+    let mut objs = std::collections::BTreeMap::new();
+    for (k, &(i, n, g)) in inicios.iter().enumerate() {
+        let ate = inicios.get(k + 1).map_or(b.len(), |x| x.0);
+        if b[i..ate].windows(6).any(|j| j == b"endobj") { objs.insert(n, (g, i)); }
+    }
+    let ultimo = *objs.keys().next_back()?;
+    // O catálogo: o /Root do último trailer, senão um objeto com /Type /Catalog.
+    let referencia = |depois: &[u8]| -> Option<(u32, u16)> {
+        let t = String::from_utf8_lossy(&depois[..depois.len().min(40)]);
+        let mut p = t.split_whitespace();
+        let (n, g) = (p.next()?.parse().ok()?, p.next()?.parse().ok()?);
+        p.next()?.starts_with('R').then_some((n, g))
+    };
+    let chave = |nome: &[u8]| b.windows(nome.len()).rposition(|j| j == nome).and_then(|i| referencia(&b[i + nome.len()..]))
+        .filter(|(n, _)| objs.contains_key(n));
+    let raiz = chave(b"/Root").or_else(|| objs.iter().find(|(_, &(_, i))| {
+        let fim = b[i..].windows(6).position(|j| j == b"endobj").map_or(b.len(), |f| i + f);
+        let corpo: Vec<u8> = b[i..fim].iter().copied().filter(|c| !branco(*c)).collect();
+        corpo.windows(13).any(|j| j == b"/Type/Catalog")
+    }).map(|(&n, &(g, _))| (n, g)))?;
+    let mut saida = Vec::with_capacity(b.len() + 20 * ultimo as usize + 200);
+    saida.extend_from_slice(b);
+    saida.push(b'\n');
+    let xref = saida.len();
+    saida.extend(format!("xref\n0 {}\n0000000000 65535 f \n", ultimo + 1).bytes());
+    for n in 1..=ultimo {
+        saida.extend(match objs.get(&n) { Some(&(g, i)) => format!("{i:010} {g:05} n \n"), None => "0000000000 00000 f \n".into() }.bytes());
+    }
+    let info = chave(b"/Info").map_or(String::new(), |(n, g)| format!(" /Info {n} {g} R"));
+    saida.extend(format!("trailer\n<< /Size {} /Root {} {} R{info} >>\nstartxref\n{xref}\n%%EOF\n", ultimo + 1, raiz.0, raiz.1).bytes());
+    Some(saida)
 }
 
 /// Tira os objetos que nada alcança a partir do trailer. Faz o mesmo que o `prune_objects`

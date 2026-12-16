@@ -83,6 +83,8 @@ pub const VAO_PAGINAS: f32 = 16.0;
 const PASSO_RODA: f32 = 40.0;
 /// Passos de Ctrl+Z guardados.
 const LIMITE_DESFAZER: usize = 20;
+/// PDF danificado que abriu refazendo a tabela de objetos (ou com páginas faltando).
+const REPARADO: &str = "Este PDF estava danificado e foi recuperado ao abrir: confira as páginas e salve com outro nome (o original fica como está).";
 /// Teto do Ctrl+Z pelo peso: 20 cópias de um PDF de 200 MB não cabem na memória.
 const LIMITE_DESFAZER_BYTES: usize = 512 << 20;
 
@@ -1467,6 +1469,7 @@ impl App {
     fn entrar_sem_registro(&mut self, pdf: DocumentoPdf, vis: Visualizador, giro_vista: i64) -> Task<Msg> {
         let tamanhos = vis.tamanhos();
         self.status = trf!("{} página(s)", tamanhos.len());
+        if pdf.reparado() { self.status = tr(REPARADO).into(); }
         let id = novo_id();
         if let Some(t) = pdf.origem().and_then(data_do_arquivo) { self.datas.insert(id, t); }
         self.aberto = Some(Aberto { id, pdf, vis, tamanhos, giro_vista, voltar: Vec::new(), avancar: Vec::new() });
@@ -1556,6 +1559,8 @@ impl App {
         if self.salvando.is_some() { self.status = tr("Ainda salvando o documento anterior…").into(); return Task::none(); }
         let Some(a) = &self.aberto else { return Task::none() };
         if !a.pdf.modificado() { self.status = tr("Nada para salvar.").into(); return Task::none(); }
+        // Recuperado ao abrir: gravar por cima trocaria o original pelo que deu para ler dele.
+        if a.pdf.reparado() { self.status = tr(REPARADO).into(); return self.escolher_destino(); }
         let (id, origem) = (a.id, a.pdf.origem().map(PathBuf::from));
         let Some(d) = origem else { return self.escolher_destino() };
         // Outro programa (ou outra janela) gravou o arquivo depois: gravar por cima apagaria o que ele fez.
@@ -2475,6 +2480,10 @@ impl App {
             else if ctrl && c("a") && organizando { Msg::Pag(organizar::Pag::SelecionarTudo) }
             else if n(N::PageDown) { Msg::Proxima }
             else if n(N::PageUp) { Msg::Anterior }
+            // Vista de página inteira (página a página, duas lado a lado): ← e → viram a página, como num visualizador de imagens.
+            else if (n(N::ArrowLeft) || n(N::ArrowRight)) && self.aberto.is_some() && !organizando && self.disposicao != Disposicao::UmaPagina {
+                if n(N::ArrowRight) { Msg::Proxima } else { Msg::Anterior }
+            }
             else if n(N::Home) && self.aberto.is_some() && !organizando { Msg::IrPagina(1) }
             else if n(N::End) && self.aberto.is_some() && !organizando { Msg::IrPagina(self.total_paginas()) }
             else if ctrl && c("c") && self.selecao_texto.is_some() { Msg::Selecao(selecao::Sel::Copiar) }
@@ -2927,6 +2936,16 @@ mod testes {
         assert_eq!(app.pagina, 5);
         tecla(&mut app, Key::Named(NamedKey::Home), Modifiers::empty());
         assert_eq!(app.pagina, 1);
+        // ← e → viram a página fora da vista contínua; nela, não.
+        tecla(&mut app, Key::Named(NamedKey::ArrowRight), Modifiers::empty());
+        assert_eq!(app.pagina, 1, "vista contínua: a seta não vira");
+        let _ = app.update(Msg::Disposicao(Disposicao::PaginaAPagina));
+        tecla(&mut app, Key::Named(NamedKey::ArrowRight), Modifiers::empty());
+        tecla(&mut app, Key::Named(NamedKey::ArrowRight), Modifiers::empty());
+        tecla(&mut app, Key::Named(NamedKey::ArrowLeft), Modifiers::empty());
+        assert_eq!(app.pagina, 2);
+        let _ = app.update(Msg::Disposicao(Disposicao::UmaPagina));
+        let _ = app.update(Msg::IrPagina(1));
         let _ = app.update(Msg::Leitura);
         tecla(&mut app, Key::Character("g".into()), Modifiers::CONTROL);
         assert_eq!(app.campo_pagina.as_deref(), Some(""), "o campo aparece vazio no canto");
@@ -2991,6 +3010,35 @@ mod testes {
         assert_eq!(ir(&mut app, "xyz"), 4, "nome que não existe não mexe");
         assert!(app.status.contains("xyz"));
         assert_eq!(ir(&mut app, "i"), 1);
+    }
+
+    #[test]
+    fn pdf_recuperado_ao_abrir_nao_grava_por_cima_do_original() {
+        // A tabela xref aponta 7 bytes adiante de cada objeto: só abre refazendo a tabela.
+        let objs = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >>"];
+        let mut b = b"%PDF-1.4\n".to_vec();
+        let mut tabela = String::from("xref\n0 4\n0000000000 65535 f \n");
+        for (i, o) in objs.iter().enumerate() {
+            tabela += &format!("{:010} 00000 n \n", b.len() + 7);
+            b.extend(format!("{} 0 obj\n{o}\nendobj\n", i + 1).bytes());
+        }
+        let xref = b.len();
+        b.extend(format!("{tabela}trailer\n<< /Size 4 /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n").bytes());
+        let cortado = &b[..];
+        let caminho = std::env::temp_dir().join(format!("featherpdf-recuperado-{}.pdf", std::process::id()));
+        std::fs::write(&caminho, cortado).unwrap();
+        let pdf = featherpdf_io::abrir(&caminho).unwrap();
+        assert!(pdf.reparado());
+        let vis = Visualizador::novo(pdf.serializar().unwrap()).unwrap();
+        let (mut app, _) = App::novo();
+        let _ = app.update(Msg::Aberto(Ok((pdf, vis))));
+        assert_eq!(app.status, REPARADO, "avisa ao abrir");
+        app.aberto.as_mut().unwrap().pdf.marcar_modificado();
+        let _ = app.update(Msg::Salvar);
+        assert_eq!(app.status, REPARADO, "Ctrl+S pede outro nome");
+        assert_eq!(std::fs::read(&caminho).unwrap(), cortado, "o original fica como estava");
+        let _ = std::fs::remove_file(&caminho);
     }
 
     #[test]
@@ -3252,6 +3300,7 @@ mod testes {
         let _ = app.update(Msg::Prot(proteger::Pr::Pronto(Ok(maior), Some(c.clone()), "comprimido", None)));
         assert_eq!(std::fs::read(&c).unwrap(), antes);
         assert!(app.status.starts_with("Comprimido não ficou menor"), "{}", app.status);
+        let _ = std::fs::remove_file(&c);
     }
 
     #[test]
@@ -3274,6 +3323,7 @@ mod testes {
         assert!(app.status.starts_with("O arquivo mudou no disco"), "{}", app.status);
         assert!(app.aberto.as_ref().unwrap().pdf.modificado());
         assert_eq!(std::fs::read(&c).unwrap(), de_fora, "não gravou por cima");
+        let _ = std::fs::remove_file(&c);
     }
 
     #[test]
