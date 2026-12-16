@@ -36,10 +36,10 @@ pub enum Busca {
     Palavra(bool),
     Acentos(bool),
     Variacoes(bool),
-    /// Pede onde gravar os achados em CSV.
-    Exportar,
-    /// O CSV pronto e o destino escolhido.
-    Gravar(String, Option<std::path::PathBuf>),
+    /// Pede onde gravar os achados: em CSV (`false`) ou num PDF de resumo (`true`).
+    Exportar(bool),
+    /// O arquivo pronto (CSV ou PDF) e o destino escolhido.
+    Gravar(Vec<u8>, Option<std::path::PathBuf>),
     /// Páginas, campos e anexos lidos fora da janela; `Some(i)` volta ao achado `i` (depois de trocar).
     Lido((usize, u64), std::sync::Arc<Lido>, Option<usize>),
     /// Pede a pasta onde procurar o termo.
@@ -193,17 +193,31 @@ impl App {
         b.atual = b.achados.iter().position(|a| a.pagina >= self.pagina).unwrap_or(0);
     }
 
-    /// Os achados em CSV (";", UTF-8 com BOM para o Excel): página, posição e a linha inteira.
-    fn achados_csv(&self) -> String {
-        let mut csv = String::from("\u{FEFF}Página;Posição;Linha\n");
-        for a in &self.busca.achados {
+    /// Cada achado: página, posição na linha e a linha inteira.
+    fn achados_linhas(&self) -> impl Iterator<Item = (u32, usize, String)> + '_ {
+        self.busca.achados.iter().map(|a| {
             let linha = self.objetos.get(&a.pagina).and_then(|o| o.lista.get(a.objeto)).and_then(|o| match &o.tipo {
                 TipoObjeto::Texto { texto, .. } => Some(texto.trim().to_string()),
                 _ => None,
             }).unwrap_or_default();
-            csv += &format!("{};{};{}\n", a.pagina, a.inicio + 1, celula_csv(&linha));
-        }
+            (a.pagina, a.inicio + 1, linha)
+        })
+    }
+
+    /// Os achados em CSV (";", UTF-8 com BOM para o Excel): página, posição e a linha inteira.
+    fn achados_csv(&self) -> String {
+        let mut csv = String::from("\u{FEFF}Página;Posição;Linha\n");
+        for (p, pos, linha) in self.achados_linhas() { csv += &format!("{};{};{}\n", p, pos, celula_csv(&linha)); }
         csv
+    }
+
+    /// Os achados num PDF A4 novo (Acrobat: exportar os resultados da busca em PDF): o termo, o total e cada linha com a página.
+    fn achados_pdf(&self) -> Result<Vec<u8>, String> {
+        let mut texto = trf!("Busca por “{}” em {}: {} achado(s)", self.busca.termo, self.nome_documento().unwrap_or_else(|| "documento.pdf".into()), self.busca.achados.len()) + "\n\n";
+        for (p, _, linha) in self.achados_linhas() { texto += &trf!("Página {p}: {linha}"); texto.push('\n'); }
+        let mut pdf = featherpdf_io::criar_a4()?;
+        pdf.escrever_texto_corrido(&texto)?;
+        pdf.serializar()
     }
 
     /// Refaz os achados guardando a posição (depois de uma edição).
@@ -296,16 +310,20 @@ impl App {
                 self.refazer_busca();
                 return self.ir_ao_atual();
             }
-            Busca::Exportar => {
+            Busca::Exportar(em_pdf) => {
                 if self.busca.achados.is_empty() { return Task::none(); }
-                let csv = self.achados_csv();
-                let nome = format!("{} — busca.csv", self.base_nome());
+                let dados = if em_pdf {
+                    match self.achados_pdf() { Ok(b) => b, Err(e) => { self.status = trf!("Não consegui salvar: {e}"); return Task::none(); } }
+                } else { self.achados_csv().into_bytes() };
+                let (filtro, ext) = if em_pdf { ("PDF".to_string(), "pdf") } else { (tr("CSV (separado por ;)").to_string(), "csv") };
+                let nome = format!("{} — busca.{ext}", self.base_nome());
                 return Task::perform(async move {
-                    rfd::AsyncFileDialog::new().add_filter(tr("CSV (separado por ;)"), &["csv"]).set_file_name(nome).save_file().await.map(|h| h.path().to_path_buf())
-                }, move |d| Msg::Busca(Busca::Gravar(csv.clone(), d)));
+                    rfd::AsyncFileDialog::new().add_filter(filtro, &[ext]).set_file_name(nome).save_file().await.map(|h| h.path().to_path_buf())
+                }, move |d| Msg::Busca(Busca::Gravar(dados.clone(), d)));
             }
             Busca::Gravar(_, None) => {}
-            Busca::Gravar(csv, Some(destino)) => match featherpdf_io::gravar_atomico(&destino, csv.as_bytes()) {
+            Busca::Gravar(_, Some(destino)) if self.recusar_aberto(&destino) => {}
+            Busca::Gravar(dados, Some(destino)) => match featherpdf_io::gravar_atomico(&destino, &dados) {
                 Ok(()) => self.avisar_salvo(trf!("{} achado(s) salvos em {}", self.busca.achados.len(), destino.display()), destino),
                 Err(e) => self.status = trf!("Não consegui salvar: {e}"),
             },
@@ -397,7 +415,8 @@ impl App {
             checkbox(tr("Acentos"), b.opcoes.acentos).on_toggle(|v| Msg::Busca(Busca::Acentos(v))).size(14).text_size(12),
             tooltip(checkbox(tr("Variações"), b.opcoes.variacoes).on_toggle(|v| Msg::Busca(Busca::Variacoes(v))).size(14).text_size(12),
                 tr("Acha a palavra no plural, no feminino e conjugada: contrato, contratos, contratada, contratou. Maiúsculas/minúsculas e Acentos, se ligados, também contam."), TooltipPosition::Bottom).style(tema::estilo_dica),
-            icone("file-export", tr("Salvar os achados em CSV (página e linha)"), tem.then_some(Msg::Busca(Busca::Exportar))),
+            icone("file-export", tr("Salvar os achados em CSV (página e linha)"), tem.then_some(Msg::Busca(Busca::Exportar(false)))),
+            icone("file-type-pdf", tr("Salvar os achados num PDF, para imprimir ou mandar"), tem.then_some(Msg::Busca(Busca::Exportar(true)))),
         ].spacing(10).align_y(Align::Center));
         if !b.outros.is_empty() {
             let mut outros = column![text(trf!("Também em {} campo(s) ou anexo(s):", b.outros.len())).size(11.5).color(muted)].spacing(2);
@@ -619,6 +638,24 @@ mod testes {
         let (_, r) = &lido.paginas[0];
         assert!(r.as_ref().unwrap().0.iter().any(|o| matches!(&o.tipo, featherpdf_core::TipoObjeto::Texto { texto, .. } if texto.contains("contrato"))));
         assert_eq!(lido.anexos, vec![("nota.txt".to_string(), Some("segredo".to_string()))]);
+    }
+
+    #[test]
+    fn achados_viram_pdf_com_pagina_e_linha() {
+        use crate::{App, Msg};
+        let (mut app, _) = App::novo();
+        let _ = app.update(Msg::NovoA4);
+        let a = app.aberto.as_mut().unwrap();
+        a.pdf.inserir_texto(1, 72.0, 700.0, "Multa de 2% por atraso", 12.0, false, [0.0; 3]).unwrap();
+        let lido = std::sync::Arc::new(super::ler_tudo(&a.pdf, &[1]));
+        let _ = app.update(Msg::Busca(super::Busca::Abrir(false)));
+        let _ = app.update(Msg::Busca(super::Busca::Termo("multa".into())));
+        app.objetos.clear(); // o texto entrou por fora do app: a página é lida de novo
+        let _ = app.update(Msg::Busca(super::Busca::Lido((app.ativa, app.scripts.rodada), lido, None)));
+        assert_eq!(app.busca.achados.len(), 1);
+        let pdf = featherpdf_core::DocumentoPdf::de_bytes(&app.achados_pdf().unwrap(), None).unwrap();
+        let t = pdf.texto_pagina(1).unwrap();
+        assert!(t.contains("“multa”") && t.contains("1 achado(s)") && t.contains("Página 1: Multa de 2% por atraso"), "{t}");
     }
 }
 

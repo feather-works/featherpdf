@@ -354,7 +354,8 @@ impl DocumentoPdf {
 /// de cada número, como numa atualização incremental), deixa de fora o cortado sem `endobj` e põe no
 /// fim uma tabela e um trailer novos. `None` sem objetos ou sem o catálogo.
 /// shortcut: PDF cifrado fica de fora, e objetos dentro de /ObjStm só voltam se o lopdf os achar pelo
-/// fluxo; dentro de um fluxo com /Length por referência ou errado, um "N 0 obj" por acaso ainda passa por objeto
+/// fluxo; um fluxo sem /Length certo acaba no próximo "endstream" (cedo, se os dados trazem a palavra; tarde, se o
+/// dele sumiu no meio do arquivo, e aí os objetos até o de outro fluxo ficam de fora)
 /// (o Ctrl+S pede outro nome, então o original não se perde); fazer se aparecer um PDF assim que o Acrobat abre e o FeatherPDF não.
 fn reconstruir_xref(bytes: &[u8]) -> Option<Vec<u8>> {
     let b = &bytes[bytes.windows(5).position(|j| j == b"%PDF-")?..];
@@ -371,10 +372,13 @@ fn reconstruir_xref(bytes: &[u8]) -> Option<Vec<u8>> {
     let mut inicios: Vec<(usize, u32, u16)> = Vec::new();
     let mut p = 1;
     while p + 3 <= b.len() {
-        // Fluxo com /Length direto que bate com o "endstream": pula os dados (um "1 0 obj" dentro de
-        // uma imagem ou de um conteúdo não vira objeto).
+        // Os dados de um fluxo são pulados (um "1 0 obj" dentro de uma imagem ou de um conteúdo não vira
+        // objeto): até onde o /Length direto manda, se bater com o "endstream"; senão (/Length por
+        // referência ou errado), até o próximo "endstream". Fluxo cortado, sem "endstream": lido como antes.
         if b[p..].starts_with(b"stream") && (branco(b[p - 1]) || b[p - 1] == b'>') {
-            if let Some(fim) = inicios.last().and_then(|&(i, ..)| fim_do_fluxo(b, i, p)) { p = fim; continue; }
+            let pelo_tamanho = inicios.last().and_then(|&(i, ..)| fim_do_fluxo(b, i, p));
+            let ate_o_fim = || b[p + 6..].windows(9).position(|j| j == b"endstream").map(|x| p + 6 + x + 9);
+            if let Some(fim) = pelo_tamanho.or_else(ate_o_fim) { p = fim; continue; }
         }
         let achou = (|| {
             if &b[p..p + 3] != b"obj" || !branco(b[p - 1]) || b.get(p + 3).is_some_and(|c| c.is_ascii_alphanumeric()) { return None; }
@@ -528,9 +532,12 @@ mod testes {
         let pdf = DocumentoPdf::de_bytes(&b, None).unwrap();
         assert!(pdf.reparado());
         assert_eq!(pdf.total_paginas(), 1, "o catálogo é o de verdade");
-        // /Length errado: sem pular, o falso ainda entra (e aí não há catálogo com páginas).
-        let errado = String::from_utf8(b.clone()).unwrap().replacen(&format!("/Length {}", conteudo.len()), "/Length 3", 1);
-        assert!(DocumentoPdf::de_bytes(errado.as_bytes(), None).is_err());
+        // /Length errado ou por referência: pula até o "endstream", e o falso também fica de fora.
+        for outro in ["/Length 3", "/Length 9 0 R"] {
+            let errado = String::from_utf8(b.clone()).unwrap().replacen(&format!("/Length {}", conteudo.len()), outro, 1);
+            let pdf = DocumentoPdf::de_bytes(errado.as_bytes(), None).unwrap();
+            assert_eq!((pdf.reparado(), pdf.total_paginas()), (true, 1), "{outro}");
+        }
     }
 
     #[test]

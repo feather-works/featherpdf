@@ -3535,6 +3535,91 @@ mod testes {
         assert_eq!(app.guias.len(), 2);
     }
 
+    /// Campo de /proc/self/status ("VmRSS:", "VmHWM:") em MB.
+    fn mb_do_processo(nome: &str) -> u64 {
+        std::fs::read_to_string("/proc/self/status").ok()
+            .and_then(|s| s.lines().find(|l| l.starts_with(nome)).and_then(|l| l.split_whitespace().nth(1)?.parse::<u64>().ok()))
+            .unwrap_or(0) / 1024
+    }
+
+    /// Rola de cima a baixo em passos de meia tela, desenhando o que o app pediria.
+    fn rolar_desenhando(app: &mut App) {
+        let fim = app.posicoes().last().map_or(0.0, |(_, r)| r.y + r.height);
+        let mut topo = 0.0;
+        while topo < fim {
+            app.viewport = Some((topo, 1000.0, 900.0));
+            app.soltar_longe();
+            let escala = (app.zoom * app.escala_tela).clamp(0.1, 16.0);
+            for (p, _) in app.perto_da_tela() {
+                if app.desenhadas.contains_key(&p) { continue; }
+                let a = app.aberto.as_ref().unwrap();
+                let (l, h) = a.tamanhos[p as usize - 1];
+                if l * escala * h * escala > LIMITE_INTEIRA { continue; }
+                let resultado = a.vis.desenhar(p, escala);
+                let geracao = app.geracao;
+                let _ = app.update(Msg::Desenhada { geracao, pagina: p, escala, trecho: None, resultado });
+            }
+            topo += 450.0;
+        }
+    }
+
+    /// `cargo test -p featherpdf-pelicano medir_300_paginas -- --ignored --nocapture`: RAM de um PDF de 300 páginas com
+    /// texto e uma foto em cada (gerado aqui, apagado no fim), separando o lopdf, o hayro e o que é do app.
+    #[test]
+    #[ignore]
+    fn medir_300_paginas() {
+        alocador::configurar();
+        let rss = || { alocador::devolver(); mb_do_processo("VmRSS:") as i64 };
+        // Texto corrido numa fonte só (o form feed abre cada página); `inserir_texto` linha a linha criaria uma
+        // fonte por linha e mediria isso, não o documento.
+        let texto: Vec<String> = (1..=300).map(|p| (0..30).map(|l| format!("Página {p}, linha {l}: texto corrido de contrato com cláusulas e valores.\n")).collect()).collect();
+        let mut pdf = featherpdf_io::criar_a4().unwrap();
+        pdf.escrever_texto_corrido(&texto.join("\x0c")).unwrap();
+        assert_eq!(pdf.total_paginas(), 300);
+        for p in 1..=300u32 {
+            // Foto 320×240 diferente em cada página, em faixas (comprime bem: o arquivo fica pequeno no disco).
+            let rgb: Vec<u8> = (0..240u32).flat_map(|y| (0..320u32).flat_map(move |x| [(x / 40 * 30 + p) as u8, (y / 30 * 30) as u8, (p * 7) as u8])).collect();
+            pdf.inserir_imagem(p, [60.0, 60.0, 380.0, 300.0], featherpdf_core::ImagemNova::Pixels { largura: 320, altura: 240, rgb, alfa: None }).unwrap();
+        }
+        let caminho = std::env::temp_dir().join(format!("featherpdf-medir-300-{}.pdf", std::process::id()));
+        featherpdf_io::salvar_como(&mut pdf, &caminho).unwrap();
+        let disco = std::fs::metadata(&caminho).unwrap().len() / 1024;
+        drop(pdf);
+        let (mut app, _) = App::novo();
+        let base = rss();
+        let pdf = featherpdf_io::abrir_com_senha(&caminho, None).unwrap();
+        let lopdf = rss() - base;
+        let peso = pdf.peso_na_memoria() / (1 << 20);
+        let vis = Visualizador::do_arquivo(&caminho, pdf.total_paginas()).unwrap_or_else(|| Visualizador::novo(pdf.serializar().unwrap()).unwrap());
+        let hayro = rss() - base - lopdf;
+        let _ = app.update(Msg::Aberto(Ok((pdf, vis))));
+        let aberto = rss() - base;
+        app.zoom = 1.0;
+        rolar_desenhando(&mut app);
+        let rolado = rss() - base;
+        let desenhos = app.desenhadas.len();
+        let bitmaps = app.desenhadas.values().map(|d| (d.largura * d.altura * 4) as usize).sum::<usize>() >> 20;
+        Visualizador::liberar_imagens();
+        let sem_cache = rss() - base;
+        // Uma cópia do documento do lopdf, como a que cada passo do Ctrl+Z guarda.
+        let copia = app.aberto.as_ref().unwrap().pdf.clone();
+        let uma_copia = rss() - base - sem_cache;
+        drop(copia);
+        for _ in 0..5 { let _ = app.update(Msg::Pag(organizar::Pag::InserirBranco)); }
+        assert!(app.pode_desfazer() && app.total_paginas() == 305);
+        let editado = rss() - base;
+        println!("PDF de 300 páginas ({disco} KB no disco, {peso} MB de fluxos no lopdf); MB acima do app vazio ({base} MB):");
+        println!("| Etapa | RSS | Diferença |\n|---|---|---|");
+        println!("| lopdf lê o arquivo | {lopdf} | +{lopdf} |\n| hayro prepara | {} | +{hayro} |", lopdf + hayro);
+        println!("| aberto no app | {aberto} | {:+} |", aberto - lopdf - hayro);
+        println!("| rolado até o fim, 100% ({desenhos} desenhos guardados, {bitmaps} MB) | {rolado} | {:+} |", rolado - aberto);
+        println!("| esvaziado o cache de imagens do hayro | {sem_cache} | {:+} |", sem_cache - rolado);
+        println!("| 5 edições com Ctrl+Z ({} cópias no histórico) | {editado} | {:+} |", app.historico.len(), editado - sem_cache);
+        println!("Uma cópia do documento (clone do lopdf): {uma_copia:+} MB; o teto do Ctrl+Z conta {} MB por cópia (só os fluxos).",
+            app.historico.iter().map(DocumentoPdf::peso_na_memoria).max().unwrap_or(0) >> 20);
+        let _ = std::fs::remove_file(&caminho);
+    }
+
     /// `FEATHERPDF_MEDIR=arquivo.pdf cargo test --release -p featherpdf-pelicano medir_sessao -- --ignored --nocapture`:
     /// tempo e memória (RSS e pico de cada etapa) de abrir, rolar o documento todo, zoom, miniaturas, busca, salvar e juntar.
     /// Os desenhos são feitos na hora, no lugar das tarefas do app; não conta a memória da placa de vídeo.
@@ -3543,9 +3628,7 @@ mod testes {
     fn medir_sessao() {
         let caminho = PathBuf::from(std::env::var("FEATHERPDF_MEDIR").expect("FEATHERPDF_MEDIR=arquivo.pdf"));
         alocador::configurar();
-        let campo = |nome: &str| std::fs::read_to_string("/proc/self/status").ok()
-            .and_then(|s| s.lines().find(|l| l.starts_with(nome)).and_then(|l| l.split_whitespace().nth(1)?.parse::<u64>().ok()))
-            .unwrap_or(0) / 1024;
+        let campo = mb_do_processo;
         // Zera o pico (VmHWM) para cada etapa ter o seu.
         let zerar_pico = || { let _ = std::fs::write("/proc/self/clear_refs", "5"); };
         let etapa = |nome: &str, t: Instant| {
@@ -3563,26 +3646,7 @@ mod testes {
         let vis = Visualizador::do_arquivo(&caminho, pdf.total_paginas()).unwrap_or_else(|| Visualizador::novo(pdf.serializar().unwrap()).unwrap());
         let _ = app.update(Msg::Aberto(Ok((pdf, vis))));
         etapa(&format!("abrir ({} páginas)", app.total_paginas()), t);
-        // Rola de cima a baixo em passos de meia tela, desenhando o que o app pediria.
-        let rolar = |app: &mut App| {
-            let fim = app.posicoes().last().map_or(0.0, |(_, r)| r.y + r.height);
-            let mut topo = 0.0;
-            while topo < fim {
-                app.viewport = Some((topo, 1000.0, 900.0));
-                app.soltar_longe();
-                let escala = (app.zoom * app.escala_tela).clamp(0.1, 16.0);
-                for (p, _) in app.perto_da_tela() {
-                    if app.desenhadas.contains_key(&p) { continue; }
-                    let a = app.aberto.as_ref().unwrap();
-                    let (l, h) = a.tamanhos[p as usize - 1];
-                    if l * escala * h * escala > LIMITE_INTEIRA { continue; }
-                    let resultado = a.vis.desenhar(p, escala);
-                    let geracao = app.geracao;
-                    let _ = app.update(Msg::Desenhada { geracao, pagina: p, escala, trecho: None, resultado });
-                }
-                topo += 450.0;
-            }
-        };
+        let rolar = rolar_desenhando;
         app.zoom = 1.0;
         let t = Instant::now();
         rolar(&mut app);

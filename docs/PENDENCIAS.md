@@ -8,6 +8,8 @@
 - **Damaged PDFs:** a PDF cut short or with a broken object table opens recovered (the table is rebuilt, as in Acrobat); Ctrl+S then asks for another name so the original is never overwritten; one that cannot be recovered says so clearly. (16/12)
 - **Batch workflows:** files recovered from damage are listed in the result ("check the pages"). (16/12)
 - **Arrow keys:** ← / → turn the page in page-by-page and two-page views. (16/12)
+- **Search:** the Ctrl+F matches can be saved as a PDF too (the term, the count and each line with its page), ready to print or send; CSV stays. (16/12)
+- **Damaged PDFs:** recovery also works when a stream's /Length is wrong or indirect (its data is skipped up to `endstream`). (16/12)
 - **Go to page:** Ctrl+G also takes the page's name in the logical numbering (iv, A-3), ignoring case; a plain number is still the physical page. (16/12)
 - **Presentations:** type a page number and press Enter to jump there, as in PowerPoint (Backspace erases a digit, Esc gives up). (15/12)
 - **Memory:** page thumbnails leave memory when neither the Pages tab nor the Thumbnails panel is on screen (120 pages: 43 → 34 MB; up to ~400 thumbnails, 35–140 MB, stayed while the PDF was open). (15/12)
@@ -628,6 +630,31 @@ Igual ou melhor que em 16/11 em quase tudo (rolar a 200% caiu de 30 s para 19 s 
 Fica: depois de fechar sobram 2–14 MB a mais que em 16/11 (no de 1072 páginas, 45 MB contra 31): ver o que
 guarda isso (cache de fontes do sistema, lista de abas, monitor?) se crescer em sessões longas.
 
+## Medição de 16/12/2026 — RAM com 300 páginas de texto e fotos (sem otimizar)
+
+Teste `medir_300_paginas` (pelicano, `cargo test -p featherpdf-pelicano medir_300_paginas -- --ignored --nocapture`, perfil
+de teste com as dependências em opt-level 3). O próprio teste gera o PDF (texto corrido numa fonte só, 30 linhas por página e
+uma foto 320×240 diferente em cada; 2,6 MB no disco, apagado no fim). RSS em MB acima do app vazio (26 MB):
+
+| Etapa | RSS | Diferença | De quem |
+|---|---|---|---|
+| lopdf lê o arquivo | 6 | +6 | lopdf (objetos e fluxos ainda comprimidos) |
+| hayro prepara | 10 | +4 | hayro (árvore de objetos dele) |
+| aberto no app | 11 | +1 | nosso (tamanhos, rótulos, estado) |
+| rolado até o fim, 100% (2 desenhos guardados, 3 MB) | 86 | +75 | ~64 MB hayro (cache de imagens decodificadas: 300 × 230 KB = 69 MB, teto de 256 MB), ~3 MB nossos (desenhos à vista), resto do alocador |
+| esvaziado o cache de imagens do hayro | 22 | −64 | confirma que os 64 MB eram do cache do hayro |
+| 5 edições com Ctrl+Z (5 cópias no histórico) | 62 | +40 | nosso: cada passo guarda um clone inteiro do lopdf (~5 MB cada) e a vista refeita |
+
+Leitura: com PDF normal, aberto pesa pouco (≈11 MB); o que cresce ao rolar é o cache de imagens do hayro (até 256 MB,
+liberado por `Visualizador::liberar_imagens`), e o Ctrl+Z cresce ~1× o documento por passo (até 20 passos).
+
+Achado ao montar o teste (pendente, não otimizado nesta rodada): a primeira versão escrevia linha a linha com
+`inserir_texto`, e **cada chamada cria uma fonte nova** (`fonte_estilo` em core inserir.rs: um dicionário com /Widths de 224
+números). 300 × 30 linhas = 9 004 fontes → o lopdf ocupou 304 MB para um arquivo de 13 MB, e cada passo do Ctrl+Z +270 MB
+(5 edições: +1,7 GB). Pior: o teto do Ctrl+Z (`peso_na_memoria`) só soma os fluxos e contou 2 MB por cópia, então não aparou nada.
+Fazer: reaproveitar a fonte já posta na página (ou no documento) em `fonte_estilo`, e incluir no peso uma estimativa por
+objeto (não só fluxos). Afeta quem insere muitas caixas de texto no mesmo PDF.
+
 ## Robustez com PDF estragado (16/12/2026)
 
 Teste `pdf_estragado_nao_derruba_nem_trava` (featherpdf-io) com 11 PDFs feitos no teste: cortado no meio, xref com
@@ -640,7 +667,9 @@ table", em inglês, ou "não possui páginas"). Agora a tabela é refeita (`reco
 corte não volta (o original fica intacto); PDF cifrado e estragado não é refeito. ✅ (16/12) Os Fluxos em lote dizem no
 resultado quais saíram de um recuperado (também no meio de um Juntar); a saída nunca é a entrada (regra que já existia).
 ✅ (16/12) Ao refazer a tabela, os dados de um fluxo com /Length direto que bate com o `endstream` são pulados: um "1 0 obj"
-dentro de imagem ou conteúdo não vira objeto (teste `refazer_tabela_pula_obj_falso_dentro_de_fluxo`). Fica: /Length por referência ou errado.
+dentro de imagem ou conteúdo não vira objeto (teste `refazer_tabela_pula_obj_falso_dentro_de_fluxo`).
+✅ (16/12) /Length por referência ou errado: pula do `stream` até o próximo `endstream` (o mesmo teste, que antes não abria,
+agora abre com 1 página). Fica: um fluxo sem /Length certo que traga a palavra "endstream" nos próprios dados acaba antes da hora.
 
 ## Medição de 15/12/2026 — miniaturas fora da aba Páginas (issue #2)
 

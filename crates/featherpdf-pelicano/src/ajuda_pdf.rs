@@ -166,7 +166,7 @@ pub fn modelo() -> &'static Catalogo {
                         m("Marcadores: + cria um na página atual (ou dentro do escolhido), o lápis renomeia, o elo faz o escolhido levar à página atual e a lixeira exclui (com os de dentro). A varinha, num PDF sem marcadores, cria todos pelos títulos (letra maior que o texto)."),
                         m("Clicar num marcador, num link do sumário ou num destino leva ao ponto da página para onde ele aponta, não só ao topo da página."),
                         m("As setas sobem e descem o marcador; recuar põe dentro do de cima e o outro botão tira de dentro."),
-                        m("Procurar nos marcadores filtra a lista pelo título. No Ctrl+F: Maiúsculas/minúsculas, Palavra inteira, Acentos (sem ela, \"acao\" acha \"ação\"), Variações (contrato acha contratos, contratada) e salvar os achados em CSV."),
+                        m("Procurar nos marcadores filtra a lista pelo título. No Ctrl+F: Maiúsculas/minúsculas, Palavra inteira, Acentos (sem ela, \"acao\" acha \"ação\"), Variações (contrato acha contratos, contratada) e salvar os achados em CSV ou num PDF (cada linha com a página, pronto para imprimir)."),
                         m("Ctrl+K pesquisa comandos pelo nome."),
                     ]),
                     topico("inspetor", "Inspetor (F12)", vec![
