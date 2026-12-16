@@ -2,18 +2,7 @@
 
 ## Para o "New in" da próxima versão
 
-- **Page by page:** the mouse wheel scrolls smoothly inside a page taller than the screen and turns the page at its bottom or top (going up, the previous page shows from its end). (15/12)
-- **Getting around:** Ctrl+G also works in reading mode and in presentations (a page box in the corner); Home / End go to the first / last page. (15/12)
-- **Search:** *Variations* now respects *Match case* and *Accents* when they are on. (15/12)
-- **Damaged PDFs:** a PDF cut short or with a broken object table opens recovered (the table is rebuilt, as in Acrobat); Ctrl+S then asks for another name so the original is never overwritten; one that cannot be recovered says so clearly. (16/12)
-- **Batch workflows:** files recovered from damage are listed in the result ("check the pages"). (16/12)
-- **Arrow keys:** ← / → turn the page in page-by-page and two-page views. (16/12)
-- **Search:** the Ctrl+F matches can be saved as a PDF too (the term, the count and each line with its page), ready to print or send; CSV stays. (16/12)
-- **Damaged PDFs:** recovery also works when a stream's /Length is wrong or indirect (its data is skipped up to `endstream`). (16/12)
-- **Go to page:** Ctrl+G also takes the page's name in the logical numbering (iv, A-3), ignoring case; a plain number is still the physical page. (16/12)
-- **Presentations:** type a page number and press Enter to jump there, as in PowerPoint (Backspace erases a digit, Esc gives up). (15/12)
-- **Memory:** text boxes in the same style now share one font instead of adding one each (300 pages × 30 text boxes: 9,004 fonts → 5; each Ctrl+Z step 270 → 22 MB), and the undo limit counts the whole copy, not only images and page contents. (16/12)
-- **Memory:** page thumbnails leave memory when neither the Pages tab nor the Thumbnails panel is on screen (120 pages: 43 → 34 MB; up to ~400 thumbnails, 35–140 MB, stayed while the PDF was open). (15/12)
+(vazio: o da 0.3.2 foi para o README em 16/12/2026)
 
 ## Auditoria de 14/12 (código do dia), corrigido com teste
 

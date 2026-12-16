@@ -2,7 +2,7 @@
 
 [![Discord](https://img.shields.io/badge/Discord-Maragon.Dev-5865F2?logo=discord&logoColor=white)](https://discord.gg/b4Epb4eSSH)
 
-**The PDF editor of the FeatherWorks suite · version 0.3.1**
+**The PDF editor of the FeatherWorks suite · version 0.3.2**
 
 The interface is in English, Portuguese and Spanish: it follows the system language, and Settings ▸ Language changes it on the spot.
 
@@ -19,6 +19,14 @@ The interface is in English, Portuguese and Spanish: it follows the system langu
 | **Linux** (any distribution) | [featherpdf-linux-x86_64.tar.gz](https://github.com/feather-works/featherpdf/releases/latest/download/featherpdf-linux-x86_64.tar.gz) | extract it and run `./instalar.sh` |
 
 Every version and the `SHA256SUMS` are on the [releases page](https://github.com/feather-works/featherpdf/releases). FeatherPDF is also on [SourceForge](https://sourceforge.net/projects/featherpdf/).
+
+### New in 0.3.2
+
+- **Page by page:** the mouse wheel scrolls smoothly inside a page taller than the screen and turns the page at its bottom or top (going up, the previous page shows from its end); ← / → turn the page in page-by-page and two-page views.
+- **Getting around:** Ctrl+G also works in reading mode and in presentations, and takes the page's name in the logical numbering (iv, A-3) as well as its number; Home / End go to the first / last page; in a presentation, type a page number and press Enter to jump there.
+- **Damaged PDFs:** a PDF cut short, with a broken object table or with a wrong stream length now opens recovered, as in Acrobat; Ctrl+S then asks for another name, so the original is never overwritten; one that cannot be recovered says so clearly. Batch workflows list the files they recovered.
+- **Search:** the Ctrl+F matches can be saved as a PDF (the term, the count and each line with its page), ready to print or send; *Variations* respects *Match case* and *Accents*.
+- **Memory:** text boxes in the same style share one font instead of adding one each (300 pages with 30 text boxes each: 9,004 fonts → 5, and each Ctrl+Z step 270 → 22 MB); the undo limit now counts the whole copy; page thumbnails leave memory outside the Pages tab and the Thumbnails panel.
 
 ### New in 0.3.1
 
