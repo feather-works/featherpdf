@@ -129,6 +129,7 @@ pub fn modelo() -> &'static Catalogo {
                         t("A mesma sequência em vários PDFs de uma vez."),
                         m("Converter → Fluxos em lote abre a janela de blocos."),
                         m("Entrada: arraste pastas, PDFs ou imagens para a janela, ou use o arquivo aberto. Saída: uma pasta (padrão: “processados” ao lado da entrada)."),
+                        m("Um PDF danificado que só abre recuperado segue no lote, e o resultado diz quais foram, para conferir as páginas; a saída nunca grava por cima da entrada."),
                         m("Modelos prontos montam a sequência de uma vez; o modo diz se sai um arquivo por entrada, tudo junto num PDF, dividido, PNG, Word ou planilha."),
                         m("Juntar imagens: várias fotos viram um PDF com uma imagem por página."),
                         m("Blocos: girar (todas, pares, ímpares ou escolhidas), numerar, numeração Bates (segue de um arquivo para o outro), marca-d'água, cabeçalho, tirar páginas em branco, OCR, tarjar padrões, clarear fundo, limpar caderno, endireitar scan torto, tirar pontinhos, normalizar tamanho, apagar metadados, embutir fontes, comprimir, PDF/A e linearizar."),

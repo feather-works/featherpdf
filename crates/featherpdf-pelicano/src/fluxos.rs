@@ -961,6 +961,7 @@ fn rodar(trabalho: Vec<(String, Fonte)>, passos: &[Passo], modo: Modo, saida: &C
     }).filter_map(|p| std::fs::canonicalize(p).ok()).collect();
     let abertos: std::collections::HashSet<PathBuf> = abertos.iter().filter_map(|p| std::fs::canonicalize(p).ok()).collect();
     let mut bates = None;
+    let mut recuperados = Vec::new();
     for (nome, fonte) in trabalho {
         // A saída tem o nome da entrada com a extensão do modo (a foto sai como PDF); Dividir e PNG
         // acrescentam " - página N", que não cai numa entrada.
@@ -981,12 +982,15 @@ fn rodar(trabalho: Vec<(String, Fonte)>, passos: &[Passo], modo: Modo, saida: &C
         };
         // O Bates só avança com o arquivo gravado: um que falha não deixa buraco na sequência.
         let mut tentativa = bates;
+        // Danificado e recuperado ao abrir: segue, mas o resultado diz qual é (pode ter perdido páginas). A saída nunca é a entrada.
+        let recuperado = pdf.as_ref().is_ok_and(DocumentoPdf::reparado);
         match pdf.and_then(|pdf| processar(pdf, passos, &nome, &mut tentativa)).and_then(|(bytes, _)| gravar_saida(modo, &nome, bytes, saida, &finais, &abertos)) {
-            Ok(n) => { ok += 1; arquivos += n; bates = tentativa; }
+            Ok(n) => { ok += 1; arquivos += n; bates = tentativa; if recuperado { recuperados.push(nome); } }
             Err(e) => falhas.push(format!("{nome}: {e}")),
         }
     }
     let mut r = trf!("{ok} de {total} prontos ({arquivos} arquivo(s)) em {}.", saida.display());
+    if !recuperados.is_empty() { r += &trf!(" Recuperados de arquivo danificado (confira as páginas): {}.", recuperados.join(", ")); }
     if !falhas.is_empty() { r += &trf!(" Falharam: {}", falhas.join("; ")); }
     Ok(r)
 }
@@ -1032,6 +1036,30 @@ mod testes {
         let r = rodar(vec![("a.pdf".into(), Fonte::Arquivo(original.clone()))], &passos, Modo::PorArquivo, &pasta.join("processados"), &[aberto.clone()]).unwrap();
         assert!(r.starts_with("0 de 1") && r.contains("aba"), "{r}");
         assert_eq!(std::fs::read(&aberto).unwrap(), antes);
+        let _ = std::fs::remove_dir_all(&pasta);
+    }
+
+    #[test]
+    fn lote_avisa_o_pdf_recuperado_e_nao_toca_o_original() {
+        let pasta = std::env::temp_dir().join(format!("featherpdf-fluxo-recuperado-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&pasta);
+        std::fs::create_dir_all(&pasta).unwrap();
+        let estragado = pasta.join("estragado.pdf");
+        let bytes = crate::testes::pdf_com_xref_errado();
+        std::fs::write(&estragado, &bytes).unwrap();
+        let passos = [Passo::Bloco(Bloco::LimparMetadados)];
+        let r = rodar(vec![("estragado.pdf".into(), Fonte::Arquivo(estragado.clone()))], &passos, Modo::PorArquivo, &pasta.join("saida"), &[]).unwrap();
+        assert!(r.starts_with("1 de 1") && r.contains("Recuperados") && r.contains("estragado.pdf"), "{r}");
+        assert_eq!(std::fs::read(&estragado).unwrap(), bytes, "o original fica como estava");
+        // Saída na mesma pasta: recusa, como para qualquer entrada.
+        let r = rodar(vec![("estragado.pdf".into(), Fonte::Arquivo(estragado.clone()))], &passos, Modo::PorArquivo, &pasta, &[]).unwrap();
+        assert!(r.starts_with("0 de 1"), "{r}");
+        assert_eq!(std::fs::read(&estragado).unwrap(), bytes);
+        // Juntando com um bom, o recuperado do meio também aparece.
+        let bom = pasta.join("bom.pdf");
+        std::fs::write(&bom, featherpdf_io::criar_a4().unwrap().serializar().unwrap()).unwrap();
+        let r = rodar(vec![("junto.pdf".into(), Fonte::Juntar(vec![bom, estragado]))], &passos, Modo::Juntar, &pasta.join("saida"), &[]).unwrap();
+        assert!(r.contains("Recuperados") && r.contains("junto.pdf"), "{r}");
         let _ = std::fs::remove_dir_all(&pasta);
     }
 

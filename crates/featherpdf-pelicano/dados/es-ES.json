@@ -10,6 +10,8 @@
  " Ctrl+Z desfaz.": " Ctrl+Z deshace.",
  " Este PDF tem marcadores: os títulos deles não são tarjados, confira no painel Marcadores.": " Este PDF tiene marcadores: sus títulos no se censuran, revise el panel Marcadores.",
  " Falharam: {}": " Fallaron: {}",
+ "Um PDF danificado que só abre recuperado segue no lote, e o resultado diz quais foram, para conferir as páginas; a saída nunca grava por cima da entrada.": "Un PDF dañado que solo se abre recuperado sigue en el lote, y el resultado dice cuáles, para revisar sus páginas; la salida nunca sobrescribe la entrada.",
+ " Recuperados de arquivo danificado (confira as páginas): {}.": " Recuperados de un archivo dañado (revise las páginas): {}.",
  " Fundo limpo em {} imagem(ns).": " Fondo limpiado en {} imagen(es).",
  " Sem nenhuma parecida no sistema: {}.": " Ninguna parecida en el sistema: {}.",
  " {c} campo(s) de formulário criados.": " {c} campo(s) de formulario creados.",

@@ -10,6 +10,8 @@
  " Ctrl+Z desfaz.": " Ctrl+Z undoes.",
  " Este PDF tem marcadores: os títulos deles não são tarjados, confira no painel Marcadores.": " This PDF has bookmarks: their titles are not redacted, check the Bookmarks panel.",
  " Falharam: {}": " Failed: {}",
+ "Um PDF danificado que só abre recuperado segue no lote, e o resultado diz quais foram, para conferir as páginas; a saída nunca grava por cima da entrada.": "A damaged PDF that only opens recovered goes on through the batch, and the result lists which ones, so you can check their pages; the output never overwrites the input.",
+ " Recuperados de arquivo danificado (confira as páginas): {}.": " Recovered from a damaged file (check the pages): {}.",
  " Fundo limpo em {} imagem(ns).": " Background cleaned in {} image(s).",
  " Sem nenhuma parecida no sistema: {}.": " No similar font on the system: {}.",
  " {c} campo(s) de formulário criados.": " {c} form field(s) created.",

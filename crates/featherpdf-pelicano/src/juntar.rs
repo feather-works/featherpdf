@@ -100,7 +100,10 @@ pub fn juntar_arquivos(caminhos: &[PathBuf]) -> Result<DocumentoPdf, String> {
     let mut pdf = ler(primeiro)?;
     for c in resto {
         let fim = pdf.total_paginas() + 1;
-        pdf.inserir_pdf(ler(c)?, fim)?;
+        let outro = ler(c)?;
+        // Um recuperado no meio: o lote avisa (o original dele nunca é a saída).
+        if outro.reparado() { pdf.marcar_reparado(); }
+        pdf.inserir_pdf(outro, fim)?;
     }
     Ok(pdf)
 }

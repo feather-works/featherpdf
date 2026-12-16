@@ -199,6 +199,8 @@ impl DocumentoPdf {
 
     /// Abriu só refazendo a tabela de objetos, ou com páginas faltando: Ctrl+S pede outro nome.
     pub fn reparado(&self) -> bool { self.reparado }
+    /// Um documento feito de um recuperado (juntar) também é.
+    pub fn marcar_reparado(&mut self) { self.reparado = true; }
 
     fn ler(bytes: &[u8], origem: Option<PathBuf>, senha: Option<&str>) -> Result<Self, String> {
         let opcoes = senha.map_or_else(lopdf::LoadOptions::default, lopdf::LoadOptions::with_password);
@@ -352,8 +354,8 @@ impl DocumentoPdf {
 /// de cada número, como numa atualização incremental), deixa de fora o cortado sem `endobj` e põe no
 /// fim uma tabela e um trailer novos. `None` sem objetos ou sem o catálogo.
 /// shortcut: PDF cifrado fica de fora, e objetos dentro de /ObjStm só voltam se o lopdf os achar pelo
-/// fluxo; um "N 0 obj" que por acaso apareça dentro de um fluxo binário passa por objeto (o Ctrl+S
-/// pede outro nome, então o original não se perde); fazer se aparecer um PDF assim que o Acrobat abre e o FeatherPDF não.
+/// fluxo; dentro de um fluxo com /Length por referência ou errado, um "N 0 obj" por acaso ainda passa por objeto
+/// (o Ctrl+S pede outro nome, então o original não se perde); fazer se aparecer um PDF assim que o Acrobat abre e o FeatherPDF não.
 fn reconstruir_xref(bytes: &[u8]) -> Option<Vec<u8>> {
     let b = &bytes[bytes.windows(5).position(|j| j == b"%PDF-")?..];
     if b.windows(8).any(|j| j == b"/Encrypt") { return None; }
@@ -367,14 +369,24 @@ fn reconstruir_xref(bytes: &[u8]) -> Option<Vec<u8>> {
         (i < f && f - i <= 10).then(|| std::str::from_utf8(&b[i..f]).ok()?.parse().ok().map(|n| (n, i)))?
     };
     let mut inicios: Vec<(usize, u32, u16)> = Vec::new();
-    for p in 1..b.len().saturating_sub(3) {
-        if &b[p..p + 3] != b"obj" || !branco(b[p - 1]) { continue; }
-        if b.get(p + 3).is_some_and(|c| c.is_ascii_alphanumeric()) { continue; }
-        let Some((g, ig)) = numero_antes(p) else { continue };
-        if ig == p || !branco(b[ig.saturating_sub(1)]) { continue; }
-        let Some((n, i)) = numero_antes(ig) else { continue };
-        if i > 0 && !(branco(b[i - 1]) || b[i - 1] == b'>' || b[i - 1] == b']') { continue; }
-        if let (Ok(n), Ok(g)) = (u32::try_from(n), u16::try_from(g)) { if n > 0 && n < 8_388_608 { inicios.push((i, n, g)); } }
+    let mut p = 1;
+    while p + 3 <= b.len() {
+        // Fluxo com /Length direto que bate com o "endstream": pula os dados (um "1 0 obj" dentro de
+        // uma imagem ou de um conteúdo não vira objeto).
+        if b[p..].starts_with(b"stream") && (branco(b[p - 1]) || b[p - 1] == b'>') {
+            if let Some(fim) = inicios.last().and_then(|&(i, ..)| fim_do_fluxo(b, i, p)) { p = fim; continue; }
+        }
+        let achou = (|| {
+            if &b[p..p + 3] != b"obj" || !branco(b[p - 1]) || b.get(p + 3).is_some_and(|c| c.is_ascii_alphanumeric()) { return None; }
+            let (g, ig) = numero_antes(p)?;
+            if !branco(b[ig.saturating_sub(1)]) { return None; }
+            let (n, i) = numero_antes(ig)?;
+            if i > 0 && !(branco(b[i - 1]) || b[i - 1] == b'>' || b[i - 1] == b']') { return None; }
+            let (n, g) = (u32::try_from(n).ok()?, u16::try_from(g).ok()?);
+            (n > 0 && n < 8_388_608).then_some((i, n, g))
+        })();
+        if let Some(o) = achou { inicios.push(o); }
+        p += 1;
     }
     let mut objs = std::collections::BTreeMap::new();
     for (k, &(i, n, g)) in inicios.iter().enumerate() {
@@ -407,6 +419,25 @@ fn reconstruir_xref(bytes: &[u8]) -> Option<Vec<u8>> {
     let info = chave(b"/Info").map_or(String::new(), |(n, g)| format!(" /Info {n} {g} R"));
     saida.extend(format!("trailer\n<< /Size {} /Root {} {} R{info} >>\nstartxref\n{xref}\n%%EOF\n", ultimo + 1, raiz.0, raiz.1).bytes());
     Some(saida)
+}
+
+/// Onde acabam os dados do fluxo que começa na palavra `stream` em `p`, se o /Length do objeto que
+/// começa em `ini` for um número (não uma referência) e logo depois vier o `endstream`.
+fn fim_do_fluxo(b: &[u8], ini: usize, p: usize) -> Option<usize> {
+    let dic = &b[ini..p];
+    // Não o /Length1, /Length2 das fontes embutidas.
+    let k = (0..dic.len().saturating_sub(6)).rev().find(|&i| &dic[i..i + 7] == b"/Length" && !dic.get(i + 7).is_some_and(u8::is_ascii_alphanumeric))? + 7;
+    let t = String::from_utf8_lossy(&dic[k..dic.len().min(k + 40)]);
+    let mut partes = t.split(|c: char| c.is_ascii_whitespace() || "/<>[]".contains(c)).filter(|x| !x.is_empty());
+    let tamanho: usize = partes.next()?.parse().ok()?;
+    // "/Length 12 0 R": o número é o do objeto, não o tamanho.
+    if partes.next().is_some_and(|x| x.parse::<u32>().is_ok()) && partes.next().is_some_and(|x| x.starts_with('R')) { return None; }
+    let mut q = p + 6;
+    if b.get(q) == Some(&b'\r') { q += 1; }
+    if b.get(q) == Some(&b'\n') { q += 1; }
+    let fim = q.checked_add(tamanho).filter(|&f| f <= b.len())?;
+    let depois = b[fim..].iter().position(|c| !c.is_ascii_whitespace()).map_or(b.len(), |x| fim + x);
+    b[depois..].starts_with(b"endstream").then_some(depois + 9)
 }
 
 /// Tira os objetos que nada alcança a partir do trailer. Faz o mesmo que o `prune_objects`
@@ -476,6 +507,31 @@ fn normalizar_cmaps(doc: &mut Document) {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    /// PDF com a tabela xref 7 bytes adiante de cada objeto (só abre refazendo a tabela). O conteúdo
+    /// da página traz um "1 0 obj" falso que, lido como objeto, tomaria o lugar do catálogo.
+    #[test]
+    fn refazer_tabela_pula_obj_falso_dentro_de_fluxo() {
+        let conteudo = "BT /F1 12 Tf 72 700 Td (oi) Tj ET\n1 0 obj\n<< /Type /Falso >>\nendobj\n";
+        let objs = ["<< /Type /Catalog /Pages 2 0 R >>".to_string(), "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".into(),
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R >>".into(),
+            // /Length1 depois do /Length (como nas fontes embutidas) não confunde.
+            format!("<< /Length {} /Length1 9 >>\nstream\n{conteudo}\nendstream", conteudo.len())];
+        let mut b = b"%PDF-1.4\n".to_vec();
+        let mut tabela = String::from("xref\n0 5\n0000000000 65535 f \n");
+        for (i, o) in objs.iter().enumerate() {
+            tabela += &format!("{:010} 00000 n \n", b.len() + 7);
+            b.extend(format!("{} 0 obj\n{o}\nendobj\n", i + 1).bytes());
+        }
+        let xref = b.len();
+        b.extend(format!("{tabela}trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n").bytes());
+        let pdf = DocumentoPdf::de_bytes(&b, None).unwrap();
+        assert!(pdf.reparado());
+        assert_eq!(pdf.total_paginas(), 1, "o catálogo é o de verdade");
+        // /Length errado: sem pular, o falso ainda entra (e aí não há catálogo com páginas).
+        let errado = String::from_utf8(b.clone()).unwrap().replacen(&format!("/Length {}", conteudo.len()), "/Length 3", 1);
+        assert!(DocumentoPdf::de_bytes(errado.as_bytes(), None).is_err());
+    }
 
     #[test]
     fn cmap_colado_do_cad_volta_a_ler() {

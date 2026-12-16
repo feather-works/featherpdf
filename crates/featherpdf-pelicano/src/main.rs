@@ -3012,9 +3012,8 @@ mod testes {
         assert_eq!(ir(&mut app, "i"), 1);
     }
 
-    #[test]
-    fn pdf_recuperado_ao_abrir_nao_grava_por_cima_do_original() {
-        // A tabela xref aponta 7 bytes adiante de cada objeto: só abre refazendo a tabela.
+    /// PDF de uma página com a tabela xref 7 bytes adiante de cada objeto: só abre refazendo a tabela.
+    pub(crate) fn pdf_com_xref_errado() -> Vec<u8> {
         let objs = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
             "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >>"];
         let mut b = b"%PDF-1.4\n".to_vec();
@@ -3025,6 +3024,12 @@ mod testes {
         }
         let xref = b.len();
         b.extend(format!("{tabela}trailer\n<< /Size 4 /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n").bytes());
+        b
+    }
+
+    #[test]
+    fn pdf_recuperado_ao_abrir_nao_grava_por_cima_do_original() {
+        let b = pdf_com_xref_errado();
         let cortado = &b[..];
         let caminho = std::env::temp_dir().join(format!("featherpdf-recuperado-{}.pdf", std::process::id()));
         std::fs::write(&caminho, cortado).unwrap();

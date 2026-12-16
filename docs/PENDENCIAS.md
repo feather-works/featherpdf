@@ -6,6 +6,7 @@
 - **Getting around:** Ctrl+G also works in reading mode and in presentations (a page box in the corner); Home / End go to the first / last page. (15/12)
 - **Search:** *Variations* now respects *Match case* and *Accents* when they are on. (15/12)
 - **Damaged PDFs:** a PDF cut short or with a broken object table opens recovered (the table is rebuilt, as in Acrobat); Ctrl+S then asks for another name so the original is never overwritten; one that cannot be recovered says so clearly. (16/12)
+- **Batch workflows:** files recovered from damage are listed in the result ("check the pages"). (16/12)
 - **Arrow keys:** ← / → turn the page in page-by-page and two-page views. (16/12)
 - **Go to page:** Ctrl+G also takes the page's name in the logical numbering (iv, A-3), ignoring case; a plain number is still the physical page. (16/12)
 - **Presentations:** type a page number and press Enter to jump there, as in PowerPoint (Backspace erases a digit, Esc gives up). (15/12)
@@ -636,7 +637,10 @@ trava (cada um numa thread com 20 s). Antes: cortado, sem xref e xref errado nã
 table", em inglês, ou "não possui páginas"). Agora a tabela é refeita (`reconstruir_xref`) e o documento fica `reparado`
 (também quando o /Count promete mais páginas do que se acha, como na árvore em ciclo): aviso ao abrir e o Ctrl+S (e o
 "salvar ao fechar") pede outro nome. Só o cabeçalho: mensagem clara (`DANIFICADO`). Ficam: página perdida no ciclo ou no
-corte não volta (o original fica intacto); PDF cifrado e estragado não é refeito; os Fluxos em lote abrem o recuperado sem avisar.
+corte não volta (o original fica intacto); PDF cifrado e estragado não é refeito. ✅ (16/12) Os Fluxos em lote dizem no
+resultado quais saíram de um recuperado (também no meio de um Juntar); a saída nunca é a entrada (regra que já existia).
+✅ (16/12) Ao refazer a tabela, os dados de um fluxo com /Length direto que bate com o `endstream` são pulados: um "1 0 obj"
+dentro de imagem ou conteúdo não vira objeto (teste `refazer_tabela_pula_obj_falso_dentro_de_fluxo`). Fica: /Length por referência ou errado.
 
 ## Medição de 15/12/2026 — miniaturas fora da aba Páginas (issue #2)
 
