@@ -1778,6 +1778,8 @@
  "Área marcada": "Área marcada",
  "Área total: {} {}²": "Área total: {} {}²",
  "Área: arraste um retângulo e ele passa a encher a tela (zoom por área).": "Área: arrastre un rectángulo y pasa a llenar la pantalla (zoom por área).",
+ "Ctrl+G aceita o número da página ou o nome dela na numeração lógica (iv, A-3), sem diferenciar maiúsculas.": "Ctrl+G acepta el número de la página o su nombre en la numeración lógica (iv, A-3), sin distinguir mayúsculas.",
+ "Nenhuma página se chama “{t}”.": "Ninguna página se llama “{t}”.",
  "Primeira / última página": "Primera / última página",
  "Ir para a página (também na leitura e na apresentação)": "Ir a la página (también en lectura y presentación)",
  "Na apresentação: ir para a página N (digite o número)": "En la presentación: ir a la página N (escriba el número)",

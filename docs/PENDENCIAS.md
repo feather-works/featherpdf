@@ -5,6 +5,7 @@
 - **Page by page:** the mouse wheel scrolls smoothly inside a page taller than the screen and turns the page at its bottom or top (going up, the previous page shows from its end). (15/12)
 - **Getting around:** Ctrl+G also works in reading mode and in presentations (a page box in the corner); Home / End go to the first / last page. (15/12)
 - **Search:** *Variations* now respects *Match case* and *Accents* when they are on. (15/12)
+- **Go to page:** Ctrl+G also takes the page's name in the logical numbering (iv, A-3), ignoring case; a plain number is still the physical page. (16/12)
 - **Presentations:** type a page number and press Enter to jump there, as in PowerPoint (Backspace erases a digit, Esc gives up). (15/12)
 - **Memory:** page thumbnails leave memory when neither the Pages tab nor the Thumbnails panel is on screen (120 pages: 43 → 34 MB; up to ~400 thumbnails, 35–140 MB, stayed while the PDF was open). (15/12)
 

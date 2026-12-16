@@ -204,7 +204,7 @@ Os lotes 1 e 2 são os de maior uso no dia a dia.
 | Recortar páginas. | ✅ feito | cortar_margens (Caixas da página) |
 | Alterar limites visíveis da página. | ✅ feito | cortar_margens define a área visível |
 | Definir tamanhos das páginas. | ✅ feito | padronizar_tamanho (paginas.rs) |
-| Alterar numeração lógica das páginas. | ✅ feito | Páginas ▸ Numeração lógica… (10/11; core rotulos.rs); o rótulo aparece ao lado do número na barra de baixo |
+| Alterar numeração lógica das páginas. | ✅ feito | Páginas ▸ Numeração lógica… (10/11; core rotulos.rs); o rótulo aparece ao lado do número na barra de baixo; Ctrl+G aceita o rótulo (16/12) |
 | Adicionar páginas em branco. | ✅ feito | inserir_em_branco (paginas.rs) |
 | Inserir páginas provenientes de outros PDFs. | ✅ feito | inserir_pdf (paginas.rs) |
 | Substituir páginas preservando determinadas informações de navegação. | ❌ falta | não há no código |

@@ -2009,9 +2009,22 @@ impl App {
             }
             Msg::Anterior => return self.update_interno(Msg::IrPagina(self.pagina.saturating_sub(1))),
             Msg::Proxima => return self.update_interno(Msg::IrPagina(self.pagina + 1)),
-            Msg::CampoPagina(t) => self.campo_pagina = Some(t.chars().filter(char::is_ascii_digit).take(6).collect()),
+            // Número da página ou o nome dela na numeração lógica ("iv", "A-3").
+            Msg::CampoPagina(t) => self.campo_pagina = Some(t.chars().filter(|c| !c.is_control()).take(24).collect()),
             Msg::ConfirmarPagina => {
-                let p = self.campo_pagina.take().and_then(|t| t.parse().ok()).unwrap_or(self.pagina);
+                let t = self.campo_pagina.take().unwrap_or_default();
+                let t = t.trim();
+                // Número é a página física (a que o campo mostra); outro texto é o rótulo, sem diferenciar maiúsculas.
+                let p = if t.is_empty() { self.pagina }
+                    else if let Ok(n) = t.parse::<u32>() { n }
+                    else {
+                        let rotulos = self.aberto.as_ref().map(|a| a.pdf.rotulos_paginas()).unwrap_or_default();
+                        let busca = t.to_lowercase();
+                        match rotulos.iter().position(|r| r.trim().to_lowercase() == busca) {
+                            Some(i) => i as u32 + 1,
+                            None => { self.status = trf!("Nenhuma página se chama “{t}”."); return Task::none(); }
+                        }
+                    };
                 return self.update_interno(Msg::IrPagina(p.clamp(1, self.total_paginas().max(1))));
             }
             Msg::CampoZoom(t) => self.campo_zoom = Some(t.chars().filter(char::is_ascii_digit).take(4).collect()),
@@ -2965,6 +2978,19 @@ mod testes {
         assert!(app.org.pedidas.contains(&1));
         let _ = app.update(Msg::AlternarPainel(Painel::Miniaturas));
         assert!(app.org.pedidas.is_empty());
+    }
+
+    #[test]
+    fn ir_para_a_pagina_aceita_o_rotulo_logico() {
+        let mut app = com_a4();
+        for _ in 0..4 { let _ = app.update(Msg::Pag(organizar::Pag::InserirBranco)); }
+        app.aberto.as_mut().unwrap().pdf.numerar_logico(1, 2, featherpdf_core::EstiloRotulo::RomanoMinusculo, "", 1).unwrap();
+        let ir = |app: &mut App, t: &str| { let _ = app.update(Msg::CampoPagina(t.into())); let _ = app.update(Msg::ConfirmarPagina); app.pagina };
+        assert_eq!(ir(&mut app, " II "), 2, "rótulo sem diferenciar maiúsculas");
+        assert_eq!(ir(&mut app, "4"), 4, "número é a página física");
+        assert_eq!(ir(&mut app, "xyz"), 4, "nome que não existe não mexe");
+        assert!(app.status.contains("xyz"));
+        assert_eq!(ir(&mut app, "i"), 1);
     }
 
     #[test]

@@ -1778,6 +1778,8 @@
  "Área marcada": "Marked area",
  "Área total: {} {}²": "Total area: {} {}²",
  "Área: arraste um retângulo e ele passa a encher a tela (zoom por área).": "Area: drag a rectangle and it fills the screen (zoom to area).",
+ "Ctrl+G aceita o número da página ou o nome dela na numeração lógica (iv, A-3), sem diferenciar maiúsculas.": "Ctrl+G takes the page number or its name in the logical numbering (iv, A-3), ignoring case.",
+ "Nenhuma página se chama “{t}”.": "No page is called “{t}”.",
  "Primeira / última página": "First / last page",
  "Ir para a página (também na leitura e na apresentação)": "Go to page (also in reading mode and presentation)",
  "Na apresentação: ir para a página N (digite o número)": "In a presentation: go to page N (type the number)",
