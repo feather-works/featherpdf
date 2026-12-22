@@ -82,7 +82,7 @@ pub(crate) fn texto_corrido(t: &str) -> String {
 }
 
 pub fn janela(app: &App) -> Element<'_, Msg> {
-    if app.aberto.is_none() { return app.view_inicio(); }
+    if app.aberto.is_none() { return app.com_opiniao(app.com_pedido_senha(app.view_inicio())); }
     let corpo: Element<'_, Msg> = if app.apresentacao.is_some() {
         match ir_para_pagina(app) {
             Some(campo) => stack![mesa(app), container(campo).width(Length::FILL).align_x(Align::End).padding(12u16)].into(),
@@ -137,7 +137,7 @@ pub fn janela(app: &App) -> Element<'_, Msg> {
     if !app.busca_comandos.trim().is_empty() { camadas = camadas.push(resultados_comandos(app)); }
     if let Some((qual, canto)) = app.suspenso { camadas = camadas.push(menu_suspenso(qual, canto)); }
     if let Some((texto, alvo)) = &app.salvo { camadas = camadas.push(cartao_salvo(texto, alvo)); }
-    container(camadas).width(Length::FILL).height(Length::FILL).clip(true)
+    container(app.com_opiniao(camadas.into())).width(Length::FILL).height(Length::FILL).clip(true)
         .style(|_| Style::default().background(COR_FUNDO_JANELA()).border(Border::default().color(COR_BORDA(), 1.0)).text_color(COR_TEXTO()))
         .into()
 }
@@ -1072,7 +1072,7 @@ impl<'a> ComDica<'a> for Button<'a, Msg> {
 }
 
 /// Os comandos do menu Arquivo: (ícone, rótulo, atalho, mensagem).
-fn itens_arquivo() -> [(&'static str, &'static str, &'static str, Msg); 11] {
+fn itens_arquivo() -> [(&'static str, &'static str, &'static str, Msg); 12] {
     [
         ("file-plus", "Novo PDF A4", "Ctrl+N", Msg::NovoA4),
         ("clipboard", "Novo da área de transferência", "", Msg::NovoDaArea),
@@ -1084,6 +1084,7 @@ fn itens_arquivo() -> [(&'static str, &'static str, &'static str, Msg); 11] {
         ("file-export", "Exportar…", "", Msg::Exp(crate::exportar::Ex::Abrir(crate::exportar::Formato::Word))),
         ("info-circle", "Propriedades do documento…", "Ctrl+D", Msg::Prop(crate::propriedades::Pp::Abrir)),
         ("folder", "Abrir a pasta do arquivo", "", Msg::AbrirPasta),
+        ("message-circle", "Enviar opinião…", "", Msg::AbrirOpiniao),
         ("x", "Fechar documento", "Ctrl+W", Msg::IrInicio),
     ]
 }
@@ -1136,11 +1137,13 @@ fn menu_arquivo(app: &App) -> Element<'_, Msg> {
             itens = itens.push(item("file", nome, "", Msg::AbrirCaminho(r.caminho.clone())));
         }
     }
-    let menu = container(itens).padding(14u16).width(320.0).style(|_| Style::default().background(COR_PAINEL()).border(Border::rounded(RAIO).color(COR_BORDA_SUAVE(), 1.0)));
+    // Janela baixa: o menu rola em vez de cortar os últimos itens.
+    let menu = container(scrollable(container(itens).padding(Padding { right: 10.0, ..Padding::ZERO })).height(Length::Shrink))
+        .padding(Padding { top: 14.0, right: 4.0, bottom: 14.0, left: 14.0 }).width(320.0).style(|_| Style::default().background(COR_PAINEL()).border(Border::rounded(RAIO).color(COR_BORDA_SUAVE(), 1.0)));
     stack![
         mouse_area(Space::new(Length::FILL, Length::FILL)).on_press(Msg::Menu),
         container(opaque(container(menu).style(|_| Style::default().border(Border::rounded(RAIO)).shadow(Shadow { color: COR_SOMBRA(), offset: Point::new(0.0, 6.0), blur: 18.0 }))))
-            .padding(Padding { top: 92.0, left: 14.0, ..Padding::ZERO }),
+            .padding(Padding { top: 92.0, bottom: 14.0, left: 14.0, right: 0.0 }),
     ].into()
 }
 

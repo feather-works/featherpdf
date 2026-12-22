@@ -67,11 +67,12 @@ fn nome_do(pdf: &DocumentoPdf) -> String {
         .unwrap_or_else(|| "documento.pdf".into())
 }
 
-/// Grava a cópia de cada documento e apaga as que não valem mais (salvos ou fechados).
-pub fn gravar(docs: Vec<(u64, DocumentoPdf)>) {
-    let Some(b) = base() else { return };
+/// Grava a cópia de cada documento e apaga as que não valem mais (salvos ou fechados). `false` se alguma falhou.
+pub fn gravar(docs: Vec<(u64, DocumentoPdf)>) -> bool {
+    let Some(b) = base() else { return true };
     let pasta = minha_pasta(&b);
     let r = pasta.clone().and_then(|p| gravar_em(&p, docs));
+    let ok = r.is_ok();
     match r {
         // As cópias novas existem: as da execução que caiu já não fazem falta.
         Ok(()) => apagar_recolhidas(),
@@ -84,6 +85,7 @@ pub fn gravar(docs: Vec<(u64, DocumentoPdf)>) {
         if let Ok(p) = pasta { let _ = std::fs::remove_dir_all(p); }
         apagar_tudo();
     }
+    ok
 }
 
 pub(crate) fn gravar_em(pasta: &Path, docs: Vec<(u64, DocumentoPdf)>) -> Result<(), String> {

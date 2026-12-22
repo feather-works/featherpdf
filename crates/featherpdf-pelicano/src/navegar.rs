@@ -607,7 +607,7 @@ impl App {
 fn e_pdf(b: &[u8]) -> bool { b[..b.len().min(1024)].windows(4).any(|w| w == b"%PDF") }
 
 /// Abre o endereço no navegador padrão. Só http, https e mailto: link de PDF não abre arquivo nem programa.
-fn abrir_site(url: &str) -> Result<(), String> {
+pub(crate) fn abrir_site(url: &str) -> Result<(), String> {
     let minusculo = url.to_ascii_lowercase();
     if !["http://", "https://", "mailto:"].iter().any(|e| minusculo.starts_with(e)) { return Err(tr("endereço não é de site").into()); }
     let url = &so_assunto_e_texto(url);
@@ -640,7 +640,7 @@ fn dominio(url: &str) -> &str {
 
 /// `mailto:` só com assunto e texto: `?attach=/home/…/.ssh/id_rsa` (de um PDF de fora) anexaria um
 /// arquivo seu no rascunho dos programas de e-mail que aceitam `attach`. Outro endereço passa igual.
-fn so_assunto_e_texto(url: &str) -> String {
+pub(crate) fn so_assunto_e_texto(url: &str) -> String {
     if !url.to_ascii_lowercase().starts_with("mailto:") { return url.to_string(); }
     let Some((para, consulta)) = url.split_once('?') else { return url.to_string() };
     let ficam: Vec<&str> = consulta.split('&')

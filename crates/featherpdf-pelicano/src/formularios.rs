@@ -231,7 +231,8 @@ impl App {
         let (Some(dono), Some(a)) = (self.form.digitando, &mut self.aberto) else { return };
         let Some(c) = a.pdf.campos().into_iter().find(|c| c.campo == dono && (c.regra.is_some() || c.data.is_some())) else { return };
         match a.pdf.preencher(&c, &c.valor) {
-            Ok(()) => self.form.campos = None,
+            // Mudou sem tecla nova: a cópia de recuperação e as edições em fundo precisam saber.
+            Ok(()) => { self.form.campos = None; self.scripts.rodada += 1; }
             Err(e) => self.status = format!("{}: {e}", c.nome),
         }
     }

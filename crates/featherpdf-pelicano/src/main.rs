@@ -40,6 +40,7 @@ mod medir;
 mod monitor;
 mod navegar;
 mod ocr;
+mod opiniao;
 mod organizar;
 mod preflight;
 mod proteger;
@@ -168,7 +169,8 @@ pub enum Msg {
     Aberto(Result<(DocumentoPdf, Visualizador), String>),
     /// De minuto em minuto, com alteração por salvar: grava as cópias de recuperação.
     Recuperar,
-    RecuperacaoGravada,
+    /// O estado copiado ((rodada, documentos)); `None` se a gravação falhou.
+    RecuperacaoGravada(Option<(u64, Vec<u64>)>),
     /// A cada minuto, com Reabrir as abas ligado: grava a lista se mudou (desligar o computador não passa pelo fechar).
     GuardarAbas,
     Salvar,
@@ -346,6 +348,9 @@ pub enum Msg {
     SecaoConfig(usize),
     Config(configuracoes::Cf),
     AjudaEvento(feather_ui::ajuda::Evento),
+    /// "Enviar opinião…" (Menu e Configurações ▸ Sobre).
+    AbrirOpiniao,
+    Opiniao(feather_ui::opiniao::Msg),
     // Janelas
     EscalaTela(f32),
     Arrastar(WindowId),
@@ -440,6 +445,8 @@ pub struct App {
     salvando: Option<u64>,
     /// A cópia de recuperação está sendo gravada em fundo.
     recuperando: bool,
+    /// A rodada das edições e os documentos da última cópia de recuperação: iguais, não há o que copiar de novo.
+    copiado: Option<(u64, Vec<u64>)>,
     /// Salvar sem sair da thread da janela (antes de fechar: a aba fecha logo depois).
     salvar_ja: bool,
     /// Conta os desenhadores pedidos em segundo plano: só o último vale.
@@ -513,6 +520,8 @@ pub struct App {
     /// Submenu "Página N ›" aberto no menu da seleção.
     pub contexto_sub: bool,
     pedido_senha: Option<desbloquear::PedidoSenha>,
+    /// "Enviar opinião…" aberta e o aviso da última ação (copiado, não abriu).
+    opiniao: Option<(feather_ui::opiniao::Opiniao, String)>,
     /// Data do arquivo de cada documento (pelo id) quando foi aberto ou salvo aqui: o Ctrl+S confere antes de gravar.
     datas: HashMap<u64, std::time::SystemTime>,
     propriedades: Option<propriedades::Janela>,
@@ -624,6 +633,7 @@ impl App {
             vez_da_vista: 0,
             salvando: None,
             recuperando: false,
+            copiado: None,
             salvar_ja: false,
             depois_de_abrir: None,
             pagina: 1,
@@ -672,6 +682,7 @@ impl App {
             contexto: None,
             contexto_sub: false,
             pedido_senha: None,
+            opiniao: None,
             datas: HashMap::new(),
             propriedades: None,
             preflight: Default::default(),
@@ -736,6 +747,12 @@ impl App {
         }
         // O app caiu da última vez: os documentos não salvos voltam, cada um na sua aba.
         let (recuperados, mut perdidas) = recuperacao::recolher();
+        // Só a abertura limpa (nada abrindo nem voltando) conta: a pergunta da décima não cai por cima de outra coisa.
+        if !cfg!(test) && std::env::args_os().len() < 2 && app.reabrir_esperando.is_none() && recuperados.is_empty() && perdidas == 0
+            && app.config.aberturas < feather_ui::opiniao::ABERTURA_DA_PERGUNTA {
+            if feather_ui::opiniao::ao_abrir(&mut app.config.aberturas) { let _ = app.abrir_opiniao(); }
+            app.config.gravar();
+        }
         for pdf in recuperados {
             match pdf.serializar().and_then(Visualizador::novo) {
                 Ok(vis) => tarefas.push(Task::done(Msg::Aberto(Ok((pdf, vis))))),
@@ -1711,12 +1728,14 @@ impl App {
                 return self.reabriu(None);
             }
             Msg::Recuperar => {
-                // shortcut: copia mesmo sem mudança desde o último minuto (clonar + serializar); medir se pesar em PDF enorme.
                 // Uma gravação por vez: duas escreveriam no mesmo .tmp (disco lento, PDF enorme).
                 if self.recuperando { return Task::none(); }
+                // Nada mudou desde a última cópia: clonar, serializar e gravar tudo de novo a cada minuto era à toa.
+                let estado = (self.scripts.rodada, self.alterados().map(|(id, _)| id).collect::<Vec<_>>());
+                if self.copiado.as_ref() == Some(&estado) { return Task::none(); }
                 let docs: Vec<(u64, DocumentoPdf)> = self.alterados().map(|(id, p)| (id, p.clone())).collect();
                 self.recuperando = true;
-                return Task::perform(async move { let _ = tokio::task::spawn_blocking(move || recuperacao::gravar(docs)).await; }, |_| Msg::RecuperacaoGravada);
+                return Task::perform(async move { tokio::task::spawn_blocking(move || recuperacao::gravar(docs)).await.unwrap_or(false) }, move |ok| Msg::RecuperacaoGravada(ok.then(|| estado.clone())));
             }
             Msg::GuardarAbas => {
                 let (abas, ativa) = self.lista_de_abas();
@@ -1726,9 +1745,11 @@ impl App {
                     self.abas_gravadas = texto;
                 }
             }
-            Msg::RecuperacaoGravada => {
+            Msg::RecuperacaoGravada(estado) => {
                 self.recuperando = false;
                 let alterados: Vec<u64> = self.alterados().map(|(id, _)| id).collect();
+                // Salvo ou fechado no meio: a cópia sai (abaixo) e não conta como feita.
+                self.copiado = estado.filter(|(_, ids)| *ids == alterados);
                 recuperacao::podar(&alterados);
             }
             Msg::Salvar => { self.menu = false; return self.salvar(false); }
@@ -1839,6 +1860,8 @@ impl App {
                     Ok(()) => {
                         if let Some(p) = self.documento_mut(id) { p.gravado_em(destino.clone()); }
                         if let Some(t) = data_do_arquivo(&destino) { self.datas.insert(id, t); }
+                        // A cópia sai: alterado de novo, precisa de outra mesmo sem edição nova (um Salvar como que falhe).
+                        self.copiado = None;
                         // Editado durante a gravação: a cópia fica até o próximo tique trazer a nova.
                         if !self.documento_mut(id).is_some_and(|p| p.modificado()) { recuperacao::apagar(id); }
                         if !self.algum_alterado_alem(None) { recuperacao::apagar_recolhidas(); }
@@ -2306,6 +2329,8 @@ impl App {
             Msg::Config(m) => return self.update_config(m),
             Msg::SecaoConfig(i) => self.config_secao = i,
             Msg::AjudaEvento(e) => self.ajuda.atualizar(e, ajuda_pdf::modelo()),
+            Msg::AbrirOpiniao => return self.abrir_opiniao(),
+            Msg::Opiniao(m) => return self.update_opiniao(m),
 
             Msg::EscalaTela(f) => if (f - self.escala_tela).abs() > 0.01 {
                 self.escala_tela = f;
@@ -2398,6 +2423,10 @@ impl App {
                 atalhos::AcaoGlobal::Monitor => self.update(Msg::AbrirMonitor),
                 atalhos::AcaoGlobal::AlternarFaixa => self.update(Msg::AlternarFaixa),
             };
+        }
+        // Por cima de tudo: um Delete ou Ctrl+Z não pode mexer no documento de trás.
+        if self.opiniao.is_some() {
+            return if key == Key::Named(NamedKey::Escape) { self.update(Msg::Opiniao(feather_ui::opiniao::Msg::Fechar)) } else { Task::none() };
         }
         let ctrl = mods.control_key();
         let shift = mods.shift_key();
@@ -3087,6 +3116,55 @@ mod testes {
     }
 
     #[test]
+    fn copia_de_recuperacao_so_quando_mudou() {
+        let mut app = com_a4();
+        // Devolve se o tique copiou, e termina a gravação (com sucesso ou não).
+        let tique = |app: &mut App, ok: bool| {
+            let _ = app.update(Msg::Recuperar);
+            let copiou = app.recuperando;
+            let estado = (app.scripts.rodada, app.alterados().map(|(id, _)| id).collect());
+            if copiou { let _ = app.update(Msg::RecuperacaoGravada(ok.then_some(estado))); }
+            copiou
+        };
+        assert!(tique(&mut app, false));
+        assert!(tique(&mut app, true), "a cópia que falhou é tentada de novo");
+        assert!(!tique(&mut app, true), "nada mudou: não copia");
+        let _ = app.update(Msg::Girar(90));
+        assert!(tique(&mut app, true) && !tique(&mut app, true), "uma edição, uma cópia");
+        let _ = app.update(Msg::Desfazer);
+        assert!(tique(&mut app, true), "desfazer também muda");
+        // Cada tecla num campo muda o documento sem passo novo de Ctrl+Z.
+        let motor = tokio::runtime::Runtime::new().unwrap();
+        let _dentro = motor.enter(); // o campo agenda o "parou de digitar" com o relógio do tokio
+        let _ = app.editar(|p| p.criar_campo(1, [100.0, 700.0, 250.0, 720.0], &featherpdf_core::CampoNovo::Texto, "Nome").map(|_| String::new()));
+        for t in ["A", "An"] {
+            let _ = app.update(Msg::Form(formularios::Fm::Valor(0, t.into())));
+            assert!(tique(&mut app, true), "a tecla de {t:?} ficou sem cópia");
+        }
+        let _ = app.update(Msg::NovoA4);
+        let _ = app.update(Msg::Girar(90));
+        assert!(tique(&mut app, true) && !tique(&mut app, true), "outra aba");
+        // Salvo, a cópia é apagada: se voltar a ficar por salvar sem edição, copia de novo.
+        let id = app.id_aberto().unwrap();
+        let destino = std::env::temp_dir().join(format!("featherpdf-copia-{}.pdf", std::process::id()));
+        let _ = app.update(Msg::DestinoEscolhido(id, Some(destino.clone())));
+        app.aberto.as_mut().unwrap().pdf.marcar_modificado();
+        assert!(tique(&mut app, true));
+        let _ = std::fs::remove_file(destino);
+    }
+
+    /// A página inicial desenhava só ela mesma: o PDF com senha aberto dali não mostrava pedido nenhum.
+    #[test]
+    fn pedido_de_senha_aparece_na_pagina_inicial() {
+        use pelicano::App as _;
+        let (mut app, _) = App::novo();
+        let foto = |app: &App| capture(&app.view(), Size::new(900.0, 600.0), 1.0, &app.theme(), &mut Renderer::new(), None);
+        let antes = foto(&app);
+        let _ = app.update(Msg::Senha(desbloquear::Sb::Pedir(PathBuf::from("/x/a.pdf"), None)));
+        assert!(app.aberto.is_none() && foto(&app) != antes, "a caixa da senha não apareceu");
+    }
+
+    #[test]
     fn ctrl_shift_t_lembra_a_aba_fechada_e_pula_arquivo_sumido() {
         let mut app = com_a4();
         let _ = app.update(Msg::AbrirPasta);
@@ -3563,13 +3641,8 @@ mod testes {
         }
     }
 
-    /// `cargo test -p featherpdf-pelicano medir_300_paginas -- --ignored --nocapture`: RAM de um PDF de 300 páginas com
-    /// texto e uma foto em cada (gerado aqui, apagado no fim), separando o lopdf, o hayro e o que é do app.
-    #[test]
-    #[ignore]
-    fn medir_300_paginas() {
-        alocador::configurar();
-        let rss = || { alocador::devolver(); mb_do_processo("VmRSS:") as i64 };
+    /// 300 páginas com 30 linhas de texto e uma foto em cada.
+    fn pdf_de_300_paginas() -> DocumentoPdf {
         // Cada linha é uma caixa de texto (`inserir_texto`): antes de 16/12 cada uma criava a sua fonte.
         let mut pdf = featherpdf_io::criar_a4().unwrap();
         for p in 1..=300u32 {
@@ -3581,6 +3654,45 @@ mod testes {
             let rgb: Vec<u8> = (0..240u32).flat_map(|y| (0..320u32).flat_map(move |x| [(x / 40 * 30 + p) as u8, (y / 30 * 30) as u8, (p * 7) as u8])).collect();
             pdf.inserir_imagem(p, [60.0, 60.0, 380.0, 300.0], featherpdf_core::ImagemNova::Pixels { largura: 320, altura: 240, rgb, alfa: None }).unwrap();
         }
+        pdf
+    }
+
+    /// `cargo test -p featherpdf-pelicano medir_recuperacao -- --ignored --nocapture`: quanto custa cada minuto parado com um
+    /// PDF de 300 páginas alterado: a parte na thread da janela, a parte em fundo e o que vai para o disco.
+    #[test]
+    #[ignore]
+    fn medir_recuperacao() {
+        let (mut app, _) = App::novo();
+        let pdf = pdf_de_300_paginas();
+        let vis = Visualizador::novo(pdf.serializar().unwrap()).unwrap();
+        let _ = app.update(Msg::Aberto(Ok((pdf, vis))));
+        let _ = app.update(Msg::Girar(90));
+        let pasta = std::env::temp_dir().join(format!("featherpdf-medir-recuperacao-{}", std::process::id()));
+        std::fs::create_dir_all(&pasta).unwrap();
+        for minuto in 1..=4 {
+            let t = Instant::now();
+            let _ = app.update(Msg::Recuperar);
+            let janela = t.elapsed();
+            let (t, mut disco) = (Instant::now(), 0);
+            if app.recuperando {
+                recuperacao::gravar_em(&pasta, app.alterados().map(|(id, p)| (id, p.clone())).collect()).unwrap();
+                disco = std::fs::read_dir(&pasta).unwrap().flatten().map(|e| e.metadata().unwrap().len()).sum::<u64>() / 1024;
+                let estado = (app.scripts.rodada, app.alterados().map(|(id, _)| id).collect());
+                let _ = app.update(Msg::RecuperacaoGravada(Some(estado)));
+            }
+            println!("minuto {minuto}: janela {:.1} ms, fundo {:.0} ms, {disco} KB gravados", janela.as_secs_f64() * 1e3, t.elapsed().as_secs_f64() * 1e3);
+        }
+        let _ = std::fs::remove_dir_all(&pasta);
+    }
+
+    /// `cargo test -p featherpdf-pelicano medir_300_paginas -- --ignored --nocapture`: RAM de um PDF de 300 páginas com
+    /// texto e uma foto em cada (gerado aqui, apagado no fim), separando o lopdf, o hayro e o que é do app.
+    #[test]
+    #[ignore]
+    fn medir_300_paginas() {
+        alocador::configurar();
+        let rss = || { alocador::devolver(); mb_do_processo("VmRSS:") as i64 };
+        let mut pdf = pdf_de_300_paginas();
         let caminho = std::env::temp_dir().join(format!("featherpdf-medir-300-{}.pdf", std::process::id()));
         featherpdf_io::salvar_como(&mut pdf, &caminho).unwrap();
         let bytes = std::fs::read(&caminho).unwrap();
@@ -3763,7 +3875,7 @@ mod testes {
             let geracao = app.geracao;
             let _ = app.update(Msg::Desenhada { geracao, pagina, escala: 1.0, trecho: None, resultado });
         }
-        // `FEATHERPDF_CAPTURA_PAINEL=acessibilidade|tarja|assinar|marca|comentarios|folha|senha|comparar|leitura|comprimir|marcadores|regras|corrido`: com esse painel (ou diálogo) aberto.
+        // `FEATHERPDF_CAPTURA_PAINEL=acessibilidade|tarja|assinar|marca|comentarios|folha|senha|comparar|leitura|comprimir|marcadores|regras|corrido|opiniao|menu|pedirsenha`: com esse painel (ou diálogo) aberto.
         match std::env::var("FEATHERPDF_CAPTURA_PAINEL").as_deref() {
             Ok("acessibilidade") => { let _ = app.update(Msg::Preflight(preflight::Pf::Acessibilidade)); }
             Ok("tarja") => { let _ = app.update(Msg::AlternarPainel(Painel::Tarja)); }
@@ -3784,6 +3896,9 @@ mod testes {
             Ok("regras") => { let _ = app.update(Msg::Regras(regras_campos::Rg::Abrir)); }
             Ok("marcadores") => { let _ = app.update(Msg::AlternarPainel(Painel::Marcadores)); }
             Ok("comprimir") => { let _ = app.update(Msg::Prot(proteger::Pr::AbrirComprimir)); }
+            Ok("opiniao") => { let _ = app.update(Msg::AbrirOpiniao); }
+            Ok("menu") => { let _ = app.update(Msg::Menu); }
+            Ok("pedirsenha") => { let _ = app.update(Msg::Senha(desbloquear::Sb::Pedir(PathBuf::from("contrato.pdf"), None))); }
             Ok("leitura") => { let _ = app.update(Msg::Leitura); }
             Ok("corrido") => { let _ = app.update(Msg::Leitura); let _ = app.update(Msg::LeituraCorrida); }
             Ok("comparar") => {
@@ -3813,7 +3928,10 @@ mod testes {
         }
         // `FEATHERPDF_CAPTURA_PROPRIEDADES=1`: com a janela Propriedades do documento aberta.
         if std::env::var_os("FEATHERPDF_CAPTURA_PROPRIEDADES").is_some() { let _ = app.update(Msg::Prop(propriedades::Pp::Abrir)); }
-        let foto = |app: &App| capture(&app.view(), Size::new(1672.0, 941.0), 1.0, &app.theme(), &mut Renderer::new(), None);
+        // `FEATHERPDF_CAPTURA_JANELA=1280x600`: outro tamanho de janela.
+        let janela = std::env::var("FEATHERPDF_CAPTURA_JANELA").ok().and_then(|j| { let (l, a) = j.split_once('x')?; Some(Size::new(l.parse().ok()?, a.parse().ok()?)) })
+            .unwrap_or(Size::new(1672.0, 941.0));
+        let foto = |app: &App| capture(&app.view(), janela, 1.0, &app.theme(), &mut Renderer::new(), None);
         // `FEATHERPDF_CAPTURA_PDFA=2|3`: só a janela Converter, na tela do PDF/A (parte 2b ou 3b).
         if let Ok(parte) = std::env::var("FEATHERPDF_CAPTURA_PDFA") {
             let _ = app.update(Msg::Exp(exportar::Ex::Formato(exportar::Formato::PdfA)));

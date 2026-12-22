@@ -179,6 +179,7 @@ vectors and objects stay in the document.
 - JavaScript in the suite's macro sandbox (no files, no network).
 - Convert: FeatherSheet/Excel, Word/ODT, PowerPoint, PDF/A, text, Markdown, HTML and images.
 - Print through CUPS (`lp`) on Linux and the system printer on Windows; fields only, several pages per sheet, grayscale, two-sided.
+- *Menu ▸ Send feedback…* opens an email or GitHub draft for you to check and send; no telemetry, nothing is sent by itself.
 - **Atomic** saving: written to a temporary file and renamed only when the operation ends without error; symbolic
   links and the existing file's permissions are kept.
 - Heavy rendering off the window thread; stale results are dropped when the page, document or zoom change.

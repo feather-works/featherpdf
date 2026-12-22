@@ -181,6 +181,11 @@ pub fn modelo() -> &'static Catalogo {
                         m("Aparência (tema) e preferências dos documentos."),
                         m("Leitor de PDF padrão ▸ Tornar padrão: no Linux os PDFs passam a abrir no FeatherPDF com dois cliques; no Windows abre a tela de Aplicativos padrão já no FeatherPDF, para escolher .pdf."),
                     ]),
+                    topico("opiniao", "Enviar opinião", vec![
+                        t("Conte o que ajuda, o que atrapalha ou uma ideia."),
+                        m("☰ Menu ▸ Enviar opinião… (ou Configurações ▸ Sobre) abre um rascunho de e-mail ou de relato no GitHub, para você conferir e enviar; Copiar texto serve para mandar por outro caminho."),
+                        m("Nada sai sozinho do computador: vão só o seu texto, a nota, a versão do app e o sistema, e nunca o PDF aberto. O app pergunta uma única vez, depois de algumas aberturas."),
+                    ]),
                 ],
             },
             Secao {

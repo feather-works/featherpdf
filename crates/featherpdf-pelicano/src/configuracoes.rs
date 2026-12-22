@@ -30,10 +30,12 @@ pub struct Config {
     pub idioma: String,
     /// Ao abrir sem arquivo, volta com as abas (salvas em arquivo) de quando o app foi fechado. Desligado por padrão: privacidade.
     pub reabrir_abas: bool,
+    /// Aberturas sem arquivo, até a pergunta de opinião (`feather_ui::opiniao::ao_abrir`).
+    pub aberturas: u32,
 }
 
 impl Default for Config {
-    fn default() -> Self { Self { tema: Tema::Automatico, zoom: ZoomInicial::Manter, ferramentas: true, faixa: true, abrir_sites: true, idioma: String::new(), reabrir_abas: false } }
+    fn default() -> Self { Self { tema: Tema::Automatico, zoom: ZoomInicial::Manter, ferramentas: true, faixa: true, abrir_sites: true, idioma: String::new(), reabrir_abas: false, aberturas: 0 } }
 }
 
 #[derive(Debug, Clone)]
@@ -96,6 +98,7 @@ impl Config {
                 ("faixa", v) => c.faixa = v != "0",
                 ("sites", v) => c.abrir_sites = v != "0",
                 ("abas", v) => c.reabrir_abas = v == "1",
+                ("aberturas", v) => c.aberturas = v.parse().unwrap_or(0),
                 ("idioma", v) if crate::idioma::IDIOMAS.iter().any(|(cod, _)| *cod == v) => c.idioma = v.to_owned(),
                 _ => {}
             }
@@ -106,7 +109,7 @@ impl Config {
     fn texto(&self) -> String {
         let tema = match self.tema { Tema::Automatico => "auto", Tema::Claro => "claro", Tema::Escuro => "escuro" };
         let zoom = match self.zoom { ZoomInicial::Largura => "largura", ZoomInicial::Inteira => "inteira", ZoomInicial::Cem => "100", ZoomInicial::Manter => "manter" };
-        format!("tema={tema}\nzoom={zoom}\nferramentas={}\nfaixa={}\nsites={}\nidioma={}\nabas={}\n", self.ferramentas as u8, self.faixa as u8, self.abrir_sites as u8, self.idioma, self.reabrir_abas as u8)
+        format!("tema={tema}\nzoom={zoom}\nferramentas={}\nfaixa={}\nsites={}\nidioma={}\nabas={}\naberturas={}\n", self.ferramentas as u8, self.faixa as u8, self.abrir_sites as u8, self.idioma, self.reabrir_abas as u8, self.aberturas)
     }
 
     /// Falha ao gravar não atrapalha o uso: só a preferência não volta na próxima abertura.
@@ -233,6 +236,7 @@ impl App {
                 text(tr("Leitor e editor de PDF nativo da suíte FeatherWorks, em Rust.")).size(12.5),
                 text(tr("Os arquivos são abertos e processados no computador: sem conta, sem telemetria, sem envio de conteúdo. O OCR roda localmente.")).size(12.5),
                 text(tr("Tema, botões, menus e esta janela vêm da biblioteca feather-ui.")).size(12).color(muted),
+                button(text(tr("Enviar opinião…")).size(12.5)).padding([6u16, 13]).style(tema::estilo_botao_pequeno(false)).on_press(Msg::AbrirOpiniao),
                 feather_ui::creditos::colaboradores(),
             ].spacing(12).into(),
         };
@@ -250,7 +254,7 @@ mod testes {
     #[test]
     fn grava_e_le_de_volta() {
         let a = std::env::temp_dir().join(format!("featherpdf-config-{}.txt", std::process::id()));
-        let c = Config { tema: Tema::Escuro, zoom: ZoomInicial::Largura, ferramentas: false, faixa: false, abrir_sites: false, idioma: "en-US".into(), reabrir_abas: true };
+        let c = Config { tema: Tema::Escuro, zoom: ZoomInicial::Largura, ferramentas: false, faixa: false, abrir_sites: false, idioma: "en-US".into(), reabrir_abas: true, aberturas: 7 };
         std::fs::write(&a, c.texto()).unwrap();
         assert_eq!(Config::carregar_de(&a), c);
         // Arquivo estranho: o que não se entende fica no padrão.

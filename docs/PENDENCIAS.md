@@ -2,7 +2,26 @@
 
 ## Para o "New in" da próxima versão
 
-(vazio: o da 0.3.2 foi para o README em 16/12/2026)
+(entra no README na próxima versão; terminar com o aviso de contato@maragon.dev)
+
+- **Send feedback:** *Menu ▸ Send feedback…* (also in *Settings ▸ About*) opens an email or GitHub draft for you to check and send; nothing is sent by itself, and the open PDF never goes along. The app asks once, on the tenth start without a file.
+- **Password-protected PDFs from the start page:** the password box now shows up; before, opening one with no other document open showed nothing.
+- **Automatic recovery:** the copy is only made again when something changed, instead of cloning and writing the whole document every minute.
+- The Menu scrolls in a short window instead of cutting off its last items.
+
+## Rodada de 21/12/2026 (desempenho, usabilidade, opinião)
+
+- **Enviar opinião…** (`opiniao.rs`, diálogo comum `feather_ui::opiniao`): por cima de tudo, também na página inicial; as teclas
+  não chegam ao documento de trás. `aberturas` no `config.txt` conta só a abertura limpa (sem arquivo, sem abas nem cópias
+  voltando), então a pergunta da décima não é perdida; quem só abre por dois cliques num PDF não é perguntado. Fica aberto depois
+  de Enviar: o `xdg-open` não diz se havia programa de e-mail.
+- **Senha na página inicial:** `tela::janela` devolvia a página inicial antes de montar os diálogos, e o pedido de senha ficava
+  invisível sem documento aberto. Teste `pedido_de_senha_aparece_na_pagina_inicial` (falha no código de antes).
+- **Cópia de recuperação só quando mudou** (`App::copiado`: rodada das edições + documentos). Medido com `medir_recuperacao`
+  (300 páginas, 30 linhas e uma foto em cada; perfil de teste): cada minuto parado custava
+  15–20 ms na janela, 46–62 ms em fundo e 4 MB gravados; agora, zero nos três (a cópia sai só no minuto seguinte a uma mudança).
+- Fica: na página inicial a janela não tem as bordas de redimensionar (`tela::alcas` só entra com documento aberto); as buscas de
+  comandos e de recentes não ignoram acento ("relatorio" não acha "Relatório.pdf").
 
 ## Auditoria de 14/12 (código do dia), corrigido com teste
 
@@ -382,7 +401,7 @@ fundo em `~/.config/featherpdf/recuperacao/<id>-<nome>.pdf` (pasta 0700, `.tmp` 
 apaga as cópias de quem não está mais alterado; salvar (`Msg::Salvo`) e fechar a aba apagam a do documento; fechar a
 janela de propósito apaga a pasta. Na abertura, `recolher()` traz cada cópia como documento sem arquivo, nome
 "<nome> (recuperado).pdf", e apaga o arquivo (a cópia nova sai no minuto seguinte). Limites (`shortcut:`): PDF com
-senha fica sem cópia; copia mesmo sem mudança no último minuto. Teste `copia_volta_com_o_nome_e_some_quando_o_documento_sai`.
+senha fica sem cópia. Desde 21/12 só copia de novo se algo mudou. Teste `copia_volta_com_o_nome_e_some_quando_o_documento_sai`.
 Conferido em 24/11 com o app de verdade: `.txt` aberto (documento não salvo), cópia em 1 min, `kill -9`, reabrir sem argumento → volta "queda (recuperado)"; no tique seguinte a cópia nova existe e a pasta da execução que caiu some.
 Revisto no mesmo dia (auditoria): cada execução tem a sua pasta (`recuperacao/<pid>-<ms>/`) presa por `File::try_lock`;
 na abertura só se lê a pasta com a trava solta (duas janelas do app não pegam nem apagam as cópias uma da outra); a
