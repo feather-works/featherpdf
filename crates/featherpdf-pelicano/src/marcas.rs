@@ -311,7 +311,7 @@ impl App {
                 let mut campos = row![].spacing(4);
                 for (rotulo, c) in CAMPOS { campos = campos.push(button(text(tr(rotulo)).size(11.5)).padding([3, 7]).style(tema::estilo_botao_pequeno(false)).on_press(mc(Mc::Campo(c)))); }
                 corpo = corpo.push(text(trf!("Inserir campo em \"{}\":", tr(LUGARES[e.ultimo]))).size(12).color(muted))
-                    .push(scrollable(campos).direction(Direction::Horizontal))
+                    .push(campos.wrap())
                     .push(campo_num(tr("Tamanho (pt)"), &e.tamanho_cr, Mc::TamanhoCr))
                     .push(dlg::secao(tr("Cor")))
                     .push(row(CORES.iter().enumerate().map(|(i, (_, c))| amostra(*c, i == e.cor_cr, mc(Mc::CorCr(i))))).spacing(8));

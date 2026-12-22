@@ -9,11 +9,16 @@
 - **Automatic recovery:** the copy is only made again when something changed, instead of cloning and writing the whole document every minute.
 - The Menu scrolls in a short window instead of cutting off its last items.
 - The window can be resized by its edges on the home page too, not only with a document open.
+- **Comments panel:** every button is visible again (no large gap, no scroll bar over Reply), and documents with thousands of comments no longer slow the window down (100 at a time, with "Show more").
 - **Search ignores accents** in recent files, commands, tools and comments: "relatorio" finds "Relatório.pdf".
 - **Bookmarks panel in large PDFs:** with more than 300 bookmarks, the panel no longer slows the whole window down; each one takes a single line, with the full title in the tooltip.
 
 ## Rodada de 22/12/2026 (desempenho)
 
+- **Painel Comentários:** as fileiras de botões quebram linha (`wrap`) em vez de rolar para o lado: a rolagem deixava um vão de meia
+  tela sob os filtros e cobria "Responder"; o mesmo nos campos de Cabeçalho e rodapé. A lista monta 100 comentários por vez
+  (`revisao::LOTE`, "Mostrar mais"). `medir_comentarios`, 2000 comentários e 1000 respostas: 150 → 26 ms por quadro. Fica: as
+  anotações são relidas a cada quadro (7 ms). Teste `painel_de_comentarios_mostra_em_lotes`.
 - **Bordas na página inicial:** `tela::alcas` agora entra também sem documento aberto. Teste `a_pagina_inicial_redimensiona_pelas_bordas`.
 - **Buscas sem acento** (`feather_ui::ajuda::normalizar`): recentes, pesquisa de comandos, ferramentas e filtro de comentários; "relatorio"
   acha "Relatório.pdf". Teste `comando_se_acha_sem_acento`.

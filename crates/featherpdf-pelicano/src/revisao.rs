@@ -15,6 +15,9 @@ use crate::{App, Msg};
 /// Cores para trocar a de um comentário: amarelo, vermelho, azul, verde, preto.
 const CORES_COMENTARIO: [[f32; 3]; 5] = [[1.0, 0.85, 0.2], [0.85, 0.15, 0.13], [0.1, 0.35, 0.85], [0.13, 0.55, 0.27], [0.0, 0.0, 0.0]];
 
+/// Quantos comentários o painel monta de cada vez (a altura de cada cartão varia: `virtual_list` não serve).
+pub(crate) const LOTE: usize = 100;
+
 /// Filtro por estado: todos, só os sem estado (abertos) ou um estado do PDF.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum FiltroEstado { #[default] Todos, Abertos, Estado(&'static str) }
@@ -27,12 +30,16 @@ pub struct Revisao {
     pub respondendo: Option<((u32, usize), String)>,
     /// A caixa aberta edita o texto do próprio comentário em vez de responder.
     pub editando: bool,
+    /// Quantos comentários aparecem além do primeiro lote ("Mostrar mais").
+    pub a_mais: usize,
 }
 
 #[derive(Debug, Clone)]
 pub enum Rv {
     Filtro(String),
     Estado(FiltroEstado),
+    /// Mostra o próximo lote da lista.
+    MostrarMais,
     Responder(u32, usize),
     /// Editar o texto do comentário (página, índice, texto atual).
     Editar(u32, usize, String),
@@ -94,13 +101,14 @@ impl App {
     pub fn update_revisao(&mut self, m: Rv) -> Task<Msg> {
         let r = &mut self.revisao;
         match m {
-            Rv::Filtro(t) => r.filtro = t,
+            Rv::Filtro(t) => { r.filtro = t; r.a_mais = 0; }
+            Rv::MostrarMais => r.a_mais += LOTE,
             Rv::CopiarTexto(t) => { self.status = tr("Texto do comentário copiado.").into(); return Task::write_clipboard(t); }
             Rv::Vizinho(frente) => return match self.pagina_com_comentario(frente) {
                 Some(p) => self.update_interno(Msg::IrPagina(p)),
                 None => { self.status = tr(if frente { "Nenhum comentário depois desta página." } else { "Nenhum comentário antes desta página." }).into(); Task::none() }
             },
-            Rv::Estado(e) => r.estado = e,
+            Rv::Estado(e) => { r.estado = e; r.a_mais = 0; }
             Rv::Responder(p, i) => { r.respondendo = Some(((p, i), String::new())); r.editando = false; return crate::focar(id_resposta()); }
             Rv::Editar(p, i, atual) => { r.respondendo = Some(((p, i), atual)); r.editando = true; return crate::focar(id_resposta()); }
             Rv::Texto(t) => if let Some((_, v)) = &mut r.respondendo { *v = t },
@@ -178,7 +186,7 @@ impl App {
     pub fn painel_comentarios(&self) -> Element<'_, Msg> {
         let muted = tema::COR_TEXTO_MUTED();
         let r = &self.revisao;
-        // shortcut: relê as anotações a cada desenho do painel; guardar a lista se PDF com milhares de comentários pesar.
+        // shortcut: relê as anotações a cada desenho do painel (7 ms com 3000); guardar a lista se pesar.
         let lista = self.aberto.as_ref().map(|a| a.pdf.anotacoes()).unwrap_or_default();
         let filtro = feather_ui::ajuda::normalizar(&r.filtro);
         let principais: Vec<&Anotacao> = lista.iter().filter(|a| a.responde_a.is_none()).filter(|a| combina(&lista, a, &filtro))
@@ -194,21 +202,21 @@ impl App {
         for (k, v) in ESTADOS.iter().take(3) { chips = chips.push(chip(v, FiltroEstado::Estado(k))); }
         let topo = column![
             text_input(tr("Filtrar por texto, autor ou tipo"), &r.filtro).on_input(|t| Msg::Rev(Rv::Filtro(t))).padding([5, 8]).size(13),
-            scrollable(chips).direction(Direction::Horizontal),
+            chips.wrap(),
             row![
                 text(trf!("{} de {}", principais.len(), lista.iter().filter(|a| a.responde_a.is_none()).count())).size(12).color(muted),
-                Space::with_width(Length::FILL),
                 button(text(tr("CSV…")).size(12)).padding([3, 8]).style(tema::estilo_botao_pequeno(false))
                     .on_press_maybe((!lista.is_empty()).then_some(Msg::Rev(Rv::Exportar))),
                 button(text(tr("Resumo PDF…")).size(12)).padding([3, 8]).style(tema::estilo_botao_pequeno(false))
                     .on_press_maybe((!lista.is_empty()).then_some(Msg::Rev(Rv::Resumo))),
                 button(text(tr("Para o FeatherSheet")).size(12)).padding([3, 8]).style(tema::estilo_botao_pequeno(false))
                     .on_press_maybe((!lista.is_empty()).then_some(Msg::Rev(Rv::ParaSheet))),
-            ].spacing(4).align_y(Align::Center),
+            ].spacing(4).align_y(Align::Center).wrap(),
         ].spacing(6);
 
         let mut col = column![].spacing(6);
-        for a in &principais {
+        let mostrados = LOTE + r.a_mais;
+        for a in principais.iter().take(mostrados) {
             let (pagina, indice) = (a.pagina, a.indice);
             let estado = estado_atual(&lista, a);
             let mut cab = row![text(tr(a.tipo)).size(12).color(muted)].spacing(6).align_y(Align::Center);
@@ -269,7 +277,7 @@ impl App {
                         acoes = acoes.push(button(text(format!("{:.0}%", v * 100.0)).size(11.5)).padding([3, 6]).style(tema::estilo_botao_pequeno(ativo))
                             .on_press(Msg::Rev(Rv::Opacidade(pagina, indice, v))));
                     }
-                    cartao = cartao.push(scrollable(acoes).direction(Direction::Horizontal));
+                    cartao = cartao.push(acoes.wrap());
                     // Cor (e espessura no desenho à mão): um passo de Ctrl+Z cada; carimbo e figura têm a cor do sentido.
                     if !matches!(a.tipo, "Carimbo") {
                         let mut cores = row![].spacing(3).align_y(Align::Center);
@@ -296,6 +304,10 @@ impl App {
                 background: Some(Background::Color(tema::COR_PAINEL())),
                 border: Border { color: tema::COR_BORDA(), width: 1.0, radius: [6.0; 4] }, ..Default::default()
             }));
+        }
+        if principais.len() > mostrados {
+            col = col.push(button(text(trf!("Mostrar mais {}", LOTE.min(principais.len() - mostrados))).size(12.5)).padding([6, 10])
+                .style(tema::estilo_botao_secundario).on_press(Msg::Rev(Rv::MostrarMais)));
         }
         if lista.is_empty() {
             col = col.push(text(tr("Nenhum comentário. Use Destacar, Nota, Caixa de texto, Desenhar ou Carimbo na aba Comentar.")).size(13).color(muted));

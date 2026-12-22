@@ -3162,7 +3162,7 @@ mod testes {
         let (mut r, mut st) = (Renderer::new(), pelicano::States::default());
         let (tema, janela) = (app.theme(), Size::new(900.0, 600.0));
         r.begin(janela, 1.0, tema.background);
-        let no = pelicano::layout(&tela, janela, &mut r, &mut st, &tema);
+        let no = pelicano::layout(&tela, janela, &mut r, &st, &tema);
         let mut puxa = |x: f32, y: f32| {
             let (mut msgs, mut cmds, mut area) = (Vec::new(), Vec::new(), pelicano::MemoryClipboard::default());
             let mut cx = pelicano::EventCx { renderer: &mut r, states: &mut st, cursor: Some(Point::new(x, y)), messages: &mut msgs,
@@ -3697,6 +3697,68 @@ mod testes {
             app.painel = None;
             app.aba = Aba::Paginas;
             medir(&app, "organizador");
+        }
+    }
+
+    #[test]
+    fn painel_de_comentarios_mostra_em_lotes() {
+        use pelicano::App as _;
+        let mut app = com_a4();
+        let pdf = &mut app.aberto.as_mut().unwrap().pdf;
+        for i in 0..230 {
+            pdf.anotar(1, &featherpdf_core::AnotacaoNova::Nota { ponto: (40.0, 700.0), texto: format!("nota {i}") }, "Ana").unwrap();
+        }
+        app.painel = Some(Painel::Comentarios);
+        let cartoes = |app: &App| {
+            let (mut r, st, tema, janela) = (Renderer::new(), pelicano::States::default(), app.theme(), Size::new(1400.0, 60000.0));
+            r.begin(janela, 1.0, tema.background);
+            let el = app.view();
+            let no = pelicano::layout(&el, janela, &mut r, &st, &tema);
+            let arvore = pelicano::access_tree(&el, &no, &mut r, &st, &tema, "");
+            arvore.nodes.iter().filter(|(_, n)| n.label() == Some(tr("Responder"))).count()
+        };
+        assert_eq!(cartoes(&app), 100);
+        let _ = app.update(Msg::Rev(revisao::Rv::MostrarMais));
+        assert_eq!(cartoes(&app), 200);
+        let _ = app.update(Msg::Rev(revisao::Rv::MostrarMais));
+        assert_eq!(cartoes(&app), 230);
+        // Trocar o filtro volta ao começo.
+        let _ = app.update(Msg::Rev(revisao::Rv::Filtro("nota".into())));
+        assert_eq!(cartoes(&app), 100);
+    }
+
+    /// Como `medir_paineis`: quanto custa um quadro do painel Comentários (20 por página, metade com resposta).
+    #[test]
+    #[ignore]
+    fn medir_comentarios() {
+        use pelicano::App as _;
+        for paginas in [3u32, 100] {
+            let (mut app, _) = App::novo();
+            let mut pdf = featherpdf_io::criar_a4().unwrap();
+            for n in 2..=paginas { pdf.inserir_em_branco(n).unwrap(); }
+            for p in 1..=paginas {
+                for i in 0..20 {
+                    pdf.anotar(p, &featherpdf_core::AnotacaoNova::Nota { ponto: (40.0, 800.0 - i as f32 * 35.0), texto: format!("Conferir o valor da cláusula {i} da página {p}") }, "Ana").unwrap();
+                }
+                for i in 0..10 { pdf.responder(p, i, "Conferido com o contrato", "Bia").unwrap(); }
+            }
+            let vis = Visualizador::novo(pdf.serializar().unwrap()).unwrap();
+            let _ = app.update(Msg::Aberto(Ok((pdf, vis))));
+            let mut desenho = Renderer::new();
+            let mut meio = |nome: &str, f: &mut dyn FnMut(usize)| {
+                let mut tempos: Vec<f64> = (0..7).map(|i| { let t = Instant::now(); f(i); t.elapsed().as_secs_f64() * 1e3 }).collect();
+                tempos.sort_by(f64::total_cmp);
+                println!("{} comentários: {nome}: {:.1} ms", paginas * 20, tempos[3]);
+            };
+            meio("só ler as anotações", &mut |_| { std::hint::black_box(app.aberto.as_ref().unwrap().pdf.anotacoes()); });
+            for (nome, p) in [("sem painel", None), ("comentários", Some(Painel::Comentarios))] {
+                app.painel = p;
+                meio(&format!("{nome}, montar"), &mut |_| { std::hint::black_box(app.view()); });
+                meio(&format!("{nome}, quadro"), &mut |i| {
+                    let png = capture(&app.view(), Size::new(1400.0, 850.0), 1.0, &app.theme(), &mut desenho, None);
+                    if let (0, Ok(d)) = (i, std::env::var("FEATHERPDF_FOTOS")) { std::fs::write(format!("{d}/{} {nome}.png", paginas * 20), png).unwrap(); }
+                });
+            }
         }
     }
 
