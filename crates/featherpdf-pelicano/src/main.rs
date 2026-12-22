@@ -3642,6 +3642,44 @@ mod testes {
         pdf
     }
 
+    /// `cargo test --profile medir -p featherpdf-pelicano medir_paineis -- --ignored --nocapture`: quanto custa um quadro
+    /// com 20 e com 1000 páginas, em cada painel que tem uma linha por página ou marcador. `FEATHERPDF_FOTOS=pasta` guarda as telas.
+    #[test]
+    #[ignore]
+    fn medir_paineis() {
+        use pelicano::App as _;
+        for paginas in [20u32, 1000] {
+            let (mut app, _) = App::novo();
+            let mut pdf = featherpdf_io::criar_a4().unwrap();
+            for n in 2..=paginas { pdf.inserir_em_branco(n).unwrap(); }
+            let vis = Visualizador::novo(pdf.serializar().unwrap()).unwrap();
+            let _ = app.update(Msg::Aberto(Ok((pdf, vis))));
+            app.navegacao.marcadores = (0..paginas * 2).map(|i| featherpdf_core::Marcador {
+                nivel: 1 + (i % 3) as usize, titulo: format!("Capítulo {i} com um título de tamanho normal"), pagina: i / 2 + 1, topo: None }).collect();
+            let mut desenho = Renderer::new();
+            let mut medir = |app: &App, nome: &str| {
+                let mut tempos: Vec<f64> = (0..7).map(|i| {
+                    let t = Instant::now();
+                    let png = capture(&app.view(), Size::new(1400.0, 850.0), 1.0, &app.theme(), &mut desenho, None);
+                    let gasto = t.elapsed().as_secs_f64() * 1e3;
+                    if let (0, Ok(d)) = (i, std::env::var("FEATHERPDF_FOTOS")) { std::fs::write(format!("{d}/{paginas} {nome}.png"), png).unwrap(); }
+                    gasto
+                }).collect();
+                tempos.sort_by(f64::total_cmp);
+                println!("{paginas} páginas: {nome}: {:.1} ms", tempos[3]);
+            };
+            app.painel = None;
+            medir(&app, "sem painel");
+            for (nome, p) in [("miniaturas", Painel::Miniaturas), ("marcadores", Painel::Marcadores)] {
+                app.painel = Some(p);
+                medir(&app, nome);
+            }
+            app.painel = None;
+            app.aba = Aba::Paginas;
+            medir(&app, "organizador");
+        }
+    }
+
     /// `cargo test -p featherpdf-pelicano medir_recuperacao -- --ignored --nocapture`: quanto custa cada minuto parado com um
     /// PDF de 300 páginas alterado: a parte na thread da janela, a parte em fundo e o que vai para o disco.
     #[test]

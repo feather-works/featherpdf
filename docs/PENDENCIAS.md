@@ -8,6 +8,13 @@
 - **Password-protected PDFs from the start page:** the password box now shows up; before, opening one with no other document open showed nothing.
 - **Automatic recovery:** the copy is only made again when something changed, instead of cloning and writing the whole document every minute.
 - The Menu scrolls in a short window instead of cutting off its last items.
+- **Bookmarks panel in large PDFs:** with more than 300 bookmarks, the panel no longer slows the whole window down; each one takes a single line, with the full title in the tooltip.
+
+## Rodada de 22/12/2026 (desempenho)
+
+- **Marcadores:** acima de 300 (`MARCADORES_INTEIROS`) a lista só monta os que estão à vista (`virtual_list`, altura fixa, título com
+  reticências e inteiro na dica); até 300, título comprido continua quebrando linha. Medido com `medir_paineis` (1000 páginas, 2000
+  marcadores, janela 1400×850): 90 → 20 ms por quadro. Sem painel 16, miniaturas 22 e organizador 22 ms: ficam como estão.
 
 ## Rodada de 21/12/2026 (desempenho, usabilidade, opinião)
 

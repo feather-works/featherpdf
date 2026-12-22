@@ -149,6 +149,11 @@ pub(crate) fn caminho_para_link(arquivo: &std::path::Path, pdf: Option<&std::pat
     c.to_string_lossy().replace('\\', "/")
 }
 
+/// Acima disto o painel Marcadores mostra um por linha (título comprido com reticências e inteiro na dica).
+const MARCADORES_INTEIROS: usize = 300;
+/// Altura de cada um na lista de muitos: texto 13 e as folgas do botão, mais 1 de vão.
+const ALTURA_MARCADOR: f32 = 26.0;
+
 impl App {
     /// Vai à página `p` e, com `topo` (/XYZ, /FitH… de marcador ou link), rola até essa altura, não só até a página.
     /// No texto corrido, o IrPagina já basta (lá não há página desenhada).
@@ -459,20 +464,29 @@ impl App {
         let atual_i = nv.escolhido.or_else(|| nv.marcadores.iter().enumerate().filter(|(_, m)| m.pagina > 0 && m.pagina <= self.pagina)
             .max_by_key(|(i, m)| (m.pagina, *i)).map(|(i, _)| i));
         corpo = corpo.push(text_input(tr("Procurar nos marcadores"), &nv.filtro).on_input(|t| Msg::Nav(Nv::Filtro(t))).padding([5, 8]).size(13));
-        let mut lista = column![].spacing(1);
-        let mut mostrados = 0;
-        for (i, m) in nv.marcadores.iter().enumerate() {
-            if !nv.filtro.trim().is_empty() && featherpdf_core::achar_sem_caixa(&m.titulo, nv.filtro.trim()).is_empty() { continue; }
-            mostrados += 1;
-            let atual = Some(i) == atual_i;
-            lista = lista.push(button(row![
+        let filtro = nv.filtro.trim();
+        let visiveis: Vec<usize> = nv.marcadores.iter().enumerate()
+            .filter(|(_, m)| filtro.is_empty() || !featherpdf_core::achar_sem_caixa(&m.titulo, filtro).is_empty()).map(|(i, _)| i).collect();
+        if visiveis.is_empty() {
+            return corpo.push(text(trf!("Nenhum marcador com “{}”.", filtro)).size(13).color(muted)).into();
+        }
+        // Muitos (livro, norma técnica): só os que estão à vista são montados, e para isso cada um ocupa uma linha só.
+        let muitos = visiveis.len() > MARCADORES_INTEIROS;
+        let total = visiveis.len();
+        let linha = move |k: usize| -> Element<'_, Msg> {
+            let i = visiveis[k];
+            let m = &nv.marcadores[i];
+            let titulo = text(m.titulo.clone()).size(13).width(Length::FILL);
+            let b = button(row![
                 Space::with_width(((m.nivel - 1).min(6) * 14) as f32),
-                text(m.titulo.clone()).size(13).width(Length::FILL),
+                if muitos { titulo.no_wrap().ellipsis() } else { titulo },
                 text(if m.pagina > 0 { m.pagina.to_string() } else { String::new() }).size(12).color(muted),
             ].spacing(6).align_y(Align::Center)).width(Length::FILL).padding([4, 6])
-                .style(tema::estilo_botao_pequeno(atual)).on_press(Msg::Nav(Nv::Escolher(i))));
-        }
-        if mostrados == 0 { lista = lista.push(text(trf!("Nenhum marcador com “{}”.", nv.filtro.trim())).size(13).color(muted)); }
+                .style(tema::estilo_botao_pequeno(Some(i) == atual_i)).on_press(Msg::Nav(Nv::Escolher(i)));
+            if muitos { tooltip(b, m.titulo.as_str(), TooltipPosition::Bottom).style(tema::estilo_dica).into() } else { b.into() }
+        };
+        let lista: Element<'_, Msg> = if muitos { pelicano::widget::virtual_list(total, ALTURA_MARCADOR, linha).into() }
+            else { column((0..total).map(linha)).spacing(1).into() };
         corpo.push(scrollable(lista).height(Length::FILL)).into()
     }
 
