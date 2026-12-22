@@ -3155,6 +3155,26 @@ mod testes {
     }
 
     #[test]
+    fn a_pagina_inicial_redimensiona_pelas_bordas() {
+        use pelicano::App as _;
+        let (app, _) = App::novo();
+        let tela = app.view();
+        let (mut r, mut st) = (Renderer::new(), pelicano::States::default());
+        let (tema, janela) = (app.theme(), Size::new(900.0, 600.0));
+        r.begin(janela, 1.0, tema.background);
+        let no = pelicano::layout(&tela, janela, &mut r, &mut st, &tema);
+        let mut puxa = |x: f32, y: f32| {
+            let (mut msgs, mut cmds, mut area) = (Vec::new(), Vec::new(), pelicano::MemoryClipboard::default());
+            let mut cx = pelicano::EventCx { renderer: &mut r, states: &mut st, cursor: Some(Point::new(x, y)), messages: &mut msgs,
+                window: &mut cmds, redraw: false, clipboard: &mut area };
+            pelicano::dispatch(&tela, &no, &pelicano::Event::MousePressed(pelicano::MouseButton::Left), &mut cx);
+            msgs.iter().any(|m| matches!(m, Msg::Puxar(_)))
+        };
+        assert!(puxa(898.0, 300.0) && puxa(1.0, 300.0) && puxa(450.0, 598.0) && puxa(895.0, 595.0));
+        assert!(!puxa(450.0, 300.0), "o meio da tela não é borda");
+    }
+
+    #[test]
     fn ctrl_shift_t_lembra_a_aba_fechada_e_pula_arquivo_sumido() {
         let mut app = com_a4();
         let _ = app.update(Msg::AbrirPasta);

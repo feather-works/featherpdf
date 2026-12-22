@@ -8,11 +8,13 @@
 - **Password-protected PDFs from the start page:** the password box now shows up; before, opening one with no other document open showed nothing.
 - **Automatic recovery:** the copy is only made again when something changed, instead of cloning and writing the whole document every minute.
 - The Menu scrolls in a short window instead of cutting off its last items.
+- The window can be resized by its edges on the home page too, not only with a document open.
 - **Search ignores accents** in recent files, commands, tools and comments: "relatorio" finds "Relatório.pdf".
 - **Bookmarks panel in large PDFs:** with more than 300 bookmarks, the panel no longer slows the whole window down; each one takes a single line, with the full title in the tooltip.
 
 ## Rodada de 22/12/2026 (desempenho)
 
+- **Bordas na página inicial:** `tela::alcas` agora entra também sem documento aberto. Teste `a_pagina_inicial_redimensiona_pelas_bordas`.
 - **Buscas sem acento** (`feather_ui::ajuda::normalizar`): recentes, pesquisa de comandos, ferramentas e filtro de comentários; "relatorio"
   acha "Relatório.pdf". Teste `comando_se_acha_sem_acento`.
 - **Marcadores:** acima de 300 (`MARCADORES_INTEIROS`) a lista só monta os que estão à vista (`virtual_list`, altura fixa, título com
@@ -32,7 +34,6 @@
   15–20 ms na janela, 46–62 ms em fundo e 4 MB gravados; agora, zero nos três (a cópia sai só no minuto seguinte a uma mudança).
 - **Texto longo da opinião (auditoria de 21/12, corrigido):** a caixa não é mais cortada; só o rascunho, com aviso para usar *Copiar texto*
   (feather-ui `cca17a1`).
-- Fica: na página inicial a janela não tem as bordas de redimensionar (`tela::alcas` só entra com documento aberto).
 
 ## Auditoria de 14/12 (código do dia), corrigido com teste
 

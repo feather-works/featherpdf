@@ -82,7 +82,7 @@ pub(crate) fn texto_corrido(t: &str) -> String {
 }
 
 pub fn janela(app: &App) -> Element<'_, Msg> {
-    if app.aberto.is_none() { return app.com_opiniao(app.com_pedido_senha(app.view_inicio())); }
+    if app.aberto.is_none() { return app.com_opiniao(stack![app.com_pedido_senha(app.view_inicio()), alcas(Msg::Puxar)].into()); }
     let corpo: Element<'_, Msg> = if app.apresentacao.is_some() {
         match ir_para_pagina(app) {
             Some(campo) => stack![mesa(app), container(campo).width(Length::FILL).align_x(Align::End).padding(12u16)].into(),
