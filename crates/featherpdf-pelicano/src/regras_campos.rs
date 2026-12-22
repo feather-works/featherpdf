@@ -298,6 +298,6 @@ impl App {
             corpo = corpo.push(lista).push(button(text(tr("Por linhas (de cima para baixo)")).size(12)).padding([4, 10]).width(Length::FILL)
                 .style(tema::estilo_botao_pequeno(false)).on_press(Msg::Regras(Rg::PorLinhas)));
         }
-        scrollable(corpo.padding([0, 4])).height(Length::FILL).into()
+        scrollable(corpo.padding(Padding { top: 0.0, right: 10.0, bottom: 0.0, left: 4.0 })).height(Length::FILL).into()
     }
 }

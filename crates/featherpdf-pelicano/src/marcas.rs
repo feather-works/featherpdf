@@ -336,6 +336,6 @@ impl App {
         let mut botoes = row![Space::with_width(Length::FILL)].spacing(8);
         botoes = botoes.push(dlg::botao_secundario(tr("Remover"), paginas_ok.then_some(mc(Mc::Remover))));
         corpo = corpo.push(botoes.push(dlg::botao_primario(tr("Aplicar"), (pronto && paginas_ok).then_some(mc(Mc::Aplicar)))));
-        scrollable(corpo.padding([0, 4])).height(Length::FILL).into()
+        scrollable(corpo.padding(Padding { top: 0.0, right: 10.0, bottom: 0.0, left: 4.0 })).height(Length::FILL).into()
     }
 }

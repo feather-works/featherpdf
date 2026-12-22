@@ -797,7 +797,7 @@ fn itens_ferramentas(app: &App) -> Vec<Item> {
 }
 
 fn cabecalho_painel<'a>(titulo: &'a str, fechar: Msg) -> Element<'a, Msg> {
-    row![text(tr(titulo)).size(16).font(Font::SEMIBOLD), horizontal_space(),
+    row![text(tr(titulo)).size(16).font(Font::SEMIBOLD).width(Length::FILL),
         botao_icone(icone("x", 17.), tr("Fechar painel"), Some(fechar), false)].align(Align::Center).into()
 }
 

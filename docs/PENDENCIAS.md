@@ -16,6 +16,9 @@
 
 ## Rodada de 22/12/2026 (desempenho)
 
+- **Painéis conferidos por imagem** (`fotografar_paineis`, os 24 na largura de fábrica): a barra de rolagem não cobre mais campos e
+  cartões (Marcas, Regras, Comentários), título comprido quebra linha em vez de empurrar o X, e a lista vazia da Tarja ganhou margem.
+  Só o estado vazio da maioria foi visto; faltam os painéis cheios e a largura mínima.
 - **Data no fuso do computador:** as três leituras de data ignoravam o fuso escrito no PDF; comentário saía 3 h adiantado e a
   assinatura das 21h30 aparecia no dia seguinte. Agora todas passam por `propriedades::data_no_fuso`; a gravação já era certa (UTC).
 - **Painel Comentários:** as fileiras de botões quebram linha (`wrap`) em vez de rolar para o lado: a rolagem deixava um vão de meia

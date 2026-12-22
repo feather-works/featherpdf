@@ -3738,6 +3738,9 @@ mod testes {
         for p in [Miniaturas, Marcadores, Links, Camadas, Anexos, Texto, Medidas, Tarja, Assinar, Assinaturas, Paginas, Marcas, Sanitizar,
             Preflight, Imagem, RegrasCampos, Versoes, Comparar, Regiao, Reconhecer, Scripts, Equacao, Tabelas, Comentarios] {
             let mut app = com_a4();
+            for i in 0..5 {
+                app.aberto.as_mut().unwrap().pdf.anotar(1, &featherpdf_core::AnotacaoNova::Nota { ponto: (40.0, 700.0), texto: format!("nota {i}") }, "Ana").unwrap();
+            }
             app.painel = Some(p);
             let png = capture(&app.view(), Size::new(1280.0, 800.0), 1.0, &app.theme(), &mut Renderer::new(), None);
             std::fs::write(format!("{pasta}/{p:?}.png"), png).unwrap();

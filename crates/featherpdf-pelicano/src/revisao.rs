@@ -314,7 +314,7 @@ impl App {
         } else if principais.is_empty() {
             col = col.push(text(tr("Nenhum comentário com esse filtro.")).size(13).color(muted));
         }
-        column![topo, scrollable(col).height(Length::FILL)].spacing(10).into()
+        column![topo, scrollable(col.padding(Padding { top: 0.0, right: 10.0, bottom: 0.0, left: 0.0 })).height(Length::FILL)].spacing(10).into()
     }
 }
 

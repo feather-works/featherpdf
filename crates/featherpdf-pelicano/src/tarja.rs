@@ -209,7 +209,7 @@ impl App {
             ].spacing(6).align_y(Align::Center)).padding([5, 8]));
         }
         if t.marcas.is_empty() {
-            lista = lista.push(text(tr("Arraste na página com Marcar área, busque um texto ou use Padrões.")).size(13).color(muted));
+            lista = lista.push(container(text(tr("Arraste na página com Marcar área, busque um texto ou use Padrões.")).size(13).color(muted)).padding([6, 10]));
         }
         let busca = row![
             text_input(tr("Buscar texto para tarjar"), &t.busca).id(id_busca()).on_input(|s| Msg::Tarja(Tj::Busca(s)))
