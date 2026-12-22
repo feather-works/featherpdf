@@ -63,7 +63,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use feather_ui::{atalhos, cromo, janelas::Janelas, marca, tema};
-use featherpdf_core::DocumentoPdf;
+use featherpdf_core::{DocumentoPdf, Historico};
 use featherpdf_io::Visualizador;
 use idioma::tr;
 use pelicano::*;
@@ -86,7 +86,7 @@ const PASSO_RODA: f32 = 40.0;
 const LIMITE_DESFAZER: usize = 20;
 /// PDF danificado que abriu refazendo a tabela de objetos (ou com páginas faltando).
 const REPARADO: &str = "Este PDF estava danificado e foi recuperado ao abrir: confira as páginas e salve com outro nome (o original fica como está).";
-/// Teto do Ctrl+Z pelo peso: 20 cópias de um PDF de 200 MB não cabem na memória.
+/// Teto do Ctrl+Z pelo peso: cada passo guarda só o que mudou, mas trocar as imagens de um PDF grande pesa.
 const LIMITE_DESFAZER_BYTES: usize = 512 << 20;
 
 /// Regravar o arquivo inteiro invalida as assinaturas: com elas, só "Salvar como". Todo
@@ -101,13 +101,6 @@ fn original_sem_assinatura(d: &std::path::Path) -> Result<(), (bool, String)> {
     }
 }
 
-/// Tira os passos mais antigos até caber em `LIMITE_DESFAZER` passos e `teto` bytes (fica ao menos um).
-fn aparar_historico(historico: &mut Vec<DocumentoPdf>, teto: usize) {
-    let mut peso: usize = historico.iter().map(DocumentoPdf::peso_na_memoria).sum();
-    while historico.len() > LIMITE_DESFAZER || (peso > teto && historico.len() > 1) {
-        peso -= historico.remove(0).peso_na_memoria();
-    }
-}
 pub const ID_MESA: &str = "featherpdf.mesa";
 /// A rolagem do texto corrido da leitura (volta ao topo a cada página).
 pub const ID_CORRIDO: &str = "featherpdf.corrido";
@@ -399,8 +392,8 @@ impl Aberto {
 /// Documento de uma aba que não está na frente: volta para a tela como estava.
 pub struct Guia {
     aberto: Aberto,
-    historico: Vec<DocumentoPdf>,
-    refeitos: Vec<DocumentoPdf>,
+    historico: Historico,
+    refeitos: Historico,
     zoom: f32,
     disposicao: Disposicao,
     pagina: u32,
@@ -417,8 +410,8 @@ pub struct App {
     pub org: organizar::Organizador,
     pub modificadores: Modifiers,
     /// Estado anterior a cada mudança de estrutura (Ctrl+Z) e o que foi desfeito (Ctrl+Y).
-    historico: Vec<DocumentoPdf>,
-    refeitos: Vec<DocumentoPdf>,
+    historico: Historico,
+    refeitos: Historico,
     /// O documento da frente. Sempre há um: fechar o último deixa um A4 em branco.
     pub aberto: Option<Aberto>,
     /// As abas de documento; `None` no lugar da que está na frente (ela vive nos campos).
@@ -616,8 +609,8 @@ impl App {
             ultima_edicao_ok: true,
             org: organizar::Organizador::default(),
             modificadores: Modifiers::default(),
-            historico: Vec::new(),
-            refeitos: Vec::new(),
+            historico: Historico::default(),
+            refeitos: Historico::default(),
             aberto: None,
             guias: vec![None],
             fechadas: Vec::new(),
@@ -1034,9 +1027,8 @@ impl App {
     fn guardar_desfazer(&mut self, antes: DocumentoPdf) {
         self.historico.push(antes);
         // O teto vale para o app todo: o Ctrl+Z das outras abas também ocupa memória.
-        let outras: usize = self.guias.iter().flatten().flat_map(|g| g.historico.iter().chain(&g.refeitos))
-            .map(DocumentoPdf::peso_na_memoria).sum();
-        aparar_historico(&mut self.historico, LIMITE_DESFAZER_BYTES.saturating_sub(outras));
+        let outras: usize = self.guias.iter().flatten().map(|g| g.historico.peso() + g.refeitos.peso()).sum();
+        self.historico.aparar(LIMITE_DESFAZER, LIMITE_DESFAZER_BYTES.saturating_sub(outras));
         self.refeitos.clear();
         self.scripts.rodada += 1;
         // Alteração nova: o "clique de novo para fechar sem salvar" volta a avisar.
@@ -1044,8 +1036,6 @@ impl App {
     }
 
     /// Mudança de estrutura com um passo de Ctrl+Z; refaz a vista se deu certo.
-    /// shortcut: guarda o documento inteiro por passo (20 cópias de um PDF de 200 MB
-    /// pesam); guardar só os objetos mudados se o Monitor mostrar o pico.
     fn editar(&mut self, f: impl FnOnce(&mut DocumentoPdf) -> Result<String, String>) -> Task<Msg> {
         let Some(a) = &mut self.aberto else { return Task::none() };
         let antes = a.pdf.clone();
@@ -3449,17 +3439,12 @@ mod testes {
     }
 
     #[test]
-    fn desfazer_tem_teto_de_peso() {
+    fn desfazer_tem_teto_de_passos_e_passo_sem_mudanca_nao_pesa() {
         let pdf = com_a4().aberto.unwrap().pdf;
-        let peso = pdf.peso_na_memoria();
-        let mut h = vec![pdf.clone(); 5];
-        aparar_historico(&mut h, peso * 3);
-        assert_eq!(h.len(), 3);
-        aparar_historico(&mut h, 0);
-        assert_eq!(h.len(), 1, "fica ao menos um passo");
-        let mut h = vec![pdf; LIMITE_DESFAZER + 3];
-        aparar_historico(&mut h, usize::MAX);
-        assert_eq!(h.len(), LIMITE_DESFAZER);
+        let mut app = com_a4();
+        for _ in 0..LIMITE_DESFAZER + 3 { app.guardar_desfazer(pdf.clone()); }
+        assert_eq!(app.historico.len(), LIMITE_DESFAZER);
+        assert!(app.historico.peso() < pdf.peso_na_memoria() * 2, "passo igual ao seguinte não pesa");
     }
 
     #[test]
@@ -3728,8 +3713,12 @@ mod testes {
         println!("| rolado até o fim, 100% ({desenhos} desenhos guardados, {bitmaps} MB) | {rolado} | {:+} |", rolado - aberto);
         println!("| esvaziado o cache de imagens do hayro | {sem_cache} | {:+} |", sem_cache - rolado);
         println!("| 5 edições com Ctrl+Z ({} cópias no histórico) | {editado} | {:+} |", app.historico.len(), editado - sem_cache);
-        println!("Uma cópia do documento (clone do lopdf): {uma_copia:+} MB; o teto do Ctrl+Z conta {} MB por cópia.",
-            app.historico.iter().map(DocumentoPdf::peso_na_memoria).max().unwrap_or(0) >> 20);
+        println!("Uma cópia do documento (clone do lopdf): {uma_copia:+} MB; o histórico todo pesa {} MB.",
+            app.historico.peso() >> 20);
+        let agora = app.aberto.as_ref().unwrap().pdf.clone();
+        let t = Instant::now();
+        app.guardar_desfazer(agora);
+        println!("Guardar um passo do Ctrl+Z: {:.1} ms", t.elapsed().as_secs_f64() * 1000.0);
         let _ = std::fs::remove_file(&caminho);
     }
 

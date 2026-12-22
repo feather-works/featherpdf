@@ -677,6 +677,11 @@ dicionário, mais os fluxos). Mesmo teste, 300 páginas × 30 caixas de texto + 
 Das +172 MB das 5 edições, ~110 MB são as 5 cópias guardadas; o resto é a vista refeita a cada edição em segundo plano (outra
 cópia, a gravação em bytes e o hayro relendo), que some quando termina.
 
+✅ 22/12: a pilha do Ctrl+Z (`Historico`, core historico.rs) guarda inteiro só o passo mais novo; cada um abaixo, só os objetos
+diferentes do seguinte. Mesmo teste: 5 edições +172 → +75 a +83 MB, o histórico todo pesa 15 MB (era isso por passo), e guardar um
+passo leva 45 ms no perfil de teste (não medido em release). Na pior hora há duas cópias inteiras (o topo do desfazer e o do refazer).
+Continua fora: a vista refeita a cada edição e o conteúdo das páginas já desenhadas que o hayro-syntax guarda.
+
 ## Robustez com PDF estragado (16/12/2026)
 
 Teste `pdf_estragado_nao_derruba_nem_trava` (featherpdf-io) com 11 PDFs feitos no teste: cortado no meio, xref com

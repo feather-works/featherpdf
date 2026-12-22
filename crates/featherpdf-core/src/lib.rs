@@ -23,6 +23,8 @@ mod divisao;
 mod fluxo;
 mod formularios;
 mod grafico;
+mod historico;
+pub use historico::Historico;
 mod imagens;
 mod inserir;
 mod inspecao;
