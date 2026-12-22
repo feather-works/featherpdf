@@ -20,6 +20,9 @@
 - **Cópia de recuperação só quando mudou** (`App::copiado`: rodada das edições + documentos). Medido com `medir_recuperacao`
   (300 páginas, 30 linhas e uma foto em cada; perfil de teste): cada minuto parado custava
   15–20 ms na janela, 46–62 ms em fundo e 4 MB gravados; agora, zero nos três (a cópia sai só no minuto seguinte a uma mudança).
+- **Fica, na feather-ui (auditoria de 21/12):** em *Enviar opinião*, passado o limite do endereço (umas 1000 letras com acento),
+  `Opiniao::atualizar` corta a caixa com `set_text`, que leva o cursor ao começo: cada letra seguinte entra no começo e apaga uma
+  do fim. Corrigir na biblioteca (não cortar a caixa, só o rascunho, como no FeatherNotes e no Launcher) e subir o `rev` aqui.
 - Fica: na página inicial a janela não tem as bordas de redimensionar (`tela::alcas` só entra com documento aberto); as buscas de
   comandos e de recentes não ignoram acento ("relatorio" não acha "Relatório.pdf").
 
