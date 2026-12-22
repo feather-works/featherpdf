@@ -77,17 +77,27 @@ pub(crate) fn objeto_texto(t: &str) -> Object {
     Object::String(b, lopdf::StringFormat::Hexadecimal)
 }
 
-/// `D:20261108183000-03'00'` → `08/11/2026 18:30`.
+/// Data do PDF como "08/11/2026 18:30" no fuso do computador; vazio se não for data.
 pub fn data_legivel(d: &str) -> String {
+    data_no_fuso(d, &chrono::Local).unwrap_or_default()
+}
+
+/// `D:20261108183000Z` ou `…-03'00'` no fuso pedido. Sem fuso escrito (ou sem hora), fica como está.
+pub(crate) fn data_no_fuso<F: chrono::TimeZone>(d: &str, fuso: &F) -> Option<String> where F::Offset: std::fmt::Display {
     let d = d.trim().trim_start_matches("D:");
     let n = |a: usize, b: usize| d.get(a..b).filter(|s| s.bytes().all(|c| c.is_ascii_digit()));
-    match (n(0, 4), n(4, 6), n(6, 8)) {
-        (Some(a), Some(m), Some(dia)) => match (n(8, 10), n(10, 12)) {
-            (Some(h), Some(min)) => format!("{dia}/{m}/{a} {h}:{min}"),
-            _ => format!("{dia}/{m}/{a}"),
-        },
-        _ => String::new(),
-    }
+    let (a, m, dia) = (n(0, 4)?, n(4, 6)?, n(6, 8)?);
+    let (Some(h), Some(min)) = (n(8, 10), n(10, 12)) else { return Some(format!("{dia}/{m}/{a}")) };
+    let instante = || {
+        let z = d.get(if n(12, 14).is_some() { 14 } else { 12 }..)?;
+        let sinal = match z.chars().next()? { 'Z' => 0, '+' => 1, '-' => -1, _ => return None };
+        let num = |a: usize, b: usize| z.get(a..b).and_then(|t| t.parse::<i64>().ok());
+        let desvio = if sinal == 0 { 0 } else { sinal * (num(1, 3)? * 60 + num(4, 6).unwrap_or(0)) };
+        let escrito = chrono::NaiveDate::from_ymd_opt(a.parse().ok()?, m.parse().ok()?, dia.parse().ok()?)?.and_hms_opt(h.parse().ok()?, min.parse().ok()?, 0)?;
+        let utc = escrito.checked_sub_signed(chrono::Duration::try_minutes(desvio)?)?;
+        Some(fuso.from_utc_datetime(&utc).format("%d/%m/%Y %H:%M").to_string())
+    };
+    Some(instante().unwrap_or_else(|| format!("{dia}/{m}/{a} {h}:{min}")))
 }
 
 impl DocumentoPdf {
@@ -191,7 +201,17 @@ mod testes {
 
     #[test]
     fn data_do_pdf_fica_legivel() {
-        assert_eq!(super::data_legivel("D:20261108183000-03'00'"), "08/11/2026 18:30");
+        let brasil = chrono::FixedOffset::west_opt(3 * 3600).unwrap();
+        let em = |d: &str| super::data_no_fuso(d, &brasil).unwrap();
+        assert_eq!(em("D:20261108183000-03'00'"), "08/11/2026 18:30");
+        // Outro fuso: a hora é a do computador, e o dia pode mudar.
+        assert_eq!(em("D:20261020003000Z"), "19/10/2026 21:30");
+        assert_eq!(em("D:20261020003000Z00'00'"), "19/10/2026 21:30");
+        assert_eq!(em("D:20261020003000+05'30'"), "19/10/2026 16:00");
+        // Sem fuso, ou com lixo no lugar dele, vale o que está escrito.
+        assert_eq!(em("D:20261020003000"), "20/10/2026 00:30");
+        assert_eq!(em("D:202610200030+é"), "20/10/2026 00:30");
+        assert_eq!(em("D:20261399996100Z"), "99/13/2026 99:61");
         assert_eq!(super::data_legivel("D:20260102"), "02/01/2026");
         assert_eq!(super::data_legivel("lixo"), "");
     }

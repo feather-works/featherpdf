@@ -3727,6 +3727,23 @@ mod testes {
         assert_eq!(cartoes(&app), 100);
     }
 
+    /// `FEATHERPDF_FOTOS=pasta cargo test -p featherpdf-pelicano fotografar_paineis -- --ignored`: uma imagem de cada painel da
+    /// direita, na largura de fábrica, para procurar vão, texto cortado e botão fora da borda.
+    #[test]
+    #[ignore]
+    fn fotografar_paineis() {
+        use pelicano::App as _;
+        use Painel::*;
+        let pasta = std::env::var("FEATHERPDF_FOTOS").expect("FEATHERPDF_FOTOS");
+        for p in [Miniaturas, Marcadores, Links, Camadas, Anexos, Texto, Medidas, Tarja, Assinar, Assinaturas, Paginas, Marcas, Sanitizar,
+            Preflight, Imagem, RegrasCampos, Versoes, Comparar, Regiao, Reconhecer, Scripts, Equacao, Tabelas, Comentarios] {
+            let mut app = com_a4();
+            app.painel = Some(p);
+            let png = capture(&app.view(), Size::new(1280.0, 800.0), 1.0, &app.theme(), &mut Renderer::new(), None);
+            std::fs::write(format!("{pasta}/{p:?}.png"), png).unwrap();
+        }
+    }
+
     /// Como `medir_paineis`: quanto custa um quadro do painel Comentários (20 por página, metade com resposta).
     #[test]
     #[ignore]
@@ -3745,7 +3762,7 @@ mod testes {
             let vis = Visualizador::novo(pdf.serializar().unwrap()).unwrap();
             let _ = app.update(Msg::Aberto(Ok((pdf, vis))));
             let mut desenho = Renderer::new();
-            let mut meio = |nome: &str, f: &mut dyn FnMut(usize)| {
+            let meio = |nome: &str, f: &mut dyn FnMut(usize)| {
                 let mut tempos: Vec<f64> = (0..7).map(|i| { let t = Instant::now(); f(i); t.elapsed().as_secs_f64() * 1e3 }).collect();
                 tempos.sort_by(f64::total_cmp);
                 println!("{} comentários: {nome}: {:.1} ms", paginas * 20, tempos[3]);

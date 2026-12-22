@@ -10,11 +10,14 @@
 - The Menu scrolls in a short window instead of cutting off its last items.
 - The window can be resized by its edges on the home page too, not only with a document open.
 - **Comments panel:** every button is visible again (no large gap, no scroll bar over Reply), and documents with thousands of comments no longer slow the window down (100 at a time, with "Show more").
+- **Dates in your time zone:** comments, document properties, file versions and digital signatures now show the time of your computer instead of UTC.
 - **Search ignores accents** in recent files, commands, tools and comments: "relatorio" finds "Relatório.pdf".
 - **Bookmarks panel in large PDFs:** with more than 300 bookmarks, the panel no longer slows the whole window down; each one takes a single line, with the full title in the tooltip.
 
 ## Rodada de 22/12/2026 (desempenho)
 
+- **Data no fuso do computador:** as três leituras de data ignoravam o fuso escrito no PDF; comentário saía 3 h adiantado e a
+  assinatura das 21h30 aparecia no dia seguinte. Agora todas passam por `propriedades::data_no_fuso`; a gravação já era certa (UTC).
 - **Painel Comentários:** as fileiras de botões quebram linha (`wrap`) em vez de rolar para o lado: a rolagem deixava um vão de meia
   tela sob os filtros e cobria "Responder"; o mesmo nos campos de Cabeçalho e rodapé. A lista monta 100 comentários por vez
   (`revisao::LOTE`, "Mostrar mais"). `medir_comentarios`, 2000 comentários e 1000 respostas: 150 → 26 ms por quadro. Fica: as

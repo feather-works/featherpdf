@@ -392,7 +392,7 @@ pub fn verificar_assinaturas(bytes: &[u8]) -> Result<Vec<AssinaturaLida>, String
         let mut a = AssinaturaLida {
             campo: nomes.get(id).cloned().unwrap_or_else(|| "Assinatura".into()),
             quem: texto(b"Name").unwrap_or_default(), emissor: String::new(),
-            data: texto(b"M").and_then(|m| data_pdf(&m)), motivo: texto(b"Reason"), dispositivo: texto(b"FeatherDispositivo"),
+            data: texto(b"M").and_then(|m| crate::propriedades::data_no_fuso(&m, &chrono::Local)), motivo: texto(b"Reason"), dispositivo: texto(b"FeatherDispositivo"),
             integra: false, confere: false, cobre_tudo: false, autoassinado: false, validade: None, vencido: false, problema: None,
         };
         if let Err(e) = conferir(bytes, faixa, conteudo, &mut a) { a.problema = Some(e); }
@@ -551,13 +551,6 @@ impl Hash {
 
 fn nome_comum(n: &Name) -> String {
     n.common_name().ok().flatten().map(|c| c.value().into_owned()).unwrap_or_else(|| n.to_string())
-}
-
-/// "D:20261019164000+00'00'" -> "19/10/2026 16:40".
-fn data_pdf(m: &str) -> Option<String> {
-    let s = m.strip_prefix("D:").unwrap_or(m);
-    let p = |a: usize, b: usize| s.get(a..b).filter(|t| t.bytes().all(|c| c.is_ascii_digit()));
-    Some(format!("{}/{}/{} {}:{}", p(6, 8)?, p(4, 6)?, p(0, 4)?, p(8, 10).unwrap_or("00"), p(10, 12).unwrap_or("00")))
 }
 
 #[cfg(test)]

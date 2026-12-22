@@ -10,12 +10,9 @@ use crate::DocumentoPdf;
 /// Estados de revisão do PDF e o nome em português.
 pub const ESTADOS: [(&str, &str); 4] = [("Accepted", "Aceito"), ("Rejected", "Rejeitado"), ("Completed", "Concluído"), ("Cancelled", "Cancelado")];
 
-/// "D:20261019143005Z" ou "D:20261019143005-03'00'" como "19/10/2026 14:30"; o resto fica como veio.
+/// A data como "19/10/2026 14:30" no fuso do computador; o que não é data fica como veio.
 pub fn data_legivel(d: &str) -> String {
-    let n: String = d.trim_start_matches("D:").chars().take(12).collect();
-    if n.len() < 8 || !n.chars().all(|c| c.is_ascii_digit()) { return d.to_string(); }
-    let data = format!("{}/{}/{}", &n[6..8], &n[4..6], &n[0..4]);
-    if n.len() == 12 { format!("{data} {}:{}", &n[8..10], &n[10..12]) } else { data }
+    crate::propriedades::data_no_fuso(d, &chrono::Local).unwrap_or_else(|| d.to_string())
 }
 
 /// Nome em português do estado gravado (Accepted → Aceito).
@@ -360,7 +357,7 @@ mod testes {
         let csv = comentarios_csv(&lista);
         assert!(csv.contains("1;Nota;Ana;") && csv.contains("Aceito;\"Revisar; ok?\";"), "{csv}");
         assert!(csv.contains("Feito;Nota (Ana)") && csv.contains("Inserção;Ana;") && csv.lines().count() == 5, "{csv}");
-        assert_eq!(data_legivel("D:20261019143005-03'00'"), "19/10/2026 14:30");
+        assert_eq!((data_legivel("D:20261019143005").as_str(), data_legivel("ontem").as_str()), ("19/10/2026 14:30", "ontem"));
         // Apagar o comentário leva as respostas; apagar a inserção leva o riscado do grupo.
         let mut pdf = pdf;
         pdf.apagar_anotacao(1, 4).unwrap();
