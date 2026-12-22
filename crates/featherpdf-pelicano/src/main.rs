@@ -943,7 +943,7 @@ impl App {
             feather_ui::dialogo::botao_primario(tr("Salvar"), Some(Msg::FecharResposta(Some(true)))),
         ].spacing(8);
         feather_ui::dialogo::Dialogo::new(tr("Salvar antes de fechar?"), pelicano::column![text(texto).size(13), botoes].spacing(18))
-            .icone("device-floppy").ao_fechar(Msg::FecharResposta(None)).largura(440.0).topo((inserir::janela().1 / 2.0 - 90.0).max(40.0)).sobre(base)
+            .icone("device-floppy").ao_fechar(Msg::FecharResposta(None)).largura(440.0).topo((inserir::janela().1 / 2.0 - 90.0).max(40.0)).altura_janela(inserir::altura()).sobre(base)
     }
 
     /// Fecha a aba `i`; com alterações não salvas, pergunta antes (`com_pergunta_fechar`).
@@ -3698,6 +3698,27 @@ mod testes {
             app.aba = Aba::Paginas;
             medir(&app, "organizador");
         }
+    }
+
+    #[test]
+    fn os_botoes_dos_dialogos_cabem_na_janela_minima() {
+        use pelicano::App as _;
+        let janela = Size::new(760.0, 480.0);
+        inserir::observar(&pelicano::Event::Resized(janela));
+        for (msg, botao) in [(Msg::Prop(propriedades::Pp::Abrir), "Gravar"), (Msg::Prot(proteger::Pr::AbrirSenha), "Proteger e salvar cópia"),
+            (Msg::Prot(proteger::Pr::AbrirComprimir), "Comprimir")] {
+            let mut app = com_a4();
+            let _ = app.update(msg);
+            let (mut r, st, tema) = (Renderer::new(), pelicano::States::default(), app.theme());
+            r.begin(janela, 1.0, tema.background);
+            let el = app.view();
+            let no = pelicano::layout(&el, janela, &mut r, &st, &tema);
+            let arvore = pelicano::access_tree(&el, &no, &mut r, &st, &tema, "");
+            // O último com esse nome é o do diálogo (a faixa atrás também tem um "Comprimir").
+            let b = arvore.nodes.iter().rev().find(|(_, n)| n.label() == Some(tr(botao))).and_then(|(_, n)| n.bounds()).expect(botao);
+            assert!(b.y1 <= 480.0, "{botao}: {b:?}");
+        }
+        inserir::observar(&pelicano::Event::Resized(Size::new(0.0, 0.0)));
     }
 
     #[test]

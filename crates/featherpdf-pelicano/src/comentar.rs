@@ -287,6 +287,6 @@ impl App {
         Dialogo::new(titulo, corpo).icone(icone).largura(largura)
             .subtitulo(tr("Fica como comentário do PDF: aparece em qualquer leitor e sai no painel Comentários."))
             .primario(tr("Criar"), pronto.then_some(Msg::Com(Cm::Gravar)))
-            .ao_fechar(Msg::Com(Cm::Fechar)).topo(200.0).sobre(base)
+            .ao_fechar(Msg::Com(Cm::Fechar)).topo(200.0).altura_janela(crate::inserir::altura()).sobre(base)
     }
 }

@@ -56,6 +56,8 @@ fn guardar(a: &AtomicU64, x: f32, y: f32) { a.store((x.to_bits() as u64) << 32 |
 /// Posição do cursor e tamanho da janela, para os menus flutuantes.
 pub(crate) fn ponteiro() -> (f32, f32) { ler(&PONTEIRO) }
 pub(crate) fn janela() -> (f32, f32) { ler(&JANELA) }
+/// Altura da janela para os diálogos não passarem dela (antes do primeiro aviso de tamanho, a de fábrica).
+pub(crate) fn altura() -> f32 { match janela().1 { 0.0 => 800.0, a => a } }
 
 fn ler(a: &AtomicU64) -> (f32, f32) {
     let v = a.load(Ordering::Relaxed);
@@ -821,7 +823,7 @@ impl App {
         Dialogo::new(tr("Link"), corpo).icone("link")
             .subtitulo(tr("A área marcada fica clicável no PDF, sem mudar o desenho da página."))
             .primario(tr("Criar link"), destino.is_ok().then_some(Msg::Ins(Ins::GravarLink)))
-            .ao_fechar(Msg::Ins(Ins::Fechar)).topo(200.0).sobre(base)
+            .ao_fechar(Msg::Ins(Ins::Fechar)).topo(200.0).altura_janela(crate::inserir::altura()).sobre(base)
     }
 
     // ---------- Menus suspensos ----------

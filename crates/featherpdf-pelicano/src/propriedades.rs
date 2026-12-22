@@ -96,7 +96,7 @@ impl App {
         Dialogo::new(crate::idioma::tr("Propriedades do documento"), corpo).icone("info-circle").largura(560.0)
             .secundario(crate::idioma::tr("Cancelar"), Some(Msg::Prop(Pp::Fechar)))
             .primario(crate::idioma::tr("Gravar"), Some(Msg::Prop(Pp::Salvar)))
-            .ao_fechar(Msg::Prop(Pp::Fechar)).topo(110.0)
+            .ao_fechar(Msg::Prop(Pp::Fechar)).topo(110.0).altura_janela(crate::inserir::altura())
             .sobre(base)
     }
 }

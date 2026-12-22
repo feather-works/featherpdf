@@ -11,6 +11,7 @@
 - The window can be resized by its edges on the home page too, not only with a document open.
 - **Comments panel:** every button is visible again (no large gap, no scroll bar over Reply), and documents with thousands of comments no longer slow the window down (100 at a time, with "Show more").
 - **Dates in your time zone:** comments, document properties, file versions and digital signatures now show the time of your computer instead of UTC.
+- **Dialogs on small screens:** the buttons of Properties, Compress, Passwords and the others always stay visible; the content scrolls.
 - **Search ignores accents** in recent files, commands, tools and comments: "relatorio" finds "Relatório.pdf".
 - **Bookmarks panel in large PDFs:** with more than 300 bookmarks, the panel no longer slows the whole window down; each one takes a single line, with the full title in the tooltip.
 
@@ -19,6 +20,8 @@
 - **Painéis conferidos por imagem** (`fotografar_paineis`, os 24 na largura de fábrica): a barra de rolagem não cobre mais campos e
   cartões (Marcas, Regras, Comentários), título comprido quebra linha em vez de empurrar o X, e a lista vazia da Tarja ganhou margem.
   Só o estado vazio da maioria foi visto; faltam os painéis cheios e a largura mínima.
+- **Botões dos diálogos em janela baixa:** os nove passam a altura da janela (`inserir::altura`) e o corpo rola. Teste
+  `os_botoes_dos_dialogos_cabem_na_janela_minima` (760×480).
 - **Data no fuso do computador:** as três leituras de data ignoravam o fuso escrito no PDF; comentário saía 3 h adiantado e a
   assinatura das 21h30 aparecia no dia seguinte. Agora todas passam por `propriedades::data_no_fuso`; a gravação já era certa (UTC).
 - **Painel Comentários:** as fileiras de botões quebram linha (`wrap`) em vez de rolar para o lado: a rolagem deixava um vão de meia

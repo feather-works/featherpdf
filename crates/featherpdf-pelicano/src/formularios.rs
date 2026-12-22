@@ -533,7 +533,7 @@ impl App {
         }
         Dialogo::new(tr(c.tipo.nome()), corpo).icone("forms")
             .primario(tr("Criar campo"), pronto.then_some(Msg::Form(Fm::Criar)))
-            .ao_fechar(Msg::Form(Fm::Fechar)).topo(200.0).sobre(base)
+            .ao_fechar(Msg::Form(Fm::Fechar)).topo(200.0).altura_janela(crate::inserir::altura()).sobre(base)
     }
 
     pub fn faixa_campos(&self) -> Vec<(&'static str, &'static str, Novo)> {

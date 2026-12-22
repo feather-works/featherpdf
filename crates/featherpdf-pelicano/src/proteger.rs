@@ -388,7 +388,7 @@ impl App {
             .largura(620.0).rodape_esquerda(copia)
             .secundario(tr("Cancelar"), Some(Msg::Prot(Pr::Fechar)))
             .primario(if c.desde.is_some() { tr("Comprimindo…") } else { tr("Comprimir") }, c.desde.is_none().then_some(Msg::Prot(Pr::Confirmar)))
-            .ao_fechar(Msg::Prot(Pr::Fechar)).topo(120.0)
+            .ao_fechar(Msg::Prot(Pr::Fechar)).topo(120.0).altura_janela(crate::inserir::altura())
     }
 }
 
@@ -477,5 +477,5 @@ fn dialogo_senha(s: &Senha, seguranca: Option<String>, pede_dono: bool) -> Dialo
     Dialogo::new(tr("Senha e permissões"), corpo).icone("lock").largura(540.0)
         .secundario(tr("Cancelar"), Some(Msg::Prot(Pr::Fechar)))
         .primario(if s.cifrando { tr("Protegendo…") } else { tr("Proteger e salvar cópia") }, protecao_valida(s).filter(|_| !s.cifrando).map(|_| Msg::Prot(Pr::Confirmar)))
-        .ao_fechar(Msg::Prot(Pr::Fechar)).topo(90.0)
+        .ao_fechar(Msg::Prot(Pr::Fechar)).topo(90.0).altura_janela(crate::inserir::altura())
 }

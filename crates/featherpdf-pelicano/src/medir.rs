@@ -467,7 +467,7 @@ impl App {
         };
         Dialogo::new(titulo, corpo).icone("arrows-horizontal").subtitulo(sub)
             .primario(tr("Aplicar"), valida.map(|_| Msg::Medir(Med::AplicarEscala)))
-            .ao_fechar(Msg::Medir(Med::FecharEscala)).topo(200.0).sobre(base)
+            .ao_fechar(Msg::Medir(Med::FecharEscala)).topo(200.0).altura_janela(crate::inserir::altura()).sobre(base)
     }
 
     /// Painel Medidas: a lista, a escala e os totais.

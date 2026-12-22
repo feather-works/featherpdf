@@ -68,7 +68,7 @@ impl App {
         Dialogo::new(tr("Senha do PDF"), corpo).icone("lock").largura(440.0)
             .secundario(tr("Cancelar"), Some(Msg::Senha(Sb::Fechar)))
             .primario(tr("Abrir"), (!p.senha.is_empty()).then_some(Msg::Senha(Sb::Abrir)))
-            .ao_fechar(Msg::Senha(Sb::Fechar)).topo(160.0)
+            .ao_fechar(Msg::Senha(Sb::Fechar)).topo(160.0).altura_janela(crate::inserir::altura())
             .sobre(base)
     }
 }
