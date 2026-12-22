@@ -64,7 +64,7 @@ fn autor() -> String {
 
 /// O comentário (ou alguma resposta dele) contém o texto do filtro.
 fn combina(lista: &[Anotacao], a: &Anotacao, filtro: &str) -> bool {
-    let tem = |x: &Anotacao| [x.tipo, tr(x.tipo), &x.autor, &x.texto].iter().any(|t| t.to_lowercase().contains(filtro));
+    let tem = |x: &Anotacao| [x.tipo, tr(x.tipo), &x.autor, &x.texto].iter().any(|t| feather_ui::ajuda::normalizar(t).contains(filtro));
     filtro.is_empty() || tem(a) || lista.iter().any(|r| r.pagina == a.pagina && r.responde_a == Some(a.indice) && tem(r))
 }
 
@@ -180,7 +180,7 @@ impl App {
         let r = &self.revisao;
         // shortcut: relê as anotações a cada desenho do painel; guardar a lista se PDF com milhares de comentários pesar.
         let lista = self.aberto.as_ref().map(|a| a.pdf.anotacoes()).unwrap_or_default();
-        let filtro = r.filtro.to_lowercase();
+        let filtro = feather_ui::ajuda::normalizar(&r.filtro);
         let principais: Vec<&Anotacao> = lista.iter().filter(|a| a.responde_a.is_none()).filter(|a| combina(&lista, a, &filtro))
             .filter(|a| match r.estado {
                 FiltroEstado::Todos => true,

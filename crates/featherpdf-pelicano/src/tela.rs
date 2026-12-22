@@ -808,11 +808,11 @@ fn painel_ferramentas(app: &App) -> Element<'_, Msg> {
             .style(|_, _| Style::default().text_color(COR_TEXTO())).placeholder_color(COR_TEXTO_MUTED()),
     ].spacing(8).align(Align::Center)).padding([2u16, 10])
         .style(|_| Style::default().border(Border::rounded(7.0).color(COR_BORDA(), 1.0)));
-    let procura = app.filtro_ferramentas.trim().to_lowercase();
+    let procura = feather_ui::ajuda::normalizar(app.filtro_ferramentas.trim());
     let mut lista = column![].spacing(0);
     let mut secao_atual = "";
     for (secao, nome, cor, rotulo, msg, ativo) in itens_ferramentas(app) {
-        if !tr(rotulo).to_lowercase().contains(&procura) { continue; }
+        if !feather_ui::ajuda::normalizar(tr(rotulo)).contains(&procura) { continue; }
         if secao != secao_atual {
             if !secao_atual.is_empty() {
                 lista = lista.push(container(container(Space::new(Length::FILL, 1.0)).width(Length::FILL).style(|_| Style::default().background(COR_BORDA_SUAVE())))
@@ -1091,12 +1091,12 @@ fn itens_arquivo() -> [(&'static str, &'static str, &'static str, Msg); 12] {
 
 /// O que bate com a pesquisa de comandos: menu Arquivo, ferramentas e abas da faixa.
 fn comandos_achados(app: &App) -> Vec<(&'static str, String, Msg)> {
-    let procura = app.busca_comandos.trim().to_lowercase();
+    let procura = feather_ui::ajuda::normalizar(app.busca_comandos.trim());
     if procura.is_empty() { return vec![]; }
     itens_arquivo().into_iter().map(|(i, r, _, m)| (i, tr(r).to_string(), m))
         .chain(itens_ferramentas(app).into_iter().map(|(_, i, _, r, m, _)| (i, tr(r).to_string(), m)))
         .chain(ABAS.iter().map(|(a, r)| ("layout-columns", trf!("Aba {r}", r = tr(r)), Msg::MudarAba(*a))))
-        .filter(|(_, r, _)| r.to_lowercase().contains(&procura)).take(8).collect()
+        .filter(|(_, r, _)| feather_ui::ajuda::normalizar(r).contains(&procura)).take(8).collect()
 }
 
 /// A lista embaixo da pesquisa de comandos; clicar fora limpa a pesquisa.
@@ -1212,5 +1212,17 @@ mod testes {
         assert!(comandos_achados(&app).iter().any(|(_, r, m)| r == "Aba Exibir" && matches!(m, Msg::MudarAba(_))));
         app.busca_comandos = "  ".into();
         assert!(comandos_achados(&app).is_empty());
+    }
+}
+
+#[cfg(test)]
+mod testes_busca {
+    #[test]
+    fn comando_se_acha_sem_acento() {
+        let (mut app, _) = super::App::novo();
+        let mut achados = |t: &str| { app.busca_comandos = t.into(); super::comandos_achados(&app).into_iter().map(|c| c.1).collect::<Vec<_>>() };
+        let com = achados(super::tr("Páginas"));
+        assert!(!com.is_empty());
+        assert_eq!(achados(&feather_ui::ajuda::normalizar(super::tr("Páginas"))), com);
     }
 }

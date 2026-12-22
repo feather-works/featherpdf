@@ -268,10 +268,10 @@ impl App {
     /// Recentes em cartões com a capa (página 1), seis por linha; a busca mostra todos os que batem.
     fn cartoes_recentes(&self) -> Element<'_, Msg> {
         let muted = tema::COR_TEXTO_MUTED();
-        let busca = self.busca_recentes.to_lowercase();
+        let busca = feather_ui::ajuda::normalizar(&self.busca_recentes);
         let agora = recentes::agora();
         let achados: Vec<_> = self.recentes.itens.iter()
-            .filter(|r| busca.is_empty() || r.caminho.to_string_lossy().to_lowercase().contains(&busca))
+            .filter(|r| busca.is_empty() || feather_ui::ajuda::normalizar(&r.caminho.to_string_lossy()).contains(&busca))
             .take(if busca.is_empty() { CAPAS } else { usize::MAX })
             .collect();
         if achados.is_empty() {
