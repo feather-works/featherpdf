@@ -11,6 +11,7 @@
 - The window can be resized by its edges on the home page too, not only with a document open.
 - **Comments panel:** every button is visible again (no large gap, no scroll bar over Reply), and documents with thousands of comments no longer slow the window down (100 at a time, with "Show more").
 - **Dates in your time zone:** comments, document properties, file versions and digital signatures now show the time of your computer instead of UTC.
+- **Ribbon without a scroll bar:** in a narrow window, the groups that don't fit become a button with ▾ that opens them right below; the tabs that don't fit go under *More*, and the status bar and the Redact panel fit too.
 - **Dialogs on small screens:** the buttons of Properties, Compress, Passwords and the others always stay visible; the content scrolls.
 - **Search ignores accents** in recent files, commands, tools and comments: "relatorio" finds "Relatório.pdf".
 - **Bookmarks panel in large PDFs:** with more than 300 bookmarks, the panel no longer slows the whole window down; each one takes a single line, with the full title in the tooltip.
@@ -835,3 +836,8 @@ Painel Comentários ▸ *Resumo PDF…* (`Rv::Resumo`, `revisao::resumo`): texto
 autor, data, estado) e as respostas, escrito num A4 novo pelo `escrever_texto_corrido`. Recusa gravar por cima do
 documento aberto. Fica de fora: o resumo do Acrobat com a página ao lado e linhas ligando; o filtro do painel não vale
 (vai tudo). Teste `resumo_lista_comentario_com_resposta_e_vira_pdf`.
+
+## Faixa sem rolagem na janela estreita (23/12)
+`src/encaixe.rs`: o grupo que não cabe vira botão com ▾ (`GrupoAbrir`/`DoGrupo`); as abas que não cabem vão para o
+"Mais" (`abas_que_cabem`). Grupo novo na faixa: caber sozinho em 760 px e ter ícone em `icone_do_grupo`. O teste
+`abas_e_paineis_cabem_na_janela_minima` abre as 9 abas, cada grupo e os 24 painéis em 760 × 480 (só a largura).

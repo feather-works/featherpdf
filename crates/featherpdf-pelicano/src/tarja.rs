@@ -218,11 +218,13 @@ impl App {
                 .on_press_maybe((!t.busca.trim().is_empty()).then_some(Msg::Tarja(Tj::Buscar))),
         ].spacing(6).align_y(Align::Center);
         let aplicar = match ativas { 0 => tr("Nada marcado").to_string(), 1 => tr("Aplicar 1 tarja e salvar cópia").into(), n => trf!("Aplicar {n} tarjas e salvar cópia") };
-        column![
+        // Janela baixa: a lista encolhe e o resto rola, com o botão de aplicar sempre à vista.
+        let baixa = crate::inserir::altura() < 820.0;
+        let corpo = column![
             busca,
             button(text(tr("Achar CPF, CNPJ, e-mail, telefone, CEP e nomes")).size(12)).padding([5, 10]).style(tema::estilo_botao_pequeno(false)).on_press(Msg::Tarja(Tj::Padroes)),
             chips,
-            container(scrollable(lista)).height(Length::FILL)
+            container(scrollable(lista)).height(if baixa { Length::Fixed(90.0) } else { Length::FILL })
                 .style(|_| Style { border: Border { color: tema::COR_BORDA(), width: 1.0, radius: [6.0; 4] }, ..Default::default() }),
             row![text(tr("Texto sobre a tarja")).size(12), Space::with_width(Length::FILL),
                 button(text(tr("Limpar lista")).size(12)).padding([3, 8]).style(tema::estilo_botao_pequeno(false))
@@ -244,6 +246,10 @@ impl App {
                     // No escuro, o âmbar clareado ficava em 2,6:1 sobre o fundo âmbar: vai o texto normal do tema.
                     text_color: Some(if tema::escuro() { tema::COR_TEXTO() } else { Color::rgb8(0x6b, 0x4e, 0x05) }), border: Border { radius: [6.0; 4], ..Default::default() }, ..Default::default()
                 }),
+        ].spacing(10);
+        let corpo: Element<'_, Msg> = if baixa { scrollable(container(corpo).padding(Padding { right: 12.0, ..Padding::ZERO })).height(Length::FILL).into() } else { corpo.height(Length::FILL).into() };
+        column![
+            corpo,
             button(container(text(aplicar).size(13)).center_x(Length::FILL)).padding([8, 10]).width(Length::FILL)
                 .style(tema::estilo_botao_primario).on_press_maybe((ativas > 0).then_some(Msg::Tarja(Tj::Aplicar))),
         ].spacing(10).height(Length::FILL).into()

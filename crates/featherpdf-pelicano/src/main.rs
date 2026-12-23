@@ -17,6 +17,7 @@ mod comentar;
 mod configuracoes;
 mod comparar;
 mod compat;
+mod encaixe;
 mod contexto;
 mod copias;
 mod desbloquear;
@@ -146,7 +147,7 @@ pub enum Disposicao { UmaPagina, DuasPaginas, PaginaAPagina, DuasComCapa }
 
 /// Menu suspenso da faixa (aberto embaixo do botão, na largura do texto).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Suspenso { Girar, Excluir, Inserir, Extrair, Modelos }
+pub enum Suspenso { Girar, Excluir, Inserir, Extrair, Modelos, Abas }
 
 #[derive(Debug, Clone)]
 pub enum Msg {
@@ -324,6 +325,10 @@ pub enum Msg {
     Menu,
     /// Abre (ou fecha, se já aberto) o menu suspenso, embaixo do ponteiro.
     Suspenso(Option<Suspenso>),
+    /// Abre (ou fecha) por baixo da faixa o grupo que não coube nela.
+    GrupoAbrir(Option<usize>),
+    /// Um botão do grupo aberto: faz a ação e fecha o grupo.
+    DoGrupo(Box<Msg>),
     /// Item do menu suspenso: fecha o menu e faz a ação.
     DoSuspenso(Box<Msg>),
     /// Um resultado da pesquisa de comandos: limpa o campo e executa.
@@ -570,6 +575,7 @@ pub struct App {
     pub menu: bool,
     /// Menu suspenso aberto e o canto de cima à esquerda dele.
     pub suspenso: Option<(Suspenso, Point)>,
+    pub grupo_aberto: Option<usize>,
     /// Arrasto da Mão: onde começou (tela) e a rolagem de então.
     mao: Option<(Option<Point>, Point)>,
 }
@@ -721,6 +727,7 @@ impl App {
             painel_alternado: None,
             menu: false,
             suspenso: None,
+            grupo_aberto: None,
             mao: None,
             config,
         };
@@ -2124,6 +2131,7 @@ impl App {
             Msg::MudarAba(aba) => {
                 self.aba = aba;
                 self.menu = false;
+                self.grupo_aberto = None;
                 self.faixa_aberta = true;
                 if aba == Aba::Paginas {
                     if self.org.selecao.is_empty() { self.org.selecao.insert(self.pagina); }
@@ -2254,7 +2262,12 @@ impl App {
                 return concluir;
             }
             Msg::Menu => { self.menu = !self.menu; self.suspenso = None; }
-            Msg::DoSuspenso(m) => { self.suspenso = None; return self.update_interno(*m); }
+            Msg::GrupoAbrir(i) => { self.grupo_aberto = i; self.suspenso = None; }
+            Msg::DoGrupo(m) => {
+                if !encaixe::fica_aberto(&m) { self.grupo_aberto = None; }
+                return self.update_interno(*m);
+            }
+            Msg::DoSuspenso(m) => { self.suspenso = None; self.grupo_aberto = None; return self.update_interno(*m); }
             Msg::Comando(m) => { self.busca_comandos.clear(); return self.update_interno(*m); }
             Msg::Suspenso(qual) => self.suspenso = match qual {
                 Some(q) if self.suspenso.map(|s| s.0) != Some(q) => {
@@ -2263,7 +2276,7 @@ impl App {
                 }
                 _ => None,
             },
-            Msg::Escape => { self.menu = false; self.suspenso = None; self.mao = None; }
+            Msg::Escape => { self.menu = false; self.suspenso = None; self.grupo_aberto = None; self.mao = None; }
             Msg::Status(t) => if !t.is_empty() { self.status = t },
             Msg::MaoApertou => if self.ferramenta == Ferramenta::Mao { self.mao = Some((None, Point::new(self.rolagem_x, self.viewport.map_or(0.0, |v| v.0)))) },
             Msg::MaoMoveu(p) => match &mut self.mao {
@@ -2434,7 +2447,7 @@ impl App {
             if n(N::ArrowUp) { return self.update(Msg::RolagemVelocidade(-ROLAGEM_PASSO)); }
         }
         if n(N::Escape) {
-            return if self.menu || self.suspenso.is_some() { self.update(Msg::Escape) }
+            return if self.menu || self.suspenso.is_some() || self.grupo_aberto.is_some() { self.update(Msg::Escape) }
             else if self.leitura && self.campo_pagina.is_some() { self.campo_pagina = None; Task::none() }
             else if self.apresentacao.is_some() { self.update(Msg::Apresentar) }
             else if self.leitura { self.update(Msg::Leitura) }
@@ -3700,9 +3713,13 @@ mod testes {
         }
     }
 
+    /// O tamanho da janela (`inserir::observar`) é um só para o processo: um teste por vez mexe nele.
+    static JANELA_DE_TESTE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
     #[test]
     fn os_botoes_dos_dialogos_cabem_na_janela_minima() {
         use pelicano::App as _;
+        let _vez = JANELA_DE_TESTE.lock().unwrap_or_else(|e| e.into_inner());
         let janela = Size::new(760.0, 480.0);
         inserir::observar(&pelicano::Event::Resized(janela));
         for (msg, botao) in [(Msg::Prop(propriedades::Pp::Abrir), "Gravar"), (Msg::Prot(proteger::Pr::AbrirSenha), "Proteger e salvar cópia"),
@@ -3719,6 +3736,57 @@ mod testes {
             assert!(b.y1 <= 480.0, "{botao}: {b:?}");
         }
         inserir::observar(&pelicano::Event::Resized(Size::new(0.0, 0.0)));
+    }
+
+    #[test]
+    fn grupo_recolhido_fecha_depois_da_acao_e_fica_no_ajuste() {
+        let mut app = com_a4();
+        let _ = app.update(Msg::GrupoAbrir(Some(2)));
+        let _ = app.update(Msg::DoGrupo(Box::new(Msg::ZoomMais)));
+        assert_eq!(app.grupo_aberto, Some(2));
+        let _ = app.update(Msg::DoGrupo(Box::new(Msg::AjustarLargura)));
+        assert_eq!(app.grupo_aberto, None);
+        let _ = app.update(Msg::GrupoAbrir(Some(2)));
+        let _ = app.update(Msg::Escape);
+        assert_eq!(app.grupo_aberto, None);
+    }
+
+    /// Na janela mínima nada das abas da faixa e dos painéis sai pelos lados. `FEATHERPDF_FOTOS=pasta` guarda as telas.
+    #[test]
+    fn abas_e_paineis_cabem_na_janela_minima() {
+        use pelicano::App as _;
+        use Painel::*;
+        let janela = Size::new(760.0, 480.0);
+        let abas = [Aba::Inicio, Aba::Paginas, Aba::Editar, Aba::Comentar, Aba::Formularios, Aba::Medir, Aba::Proteger, Aba::Converter, Aba::Exibir];
+        let paineis = [Miniaturas, Marcadores, Links, Camadas, Anexos, Texto, Medidas, Tarja, Assinar, Assinaturas, Paginas, Marcas, Sanitizar,
+            Preflight, Imagem, RegrasCampos, Versoes, Comparar, Regiao, Reconhecer, Scripts, Equacao, Tabelas, Comentarios];
+        let _vez = JANELA_DE_TESTE.lock().unwrap_or_else(|e| e.into_inner());
+        inserir::observar(&pelicano::Event::Resized(janela));
+        // Cada aba com a faixa fechada e com cada grupo aberto por baixo dela.
+        let telas = abas.iter().flat_map(|a| (0..9).map(|g: usize| (*a, None, g.checked_sub(1)))).chain(paineis.iter().map(|p| (Aba::Inicio, Some(*p), None)));
+        let mut fora = Vec::new();
+        for (aba, painel, grupo) in telas {
+            let mut app = com_a4();
+            app.aberto.as_mut().unwrap().pdf.anotar(1, &featherpdf_core::AnotacaoNova::Nota { ponto: (40.0, 700.0), texto: "Conferir o valor".into() }, "Ana").unwrap();
+            app.aba = aba;
+            app.painel = painel;
+            // O lugar do botão do grupo é o do último desenho: a aba fechada, que vem antes.
+            app.grupo_aberto = grupo;
+            let nome = painel.map_or(format!("aba {aba:?}{}", grupo.map_or(String::new(), |g| format!(" grupo {g}"))), |p| format!("painel {p:?}"));
+            let (mut r, st, tema) = (Renderer::new(), pelicano::States::default(), app.theme());
+            r.begin(janela, 1.0, tema.background);
+            let el = app.view();
+            let no = pelicano::layout(&el, janela, &mut r, &st, &tema);
+            for (_, n) in &pelicano::access_tree(&el, &no, &mut r, &st, &tema, "").nodes {
+                let (Some(rotulo), Some(b)) = (n.label(), n.bounds()) else { continue };
+                if b.x0 < -1.0 || b.x1 > f64::from(janela.width) + 1.0 { fora.push(format!("{nome}: {rotulo:?} {:.0}-{:.0}", b.x0, b.x1)); }
+            }
+            if let Ok(d) = std::env::var("FEATHERPDF_FOTOS") {
+                std::fs::write(format!("{d}/{nome}.png"), capture(&el, janela, 1.0, &tema, &mut Renderer::new(), None)).unwrap();
+            }
+        }
+        inserir::observar(&pelicano::Event::Resized(Size::new(0.0, 0.0)));
+        assert!(fora.is_empty(), "{}", fora.join("\n"));
     }
 
     #[test]

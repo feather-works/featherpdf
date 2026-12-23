@@ -11,6 +11,7 @@ use pelicano::*;
 use crate::compat::*;
 use crate::comentar::Anotador as A;
 use crate::contexto::{Alvo, Ct};
+use crate::encaixe::Grupo;
 use crate::formularios::Fm;
 use crate::inserir::{Ins, Insercao, Menu};
 use crate::medir::{Med, Medidor};
@@ -135,6 +136,7 @@ pub fn janela(app: &App) -> Element<'_, Msg> {
     let mut camadas = stack![app.com_pedido_senha(app.com_propriedades(tela)), alcas(Msg::Puxar)];
     if app.menu { camadas = camadas.push(menu_arquivo(app)); }
     if !app.busca_comandos.trim().is_empty() { camadas = camadas.push(resultados_comandos(app)); }
+    if let Some((i, g)) = app.grupo_aberto.and_then(|i| Some((i, grupos_da_faixa(app).into_iter().nth(i)?))) { camadas = camadas.push(crate::encaixe::aberto(g, i, ALTURA_FAIXA)); }
     if let Some((qual, canto)) = app.suspenso { camadas = camadas.push(menu_suspenso(qual, canto)); }
     if let Some((texto, alvo)) = &app.salvo { camadas = camadas.push(cartao_salvo(texto, alvo)); }
     container(app.com_opiniao(camadas.into())).width(Length::FILL).height(Length::FILL).clip(true)
@@ -219,10 +221,9 @@ pub(crate) fn barra_documento(app: &App) -> Element<'_, Msg> {
 fn barra_abas(app: &App) -> Element<'_, Msg> {
     let menu = button(row![icone("menu-2", 19.), text(tr("Menu")).size(13.5)].spacing(10).align(Align::Center))
         .padding([8u16, 12]).style(estilo_botao_pequeno(app.menu)).on_press(Msg::Menu);
-    let mut abas = row![].spacing(2).align(Align::End);
-    for (aba, rotulo) in ABAS {
+    let botao_aba = move |aba: Aba, rotulo: &'static str| {
         let ativa = app.aba == aba;
-        let b = button(text(tr(rotulo)).size(13.5).no_wrap().font(if ativa { Font::SEMIBOLD } else { Font::DEFAULT }))
+        button(text(tr(rotulo)).size(13.5).no_wrap().font(if ativa { Font::SEMIBOLD } else { Font::DEFAULT }))
             .padding([8u16, 11])
             .style(move |_, status| {
                 let s = Style::default().border(Border { radius: [8.0, 8.0, 0.0, 0.0], ..Default::default() });
@@ -237,24 +238,35 @@ fn barra_abas(app: &App) -> Element<'_, Msg> {
                     s.text_color(COR_TEXTO())
                 }
             })
-            .on_press(Msg::MudarAba(aba));
-        abas = abas.push(b);
-    }
+            .on_press(Msg::MudarAba(aba))
+    };
+    // Largura estimada pela letra (13,5 px dão ~7,6 por caractere), com o vão.
+    let larguras = ABAS.map(|(_, r)| tr(r).chars().count() as f32 * 7.6 + 24.0);
+    let abas = responsive(move |espaco| {
+        let cabe = abas_que_cabem(&larguras, espaco.width, ABAS.iter().position(|a| a.0 == app.aba).unwrap_or(0));
+        let mut abas = row![].spacing(2).align(Align::End);
+        for &i in &cabe { abas = abas.push(botao_aba(ABAS[i].0, ABAS[i].1)); }
+        if cabe.len() < ABAS.len() { abas = abas.push(suspenso(app, "menu-2", None, "Mais", Suspenso::Abas)); }
+        abas.into()
+    });
+    let estreita = matches!(crate::inserir::janela().0, l if l > 0.0 && l < 1300.0);
+    let minima = estreita && crate::inserir::janela().0 < 900.0;
     let pesquisa = container(row![
         icone("search", 17.),
         { let primeiro = comandos_achados(app).into_iter().next().map(|(_, _, m)| Msg::Comando(Box::new(m)));
-          let t = text_input(tr("Pesquisar comandos…"), app.busca_comandos.as_str()).on_input(Msg::BuscaComandos).on_submit_maybe(primeiro);
+          let t = text_input(tr(if minima { "Buscar" } else { "Pesquisar comandos…" }), app.busca_comandos.as_str()).on_input(Msg::BuscaComandos).on_submit_maybe(primeiro);
           if app.foco_pesquisa > 0 { t.autofocus(app.foco_pesquisa) } else { t } }
             .size(12.5).padding([5u16, 2]).width(Length::FILL)
             .style(|_, _| Style::default().text_color(COR_TEXTO())).placeholder_color(COR_TEXTO_MUTED()),
-        text("Ctrl+K").size(11.5).color(COR_TEXTO_MUTED()).no_wrap(),
+        text(if estreita { "" } else { "Ctrl+K" }).size(11.5).color(COR_TEXTO_MUTED()).no_wrap(),
     ].spacing(8).align(Align::Center))
-        .padding([3u16, 12]).width(236.0)
+        .padding([3u16, 12]).width(if minima { 110.0 } else if estreita { 170.0 } else { 236.0 })
         .style(|_| Style::default().background(COR_PAINEL()).border(Border::rounded(8.0).color(COR_BORDA(), 1.0)));
     let b = |nome: &str, dica: &str, msg: Option<Msg>| botao_icone(icone(nome, 20.), tr(dica), msg, false);
     container(row![
-        // Janela estreita: as abas rolam de lado e os botões da direita continuam à vista.
-        scrollable(row![menu, abas].spacing(6).align(Align::Center)).direction(Direction::Horizontal).scrollbar_width(3.0).width(Length::FILL).height(Length::Shrink),
+        menu,
+        // Janela estreita: as abas que não cabem ficam no "Mais" e os botões da direita continuam à vista.
+        container(abas).width(Length::FILL).height(36.0),
         pesquisa, Space::new(8.0, 0.0),
         b("arrow-back-up", "Desfazer (Ctrl+Z)", app.pode_desfazer().then_some(Msg::Desfazer)),
         b("arrow-forward-up", "Refazer (Ctrl+Y)", app.pode_refazer().then_some(Msg::Refazer)),
@@ -265,6 +277,21 @@ fn barra_abas(app: &App) -> Element<'_, Msg> {
         b(if app.faixa_aberta { "chevron-up" } else { "chevron-down" }, if app.faixa_aberta { "Recolher faixa" } else { "Expandir faixa" }, Some(Msg::AlternarFaixa)),
     ].spacing(6).align(Align::Center))
         .padding(Padding { top: 6.0, right: 14.0, bottom: 6.0, left: 14.0 }).width(Length::FILL).style(|_| Style::default().background(COR_CROMO())).into()
+}
+
+/// As abas à vista: as primeiras que cabem com o "Mais" ao lado; a ativa sempre aparece (no lugar da última).
+fn abas_que_cabem(larguras: &[f32], espaco: f32, ativa: usize) -> Vec<usize> {
+    const MAIS: f32 = 96.0;
+    if larguras.iter().sum::<f32>() <= espaco { return (0..larguras.len()).collect(); }
+    let mut sobra = espaco - MAIS - larguras[ativa];
+    let mut cabe = vec![ativa];
+    for i in (0..larguras.len()).filter(|i| *i != ativa) {
+        sobra -= larguras[i];
+        if sobra < 0.0 { break; }
+        cabe.push(i);
+    }
+    cabe.sort_unstable();
+    cabe
 }
 
 fn desenho(nome: &str, cor: Option<&str>, tamanho: f32) -> SvgView {
@@ -319,6 +346,7 @@ fn opcoes(qual: Suspenso) -> Vec<(&'static str, Msg)> {
         Suspenso::Inserir => vec![("Página em branco", Msg::Pag(Pag::InserirBranco)), ("Duplicar esta página", Msg::Pag(Pag::Duplicar)),
             ("Outro PDF…", Msg::Pag(Pag::Juntar))],
         Suspenso::Extrair => vec![("Páginas escolhidas…", Msg::Pag(Pag::Extrair)), ("Dividir o documento…", dividir())],
+        Suspenso::Abas => ABAS.iter().map(|&(a, r)| (r, Msg::MudarAba(a))).collect(),
         Suspenso::Modelos => Modelo::TODOS.iter().map(|&m| (nome_modelo(m).1, Msg::Form(Fm::Modelo(m)))).collect(),
     }
 }
@@ -338,22 +366,23 @@ fn menu_suspenso<'a>(qual: Suspenso, canto: Point) -> Element<'a, Msg> {
         .shadow(Shadow { color: COR_SOMBRA(), offset: Point::new(0.0, 4.0), blur: 12.0 }));
     stack![
         mouse_area(Space::new(Length::FILL, Length::FILL)).on_press(Msg::Suspenso(None)),
-        container(opaque(menu)).padding(Padding { top: canto.y.max(0.0), left: canto.x.max(0.0), ..Padding::ZERO }),
+        container(opaque(menu)).padding(Padding { top: canto.y.max(0.0), left: canto.x.min(match crate::inserir::janela().0 { 0.0 => f32::MAX, l => l } - largura - 16.0).max(0.0), ..Padding::ZERO }),
     ].into()
 }
 
 /// Grupo da faixa: os botões no meio, a legenda embaixo e a divisória à direita.
-fn grupo<'a>(itens: impl Into<Element<'a, Msg>>, rotulo: &'static str) -> Element<'a, Msg> {
-    row![
+fn grupo<'a>(itens: impl Into<Element<'a, Msg>>, rotulo: &'static str) -> Grupo<'a> {
+    let inteiro = row![
         column![
             container(itens).height(Length::FILL).align_y(Align::Center),
             text(tr(rotulo)).size(12).no_wrap().color(COR_TEXTO_MUTED()),
         ].align(Align::Center).spacing(4).padding(Padding { top: 8.0, right: 12.0, bottom: 8.0, left: 12.0 }).height(Length::FILL),
         container(divisoria(84.0)).height(Length::FILL).align_y(Align::Center),
-    ].height(Length::FILL).into()
+    ].height(Length::FILL).into();
+    Grupo { inteiro, nome: rotulo }
 }
 
-fn grupo_zoom(app: &App) -> Element<'_, Msg> {
+fn grupo_zoom(app: &App) -> Grupo<'_> {
     let botao = |nome: &str, rotulo: &str, msg: Msg| botao_icone(icone(nome, 19.), tr(rotulo), Some(msg), false);
     let caixa_zoom = container(row![
         botao("zoom-out", "Diminuir zoom (Ctrl+-)", Msg::ZoomMenos),
@@ -380,7 +409,7 @@ fn grupo_zoom(app: &App) -> Element<'_, Msg> {
     ].spacing(4), "Zoom")
 }
 
-fn grupo_exibicao(app: &App) -> Element<'_, Msg> {
+fn grupo_exibicao(app: &App) -> Grupo<'_> {
     let modo = |nome: &str, rotulo: &'static str, d: Disposicao| pequeno(nome, None, rotulo, Some(Msg::Disposicao(d)), app.disposicao == d);
     grupo(column![
         modo("layout-sidebar", "Uma página", Disposicao::UmaPagina),
@@ -389,8 +418,8 @@ fn grupo_exibicao(app: &App) -> Element<'_, Msg> {
     ].spacing(0), "Exibição")
 }
 
-fn faixa(app: &App) -> Element<'_, Msg> {
-    let grupos: Vec<Element<'_, Msg>> = match app.aba {
+fn grupos_da_faixa(app: &App) -> Vec<Grupo<'_>> {
+    match app.aba {
         Aba::Inicio => faixa_inicio(app),
         Aba::Paginas => faixa_paginas(app),
         Aba::Editar => faixa_editar(app),
@@ -400,12 +429,11 @@ fn faixa(app: &App) -> Element<'_, Msg> {
         Aba::Proteger => faixa_proteger(app),
         Aba::Converter => faixa_converter(app),
         Aba::Exibir => faixa_exibir(app),
-    };
-    let linha = grupos.into_iter().fold(row![].height(Length::FILL), |r, g| r.push(g));
-    // Rolagem só de reserva (janela estreita): fina e discreta, sem a barra clara no tema escuro.
-    let mut rolagem = scrollable(linha).direction(Direction::Horizontal).scrollbar_width(3.0);
-    if escuro() { rolagem = rolagem.scrollbar_color(Color::rgb8(0x45, 0x48, 0x4e)); }
-    container(rolagem).height(ALTURA_FAIXA).width(Length::FILL).padding([0u16, 8]).clip(true).style(cartao).into()
+    }
+}
+
+fn faixa(app: &App) -> Element<'_, Msg> {
+    container(crate::encaixe::encaixar(grupos_da_faixa(app))).height(ALTURA_FAIXA).width(Length::FILL).padding([0u16, 8]).clip(true).style(cartao).into()
 }
 
 /// Clicar de novo na ferramenta ativa volta a Selecionar.
@@ -414,7 +442,7 @@ fn alternar(app: &App, f: Ferramenta) -> (Option<Msg>, bool) {
     (Some(Msg::Ferramenta(if ativa { Ferramenta::Selecionar } else { f })), ativa)
 }
 
-fn faixa_inicio(app: &App) -> Vec<Element<'_, Msg>> {
+fn faixa_inicio(app: &App) -> Vec<Grupo<'_>> {
     let f = app.ferramenta;
     let comentar = |nome, cor, rotulo, a: A| { let (m, at) = alternar(app, Ferramenta::Comentar(a)); grande(nome, cor, rotulo, m, at) };
     vec![
@@ -444,7 +472,7 @@ fn faixa_inicio(app: &App) -> Vec<Element<'_, Msg>> {
     ]
 }
 
-fn faixa_paginas(app: &App) -> Vec<Element<'_, Msg>> {
+fn faixa_paginas(app: &App) -> Vec<Grupo<'_>> {
     let alvo = app.alvo().len();
     let total = app.total_paginas();
     let dialogo = |d: fn(&Dialogos) -> bool| app.org.dialogo.as_ref().is_some_and(d) && app.painel == Some(Painel::Paginas);
@@ -505,7 +533,7 @@ fn faixa_paginas(app: &App) -> Vec<Element<'_, Msg>> {
     ]
 }
 
-fn faixa_editar(app: &App) -> Vec<Element<'_, Msg>> {
+fn faixa_editar(app: &App) -> Vec<Grupo<'_>> {
     let f = app.ferramenta;
     let ins = |i: Insercao| Some(Msg::Ins(Ins::Ferramenta(i)));
     let tipografia = |nome, rotulo, e: featherpdf_core::EstiloTexto| pequeno(nome, None, rotulo, app.tem_texto_escolhido().then_some(Msg::Obj(crate::edicao::Obj::Tipografia(e))), false);
@@ -585,7 +613,7 @@ fn faixa_editar(app: &App) -> Vec<Element<'_, Msg>> {
     ]
 }
 
-fn faixa_comentar(app: &App) -> Vec<Element<'_, Msg>> {
+fn faixa_comentar(app: &App) -> Vec<Grupo<'_>> {
     let botao = |nome, cor, rotulo, a: A| { let (m, at) = alternar(app, Ferramenta::Comentar(a)); grande(nome, cor, rotulo, m, at) };
     let fino = |nome, rotulo, a: A| { let (m, at) = alternar(app, Ferramenta::Comentar(a)); pequeno(nome, None, rotulo, m, at) };
     // Polígono e polilinha clicam ponto a ponto, com a mesma captura da aba Medir.
@@ -598,13 +626,15 @@ fn faixa_comentar(app: &App) -> Vec<Element<'_, Msg>> {
             botao("message-2", Some(LARANJA), "Nota", A::Nota),
             botao("text-box", None, "Caixa de texto", A::Caixa),
             botao("pencil", None, "Desenhar", A::Desenhar),
+        ].spacing(4), "Anotar"),
+        grupo(row![
             column![fino("square", "Retângulo", A::Forma(featherpdf_core::FormaComentario::Retangulo)), fino("circle", "Elipse", A::Forma(featherpdf_core::FormaComentario::Elipse))],
             column![fino("minus", "Linha", A::Forma(featherpdf_core::FormaComentario::Linha)), fino("arrow-up-right", "Seta", A::Forma(featherpdf_core::FormaComentario::Seta))],
             column![poli("shapes", "Polígono", crate::medir::Medidor::Poligono), poli("arrow-step", "Polilinha", crate::medir::Medidor::Polilinha),
                 poli("circle", "Nuvem", crate::medir::Medidor::Nuvem)],
             botao("tag", Some(ROXO), "Carimbo", A::Carimbo),
             grande("paperclip", None, "Anexo", Some(Msg::Nav(crate::navegar::Nv::AnexarComentario)), false),
-        ].spacing(4), "Anotar"),
+        ].spacing(4), "Formas e anexos"),
         grupo(row![
             grande("list-details", None, "Lista", Some(Msg::AlternarPainel(Painel::Comentarios)), app.painel == Some(Painel::Comentarios)),
             grande("columns", None, "Comparar", Some(Msg::Comparar(crate::comparar::Cmp::Abrir)), app.painel == Some(Painel::Comparar)),
@@ -612,7 +642,7 @@ fn faixa_comentar(app: &App) -> Vec<Element<'_, Msg>> {
     ]
 }
 
-fn faixa_formularios(app: &App) -> Vec<Element<'_, Msg>> {
+fn faixa_formularios(app: &App) -> Vec<Grupo<'_>> {
     let tem_campos = app.form.campos.as_ref().is_some_and(|c| !c.is_empty());
     let atual = app.novo_campo();
     let mut campos = row![].spacing(4);
@@ -639,7 +669,7 @@ fn faixa_formularios(app: &App) -> Vec<Element<'_, Msg>> {
     ]
 }
 
-fn faixa_medir(app: &App) -> Vec<Element<'_, Msg>> {
+fn faixa_medir(app: &App) -> Vec<Grupo<'_>> {
     let m = app.medidor();
     let ferramenta = |nome, rotulo, f: Medidor| grande(nome, None, rotulo, Some(Msg::Medir(Med::Ferramenta(f))), m == Some(f));
     vec![
@@ -664,7 +694,7 @@ fn faixa_medir(app: &App) -> Vec<Element<'_, Msg>> {
     ]
 }
 
-fn faixa_proteger(app: &App) -> Vec<Element<'_, Msg>> {
+fn faixa_proteger(app: &App) -> Vec<Grupo<'_>> {
     use crate::proteger::Pr;
     let (tarja, tarja_ativa) = alternar(app, Ferramenta::Tarja);
     vec![
@@ -693,7 +723,7 @@ fn faixa_proteger(app: &App) -> Vec<Element<'_, Msg>> {
     ]
 }
 
-fn faixa_converter(app: &App) -> Vec<Element<'_, Msg>> {
+fn faixa_converter(app: &App) -> Vec<Grupo<'_>> {
     use crate::exportar::{Ex, Formato};
     use crate::regiao::{Rr, Uso};
     let regiao = |nome, rotulo, u: Uso| pequeno(nome, None, rotulo, Some(Msg::Regiao(Rr::Ferramenta(u))), app.regiao() == Some(u));
@@ -742,7 +772,7 @@ fn faixa_converter(app: &App) -> Vec<Element<'_, Msg>> {
     ]
 }
 
-fn faixa_exibir(app: &App) -> Vec<Element<'_, Msg>> {
+fn faixa_exibir(app: &App) -> Vec<Grupo<'_>> {
     vec![
         grupo_zoom(app),
         grupo(row![
@@ -1023,6 +1053,9 @@ fn rodape(app: &App) -> Element<'_, Msg> {
             .on_press(Msg::Disposicao(d)).into_dica(rotulo)
     };
     let zoom = (app.zoom * 100.0).round() as u32;
+    // Janela estreita: sai o deslizador do zoom (a lista e o Ctrl+roda continuam).
+    let estreita = matches!(crate::inserir::janela().0, l if l > 0.0 && l < 1000.0);
+    let deslizador: Element<'_, Msg> = if estreita { Space::new(0.0, 0.0).into() } else { slider(ZOOM_MIN..=ZOOM_MAX, app.zoom, Msg::Zoom).width(140.0).into() };
     container(row![
         nav("chevron-left-pipe", "Primeira página", Msg::IrPagina(1), atual > 1),
         nav("chevron-left", "Página anterior (PageUp)", Msg::Anterior, atual > 1),
@@ -1034,7 +1067,7 @@ fn rodape(app: &App) -> Element<'_, Msg> {
         nav("chevron-right", "Próxima página (PageDown)", Msg::Proxima, atual < total),
         nav("chevron-right-pipe", "Última página", Msg::IrPagina(total), atual < total),
         container(divisoria(20.0)).padding([0u16, 10]),
-        text(papel(l, a)).size(13).color(COR_TEXTO_MUTED()).no_wrap(),
+        text(if estreita { papel(l, a).split(" • ").next().unwrap_or_default().to_string() } else { papel(l, a) }).size(13).color(COR_TEXTO_MUTED()).no_wrap(),
         container(text(crate::idioma::tr_erro(&app.status)).size(12).color(COR_TEXTO_MUTED()).ellipsis()).width(Length::FILL).padding([0u16, 16]),
         modo("layout-sidebar", "Uma página", Disposicao::UmaPagina),
         modo("book-2", "Duas páginas", Disposicao::DuasPaginas),
@@ -1044,7 +1077,7 @@ fn rodape(app: &App) -> Element<'_, Msg> {
         Space::new(10.0, 0.0),
         pick_list(&NIVEIS[..], Some(NivelZoom(zoom)), |n: NivelZoom| Msg::Zoom(n.0 as f32 / 100.0)).size(13).width(82.0),
         Space::new(8.0, 0.0),
-        slider(ZOOM_MIN..=ZOOM_MAX, app.zoom, Msg::Zoom).width(140.0),
+        deslizador,
         Space::new(8.0, 0.0),
         botao_icone(icone("arrows-horizontal", 18.), tr("Ajustar à largura"), Some(Msg::AjustarLargura), false),
         botao_icone(icone("maximize", 18.), tr("Tela cheia (F11)"), Some(Msg::TelaCheia), false),
@@ -1224,5 +1257,17 @@ mod testes_busca {
         let com = achados(super::tr("Páginas"));
         assert!(!com.is_empty());
         assert_eq!(achados(&feather_ui::ajuda::normalizar(super::tr("Páginas"))), com);
+    }
+}
+
+#[cfg(test)]
+mod testes_abas {
+    #[test]
+    fn a_aba_ativa_fica_a_vista_quando_nem_todas_cabem() {
+        let l = [100.0; 5];
+        assert_eq!(super::abas_que_cabem(&l, 500.0, 4), [0, 1, 2, 3, 4]);
+        assert_eq!(super::abas_que_cabem(&l, 320.0, 0), [0, 1]);
+        assert_eq!(super::abas_que_cabem(&l, 320.0, 4), [0, 4]);
+        assert_eq!(super::abas_que_cabem(&l, 50.0, 3), [3]);
     }
 }
