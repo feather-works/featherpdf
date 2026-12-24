@@ -758,7 +758,9 @@ O app guarda só as páginas perto da tela (2 desenhos), então o que cresce ao 
   com a análise das páginas, os fundos e as miniaturas que ficavam sem documento; "Liberar cache" no
   inspetor também.
 - **hayro-syntax** guarda o conteúdo descomprimido de cada página já desenhada (~100 MB nas 1072
-  páginas) até fechar. É da biblioteca; mexer seria trocar o leitor ou fazer patch nela.
+  páginas) até fechar. ✅ 23/12: o `Visualizador` troca o leitor por um novo, sobre os mesmos bytes, a cada 100
+  páginas diferentes desenhadas (`Leitor`, featherpdf-io). `medir_rolagem` (release) com 1000 páginas geradas, só de
+  texto denso (7 MB): +18 MB em vez de +37 MB, os mesmos 8,3 s. O manual de 1072 páginas não foi medido de novo.
 - **lopdf** tem o documento inteiro na memória (~150 MB nas 1072 páginas) para editar; salvar e juntar
   dobram isso por um instante (pico de 788 e 950 MB). Também da biblioteca.
 - Tempo: nada lento demais para o tamanho; rolar custa ~10–25 ms por página nova (o desenho em si).

@@ -477,12 +477,50 @@ fn pintar<P: image::Pixel>(i: &mut image::ImageBuffer<P, Vec<P::Subpixel>>, [x0,
     for y in y0..y1.min(i.height()) { for x in x0..x1.min(i.width()) { i.put_pixel(x, y, cor); } }
 }
 
+/// O PDF do hayro, trocado por um novo sobre os mesmos bytes depois de muitas páginas: ele guarda para sempre o conteúdo
+/// aberto de cada página que desenhou.
+struct Leitor {
+    pdf: std::sync::RwLock<std::sync::Arc<hayro::hayro_syntax::Pdf>>,
+    /// As páginas desenhadas desde a última troca.
+    desenhadas: std::sync::Mutex<std::collections::HashSet<u32>>,
+}
+
+impl Leitor {
+    /// Quantas páginas diferentes ele junta antes da troca, que custa reler a estrutura do arquivo.
+    const PAGINAS: usize = 100;
+
+    fn novo(pdf: hayro::hayro_syntax::Pdf) -> Self {
+        Self { pdf: std::sync::RwLock::new(std::sync::Arc::new(pdf)), desenhadas: Default::default() }
+    }
+
+    fn atual(&self) -> std::sync::Arc<hayro::hayro_syntax::Pdf> { self.pdf.read().unwrap_or_else(|e| e.into_inner()).clone() }
+
+    /// O PDF para desenhar `pagina`. Quem ainda desenha pelo anterior fica com ele até acabar.
+    fn para_desenhar(&self, pagina: u32) -> std::sync::Arc<hayro::hayro_syntax::Pdf> {
+        let mut desenhadas = self.desenhadas.lock().unwrap_or_else(|e| e.into_inner());
+        let cheio = desenhadas.len() >= Self::PAGINAS && !desenhadas.contains(&pagina);
+        if cheio { desenhadas.clear(); }
+        desenhadas.insert(pagina);
+        drop(desenhadas);
+        let atual = self.atual();
+        if !cheio { return atual; }
+        match hayro::hayro_syntax::Pdf::new(atual.data().clone()) {
+            Ok(novo) => {
+                let novo = std::sync::Arc::new(novo);
+                *self.pdf.write().unwrap_or_else(|e| e.into_inner()) = novo.clone();
+                novo
+            }
+            Err(_) => atual,
+        }
+    }
+}
+
 /// PDF já interpretado pelo Hayro, para desenhar as páginas sem reler o
 /// arquivo a cada uma. Clonar é barato (compartilha o documento entre threads). Pode estar
 /// se preparando em outra thread (`em_segundo_plano`): quem usar antes espera ficar pronto.
 #[derive(Clone)]
 pub struct Visualizador {
-    pdf: std::sync::Arc<std::sync::OnceLock<std::sync::Arc<hayro::hayro_syntax::Pdf>>>,
+    pdf: std::sync::Arc<std::sync::OnceLock<std::sync::Arc<Leitor>>>,
     /// Giro só da vista (0, 90, 180 ou 270, horário), somado ao /Rotate de cada página.
     giro: u16,
 }
@@ -490,7 +528,7 @@ pub struct Visualizador {
 impl std::fmt::Debug for Visualizador {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         // Sem esperar: o Debug pode rodar na thread da tela.
-        match self.pdf.get() { Some(p) => write!(f, "Visualizador({} páginas)", p.pages().len()), None => write!(f, "Visualizador(preparando)") }
+        match self.pdf.get() { Some(p) => write!(f, "Visualizador({} páginas)", p.atual().pages().len()), None => write!(f, "Visualizador(preparando)") }
     }
 }
 
@@ -505,7 +543,7 @@ pub struct PaginaRaster {
 /// Um pedido de desenhador à espera: os bytes do mais novo e as vistas que ele vai preencher.
 struct Trabalho {
     bytes: Box<dyn FnOnce() -> Result<Vec<u8>, String> + Send>,
-    celulas: Vec<std::sync::Arc<std::sync::OnceLock<std::sync::Arc<hayro::hayro_syntax::Pdf>>>>,
+    celulas: Vec<std::sync::Arc<std::sync::OnceLock<std::sync::Arc<Leitor>>>>,
     avisos: Vec<std::sync::mpsc::Sender<Result<(), String>>>,
     anterior: Visualizador,
 }
@@ -535,14 +573,14 @@ impl Visualizador {
     pub fn novo(bytes: Vec<u8>) -> Result<Self, String> {
         let pdf = hayro::hayro_syntax::Pdf::new(bytes)
             .map_err(|e| format!("Não foi possível interpretar o PDF para desenhar: {e:?}"))?;
-        Ok(Self::pronto(std::sync::Arc::new(pdf)))
+        Ok(Self::pronto(pdf))
     }
 
-    fn pronto(pdf: std::sync::Arc<hayro::hayro_syntax::Pdf>) -> Self {
-        Self { pdf: std::sync::Arc::new(std::sync::OnceLock::from(pdf)), giro: 0 }
+    fn pronto(pdf: hayro::hayro_syntax::Pdf) -> Self {
+        Self { pdf: std::sync::Arc::new(std::sync::OnceLock::from(std::sync::Arc::new(Leitor::novo(pdf)))), giro: 0 }
     }
 
-    fn doc(&self) -> &hayro::hayro_syntax::Pdf { self.pdf.wait() }
+    fn doc(&self) -> std::sync::Arc<hayro::hayro_syntax::Pdf> { self.pdf.wait().atual() }
 
     /// O mesmo documento desenhado girado `graus` (múltiplo de 90, horário) só na tela: o arquivo não muda.
     pub fn girado(&self, graus: i64) -> Self { Self { pdf: self.pdf.clone(), giro: graus.rem_euclid(360) as u16 / 90 * 90 } }
@@ -582,7 +620,7 @@ impl Visualizador {
         // arrancado e para o rename do Ctrl+S no Windows.
         let bytes = std::fs::read(caminho).ok()?;
         let pdf = hayro::hayro_syntax::Pdf::new(std::sync::Arc::new(bytes)).ok()?;
-        (pdf.pages().len() as u32 == paginas).then(|| Self::pronto(std::sync::Arc::new(pdf)))
+        (pdf.pages().len() as u32 == paginas).then(|| Self::pronto(pdf))
     }
 
     pub fn total_paginas(&self) -> u32 { self.doc().pages().len() as u32 }
@@ -626,7 +664,8 @@ impl Visualizador {
 
     /// A página (começando em 1) em SVG vetorial: texto, traços e imagens como no PDF.
     pub fn svg(&self, pagina: u32) -> Result<String, String> {
-        let p = pagina.checked_sub(1).and_then(|i| self.doc().pages().get(i as usize))
+        let doc = self.doc();
+        let p = pagina.checked_sub(1).and_then(|i| doc.pages().get(i as usize))
             .ok_or_else(|| "A página pedida não existe.".to_string())?;
         let cache = hayro_svg::RenderCache::new();
         Ok(hayro_svg::convert(p, &cache, &hayro::hayro_interpret::InterpreterSettings::default(), &hayro_svg::SvgRenderSettings::default()))
@@ -657,7 +696,8 @@ impl Visualizador {
         }
         let indice = pagina.checked_sub(1)
             .ok_or_else(|| "Pagina deve ser maior que zero.".to_string())? as usize;
-        let pagina = self.doc().pages().get(indice)
+        let doc = self.pdf.wait().para_desenhar(pagina);
+        let pagina = doc.pages().get(indice)
             .ok_or_else(|| "A página pedida não existe.".to_string())?;
 
         let (largura, altura) = pagina.render_dimensions();
@@ -1617,19 +1657,43 @@ pub(crate) mod testes {
         assert_eq!(abrir(&destino).unwrap().total_paginas(), total);
     }
 
+    /// O leitor é trocado depois de `Leitor::PAGINAS` páginas, e a página sai igual antes e depois.
+    #[test]
+    fn o_leitor_se_renova_sem_mudar_o_desenho() {
+        let mut pdf = criar_a4().unwrap();
+        for _ in 0..Leitor::PAGINAS + 1 { pdf.duplicar_paginas(&[1]).unwrap(); }
+        let vis = Visualizador::novo(pdf.serializar().unwrap()).unwrap();
+        let (outra, antes, primeira) = (vis.clone(), vis.doc(), vis.desenhar(1, 0.2).unwrap());
+        for p in 1..=Leitor::PAGINAS as u32 { vis.desenhar(p, 0.1).unwrap(); }
+        assert!(std::sync::Arc::ptr_eq(&antes, &vis.doc()), "até aqui o mesmo");
+        vis.desenhar(Leitor::PAGINAS as u32 + 1, 0.1).unwrap();
+        assert!(!std::sync::Arc::ptr_eq(&antes, &vis.doc()) && std::sync::Arc::ptr_eq(&outra.doc(), &vis.doc()));
+        assert_eq!((vis.total_paginas(), vis.desenhar(1, 0.2).unwrap().rgba), (Leitor::PAGINAS as u32 + 2, primeira.rgba));
+    }
+
+    /// `FEATHERPDF_MEDIR=arquivo.pdf cargo test --release -p featherpdf-io medir_rolagem -- --ignored --nocapture`:
+    /// a memória de desenhar o documento todo, com e sem renovar o leitor.
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[ignore = "medição: rode à mão"]
+    fn medir_rolagem() {
+        let rss = || std::fs::read_to_string("/proc/self/statm").unwrap().split(' ').nth(1).unwrap().parse::<usize>().unwrap() * 4 / 1024;
+        let caminho = std::path::PathBuf::from(std::env::var("FEATHERPDF_MEDIR").expect("FEATHERPDF_MEDIR=arquivo.pdf"));
+        let total = abrir(&caminho).unwrap().total_paginas();
+        for renovar in [true, false] {
+            let antes = rss();
+            let vis = Visualizador::do_arquivo(&caminho, total).unwrap();
+            let t = std::time::Instant::now();
+            for p in 1..=total {
+                if !renovar { vis.pdf.wait().desenhadas.lock().unwrap().clear(); }
+                vis.desenhar(p, 0.5).unwrap();
+            }
+            println!("renovar {renovar}: {:.1} s, {antes} -> {} MB", t.elapsed().as_secs_f64(), rss());
+        }
+    }
+
     #[test]
     fn xml_tira_caracteres_de_controle() {
         assert_eq!(xml("a\u{3}b\u{0}<\t\n"), "ab&lt;\t\n");
     }
 }
-
-
-
-
-
-
-
-
-
-
-
