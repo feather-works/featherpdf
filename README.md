@@ -2,7 +2,7 @@
 
 [![Discord](https://img.shields.io/badge/Discord-Maragon.Dev-5865F2?logo=discord&logoColor=white)](https://discord.gg/b4Epb4eSSH)
 
-**The PDF editor of the FeatherWorks suite · version 0.3.2**
+**The PDF editor of the FeatherWorks suite · version 0.3.3**
 
 The interface is in English, Portuguese and Spanish: it follows the system language, and Settings ▸ Language changes it on the spot.
 
@@ -19,6 +19,16 @@ The interface is in English, Portuguese and Spanish: it follows the system langu
 | **Linux** (any distribution) | [featherpdf-linux-x86_64.tar.gz](https://github.com/feather-works/featherpdf/releases/latest/download/featherpdf-linux-x86_64.tar.gz) | extract it and run `./instalar.sh` |
 
 Every version and the `SHA256SUMS` are on the [releases page](https://github.com/feather-works/featherpdf/releases). FeatherPDF is also on [SourceForge](https://sourceforge.net/projects/featherpdf/).
+
+### New in 0.3.3
+
+- **Memory:** scrolling a large PDF takes about half the memory, and each Ctrl+Z step keeps only what changed instead of a copy of the PDF (300 pages, 5 edits: +172 MB → about +80 MB).
+- **Faster panels:** Comments and Bookmarks stay fast in PDFs with thousands of them.
+- **Small windows:** the ribbon no longer has a scroll bar (a group that does not fit becomes a button that opens it below), and the dialog buttons are always in view; the scroll bar no longer covers the panel fields.
+- **Password-protected PDFs:** opening one with no document open now shows the password box (nothing appeared before).
+- **Dates:** comments, properties, versions and signatures show the computer's time instead of UTC.
+- **Search without accents:** recent files, commands, tools and comments (*relatorio* finds *Relatório*).
+- **Send feedback…** in the Menu and in About opens a draft in your e-mail or on GitHub; nothing is sent by itself.
 
 ### New in 0.3.2
 
